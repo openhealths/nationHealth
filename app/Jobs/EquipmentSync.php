@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Classes\eHealth\Api\Responses\Collections\EquipmentGetMany;
+use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealthResponse;
 use App\Core\EHealthJob;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
-use App\Repositories\Repository;
-use App\Classes\eHealth\EHealth;
-use GuzzleHttp\Promise\PromiseInterface;
-use App\Classes\eHealth\EHealthResponse;
 use App\Models\LegalEntity;
+use App\Repositories\Repository;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Queue\Middleware\RateLimited;
 use Throwable;
 
@@ -45,13 +46,16 @@ class EquipmentSync extends EHealthJob
      */
     protected function processResponse(?EHealthResponse $response): void
     {
-        $equipmentData = $this->normalizeDate($response?->validate());
+        /** @var EquipmentGetMany|null $equipmentData */
+        $equipmentData = $response?->validate();
 
-        if (empty($equipmentData)) {
+        if ($equipmentData === null || $equipmentData->isEmpty()) {
             return;
         }
 
-        Repository::equipment()->sync($response?->map($equipmentData));
+        $mappedEquipment = new EquipmentGetMany($response->map($equipmentData->all(), $this->legalEntity));
+
+        Repository::equipment()->sync($this->legalEntity, $mappedEquipment);
     }
 
     /**
@@ -62,7 +66,7 @@ class EquipmentSync extends EHealthJob
     protected function getAdditionalMiddleware(): array
     {
         return [
-            new RateLimited('ehealth-equipment-get')
+            new RateLimited('ehealth-equipment-get'),
         ];
     }
 
