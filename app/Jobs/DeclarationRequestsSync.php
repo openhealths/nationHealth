@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Core\EHealthJob;
-use App\Enums\User\Role;
-use App\Models\LegalEntity;
-use App\Models\DeclarationRequest;
-use App\Models\Employee\Employee;
+use App\Classes\eHealth\Api\Responses\Collections\DeclarationRequestGetMany;
 use App\Classes\eHealth\EHealth;
-use App\Repositories\Repository;
+use App\Classes\eHealth\EHealthResponse;
+use App\Core\EHealthJob;
 use App\Enums\Declaration\RequestStatus;
+use App\Enums\User\Role;
+use App\Models\Employee\Employee;
+use App\Models\LegalEntity;
+use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Classes\eHealth\EHealthResponse;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\ItemNotFoundException;
 use Illuminate\Queue\Middleware\RateLimited;
 
 class DeclarationRequestsSync extends EHealthJob
@@ -42,7 +40,7 @@ class DeclarationRequestsSync extends EHealthJob
         $query = [
             'page' => $this->page,
             'legal_entity_id' => $this->legalEntity->uuid,
-            'status' => RequestStatus::APPROVED->value
+            'status' => RequestStatus::APPROVED->value,
         ];
 
         if ($this->user->hasAllowedRole(Role::DOCTOR) && !$this->user->hasAllowedRole([Role::OWNER, Role::REORGANIZATION_OWNER, Role::ADMIN])) {
@@ -67,30 +65,16 @@ class DeclarationRequestsSync extends EHealthJob
      */
     protected function processResponse(?EHealthResponse $response): void
     {
-        $requests = [];
+        /** @var DeclarationRequestGetMany|null $requests */
+        $requests = $response?->validate();
 
-        foreach ($response->validate() as $request) {
-            // A request created through the previous API version has neither the patient nor the data to sign
-            if (empty($request['person_id'])) {
-                Log::warning('Declaration request ' . $request['id'] . ' is skipped: it has no patient');
-
-                continue;
-            }
-
-            try {
-                $requests[] = Repository::declarationRequest()->prepareFromList($request);
-            } catch (ItemNotFoundException) {
-                // The request of an employee who is not synced yet is stored by the next sync
-                Log::warning('Declaration request ' . $request['id'] . ' is skipped: its employee is not synced yet');
-            }
+        if ($requests === null || $requests->isEmpty()) {
+            return;
         }
 
-        // Upsert needs the same columns in every row, while an optional field may be missing from some requests
-        $columns = array_fill_keys(array_keys(array_merge(...$requests)), null);
-
-        DeclarationRequest::upsert(
-            array_map(static fn (array $request): array => [...$columns, ...$request], $requests),
-            uniqueBy: ['uuid']
+        Repository::declarationRequest()->sync(
+            $this->legalEntity,
+            collect($response->map($requests->all(), $this->legalEntity)),
         );
     }
 
@@ -102,7 +86,7 @@ class DeclarationRequestsSync extends EHealthJob
     protected function getAdditionalMiddleware(): array
     {
         return [
-            new RateLimited('ehealth-declaration-request-get')
+            new RateLimited('ehealth-declaration-request-get'),
         ];
     }
 

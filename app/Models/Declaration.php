@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Enums\JobStatus;
-use App\Models\Person\Person;
-use App\Models\Employee\Employee;
 use App\Enums\Declaration\Status;
+use App\Enums\JobStatus;
+use App\Models\Employee\Employee;
+use App\Models\Person\Person;
 use App\Traits\HasDeclarationSyncScope;
-use Illuminate\Database\Eloquent\Model;
 use Eloquence\Behaviours\HasCamelCasing;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Attributes\Scope;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Declaration extends Model
 {
@@ -38,11 +38,11 @@ class Declaration extends Model
         'signed_at',
         'start_date',
         'status',
-        'sync_status'
+        'sync_status',
     ];
 
     protected $casts = [
-        'status' => Status::class
+        'status' => Status::class,
     ];
 
     #[Scope]
@@ -67,6 +67,18 @@ class Declaration extends Model
     protected function forEmployees(Builder $query, array $employeeIds): Builder
     {
         return $query->whereIn('employee_id', $employeeIds);
+    }
+
+    /**
+     * Filter declarations by declaration request assignment.
+     */
+    #[Scope]
+    protected function forDeclarationRequestAssignment(Builder $query, DeclarationRequest $declarationRequest): Builder
+    {
+        return $query
+            ->wherePersonId($declarationRequest->personId)
+            ->whereDivisionId($declarationRequest->divisionId)
+            ->whereEmployeeId($declarationRequest->employeeId);
     }
 
     /**

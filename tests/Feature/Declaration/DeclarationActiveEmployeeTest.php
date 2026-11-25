@@ -98,7 +98,7 @@ class DeclarationActiveEmployeeTest extends TestCase
         $this->user = Mockery::mock(User::class)->makePartial();
         $this->user->setRawAttributes(['id' => 1, 'party_id' => 101]);
         $this->user->setRelation('party', (new Party())->forceFill(['id' => 101]));
-        $this->user->shouldReceive('hasAllowedRole')->andReturnUsing(fn ($roles): bool => $roles === Role::DOCTOR);
+        $this->user->shouldReceive('hasAllowedRole')->andReturnUsing(fn($roles): bool => $roles === Role::DOCTOR);
         $this->user->shouldReceive('cannot')->with('sync', Declaration::class)->andReturnFalse();
         $this->user->shouldReceive('notify')->andReturnNull();
         Auth::shouldReceive('user')->andReturn($this->user);
@@ -133,7 +133,7 @@ class DeclarationActiveEmployeeTest extends TestCase
         string $legalEntityStatus,
         string $employeeStatus,
         bool $isActive,
-        bool $eligible
+        bool $eligible,
     ): void {
         $this->configureEmployee($legalEntityStatus, $employeeStatus, $isActive);
         $index = $this->index();
@@ -177,7 +177,7 @@ class DeclarationActiveEmployeeTest extends TestCase
         string $legalEntityStatus,
         string $employeeStatus,
         bool $isActive,
-        bool $eligible
+        bool $eligible,
     ): void {
         $this->configureEmployee($legalEntityStatus, $employeeStatus, $isActive);
         $apiClass = $caller === 'requests' ? DeclarationRequestApi::class : DeclarationApi::class;
@@ -198,14 +198,12 @@ class DeclarationActiveEmployeeTest extends TestCase
             }
             if ($caller === 'requests') {
                 $expected['status'] = 'APPROVED';
-                $api->shouldReceive('getMany')->once()->with($expected)->andReturn($response);
-            } else {
-                $api->shouldReceive('getMany')->once()->withArgs(function (array $query, bool $groupByEntities) use ($expected): bool {
-                    $this->assertEquals($expected, $query);
-
-                    return $groupByEntities;
-                })->andReturn($response);
             }
+
+            $api->shouldReceive('getMany')
+                ->once()
+                ->with($expected)
+                ->andReturn($response);
 
             $repository = Mockery::mock(DeclarationRepository::class);
             $repository->shouldReceive('storeMany')->with([])->andReturnNull();
@@ -227,7 +225,7 @@ class DeclarationActiveEmployeeTest extends TestCase
         string $legalEntityStatus,
         string $employeeStatus,
         bool $isActive,
-        bool $eligible
+        bool $eligible,
     ): void {
         $this->configureEmployee($legalEntityStatus, $employeeStatus, $isActive);
         $this->app->forgetInstance('legalEntity');
@@ -238,11 +236,11 @@ class DeclarationActiveEmployeeTest extends TestCase
         $this->assertSame($approved, Employee::whereKey(16)->active(null)->exists());
         $this->assertSame(
             $eligible,
-            Employee::whereKey(16)->active($this->legalEntity)->exists()
+            Employee::whereKey(16)->active($this->legalEntity)->exists(),
         );
         $this->assertSame(
             $approved ? [16] : [],
-            Employee::forUserInLegalEntity($this->user, $this->legalEntity)->doctor()->pluck('id')->all()
+            Employee::forUserInLegalEntity($this->user, $this->legalEntity)->doctor()->pluck('id')->all(),
         );
     }
 
@@ -251,7 +249,7 @@ class DeclarationActiveEmployeeTest extends TestCase
         string $legalEntityStatus,
         string $employeeStatus,
         bool $isActive,
-        bool $eligible
+        bool $eligible,
     ): void {
         $this->configureEmployee($legalEntityStatus, $employeeStatus, $isActive);
         config(['ehealth.encounter.package_allowed_observation_performer_employee_types' => ['DOCTOR']]);
@@ -268,14 +266,14 @@ class DeclarationActiveEmployeeTest extends TestCase
             'active-doctor',
             static function (string $message) use (&$errors): void {
                 $errors[] = $message;
-            }
+            },
         );
 
         $this->assertSame(
             $employeeStatus === 'APPROVED' && $isActive
                 ? []
                 : [__('observations.validation.performer_employee_not_found')],
-            $errors
+            $errors,
         );
     }
 
@@ -284,7 +282,7 @@ class DeclarationActiveEmployeeTest extends TestCase
         string $legalEntityStatus,
         string $employeeStatus,
         bool $isActive,
-        bool $eligible
+        bool $eligible,
     ): void {
         $this->configureEmployee($legalEntityStatus, $employeeStatus, $isActive);
         $person = new Person();

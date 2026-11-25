@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Livewire\Declaration;
 
+use App\Classes\eHealth\Api\Responses\Collections\DeclarationRequestDetails;
+use App\Classes\eHealth\Api\Responses\Collections\DeclarationRequestSign;
 use App\Classes\eHealth\EHealth;
-use App\Core\Arr;
+use App\Dto\Declaration\Model as DeclarationData;
+use App\Dto\DeclarationRequest\Ehealth as EhealthData;
+use App\Dto\DeclarationRequest\Model as DeclarationRequestData;
 use App\Enums\Declaration\RequestStatus;
 use App\Enums\Declaration\Status;
-use App\Enums\JobStatus;
 use App\Enums\Person\AuthenticationMethod;
 use App\Enums\User\Role;
 use App\Exceptions\EHealth\EHealthConnectionException;
@@ -238,7 +241,7 @@ abstract class DeclarationComponent extends Component
         $this->setDivisionId();
 
         try {
-            $validated = $this->form->validate($this->form->rulesForCreating());
+            $this->form->validate($this->form->rulesForCreating());
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
@@ -247,7 +250,11 @@ abstract class DeclarationComponent extends Component
         }
 
         try {
-            $response = EHealth::declarationRequest()->create(removeEmptyKeys(Arr::toSnakeCase($validated)));
+            $payload = objectMapper()
+                ->map($this->form, EhealthData::class)
+                ->toArray();
+
+            $response = EHealth::declarationRequest()->create($payload);
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when creating a declaration');
 
@@ -258,24 +265,43 @@ abstract class DeclarationComponent extends Component
 
         try {
             $responseData = $response->validate();
-            $responseData['sync_status'] = JobStatus::PARTIAL->value;
 
             // The user continues a locally saved draft, otherwise the request is stored from scratch
             if ($this->declarationRequestId) {
-                $declarationRequest = DeclarationRequest::findOrFail($this->declarationRequestId);
+                $declarationRequest = DeclarationRequest::findOrFail(
+                    $this->declarationRequestId,
+                );
             } else {
-                $declarationRequest = Repository::declarationRequest()->store(Arr::toSnakeCase($validated));
+                $declarationRequest = Repository::declarationRequest()->store(
+                    objectMapper()->map(
+                        $this->form,
+                        DeclarationRequestData::class,
+                    ),
+                );
+
                 $this->declarationRequestId = $declarationRequest->id;
             }
 
-            Repository::declarationRequest()->update($declarationRequest->id, $responseData);
+            Repository::declarationRequest()->update(
+                $declarationRequest,
+                objectMapper()->map(
+                    new DeclarationRequestDetails(
+                        $response->map(
+                            $responseData->all(),
+                            $declarationRequest,
+                            legalEntity(),
+                        ),
+                    ),
+                    DeclarationRequestData::class,
+                ),
+            );
         } catch (Exception $exception) {
             $this->handleDatabaseErrors($exception, 'Error saving declaration request after response');
 
             return;
         }
 
-        $this->declarationRequestUuid = $responseData['id'];
+        $this->declarationRequestUuid = $declarationRequest->uuid;
 
         // Only the newly created request stays pending, the patient's earlier ones are cancelled
         Repository::declarationRequest()->cancelPendingRequests(
@@ -347,11 +373,21 @@ abstract class DeclarationComponent extends Component
         }
 
         try {
-            $responseData = $response->validate();
+            $data = objectMapper()->map(
+                $response->validate(),
+                DeclarationRequestData::class,
+            );
 
-            Repository::declarationRequest()->updateAfterApprove($responseData['id'], $responseData);
+            $declarationRequest = DeclarationRequest::filterByLegalEntityId(legalEntity()->id)
+                ->whereUuid($this->declarationRequestUuid)
+                ->firstOrFail();
 
-            $toBeSignedData = $responseData['data_to_be_signed'];
+            Repository::declarationRequest()->updateAfterApprove(
+                $declarationRequest,
+                $data,
+            );
+
+            $toBeSignedData = $data->dataToBeSigned;
             DB::transaction(fn() => $this->syncDeclarationRelatedData($toBeSignedData));
         } catch (Exception|Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Error while approving declaration request');
@@ -519,14 +555,21 @@ abstract class DeclarationComponent extends Component
         $response = EHealth::declarationRequest()->approve($this->declarationRequestUuid);
 
         try {
-            $responseData = $response->validate();
-
-            Repository::declarationRequest()->updateAfterApprove(
-                $responseData['id'],
-                $responseData,
+            $data = objectMapper()->map(
+                $response->validate(),
+                DeclarationRequestData::class,
             );
 
-            $toBeSignedData = $responseData['data_to_be_signed'];
+            $declarationRequest = DeclarationRequest::filterByLegalEntityId(legalEntity()->id)
+                ->whereUuid($this->declarationRequestUuid)
+                ->firstOrFail();
+
+            Repository::declarationRequest()->updateAfterApprove(
+                $declarationRequest,
+                $data,
+            );
+
+            $toBeSignedData = $data->dataToBeSigned;
 
             // Simplify resigned declaration don't need to sync person data
             if (!$this->isNeedToResign) {
@@ -555,6 +598,12 @@ abstract class DeclarationComponent extends Component
      */
     public function sign(string $keyContainer = '', string $password = ''): void
     {
+        if (!$this->isNeedToResign && !$this->isCreatedByPatient && !$this->isSigned) {
+            Session::flash('error', __('declarations.signed_confirmation'));
+
+            return;
+        }
+
         $this->form->useSigningSecrets($keyContainer, $password);
         $declarationRequest = DeclarationRequest::findOrFail($this->declarationRequestId);
 
@@ -617,10 +666,8 @@ abstract class DeclarationComponent extends Component
         $oldDeclaration = null;
 
         if (!$this->isNeedToResign) {
-            $oldDeclaration = Declaration::where('person_id', $declarationRequest->person_id)
-                ->where('division_id', $declarationRequest->division_id)
-                ->where('employee_id', $declarationRequest->employee_id)
-                ->where('status', Status::ACTIVE)
+            $oldDeclaration = Declaration::forDeclarationRequestAssignment($declarationRequest)
+                ->whereStatus(Status::ACTIVE)
                 ->filterByLegalEntityId(legalEntity()->id)
                 ->first();
         }
@@ -642,7 +689,14 @@ abstract class DeclarationComponent extends Component
                 Repository::declarationRequest()->updateStatus($this->declarationRequestId, RequestStatus::SIGNED->value);
 
                 $context = 'creating declaration';
-                Repository::declaration()->store($response->validate());
+                Repository::declaration()->store(
+                    objectMapper()->map(
+                        new DeclarationRequestSign(
+                            $response->map($response->validate()->all()),
+                        ),
+                        DeclarationData::class,
+                    ),
+                );
 
                 $context = 'updating the previous/parent declaration';
                 $parentDeclaration = $this->isNeedToResign

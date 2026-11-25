@@ -4,29 +4,27 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use Throwable;
-use App\Core\Arr;
-use App\Core\EHealthJob;
-use App\Enums\JobStatus;
-use App\Models\LegalEntity;
-use App\Models\Person\Person;
-use App\Repositories\Repository;
+use App\Classes\eHealth\Api\Responses\Collections\DeclarationRequestDetails;
 use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealthResponse;
+use App\Core\EHealthJob;
+use App\Dto\DeclarationRequest\Model as DeclarationRequestData;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Models\DeclarationRequest;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Queue\SerializesModels;
+use App\Models\LegalEntity;
+use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Classes\eHealth\EHealthResponse;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Middleware\RateLimited;
-use App\Exceptions\EHealth\EHealthConnectionException;
+use Illuminate\Queue\SerializesModels;
+use Throwable;
 
 class DeclarationRequestDetailsSync extends EHealthJob
 {
+    use BatchLegalEntityQueries;
     use Dispatchable;
     use SerializesModels;
-    use BatchLegalEntityQueries;
 
     protected const int RATE_LIMIT_DELAY = 4;
 
@@ -65,85 +63,29 @@ class DeclarationRequestDetailsSync extends EHealthJob
      */
     protected function processResponse(?EHealthResponse $response): void
     {
-        $validatedData = $response->validate();
-        $urgentData = $response->getUrgent();
-
-        Log::info('Processing DeclarationRequestDetailsUpsert for declaration request:' . $this->declarationRequest->id . ', LE:' . ($this->legalEntity->id ?? 'N/A'));
-
-        // This parameters should be stored by previous are DeclarationsSync jobs
-        Arr::forget($validatedData, [
-            'division_uuid',
-            'employee_uuid',
-            'legal_entity_uuid',
-            'person_uuid',
-            'declaration_uuid'
-        ]);
-
-        // Shortened responses must not erase the locally saved re-signing history or signing data.
-        foreach (['parent_declaration_uuid', 'data_to_be_signed'] as $field) {
-            if (empty($validatedData[$field])) {
-                unset($validatedData[$field]);
-            }
+        if ($response === null) {
+            return;
         }
 
-        $person = Arr::get($validatedData, 'data_to_be_signed.person', null); // Extract person data for separate processing
-        $personId = Arr::get($person, 'id', null);
-        $personModel = $personId ? Person::where('uuid', $personId)->first() : null;
+        $validated = $response->validate()->all();
 
-        // Check if person exists and if any of the critical fields have changed to determine if we need to update or create the person record
-        $isToBeSaved = $personId && (
-            !$personModel ||
-                (
-                    $personModel?->noTaxId !== $person['no_tax_id'] ||
-                    (\array_key_exists('tax_id', $person) && $personModel?->taxId !== $person['tax_id']) ||
-                    (\array_key_exists('email', $person) && $personModel?->email !== $person['email']) ||
-                    $personModel?->emergencyContact !== $person['emergency_contact'] ||
-                    $personModel?->secret !== $person['secret'] ||
-                    (\array_key_exists('unzr', $person) && $personModel?->unzr !== $person['unzr']) ||
-                    $personModel?->birthCountry !== $person['birth_country'] ||
-                    $personModel?->birthSettlement !== $person['birth_settlement']
-                )
+        $data = objectMapper()->map(
+            new DeclarationRequestDetails(
+                $response->map(
+                    $validated,
+                    $this->declarationRequest,
+                    $this->legalEntity,
+                ),
+            ),
+            DeclarationRequestData::class,
         );
 
-        // The list sync stores the request without a patient who is not in the MIS yet
-        if ($personId && !$personModel) {
-            $validatedData['person_id'] = Repository::declarationRequest()->createPerson($person)->id;
-        } elseif ($isToBeSaved) {
-            Log::warning('Person with UUID ' . $personId . ' does not exist in the database. It will be created during synchronization.');
-
-            $confidantPerson = $person['confidant_person'] ?? [];
-
-            $person['addresses'] ??= [];
-            $person['documents'] ??= [];
-            $person['phones'] ??= [];
-            $person['patient_signed'] ??= false; // default value if not provided
-            $person['process_disclosure_data_consent'] ??= true; // default value if not provided
-            $person['authentication_methods'] ??= !empty($urgentData['authentication_method_current'])
-                ? [$urgentData['authentication_method_current']]
-                : [];
-            // TODO: Check if we need to update authentication method with new URL from urgent data.
-            // if (!empty($urgentData['documents'][0]['url'])) {
-            //     $person['authentication_methods'][0]['url'] = Arr::get($urgentData, 'documents.0.url');
-            // }
-
-            Repository::declarationRequest()->syncPersonData($person);
-
-            Log::debug('Person partially synced', [
-                'person_id' => $personId,
-            ]);
-
-            if (!empty($confidantPerson)) {
-                $confidantPerson['person_id'] = $this->declarationRequest->person->id;
-
-                Repository::confidantPerson()->addConfidantPerson($confidantPerson);
-
-                Log::debug('Confidant person synced');
-            }
-        }
-
-        $validatedData['sync_status'] = JobStatus::COMPLETED->value;
-
-        $this->declarationRequest->update($validatedData);
+        Repository::declarationRequest()->syncDetails(
+            $data,
+            $this->declarationRequest,
+            $validated['data_to_be_signed']['person'] ?? null,
+            $response->getUrgent(),
+        );
     }
 
     /**
@@ -154,7 +96,7 @@ class DeclarationRequestDetailsSync extends EHealthJob
     protected function getAdditionalMiddleware(): array
     {
         return [
-            new RateLimited('ehealth-declaration-request-get')
+            new RateLimited('ehealth-declaration-request-get'),
         ];
     }
 

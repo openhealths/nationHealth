@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Declaration;
 
+use App\Dto\DeclarationRequest\Form as FormData;
 use App\Enums\Declaration\Channel;
-use App\Models\LegalEntity;
 use App\Models\DeclarationRequest;
+use App\Models\LegalEntity;
 use App\Models\Person\Person;
 
 class DeclarationEdit extends DeclarationComponent
@@ -30,8 +31,15 @@ class DeclarationEdit extends DeclarationComponent
         $this->uploadedDocuments = $declarationRequest->documents ?? [];
 
         // Set form data
-        $this->form->employeeId = $declarationRequest->load('employee:id,uuid')->employee->uuid;
-        $this->form->authorizeWith = $declarationRequest->authorizeWith;
+        $declarationRequest->loadMissing('employee:id,uuid');
+
+        objectMapper()->map(
+            objectMapper()->map(
+                $declarationRequest,
+                FormData::class,
+            ),
+            $this->form,
+        );
 
         $this->declarationRequestUuid = $declarationRequest->uuid ?? '';
 
