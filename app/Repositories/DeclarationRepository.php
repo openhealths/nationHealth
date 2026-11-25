@@ -4,254 +4,334 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use Throwable;
-use Carbon\Carbon;
-use App\Enums\Status;
+use App\Core\Arr;
+use App\Dto\Declaration\Model as DeclarationData;
+use App\Dto\Declaration\Person as PersonData;
+use App\Dto\DeclarationRequest\Model as DeclarationRequestData;
+use App\Dto\ReorganizationEmployeeDeclaration\Model as ReorganizationData;
 use App\Enums\Declaration\Status as DeclarationStatus;
-use App\Models\Division;
 use App\Enums\JobStatus;
+use App\Enums\Status;
 use App\Models\Declaration;
+use App\Models\DeclarationRequest;
+use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Person\Person;
-use App\Models\Relations\Party;
-use App\Models\Employee\Employee;
-use App\Models\DeclarationRequest;
-use Illuminate\Support\Facades\DB;
 use App\Models\ReorganizationEmployeeDeclaration;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+use UnexpectedValueException;
 
 class DeclarationRepository
 {
     /**
-     * Store data during first request or local saving.
+     * Store a declaration returned after signing.
      *
-     * @param  array  $validatedData
-     * @return Declaration
-     */
-    public function store(array $validatedData): Declaration
-    {
-        $validatedData = $this->mapUuidsToIds($validatedData);
-
-        return Declaration::create($validatedData);
-    }
-
-    /**
-     * Map uuids to ids for setting relationship.
-     *
-     * @param  array  $data
-     * @return array
-     */
-    private function mapUuidsToIds(array $data): array
-    {
-        $data['uuid'] = $data['id'];
-        unset($data['id']);
-
-        $declarationRequest = DeclarationRequest::where('uuid', $data['declaration_request_id'])->firstOrFail();
-        $data['declaration_request_id'] = $declarationRequest->id;
-        $data['employee_id'] = Employee::withoutEagerLoads()
-            ->where('uuid', $data['employee_id'])
-            ->pluck('id')
-            ->firstOrFail();
-        $data['person_id'] = Person::where('uuid', $data['person_id'])->pluck('id')->firstOrFail();
-        $data['division_id'] = !empty($data['division_id'])
-            ? Division::where('uuid', $data['division_id'])->value('id') ?? $declarationRequest->divisionId
-            : $declarationRequest->divisionId;
-        $data['legal_entity_id'] = LegalEntity::where('uuid', $data['legal_entity_id'])
-            ->pluck('id')
-            ->firstOrFail();
-
-        return $data;
-    }
-
-    /**
-     * Store a page of declarations along with their persons and declaration requests.
-     *
-     * @param  array  $responseData
-     * @param  LegalEntity|null  $legalEntity
-     * @return void
      * @throws Throwable
      */
-    public function storeMany(array $responseData, ?LegalEntity $legalEntity = null): void
+    public function store(DeclarationData $data): Declaration
     {
-        $declarations = $responseData['declarations'];
+        return DB::transaction(static function () use ($data): Declaration {
+            $declaration = objectMapper()->map($data, Declaration::class);
 
-        DB::transaction(function () use ($declarations, $legalEntity): void {
-            $personsData = $this->mapPersonDataToUpsert($declarations);
+            $declaration->saveOrFail();
 
-            Person::upsert($personsData, uniqueBy: ['uuid'], update: ['birth_date', 'verification_status']);
-
-            $personNames = collect($declarations)->pluck('person')->keyBy('uuid');
-
-            foreach (Person::with('names')->whereIn('uuid', $personNames->keys())->get() as $person) {
-                Repository::declarationRequest()->syncPersonNames($person, $personNames[$person->uuid]);
-            }
-
-            $relationData = $this->mapRelationDataToUpsert($declarations);
-
-            $declarationRequestsData = $this->mapDeclarationRequestDataToUpsert($declarations, $relationData, $legalEntity);
-
-            DeclarationRequest::upsert($declarationRequestsData, uniqueBy: ['uuid']);
-
-            $declarationsData = $this->mapDeclarationDataToUpsert($declarations, $relationData, $legalEntity);
-
-            Declaration::upsert($declarationsData, uniqueBy: ['declaration_number']);
+            return $declaration;
         });
     }
 
-    protected function mapRelationDataToUpsert(array $declarations): array
+    /**
+     * Sync full declaration data and related person details.
+     *
+     * @throws Throwable
+     */
+    public function syncDetails(DeclarationData $data, Declaration $declaration, ?LegalEntity $legalEntity): void
     {
-        $relationData = [];
-
-        foreach ($declarations as $declaration) {
-            if (!empty($declaration['division']['uuid'])) {
-                $relationData['division'][$declaration['division']['uuid']] = Division::where('uuid', $declaration['division']['uuid'])->value('id');
+        DB::transaction(function () use ($data, $declaration, $legalEntity): void {
+            if ($data->uuid !== $declaration->uuid) {
+                throw new UnexpectedValueException('Declaration UUID mismatch');
             }
 
-            $relationData['employee'][$declaration['employee']['uuid']] = Employee::where('uuid', $declaration['employee']['uuid'])->firstOrFail()?->id;
-
-            $relationData['person'][$declaration['person']['uuid']] = Person::where('uuid', $declaration['person']['uuid'])->firstOrFail()?->id;
-        }
-
-        return $relationData;
-    }
-
-    public function mapPersonDataToUpsert(array $declarations): array
-    {
-        $personsData = [];
-
-        foreach ($declarations as $declaration) {
-            $personData = $declaration['person'];
-
-            // If person with this uuid is already processed, skip to avoid duplicates
-            if (isset($personData['uuid']) && \in_array($personData['uuid'], array_column($personsData, 'uuid'), true)) {
-                continue;
+            if ($data->legalEntityUuid !== $declaration->legalEntity()->value('uuid') || ($legalEntity !== null && $declaration->legalEntityId !== $legalEntity->id)) {
+                throw new UnexpectedValueException('Declaration does not belong to the legal entity');
             }
 
-            $personData['birth_country'] ??= null;
-            $personData['birth_settlement'] ??= null;
-            $personData['gender'] ??= 'MALE';   // Here gender is defaulted to MALE if not provided
-            $personData['no_tax_id'] ??= null;
-            $personData['secret'] ??= null;
-            $personData['emergency_contact'] ??= null;
-            $personData['addresses'] ??= [];
+            if ($data->personUuid !== $declaration->person()->value('uuid')) {
+                throw new UnexpectedValueException('Declaration person UUID mismatch');
+            }
 
-            $personsData[] = array_intersect_key($personData, array_flip(new Person()->getFillable()));
-        }
+            $this->syncPersonDetails($data, $declaration);
 
-        return $personsData;
-    }
+            objectMapper()->map($data, $declaration);
 
-    protected function mapDeclarationRequestDataToUpsert(array $declarations, array $relationData, ?LegalEntity $legalEntity = null): array
-    {
-        $legalEntity ??= legalEntity();
+            $declaration->syncStatus = JobStatus::COMPLETED->value;
 
-        $declarationRequestsData = [];
+            $declaration->saveOrFail();
+            $declaration->refresh();
 
-        foreach ($declarations as $declaration) {
-            $data = [];
+            $this->terminateParentDeclaration($declaration);
 
-            $data['uuid'] = $declaration['declaration_request_uuid'];
-            $data['legal_entity_id'] = $legalEntity->id;
-            // A shortened response must not erase an already known division.
-            $data['division_id'] = $relationData['division'][$declaration['division']['uuid'] ?? '']
-                ?? DeclarationRequest::where('uuid', $data['uuid'])->value('division_id')
-                ?? Declaration::where('uuid', $declaration['uuid'])->value('division_id');
-            $data['employee_id'] = $relationData['employee'][$declaration['employee']['uuid']];
-            $data['person_id'] = $relationData['person'][$declaration['person']['uuid']];
-            $data['sync_status'] = JobStatus::PARTIAL->value;
-
-            $declarationRequestsData[] = $data;
-        }
-
-        return $declarationRequestsData;
-    }
-
-    protected function mapDeclarationDataToUpsert(array $declarations, array $relationData, ?LegalEntity $legalEntity = null): array
-    {
-        $legalEntity ??= legalEntity();
-
-        $declarationsData = [];
-
-        foreach ($declarations as $declaration) {
-            $data = [];
-
-            $declarationRequest = DeclarationRequest::where('uuid', $declaration['declaration_request_uuid'])->firstOrFail();
-
-            $data['uuid'] = $declaration["uuid"];
-            $data['declaration_number'] = $declaration['declaration_number'];
-            $data['declaration_request_id'] = $declarationRequest->id;
-            $data['division_id'] = $relationData['division'][$declaration['division']['uuid'] ?? '']
-                ?? $declarationRequest->divisionId
-                ?? Declaration::where('uuid', $data['uuid'])->value('division_id');
-            $data['employee_id'] = $relationData['employee'][$declaration['employee']['uuid']];
-            $data['legal_entity_id'] = $legalEntity->id;
-            $data['person_id'] = $relationData['person'][$declaration['person']['uuid']];
-            $data['end_date'] = $declaration['end_date'];
-            $data['inserted_at'] = Carbon::parse($declaration['inserted_at'])->format('Y-m-d H:i:s');
-            $data['signed_at'] = Declaration::where('uuid', $declaration['uuid'])->value('signed_at')
-                ?? Carbon::createFromDate(1900, 1, 1)->format('Y-m-d');
-            $data['reason'] = $declaration['reason'];
-            $data['reason_description'] = $declaration['reason_description'];
-            $data['start_date'] = $declaration['start_date'];
-            $data['status'] = $declaration['status'];
-            $data['is_active'] = $declaration['status'] === DeclarationStatus::ACTIVE->value;
-            $data['sync_status'] = JobStatus::PARTIAL->value;
-
-            $declarationsData[] = array_intersect_key($data, array_flip(new Declaration()->getFillable()));
-        }
-
-        return $declarationsData;
+            if ($legalEntity?->status === Status::REORGANIZED->value) {
+                $this->storeDataForReorganizedLegalEntity(
+                    $data,
+                    $declaration,
+                    $legalEntity,
+                );
+            }
+        });
     }
 
     /**
-     * Stores declaration data for a reorganized legal entity.
-     *
-     * Only processes records where the declarations has status 'active'.
-     *
-     * @param  array  $data  The payload containing 'employee' and 'party' sub-arrays with UUID and status fields.
-     * @param  LegalEntity  $legalEntity
-     * @return void
+     * Sync the person and confidant persons of a declaration.
      */
-    public function storeDataForReorganizedLegalEntity(array $data, LegalEntity $legalEntity): void
+    private function syncPersonDetails(DeclarationData $data, Declaration $declaration): void
     {
-        if ($data['status'] !== strtolower(Status::ACTIVE->value)) {
-            return;
+        $person = $data->person?->attributes;
+
+        if ($person === null) {
+            throw new UnexpectedValueException('Person details are missing for declaration: ' . $data->uuid);
         }
 
-        $employee = Employee::where('uuid', $data['employee']['uuid'])->first();
+        $confidantPersons = $person['confidant_person'] ?? [];
 
-        if ($employee->status !== Status::REORGANIZED || $employee->employeeType !== 'DOCTOR') {
-            return;
-        }
-
-        $party = Party::where('id', $employee->partyId)->first();
-
-        $declarationRequest = DeclarationRequest::where('uuid', $data['declaration_request_uuid'])->first();
-
-        $declarationData = [
-            'legal_entity_id' => $legalEntity->id,
-            'legal_entity_uuid' => $data['legal_entity']['uuid'],
-            'employee_id' => $employee?->id,
-            'employee_uuid' => $employee?->uuid,
-            'party_id' => $party?->id,
-            'party_uuid' => $party?->uuid,
-            'person_id' => Person::where('uuid', $data['person']['uuid'])->value('id') ?? null,
-            'person_uuid' => $data['person']['uuid'],
-            'declaration_id' => Declaration::where('uuid', $data['uuid'])->value('id') ?? null,
-            'declaration_uuid' => $data['uuid'],
-            'declaration_number' => $data['declaration_number'],
-            'declaration_request_id' => $declarationRequest?->id,
-            'declaration_request_uuid' => $declarationRequest?->uuid,
-            'authorize_with' => $declarationRequest?->authorizeWith,
-            'updated_at' => now(),
+        $allowedKeys = [
+            ...new Person()->getFillable(),
+            'first_name',
+            'last_name',
+            'second_name',
         ];
+
+        $person = array_intersect_key($person, array_flip($allowedKeys));
+        $person['id'] = $data->personUuid;
+        $person['addresses'] ??= [];
+        $person['documents'] ??= [];
+        $person['phones'] ??= [];
+
+        $person['authentication_methods'] = empty($data->authenticationMethodCurrent) ? [] : [$data->authenticationMethodCurrent];
+
+        Repository::declarationRequest()->syncPersonData($person);
+
+        if ($confidantPersons !== []) {
+            $confidantPersons['person_id'] = $declaration->personId;
+
+            Repository::confidantPerson()->addConfidantPerson($confidantPersons);
+        }
+    }
+
+    /**
+     * Terminate the parent declaration when its successor becomes active.
+     */
+    private function terminateParentDeclaration(Declaration $declaration): void
+    {
+        $parentDeclarationUuid = $declaration->declarationRequest?->parentDeclarationUuid;
+
+        if ($declaration->status !== DeclarationStatus::ACTIVE || $parentDeclarationUuid === null) {
+            return;
+        }
+
+        Declaration::whereUuid($parentDeclarationUuid)
+            ->whereStatus(DeclarationStatus::ACTIVE)
+            ->update([
+                'status' => DeclarationStatus::TERMINATED,
+                'is_active' => false,
+            ]);
+    }
+
+    /**
+     * Sync declarations and their related entities.
+     *
+     * @param  Collection<int, DeclarationData>  $declarations
+     * @throws Throwable
+     */
+    public function sync(LegalEntity $legalEntity, Collection $declarations): void
+    {
+        if ($declarations->isEmpty()) {
+            return;
+        }
+
+        DB::transaction(function () use ($legalEntity, $declarations): void {
+            if (
+                Declaration::whereIn('declaration_number', $declarations->pluck('declarationNumber'))
+                    ->where('legal_entity_id', '!=', $legalEntity->id)
+                    ->exists()
+            ) {
+                throw new UnexpectedValueException('Declaration belongs to another legal entity');
+            }
+
+            if (
+                DeclarationRequest::whereIn('uuid', $declarations->pluck('declarationRequestUuid'))
+                    ->where('legal_entity_id', '!=', $legalEntity->id)
+                    ->exists()
+            ) {
+                throw new UnexpectedValueException('Declaration request belongs to another legal entity');
+            }
+
+            $personIds = $this->syncPersons($declarations);
+
+            $requests = DeclarationData::mapRequests(
+                $declarations,
+                $personIds,
+                $legalEntity->id,
+            );
+
+            $requestIds = $this->syncDeclarationRequests($requests);
+
+            DeclarationData::mapDeclarationRequestIds(
+                $declarations,
+                $requestIds,
+            );
+
+            $this->syncDeclarations($declarations);
+        });
+    }
+
+    /**
+     * Sync persons and their name groups.
+     *
+     * @param  Collection<int, DeclarationData>  $declarations
+     */
+    private function syncPersons(Collection $declarations): Collection
+    {
+        $persons = $declarations->map(
+            static fn(DeclarationData $data): PersonData => $data->person
+                ?? throw new UnexpectedValueException(
+                    'Person details are missing for declaration: ' . $data->uuid,
+                ),
+        );
+
+        $rows = $persons
+            ->unique('uuid')
+            ->map(
+                static fn(PersonData $data): array => objectMapper()
+                    ->map($data, Person::class)
+                    ->getAttributes(),
+            )
+            ->values()
+            ->all();
+
+        Person::upsert(
+            $rows,
+            uniqueBy: ['uuid'],
+            update: ['birth_date', 'verification_status'],
+        );
+
+        $personsByUuid = $persons->keyBy('uuid');
+
+        $storedPersons = Person::with('names')
+            ->whereIn('uuid', $personsByUuid->keys())
+            ->get();
+
+        foreach ($storedPersons as $person) {
+            Repository::declarationRequest()->syncPersonNames(
+                $person,
+                $personsByUuid->get($person->uuid)->attributes,
+            );
+        }
+
+        return $storedPersons->pluck('id', 'uuid');
+    }
+
+    /**
+     * Sync shortened declaration request data.
+     *
+     * @param  Collection<int, DeclarationRequestData>  $requests
+     */
+    private function syncDeclarationRequests(Collection $requests): Collection
+    {
+        $rows = $requests->map(
+            static fn(DeclarationRequestData $data): array => Arr::only(
+                objectMapper()
+                    ->map($data, DeclarationRequest::class)
+                    ->getAttributes(),
+                [
+                    'uuid',
+                    'legal_entity_id',
+                    'division_id',
+                    'employee_id',
+                    'person_id',
+                    'sync_status',
+                ],
+            ),
+        )->all();
+
+        DeclarationRequest::upsert(
+            $rows,
+            uniqueBy: ['uuid'],
+            update: [
+                'division_id',
+                'employee_id',
+                'person_id',
+                'sync_status',
+            ],
+        );
+
+        return DeclarationRequest::whereIn(
+            'uuid',
+            $requests->pluck('uuid')->unique(),
+        )->pluck('id', 'uuid');
+    }
+
+    /**
+     * Sync shortened declarations using model DTOs.
+     *
+     * @param  Collection<int, DeclarationData>  $declarations
+     */
+    private function syncDeclarations(Collection $declarations): void
+    {
+        $rows = $declarations->map(
+            static fn(DeclarationData $data): array => objectMapper()
+                ->map($data, Declaration::class)
+                ->getAttributes(),
+        )->all();
+
+        Declaration::upsert(
+            $rows,
+            uniqueBy: ['declaration_number'],
+            update: array_values(array_diff(
+                array_keys(reset($rows)),
+                ['declaration_number', 'legal_entity_id'],
+            )),
+        );
+    }
+
+    /**
+     * Store declaration data for a reorganized legal entity.
+     */
+    private function storeDataForReorganizedLegalEntity(
+        DeclarationData $data,
+        Declaration $declaration,
+        LegalEntity $legalEntity,
+    ): void {
+        if ($data->status !== DeclarationStatus::ACTIVE->value) {
+            return;
+        }
+
+        $employee = Employee::whereUuid($data->employeeUuid)->first();
+
+        if ($employee === null || $employee->status !== Status::REORGANIZED || $employee->employeeType !== 'DOCTOR') {
+            return;
+        }
+
+        $reorganizationData = ReorganizationData::fromDeclaration(
+            $data,
+            $declaration,
+            $legalEntity,
+            $employee,
+        );
 
         ReorganizationEmployeeDeclaration::updateOrCreate(
             [
-                'legal_entity_uuid' => $data['legal_entity']['uuid'],
-                'employee_uuid' => $data['employee']['uuid'],
-                'declaration_uuid' => $data['uuid'],
+                'legal_entity_uuid' => $reorganizationData->legalEntityUuid,
+                'employee_uuid' => $reorganizationData->employeeUuid,
+                'declaration_uuid' => $reorganizationData->declarationUuid,
             ],
-            $declarationData
+            objectMapper()
+                ->map(
+                    $reorganizationData,
+                    ReorganizationEmployeeDeclaration::class,
+                )
+                ->getAttributes(),
         );
     }
 }
