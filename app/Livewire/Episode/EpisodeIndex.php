@@ -65,7 +65,7 @@ class EpisodeIndex extends BasePatientComponent
     protected array $dictionaryNames = [
         'eHealth/ICPC2/condition_codes',
         'eHealth/cancellation_reasons',
-        'eHealth/episode_closing_reasons'
+        'eHealth/episode_closing_reasons',
     ];
 
     protected function initializeComponent(): void
@@ -160,7 +160,7 @@ class EpisodeIndex extends BasePatientComponent
         try {
             $response = EHealth::episode()->getBySearchParams(
                 $this->uuid,
-                $this->hasPatientAccess ? [] : ['managing_organization_id' => legalEntity()->uuid]
+                $this->hasPatientAccess ? [] : ['managing_organization_id' => legalEntity()->uuid],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while synchronizing episodes');
@@ -212,14 +212,14 @@ class EpisodeIndex extends BasePatientComponent
             'filterCode' => [
                 'nullable',
                 'string',
-                new InDictionary(['eHealth/ICPC2/condition_codes', 'eHealth/ICD10_AM/condition_codes'])
+                new InDictionary(['eHealth/ICPC2/condition_codes', 'eHealth/ICD10_AM/condition_codes']),
             ],
             'filterStatus' => ['nullable', Rule::in(array_keys(Status::searchableOptions()))],
             'filterPeriodDateRange' => [
                 'nullable',
                 'string',
-                'regex:/^\d{2}\.\d{2}\.\d{4}( — \d{2}\.\d{2}\.\d{4})?$/u'
-            ]
+                'regex:/^\d{2}\.\d{2}\.\d{4}( — \d{2}\.\d{2}\.\d{4})?$/u',
+            ],
         ];
     }
 
@@ -233,7 +233,7 @@ class EpisodeIndex extends BasePatientComponent
         return [
             'filterCode' => __('patients.filter_code'),
             'filterStatus' => __('forms.status.label'),
-            'filterPeriodDateRange' => __('forms.filter_created_at_range')
+            'filterPeriodDateRange' => __('forms.filter_created_at_range'),
         ];
     }
 
@@ -248,16 +248,16 @@ class EpisodeIndex extends BasePatientComponent
             ->with(['period', 'managingOrganization.type.coding', 'careManager.type.coding'])
             // An episode waiting for eHealth to process its submission cannot be edited, closed or cancelled
             ->withExists([
-                'ehealthLinks as has_pending_submission' => static fn (Builder $query): Builder => $query->whereStatus(JobStatus::PENDING->value)
+                'ehealthLinks as has_pending_submission' => static fn(Builder $query): Builder => $query->whereStatus(JobStatus::PENDING->value),
             ])
             ->recentlyUpdatedFirst()
             ->paginate(config('pagination.per_page'));
 
         $paginator->setCollection(
-            $paginator->getCollection()->map(static fn (Episode $episode): array => [
+            $paginator->getCollection()->map(static fn(Episode $episode): array => [
                 ...Arr::toCamelCase($episode->makeVisible('id')->toArray()),
-                'canDelete' => Auth::user()->can('delete', $episode)
-            ])
+                'canDelete' => Auth::user()->can('delete', $episode),
+            ]),
         );
 
         return $paginator;
@@ -283,7 +283,7 @@ class EpisodeIndex extends BasePatientComponent
             'period_to' => convertToYmd($period[1] ?? ''),
             'managing_organization_id' => $this->hasPatientAccess ? null : legalEntity()->uuid,
             'page' => $page,
-            'page_size' => $perPage
+            'page_size' => $perPage,
         ]);
 
         try {
@@ -297,7 +297,7 @@ class EpisodeIndex extends BasePatientComponent
         }
 
         return new LengthAwarePaginator(collect($episodes), $total, $perPage, $page, [
-            'path' => LengthAwarePaginator::resolveCurrentPath()
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
@@ -323,7 +323,7 @@ class EpisodeIndex extends BasePatientComponent
             $this->redirectRoute(
                 "prepersons.$route",
                 [legalEntity(), 'preperson' => $this->prepersonId, 'episode' => $episode->id],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -332,7 +332,7 @@ class EpisodeIndex extends BasePatientComponent
         $this->redirectRoute(
             "persons.$route",
             [legalEntity(), 'person' => $this->personId, 'episode' => $episode->id],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -426,7 +426,7 @@ class EpisodeIndex extends BasePatientComponent
             // Stored with the status the episode gets once eHealth processes the job, so the job knows what to apply
             $submission = RemoteEHealthLinksProcessing::startSubmission(
                 $episode,
-                [...$requestData, 'status' => Status::ENTERED_IN_ERROR->value]
+                [...$requestData, 'status' => Status::ENTERED_IN_ERROR->value],
             );
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Error while starting episode cancellation');
@@ -438,14 +438,14 @@ class EpisodeIndex extends BasePatientComponent
             $response = EHealth::episode()->cancel($this->uuid, $episode->uuid, $requestData);
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while cancelling episode');
-            RemoteEHealthLinksProcessing::markSubmissionFailed($submission);
+            $submission->markAsFailed();
 
             return;
         }
 
         $this->showCancellationModal = false;
 
-        // The request is received already, so the episode stays locked against another cancellation even if following the job fails
+        // The request is received already, so the episode stays locked against another cancellation until a sync shows the result
         try {
             RemoteEHealthLinksProcessing::track($submission, $response->validate());
 
@@ -454,9 +454,9 @@ class EpisodeIndex extends BasePatientComponent
             Log::channel('e_health_errors')->error('Cancelled episode is not tracked', [
                 'episodeId' => $episode->id,
                 'statusCode' => $response->getStatusCode(),
-                'exception' => $exception->getMessage()
+                'exception' => $exception->getMessage(),
             ]);
-            Session::flash('error', __('errors.ehealth.messages.submission_not_tracked'));
+            Session::flash('warning', __('episodes.messages.submission_unconfirmed'));
         }
     }
 
@@ -514,7 +514,7 @@ class EpisodeIndex extends BasePatientComponent
             // Stored with the status the episode gets once eHealth processes the job, so the job knows what to apply
             $submission = RemoteEHealthLinksProcessing::startSubmission(
                 $episode,
-                [...$requestData, 'status' => Status::CLOSED->value]
+                [...$requestData, 'status' => Status::CLOSED->value],
             );
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Error while starting episode closing');
@@ -526,14 +526,14 @@ class EpisodeIndex extends BasePatientComponent
             $response = EHealth::episode()->close($this->uuid, $episode->uuid, $requestData);
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while closing episode');
-            RemoteEHealthLinksProcessing::markSubmissionFailed($submission);
+            $submission->markAsFailed();
 
             return;
         }
 
         $this->showClosingModal = false;
 
-        // The request is received already, so the episode stays locked against another request even if following the job fails
+        // The request is received already, so the episode stays locked against another request until a sync shows the result
         try {
             RemoteEHealthLinksProcessing::track($submission, $response->validate());
 
@@ -542,9 +542,9 @@ class EpisodeIndex extends BasePatientComponent
             Log::channel('e_health_errors')->error('Closed episode is not tracked', [
                 'episodeId' => $episode->id,
                 'statusCode' => $response->getStatusCode(),
-                'exception' => $exception->getMessage()
+                'exception' => $exception->getMessage(),
             ]);
-            Session::flash('error', __('errors.ehealth.messages.submission_not_tracked'));
+            Session::flash('warning', __('episodes.messages.submission_unconfirmed'));
         }
     }
 

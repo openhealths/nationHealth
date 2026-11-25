@@ -35,4 +35,23 @@ class Ehealth
             ? null
             : objectMapper()->map(new FormCodeableConcept($codeableConcept), self::class);
     }
+
+    /**
+     * Code of the given dictionary with the dictionary description of the code as its text, null when no code is given.
+     *
+     * @param  string  $dictionary
+     * @param  string|null  $code
+     * @return self|null
+     */
+    public static function fromDictionaryCode(string $dictionary, ?string $code): ?self
+    {
+        if ($code === null || $code === '') {
+            return null;
+        }
+
+        return self::map([
+            'coding' => [['system' => $dictionary, 'code' => $code]],
+            'text' => dictionary()->basics()->byName($dictionary)->asCodeDescription()->get($code),
+        ]);
+    }
 }

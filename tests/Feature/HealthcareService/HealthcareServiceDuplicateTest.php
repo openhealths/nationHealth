@@ -69,7 +69,7 @@ class HealthcareServiceDuplicateTest extends TestCase
 
         Livewire::actingAs($this->owner)
             ->test(HealthcareServiceCreate::class, ['legalEntity' => $this->legalEntity, 'division' => $this->division])
-            ->set('form.category.coding.0.code', 'MSP')
+            ->set('form.categoryCode', 'MSP')
             ->set('form.specialityType', 'FAMILY_DOCTOR')
             ->set('form.providingCondition', 'OUTPATIENT')
             ->call('create')
@@ -101,8 +101,8 @@ class HealthcareServiceDuplicateTest extends TestCase
 
         Livewire::actingAs($this->owner)
             ->test(HealthcareServiceCreate::class, ['legalEntity' => $this->legalEntity, 'division' => $this->division])
-            ->set('form.category.coding.0.code', 'PHARMACY_DRUGS')
-            ->set('form.type.coding.0.code', 'SALE')
+            ->set('form.categoryCode', 'PHARMACY_DRUGS')
+            ->set('form.typeCode', 'SALE')
             ->set('form.licenseId', $license->uuid)
             ->call('create')
             ->assertHasErrors('unique_combination')

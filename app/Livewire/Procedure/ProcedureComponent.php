@@ -6,29 +6,29 @@ namespace App\Livewire\Procedure;
 
 use App\Classes\eHealth\EHealth;
 use App\Core\Arr;
+use App\Enums\Equipment\AvailabilityStatus;
 use App\Enums\Person\ProcedureStatus;
 use App\Enums\Status;
 use App\Enums\User\Role;
-use App\Jobs\RemoteEHealthLinksProcessing;
-use App\Enums\Equipment\AvailabilityStatus;
-use App\Livewire\Procedure\Forms\ProcedureForm as Form;
-use App\Models\Employee\Employee;
-use App\Models\LegalEntity;
-use App\Models\Person\Person;
-use App\Models\Equipment;
-use App\Models\Preperson;
-use App\Models\MedicalEvents\Sql\Procedure;
-use App\Traits\SearchesElectronicReferrals;
-use App\Services\MedicalEvents\Fhir;
-use App\Traits\FormTrait;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\Signature\SignatureException;
-use Illuminate\Support\Str;
+use App\Jobs\RemoteEHealthLinksProcessing;
+use App\Livewire\Procedure\Forms\ProcedureForm as Form;
+use App\Models\Employee\Employee;
+use App\Models\Equipment;
+use App\Models\LegalEntity;
+use App\Models\MedicalEvents\Sql\Procedure;
+use App\Models\Person\Person;
+use App\Models\Preperson;
+use App\Services\MedicalEvents\Fhir;
+use App\Traits\FormTrait;
+use App\Traits\SearchesElectronicReferrals;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -135,7 +135,7 @@ class ProcedureComponent extends Component
         'eHealth/ICPC2/condition_codes',
         'eHealth/assistive_products',
         'procedure_focal_device_actions',
-        'POSITION'
+        'POSITION',
     ];
 
     public function boot(): void
@@ -193,9 +193,9 @@ class ProcedureComponent extends Component
             ->toArray();
 
         $this->equipmentOptionsByDivision = collect($this->equipmentOptions)
-            ->filter(static fn (array $equipment) => !empty($equipment['divisionUuid']))
+            ->filter(static fn(array $equipment) => !empty($equipment['divisionUuid']))
             ->groupBy('divisionUuid')
-            ->map(static fn ($items) => $items->values()->toArray())
+            ->map(static fn($items) => $items->values()->toArray())
             ->toArray();
 
         $this->procedureEmployees = Employee::query()
@@ -215,7 +215,7 @@ class ProcedureComponent extends Component
             ])
             ->with('party:id,last_name,first_name,second_name')
             ->get()
-            ->map(static fn (Employee $employee): array => [
+            ->map(static fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName,
                 'position' => $employee->position,
@@ -233,7 +233,7 @@ class ProcedureComponent extends Component
 
     protected function prepareFormattedData(
         array $validatedData,
-        ?string $procedureUuid = null
+        ?string $procedureUuid = null,
     ): array {
         $uuids = [
             'employee' => Auth::user()->getProcedureWriterEmployee()->uuid,
@@ -307,7 +307,7 @@ class ProcedureComponent extends Component
                 $validatedCipher['knedp'],
                 $validatedCipher['keyContainer'],
                 $validatedCipher['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             $exception->handle('Error when signing procedure');
@@ -339,7 +339,7 @@ class ProcedureComponent extends Component
             $response = EHealth::procedure()->create($this->patientUuid, ['signed_data' => $signedContent]);
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when signing procedure');
-            RemoteEHealthLinksProcessing::markSubmissionFailed($submission);
+            $submission->markAsFailed();
             $this->redirectToPage($procedureId, 'view');
 
             return;
@@ -354,7 +354,7 @@ class ProcedureComponent extends Component
             Log::channel('e_health_errors')->error('Submitted procedure is not tracked', [
                 'procedureId' => $procedureId,
                 'response' => $response->getData(),
-                'exception' => $exception->getMessage()
+                'exception' => $exception->getMessage(),
             ]);
             Session::flash('error', __('errors.ehealth.messages.submission_not_tracked'));
         }
@@ -375,7 +375,7 @@ class ProcedureComponent extends Component
             $this->redirectRoute(
                 "prepersons.procedure.$page",
                 [legalEntity(), 'preperson' => $this->prepersonId, 'procedure' => $procedureId],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -384,7 +384,7 @@ class ProcedureComponent extends Component
         $this->redirectRoute(
             "procedure.$page",
             [legalEntity(), 'person' => $this->personId, 'procedure' => $procedureId],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -439,10 +439,10 @@ class ProcedureComponent extends Component
         try {
             $response = EHealth::episode()->getBySearchParams(
                 $this->patientUuid,
-                ['managing_organization_id' => legalEntity()->uuid]
+                ['managing_organization_id' => legalEntity()->uuid],
             );
             $this->episodes = collect($response->getData())
-                ->map(static fn (array $item) => Arr::only($item, ['id', 'name', 'status', 'inserted_at']))
+                ->map(static fn(array $item) => Arr::only($item, ['id', 'name', 'status', 'inserted_at']))
                 ->toArray();
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when getting episodes');

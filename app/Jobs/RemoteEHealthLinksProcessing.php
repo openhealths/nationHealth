@@ -84,23 +84,11 @@ class RemoteEHealthLinksProcessing extends EHealthJob
             'ehealth_job_id' => EhealthJobModel::create([
                 'processing_method' => ResponseStatus::ASYNC->name,
                 'status' => JobStatus::PENDING->value,
-                'request_data' => $requestData
+                'request_data' => $requestData,
             ])->id,
             'entity' => 'job',
-            'status' => JobStatus::PENDING->value
+            'status' => JobStatus::PENDING->value,
         ]);
-    }
-
-    /**
-     * Release a submission that could not be tracked; this does not confirm its remote outcome.
-     *
-     * @param  EhealthLink  $link
-     * @return void
-     */
-    public static function markSubmissionFailed(EhealthLink $link): void
-    {
-        $link->job()->update(['status' => JobStatus::FAILED->value]);
-        $link->update(['status' => JobStatus::FAILED->value]);
     }
 
     /**
@@ -118,7 +106,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
 
         Bus::batch([new self(eHealthLink: $link, legalEntity: legalEntity(), standalone: true)])
             ->withOption('legal_entity_id', legalEntity()->id)
-            ->withOption('token', Crypt::encryptString(Session::get(config('ehealth.api.oauth.bearer_token'))))
+            ->withOption('token', config('ehealth.api.oauth.bearer_token') |> Session::get(...) |> Crypt::encryptString(...))
             ->withOption('user', Auth::user())
             ->name(self::BATCH_NAME)
             ->onQueue('sync')
@@ -174,7 +162,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
 
         // Any final status but processed rejects the record, so one the job statuses don't know is stored as failed
         $link->job()->update([
-            'status' => JobStatus::tryFrom(strtoupper($status))?->value ?? JobStatus::FAILED->value
+            'status' => JobStatus::tryFrom(strtoupper($status))?->value ?? JobStatus::FAILED->value,
         ]);
 
         if ($status === 'processed') {
@@ -204,14 +192,14 @@ class RemoteEHealthLinksProcessing extends EHealthJob
         $link->update([
             'status' => JobStatus::FAILED->value,
             'error' => $errorDetails,
-            'error_code' => $statusCode
+            'error_code' => $statusCode,
         ]);
 
         Log::error('EHealthLink: eHealth rejected a signed record', [
             'eHealthLinkId' => $link->id,
             'linkableType' => $record::class,
             'statusCode' => $statusCode,
-            'error' => $error
+            'error' => $error,
         ]);
 
         $user->notify(new RemoteEHealthLinksNotification(__($rejectedMessage), 'error'));
@@ -366,7 +354,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
             Repository::approval()->finishCarePlanSmsResend($this->eHealthLink, $responseData);
             if ($responseData['status'] === 'failed') {
                 $approval = $this->eHealthLink->linkable;
-                Cache::forget('care-plan-otp-resend:'.$approval->approvable->person->uuid.':'.$approval->uuid);
+                Cache::forget('care-plan-otp-resend:' . $approval->approvable->person->uuid . ':' . $approval->uuid);
             }
 
             return;
@@ -385,7 +373,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
                         app(\App\Services\MedicalEvents\CarePlanApprovalService::class)->confirmWithoutOtp(
                             $plan->person->uuid,
                             $approval->uuid,
-                            $this->token
+                            $this->token,
                         );
                     } catch (Throwable $exception) {
                         Repository::approval()->recordConfirmationError($this->eHealthLink);
@@ -406,27 +394,27 @@ class RemoteEHealthLinksProcessing extends EHealthJob
                 [
                     'status' => strtoupper($status),
                     'error' => $responseData['error'] ?? null,
-                    'error_code' => $statusCode ?? null
-                ]
+                    'error_code' => $statusCode ?? null,
+                ],
             );
 
             Log::error('EHealthLink: EHealth reject an link request', [
                 'eHealthLinkId' => $this->eHealthLink->id,
                 'statusCode' => $statusCode,
-                'error' => $responseData['error'] ?? null
+                'error' => $responseData['error'] ?? null,
             ]);
         }
 
         // Send notification to the user about the failed request but job will not be retried, so we don't need to release it back to the queue
         if ($this->eHealthLink->linkableType === Approval::class) {
-            $message = __('patients.errors.approval_not_created').' '.(new EHealthValidationException($responseData))->getFormattedMessage();
+            $message = __('patients.errors.approval_not_created') . ' ' . (new EHealthValidationException($responseData))->getFormattedMessage();
 
             $this->user->notify(new RemoteEHealthLinksNotification($message, 'error'));
 
             return;
         }
 
-        $this->user->notify(new RemoteEHealthLinksNotification(__('EhealthLink: система eHealth відхилила запит'), (string)$statusCode));
+        $this->user->notify(new RemoteEHealthLinksNotification(__('EhealthLink: система eHealth відхилила запит'), (string) $statusCode));
     }
 
     /** Finish a failed SMS resend so the modal does not keep waiting for an exhausted job. */
@@ -435,7 +423,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
         if (data_get($this->eHealthLink->job?->request_data, 'operation') === 'resendSms') {
             Repository::approval()->finishCarePlanSmsResend($this->eHealthLink, ['status' => 'failed']);
             $approval = $this->eHealthLink->linkable;
-            Cache::forget('care-plan-otp-resend:'.$approval->approvable->person->uuid.':'.$approval->uuid);
+            Cache::forget('care-plan-otp-resend:' . $approval->approvable->person->uuid . ':' . $approval->uuid);
 
             return;
         }
@@ -445,7 +433,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     protected function getAdditionalMiddleware(): array
     {
         return [
-            new RateLimited('ehealth-remote-job-get')
+            new RateLimited('ehealth-remote-job-get'),
         ];
     }
 
@@ -499,35 +487,35 @@ class RemoteEHealthLinksProcessing extends EHealthJob
             Encounter::class => [
                 $signedData['encounter']['status'],
                 'encounters.messages.package_processed',
-                'encounters.messages.package_rejected'
+                'encounters.messages.package_rejected',
             ],
             Procedure::class => [
                 $signedData['status'],
                 'procedures.messages.create_processed',
-                'procedures.messages.create_rejected'
+                'procedures.messages.create_rejected',
             ],
             DiagnosticReport::class => [
                 $signedData['diagnostic_report']['status'],
                 'diagnostic-reports.messages.create_processed',
-                'diagnostic-reports.messages.create_rejected'
+                'diagnostic-reports.messages.create_rejected',
             ],
             Episode::class => match ($signedData['status']) {
                 EpisodeStatus::CLOSED->value => [
                     $signedData['status'],
                     'episodes.messages.close_processed',
-                    'episodes.messages.close_rejected'
+                    'episodes.messages.close_rejected',
                 ],
                 EpisodeStatus::ENTERED_IN_ERROR->value => [
                     $signedData['status'],
                     'episodes.messages.cancel_processed',
-                    'episodes.messages.cancel_rejected'
+                    'episodes.messages.cancel_rejected',
                 ],
                 default => [
                     $signedData['status'],
                     'episodes.messages.create_processed',
-                    'episodes.messages.create_rejected'
-                ]
-            }
+                    'episodes.messages.create_rejected',
+                ],
+            },
         };
     }
 
@@ -559,7 +547,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
             // A timeout or server failure may follow acceptance. Keep the duplicate guard until reconciliation.
             if ($exception instanceof EHealthValidationException
                 || ($exception instanceof EHealthResponseException && $exception->getCode() >= 400 && $exception->getCode() < 500 && $exception->getCode() !== 408)) {
-                self::markSubmissionFailed($link);
+                $link->markAsFailed();
             } else {
                 Log::warning('Clinical submission outcome is unconfirmed', [
                     'submissionId' => $link->id, 'exceptionType' => $exception::class, 'responseCode' => $exception->getCode(),
@@ -571,16 +559,16 @@ class RemoteEHealthLinksProcessing extends EHealthJob
         $data = $response->validate();
         $status = strtolower((string) ($data['status'] ?? ''));
         if (isset($data['error']) || in_array($status, ['failed', 'rejected', 'error'], true)) {
-            self::markSubmissionFailed($link);
+            $link->markAsFailed();
             throw new EHealthValidationException($data, $response->errorTranslator());
         }
-        $jobLink = collect($data['links'] ?? [])->first(static fn (array $candidate): bool => str_contains(strtolower((string) ($candidate['href'] ?? '')), '/jobs/'));
+        $jobLink = collect($data['links'] ?? [])->first(static fn(array $candidate): bool => str_contains(strtolower((string) ($candidate['href'] ?? '')), '/jobs/'));
         if ($jobLink !== null) {
-            $data['links'] = [$jobLink, ...array_values(array_filter($data['links'], static fn (array $candidate): bool => $candidate !== $jobLink))];
+            $data['links'] = [$jobLink, ...array_values(array_filter($data['links'], static fn(array $candidate): bool => $candidate !== $jobLink))];
         }
         $href = $data['links'][0]['href'] ?? null;
         if ($jobLink === null && !empty($data['job_id'])) {
-            $href = '/api/jobs/'.$data['job_id'];
+            $href = '/api/jobs/' . $data['job_id'];
             $data['links'][0]['href'] = $href;
         }
         if (is_string($href) && str_contains(strtolower($href), '/jobs/')) {

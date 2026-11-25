@@ -6,7 +6,7 @@ namespace App\Dto\Episode;
 
 use App\Dto\CodeableConcept\Ehealth as CodeableConceptEhealth;
 use App\Dto\EhealthMapping;
-use App\Dto\Transform\Ehealth\DictionaryConcept;
+use App\Dto\Transform\LocalDateTime;
 use App\Livewire\Episode\Forms\EpisodeClosingForm;
 use Symfony\Component\ObjectMapper\Attribute\Map;
 
@@ -23,7 +23,7 @@ class EhealthClose
     #[Map(source: 'closingDate', transform: [self::class, 'period'])]
     public array $period;
 
-    #[Map(source: 'closingReason', transform: new DictionaryConcept('eHealth/episode_closing_reasons'))]
+    #[Map(source: 'closingReason', transform: [self::class, 'statusReason'])]
     public CodeableConceptEhealth $statusReason;
 
     public ?string $closingSummary = null;
@@ -38,6 +38,17 @@ class EhealthClose
      */
     public static function period(string $closingDate, EpisodeClosingForm $form): array
     {
-        return ['end' => convertToEHealthISO8601("$closingDate $form->closingTime")];
+        return ['end' => LocalDateTime::toUtc($closingDate, $form->closingTime)];
+    }
+
+    /**
+     * Closing reason code from the form as a codeable concept of the episode closing reasons dictionary.
+     *
+     * @param  string  $closingReason
+     * @return CodeableConceptEhealth|null
+     */
+    public static function statusReason(string $closingReason): ?CodeableConceptEhealth
+    {
+        return CodeableConceptEhealth::fromDictionaryCode('eHealth/episode_closing_reasons', $closingReason);
     }
 }

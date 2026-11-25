@@ -420,7 +420,7 @@ class EncounterPackageComponent extends Component
         'devices' => [],
         'deviceAssociations' => [],
         'detectedIssues' => [],
-        'specimens' => []
+        'specimens' => [],
     ];
 
     /**
@@ -528,7 +528,7 @@ class EncounterPackageComponent extends Component
         'specimen_container_additives',
         'fasting_statuses',
         'eHealth/custom/observation_components',
-        'POSITION'
+        'POSITION',
     ];
 
     public function boot(): void
@@ -546,7 +546,7 @@ class EncounterPackageComponent extends Component
 
         $this->dictionaryNames = [
             ...$this->dictionaryNames,
-            ...$observationConfigRepository->codeableConceptBindings()
+            ...$observationConfigRepository->codeableConceptBindings(),
         ];
 
         $this->getDictionary();
@@ -565,8 +565,8 @@ class EncounterPackageComponent extends Component
         $this->loadCustomDictionaries();
 
         $this->codeableConceptValues = collect($this->observationValueMap)
-            ->filter(static fn (array $value): bool => $value[1] === 'valueCodeableConcept')
-            ->mapWithKeys(fn (array $value): array => [
+            ->filter(static fn(array $value): bool => $value[1] === 'valueCodeableConcept')
+            ->mapWithKeys(fn(array $value): array => [
                 $value[0] => $this->dictionaries[$value[0]] ?? [],
             ])
             ->toArray();
@@ -605,7 +605,7 @@ class EncounterPackageComponent extends Component
             ->encounterOptions(
                 $this->personId,
                 $procedureCategories,
-                $diagnosticReportCategories
+                $diagnosticReportCategories,
             );
 
         $this->referralsLoaded = true;
@@ -685,7 +685,7 @@ class EncounterPackageComponent extends Component
 
             if ($uuid === null) {
                 throw ValidationException::withMessages([
-                    'form.encounter.referralNumber' => __('encounters.messages.referral_not_found')
+                    'form.encounter.referralNumber' => __('encounters.messages.referral_not_found'),
                 ]);
             }
 
@@ -702,7 +702,7 @@ class EncounterPackageComponent extends Component
 
             if ($uuid === null) {
                 throw ValidationException::withMessages([
-                    "form.procedures.{$index}.basedOnIdentifier" => __('encounters.messages.referral_not_found')
+                    "form.procedures.{$index}.basedOnIdentifier" => __('encounters.messages.referral_not_found'),
                 ]);
             }
 
@@ -731,7 +731,7 @@ class EncounterPackageComponent extends Component
                 $signingData['knedp'],
                 $signingData['keyContainer'],
                 $signingData['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             // Signing fields are kept, so after a failed signature the KNEDP and key do not have to be chosen again
@@ -761,12 +761,12 @@ class EncounterPackageComponent extends Component
             $response = EHealth::encounter()->submit($this->patientUuid, [
                 'visit' => [
                     'id' => data_get($formattedData, 'encounter.visit.identifier.value'),
-                    'period' => data_get($formattedData, 'encounter.period')
+                    'period' => data_get($formattedData, 'encounter.period'),
                 ],
-                'signed_data' => $signedData
+                'signed_data' => $signedData,
             ]);
         } catch (EHealthException|EHealthConnectionException $exception) {
-            RemoteEHealthLinksProcessing::markSubmissionFailed($submission);
+            $submission->markAsFailed();
 
             throw $exception;
         }
@@ -797,7 +797,7 @@ class EncounterPackageComponent extends Component
             Log::channel('e_health_errors')->error('Submitted encounter package is not tracked', [
                 'encounterId' => $encounter->id,
                 'response' => $response->getData(),
-                'exception' => $exception->getMessage()
+                'exception' => $exception->getMessage(),
             ]);
             Session::flash('error', __('errors.ehealth.messages.submission_not_tracked'));
         }
@@ -821,7 +821,7 @@ class EncounterPackageComponent extends Component
         $this->deviceDispenseEmployee = [
             'uuid' => $encounterWriterEmployee->uuid,
             'name' => $encounterWriterEmployee->fullName,
-            'position' => $encounterWriterEmployee->position
+            'position' => $encounterWriterEmployee->position,
         ];
 
         $this->form->encounter['performerId'] = $encounterWriterEmployee->uuid;
@@ -834,26 +834,26 @@ class EncounterPackageComponent extends Component
             ->active()
             ->whereIn(
                 'employee_type',
-                array_unique([...$participantEmployeeTypes, ...$diagnosticReportEmployeeTypes, ...$performerEmployeeTypes])
+                array_unique([...$participantEmployeeTypes, ...$diagnosticReportEmployeeTypes, ...$performerEmployeeTypes]),
             )
             ->select(['uuid', 'party_id', 'position', 'employee_type', 'division_uuid'])
             ->with('party:id,last_name,first_name,second_name')
             ->get();
 
         $this->employees = $employees->whereIn('employeeType', $participantEmployeeTypes)
-            ->map(static fn (Employee $employee): array => [
+            ->map(static fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName,
-                'position' => $employee->position
+                'position' => $employee->position,
             ])
             ->values()
             ->toArray();
 
         $this->assessorEmployees = $employees->whereIn('employeeType', [Role::DOCTOR->value, Role::SPECIALIST->value])
-            ->map(static fn (Employee $employee): array => [
+            ->map(static fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName,
-                'position' => $employee->position
+                'position' => $employee->position,
             ])
             ->values()
             ->toArray();
@@ -861,23 +861,23 @@ class EncounterPackageComponent extends Component
         // The performer has to be the user themselves, so only their own employees are offered
         $this->performerEmployees = $employees->where('partyId', Auth::user()->partyId)
             ->whereIn('employeeType', $performerEmployeeTypes)
-            ->map(static fn (Employee $employee): array => [
+            ->map(static fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName,
                 'position' => $employee->position,
                 'encounterClasses' => config("ehealth.encounter.performer_employee_classes.$employee->employeeType", []),
-                'encounterTypes' => config("ehealth.encounter.performer_employee_types.$employee->employeeType", [])
+                'encounterTypes' => config("ehealth.encounter.performer_employee_types.$employee->employeeType", []),
             ])
             ->values()
             ->toArray();
 
         $this->diagnosticReportEmployees = $employees->whereIn('employeeType', $diagnosticReportEmployeeTypes)
-            ->map(static fn (Employee $employee): array => [
+            ->map(static fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName,
                 'position' => $employee->position,
                 'employeeType' => $employee->employeeType,
-                'divisionUuid' => $employee->divisionUuid
+                'divisionUuid' => $employee->divisionUuid,
             ])
             ->values()
             ->toArray();
@@ -900,18 +900,18 @@ class EncounterPackageComponent extends Component
             ->active()
             ->with(['names', 'division:id,uuid'])
             ->get()
-            ->map(static fn (Equipment $equipment): array => [
+            ->map(static fn(Equipment $equipment): array => [
                 'uuid' => $equipment->uuid,
                 'name' => $equipment->names->first()?->name ?? $equipment->uuid,
-                'divisionUuid' => $equipment->division?->uuid
+                'divisionUuid' => $equipment->division?->uuid,
             ])
             ->values()
             ->toArray();
 
         $this->equipmentOptionsByDivision = collect($this->equipmentOptions)
-            ->filter(static fn (array $equipment): bool => !empty($equipment['divisionUuid']))
+            ->filter(static fn(array $equipment): bool => !empty($equipment['divisionUuid']))
             ->groupBy('divisionUuid')
-            ->map(static fn (Collection $items): array => $items->values()->toArray())
+            ->map(static fn(Collection $items): array => $items->values()->toArray())
             ->toArray();
 
         $this->patientDevices = Device::forPatient($this->patient())
@@ -919,11 +919,11 @@ class EncounterPackageComponent extends Component
             ->notInDraftEncounter($this->patient())
             ->with('names')
             ->get(['id', 'uuid', 'status', 'serial_number'])
-            ->map(static fn (Device $device): array => [
+            ->map(static fn(Device $device): array => [
                 'uuid' => $device->uuid,
                 'name' => $device->names->first()?->value ?? $device->uuid,
                 'status' => $device->status->value,
-                'serialNumber' => $device->serialNumber
+                'serialNumber' => $device->serialNumber,
             ])
             ->values()
             ->toArray();
@@ -951,8 +951,8 @@ class EncounterPackageComponent extends Component
                     'name' => implode(', ', array_filter([
                         $specimen->accessionIdentifier,
                         $typeName,
-                        $collectedAt ? __('specimens.collection') . ': ' . $collectedAt : ''
-                    ]))
+                        $collectedAt ? __('specimens.collection') . ': ' . $collectedAt : '',
+                    ])),
                 ];
             })
             ->values()
@@ -1021,7 +1021,7 @@ class EncounterPackageComponent extends Component
                     if (!$itemName && $deviceDefinitionId) {
                         $itemName = data_get(
                             collect($this->dictionaries['custom/device_definitions'])->firstWhere('id', $deviceDefinitionId),
-                            'name'
+                            'name',
                         );
                     }
 
@@ -1066,7 +1066,7 @@ class EncounterPackageComponent extends Component
         }
 
         $index = collect($this->deviceRequests)
-            ->search(static fn (array $item): bool => $item['uuid'] === $deviceRequestId);
+            ->search(static fn(array $item): bool => $item['uuid'] === $deviceRequestId);
 
         $cachedRequest = $index !== false ? $this->deviceRequests[$index] : [];
 
@@ -1141,7 +1141,7 @@ class EncounterPackageComponent extends Component
     {
         $keptConditions = array_filter(
             $this->conditionForm->conditions,
-            static fn (array $condition): bool => !($condition['fromEpisode'] ?? false)
+            static fn(array $condition): bool => !($condition['fromEpisode'] ?? false),
         );
 
         $this->conditionForm->conditions = array_values($keptConditions);
@@ -1158,7 +1158,7 @@ class EncounterPackageComponent extends Component
             ->first();
 
         $diagnosis = $episode?->currentDiagnoses->first(
-            static fn (EpisodeCurrentDiagnosis $diagnosis): bool => $diagnosis->role?->coding->first()?->code === 'primary'
+            static fn(EpisodeCurrentDiagnosis $diagnosis): bool => $diagnosis->role?->coding->first()?->code === 'primary',
         );
 
         if ($diagnosis?->condition === null) {
@@ -1178,14 +1178,14 @@ class EncounterPackageComponent extends Component
             ...Fhir::condition()->fromFhir($condition, $detailsMap),
             'isRegistered' => true,
             'fromEpisode' => true,
-            'episodeName' => $episode->name
+            'episodeName' => $episode->name,
         ];
 
         $this->episodePrimaryDiagnosisCode = $episodeCondition['codeCode'] ?? '';
 
         // A primary diagnosis added by hand is kept instead of the episode's one
         $hasPrimaryDiagnosis = collect($this->form->encounter['diagnoses'])
-            ->contains(static fn (array $diagnosis): bool => ($diagnosis['roleCode'] ?? '') === 'primary');
+            ->contains(static fn(array $diagnosis): bool => ($diagnosis['roleCode'] ?? '') === 'primary');
 
         if ($hasPrimaryDiagnosis) {
             return;
@@ -1196,7 +1196,7 @@ class EncounterPackageComponent extends Component
         array_unshift($this->conditionForm->conditions, $episodeCondition);
         array_unshift($this->form->encounter['diagnoses'], [
             'roleCode' => $diagnosis->role->coding->first()?->code,
-            'rank' => $diagnosis->rank ?? ''
+            'rank' => $diagnosis->rank ?? '',
         ]);
     }
 
@@ -1227,16 +1227,16 @@ class EncounterPackageComponent extends Component
 
         $this->reactionImmunizations = collect($immunizations)
             ->filter(
-                static fn (array $immunization): bool => data_get($immunization, 'status') === ImmunizationStatus::COMPLETED->value
-                    && data_get($immunization, 'not_given') === false
+                static fn(array $immunization): bool => data_get($immunization, 'status') === ImmunizationStatus::COMPLETED->value
+                    && data_get($immunization, 'not_given') === false,
             )
-            ->map(static fn (array $immunization): array => [
+            ->map(static fn(array $immunization): array => [
                 'uuid' => data_get($immunization, 'uuid'),
                 'vaccineCode' => data_get($immunization, 'vaccine_code.coding.0.code'),
                 'date' => convertToAppDateFormat(data_get($immunization, 'date')),
                 'episodeId' => $episodeId,
                 'notGiven' => false,
-                'status' => ImmunizationStatus::COMPLETED->value
+                'status' => ImmunizationStatus::COMPLETED->value,
             ])
             ->values()
             ->all();
@@ -1257,8 +1257,8 @@ class EncounterPackageComponent extends Component
             $this->clinicalImpressions = collect(
                 EHealth::clinicalImpression()->getSummary(
                     $this->patientUuid,
-                    ['status' => ClinicalImpressionStatus::COMPLETED->value]
-                )->validate()
+                    ['status' => ClinicalImpressionStatus::COMPLETED->value],
+                )->validate(),
             )->map(static function (array $item): array {
                 $item = Arr::toCamelCase($item);
                 $item['ehealthInsertedAt'] = convertToAppDateFormat($item['ehealthInsertedAt'] ?? null);
@@ -1288,12 +1288,12 @@ class EncounterPackageComponent extends Component
             ->with('vaccineCode.coding')
             ->whereIn('uuid', $immunizationIds)
             ->get()
-            ->map(static fn (Immunization $immunization): array => [
+            ->map(static fn(Immunization $immunization): array => [
                 'uuid' => $immunization->uuid,
                 'vaccineCode' => $immunization->vaccineCode?->coding?->first()?->code,
                 'date' => convertToAppDateFormat($immunization->date),
                 'notGiven' => (bool) $immunization->notGiven,
-                'status' => $immunization->status->value
+                'status' => $immunization->status->value,
             ])
             ->values()
             ->all();
@@ -1315,7 +1315,7 @@ class EncounterPackageComponent extends Component
         $references = collect([
             ...$this->conditionForm->referencedRecords(),
             ...$this->clinicalImpressionForm->referencedRecords(),
-            ...$this->procedureForm->referencedRecords()
+            ...$this->procedureForm->referencedRecords(),
         ]);
 
         $encounterIds = $references->where('type', 'encounter')->pluck('id')->unique()->values()->all();
@@ -1333,7 +1333,7 @@ class EncounterPackageComponent extends Component
 
         $this->syncReferencedConditionsAndObservations(
             $conditionIds->filter()->unique()->values()->all(),
-            $observationIds->filter()->unique()->values()->all()
+            $observationIds->filter()->unique()->values()->all(),
         );
         $this->syncReactionImmunizations();
     }
@@ -1350,7 +1350,7 @@ class EncounterPackageComponent extends Component
     {
         $missingEncounters = collect($encounterIds)
             ->diff(Encounter::whereIn('uuid', $encounterIds)->has('diagnoses')->pluck('uuid'))
-            ->map(fn (string $encounterId): array => EHealth::encounter()->getById($this->patientUuid, $encounterId)->validate())
+            ->map(fn(string $encounterId): array => EHealth::encounter()->getById($this->patientUuid, $encounterId)->validate())
             ->values()
             ->all();
 
@@ -1372,13 +1372,13 @@ class EncounterPackageComponent extends Component
     {
         $missingConditions = collect($conditionIds)
             ->diff(Condition::whereIn('uuid', $conditionIds)->fetchedFromEHealth()->pluck('uuid'))
-            ->map(fn (string $conditionId): array => EHealth::condition()->getById($this->patientUuid, $conditionId)->validate())
+            ->map(fn(string $conditionId): array => EHealth::condition()->getById($this->patientUuid, $conditionId)->validate())
             ->values()
             ->all();
 
         $missingObservations = collect($observationIds)
             ->diff(Observation::whereIn('uuid', $observationIds)->fetchedFromEHealth()->pluck('uuid'))
-            ->map(fn (string $observationId): array => EHealth::observation()->getById($this->patientUuid, $observationId)->validate())
+            ->map(fn(string $observationId): array => EHealth::observation()->getById($this->patientUuid, $observationId)->validate())
             ->values()
             ->all();
 
@@ -1408,7 +1408,7 @@ class EncounterPackageComponent extends Component
             ->values();
 
         $missingImmunizations = $immunizationIds->diff(Immunization::whereIn('uuid', $immunizationIds)->pluck('uuid'))
-            ->flatMap(fn (string $immunizationId): array => EHealth::immunization()->getById($this->patientUuid, $immunizationId)->validate())
+            ->flatMap(fn(string $immunizationId): array => EHealth::immunization()->getById($this->patientUuid, $immunizationId)->validate())
             ->values()
             ->all();
 
@@ -1436,7 +1436,7 @@ class EncounterPackageComponent extends Component
 
         MedicalEventsRepository::episode()->syncFull(
             $this->patient(),
-            [EHealth::episode()->getById($this->patientUuid, $episodeId)->validate()]
+            [EHealth::episode()->getById($this->patientUuid, $episodeId)->validate()],
         );
     }
 
@@ -1450,19 +1450,19 @@ class EncounterPackageComponent extends Component
         $this->form->syncParticipants();
 
         $encounterWriterEmployee = Auth::user()->getEncounterWriterEmployee(
-            data_get($this->form->encounter, 'classCode')
+            data_get($this->form->encounter, 'classCode'),
         );
 
         $employeeNames = collect($this->diagnosticReportEmployees)
             ->concat($this->employees)
             ->when(
                 $encounterWriterEmployee !== null,
-                static fn (Collection $employees): Collection => $employees->push([
+                static fn(Collection $employees): Collection => $employees->push([
                     'uuid' => $encounterWriterEmployee->uuid,
-                    'name' => $encounterWriterEmployee->fullName
-                ])
+                    'name' => $encounterWriterEmployee->fullName,
+                ]),
             )
-            ->filter(static fn (array $employee): bool => !empty($employee['uuid']))
+            ->filter(static fn(array $employee): bool => !empty($employee['uuid']))
             ->unique('uuid')
             ->pluck('name', 'uuid');
 
@@ -1476,7 +1476,7 @@ class EncounterPackageComponent extends Component
                     $participant['name'] = $employeeNames->get($participant['uuid'], $participant['uuid']);
 
                     return $participant;
-                }
+                },
             )
             ->values()
             ->toArray();
@@ -1545,7 +1545,7 @@ class EncounterPackageComponent extends Component
     {
         $keys = array_intersect(
             config("ehealth.episode.legal_entity_episode_types.$this->legalEntityType", []),
-            config("ehealth.episode.employee_episode_types.$this->employeeType", [])
+            config("ehealth.episode.employee_episode_types.$this->employeeType", []),
         );
 
         $this->adjustDictionary('eHealth/episode_types', $keys);
@@ -1563,7 +1563,7 @@ class EncounterPackageComponent extends Component
     {
         $keys = array_intersect(
             config("ehealth.encounter.legal_entity_classes.$this->legalEntityType", []),
-            config("ehealth.encounter.performer_employee_classes.$this->employeeType", [])
+            config("ehealth.encounter.performer_employee_classes.$this->employeeType", []),
         );
 
         $this->adjustDictionary('eHealth/encounter_classes', $keys);
@@ -1583,8 +1583,8 @@ class EncounterPackageComponent extends Component
     {
         $this->encounterClassTypes = collect($this->dictionaries['eHealth/encounter_classes'])
             ->keys()
-            ->mapWithKeys(static fn (string $classCode): array => [
-                $classCode => config("ehealth.encounter.class_types.$classCode", [])
+            ->mapWithKeys(static fn(string $classCode): array => [
+                $classCode => config("ehealth.encounter.class_types.$classCode", []),
             ])
             ->toArray();
 
@@ -1612,7 +1612,7 @@ class EncounterPackageComponent extends Component
             $this->episodes = EHealth::episode()
                 ->getBySearchParams(
                     $this->patientUuid,
-                    ['managing_organization_id' => legalEntity()->uuid, 'status' => EpisodeStatus::ACTIVE->value]
+                    ['managing_organization_id' => legalEntity()->uuid, 'status' => EpisodeStatus::ACTIVE->value],
                 )
                 ->validate();
             $this->episodes = Arr::toCamelCase($this->episodes);
@@ -1667,16 +1667,16 @@ class EncounterPackageComponent extends Component
         $this->dictionaries['custom/rule_engine_details'] = [];
 
         $this->dictionaries['custom/device_definitions'] = dictionary()->deviceDefinitions()
-            ->map(static fn (array $deviceDefinition): array => [
+            ->map(static fn(array $deviceDefinition): array => [
                 'id' => $deviceDefinition['id'],
                 'name' => $deviceDefinition['device_names'][0]['name'],
                 'packagingCount' => (int) data_get($deviceDefinition, 'packaging.packaging_count', 0),
                 'typeCodes' => collect($deviceDefinition['classification_types'])
                     ->where('system', 'device_definition_classification_type')
                     ->pluck('code')
-                    ->map(static fn (mixed $code): string => (string) $code)
+                    ->map(static fn(mixed $code): string => (string) $code)
                     ->values()
-                    ->all()
+                    ->all(),
             ])
             ->values()
             ->toArray();
@@ -1701,7 +1701,7 @@ class EncounterPackageComponent extends Component
             ->all();
 
         return collect($deviceDispenses)
-            ->flatMap(static fn (array $dispense): array => $dispense['details'] ?? [])
+            ->flatMap(static fn(array $dispense): array => $dispense['details'] ?? [])
             ->map(static function (array $detail) use ($definitions, $typeNames, $unitNames): string {
                 $modelId = data_get($detail, 'device.identifier.value');
                 $typeCode = data_get($detail, 'device_code.coding.0.code');
@@ -1729,7 +1729,7 @@ class EncounterPackageComponent extends Component
     {
         $this->vaccineOptions = app(ImmunizationDictionaryMapper::class)->map(
             $this->dictionaries['eHealth/vaccine_codes'] ?? [],
-            $this->dictionaries['eHealth/vaccination_target_diseases'] ?? []
+            $this->dictionaries['eHealth/vaccination_target_diseases'] ?? [],
         );
     }
 

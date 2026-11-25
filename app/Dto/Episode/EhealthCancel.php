@@ -6,7 +6,6 @@ namespace App\Dto\Episode;
 
 use App\Dto\CodeableConcept\Ehealth as CodeableConceptEhealth;
 use App\Dto\EhealthMapping;
-use App\Dto\Transform\Ehealth\DictionaryConcept;
 use App\Livewire\Episode\Forms\EpisodeCancellationForm;
 use Symfony\Component\ObjectMapper\Attribute\Map;
 
@@ -19,8 +18,19 @@ class EhealthCancel
 {
     use EhealthMapping;
 
-    #[Map(source: 'cancellationReason', transform: new DictionaryConcept('eHealth/cancellation_reasons'))]
+    #[Map(source: 'cancellationReason', transform: [self::class, 'statusReason'])]
     public CodeableConceptEhealth $statusReason;
 
     public ?string $explanatoryLetter = null;
+
+    /**
+     * Cancellation reason code from the form as a codeable concept of the cancellation reasons dictionary.
+     *
+     * @param  string  $cancellationReason
+     * @return CodeableConceptEhealth|null
+     */
+    public static function statusReason(string $cancellationReason): ?CodeableConceptEhealth
+    {
+        return CodeableConceptEhealth::fromDictionaryCode('eHealth/cancellation_reasons', $cancellationReason);
+    }
 }

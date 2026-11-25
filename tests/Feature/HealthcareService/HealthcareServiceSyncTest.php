@@ -62,12 +62,6 @@ class HealthcareServiceSyncTest extends TestCase
         $ehealthNotAvailable = [
             ['description' => $description, 'during' => ['start' => '2026-12-01T07:00:00Z', 'end' => '2026-12-01T11:00:00Z']],
         ];
-        $notAvailable = [
-            [
-                'description' => $description,
-                'during' => ['startDate' => '01.12.2026', 'startTime' => '09:00', 'endDate' => '01.12.2026', 'endTime' => '13:00'],
-            ],
-        ];
 
         $eHealth = HealthcareServiceApiFake::respond(200, $this->ehealthList([
             $this->ehealthHealthcareService($legalEntity, $division, [
@@ -107,7 +101,7 @@ class HealthcareServiceSyncTest extends TestCase
         $this->assertNull($healthcareService->licenseId);
         $this->assertSame($comment, $healthcareService->comment);
         $this->assertEquals($availableTime, $healthcareService->availableTime);
-        $this->assertEquals($notAvailable, $healthcareService->notAvailable);
+        $this->assertEquals($ehealthNotAvailable, $healthcareService->notAvailable);
         $this->assertSame(Status::ACTIVE, $healthcareService->status);
         $this->assertTrue($healthcareService->isActive);
         $this->assertSame('2026-10-31 00:30:00', $healthcareService->ehealthInsertedAt->toDateTimeString());
