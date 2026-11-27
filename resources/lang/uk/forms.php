@@ -6,6 +6,7 @@ $uuid = 'Унікальний ідентифікатор';
 
 return [
     'show_more' => 'Показати ще',
+    'clear_selection' => 'Очистити вибір',
     'create_and_sign' => 'Створити та підписати',
     // General Actions & Navigation
     'home' => 'Головна',
