@@ -126,6 +126,7 @@ class CombinedRolesLoginTest extends TestCase
     {
         $all = array_keys(self::ROLE_SCOPES);
         [$entity, $party, $user] = $this->fixture(['web' => $all, 'ehealth' => $all]);
+        $this->assignLegacyApiRole($entity, $user);
         Session::put('single_role_login', 'OWNER');
         if ($form === 'standard') {
             $component = new Login();
@@ -154,9 +155,120 @@ class CombinedRolesLoginTest extends TestCase
         $this->assertFalse(session()->has('single_role_login'));
     }
 
+    #[DataProvider('loginForms')]
+    public function test_login_with_only_an_excluded_guard_role_offers_role_selection(string $form): void
+    {
+        [$entity, , $user] = $this->fixture([]);
+        $this->assignLegacyApiRole($entity, $user);
+
+        if ($form === 'dev') {
+            $api = Mockery::mock(AuthApi::class);
+            $api->shouldReceive('login')->once()->with($user->email, 'password')
+                ->andReturn($this->response(['user_id' => $user->uuid, 'value' => 'app-token']));
+            $api->shouldNotReceive('authorize');
+            $this->instance(AuthApi::class, $api);
+        }
+
+        $component = Mockery::mock($form === 'dev' ? LoginDev::class : Login::class)
+            ->makePartial()->shouldAllowMockingProtectedMethods();
+        $component->legalEntityUuid = $entity->uuid;
+        $component->email = $user->email;
+        $component->shouldReceive('validate')->once()->andReturn([
+            'email' => $user->email, 'password' => 'password', 'legalEntityUuid' => $entity->uuid,
+        ]);
+        $component->shouldReceive('ensureIsNotRateLimited')->once()->andReturnTrue();
+        $component->login();
+
+        $this->assertTrue($component->showRoleSelect);
+    }
+
+    protected function assignLegacyApiRole(LegalEntity $entity, User $user): void
+    {
+        $scope = 'declaration_request:approve';
+        foreach (['web', 'ehealth', 'api'] as $guard) {
+            Permission::findOrCreate($scope, $guard)->legalEntityTypes()
+                ->syncWithoutDetaching([$entity->legalEntityTypeId]);
+        }
+
+        $role = Role::findOrCreate('ASSISTANT', 'api');
+        $role->syncPermissions([$scope]);
+        DB::table('model_has_roles')->insert([
+            'role_id' => $role->id,
+            'model_type' => $user->getMorphClass(),
+            'model_id' => $user->id,
+            'legal_entity_id' => $entity->id,
+        ]);
+    }
+
     public static function loginForms(): array
     {
         return [['standard'], ['dev']];
+    }
+
+    #[DataProvider('loginForms')]
+    public function test_hr_doctor_login_does_not_request_stale_direct_scopes(string $form): void
+    {
+        [$entity, , $user] = $this->fixture([]);
+        $roleScopes = ['HR' => 'employee:read', 'DOCTOR' => 'encounter:read'];
+        $staleScopes = ['declaration_request:approve', 'employee_request:approve', 'employee_request:reject'];
+
+        foreach (activeGuards() as $guard) {
+            Auth::shouldUse($guard);
+
+            foreach ([...array_values($roleScopes), ...$staleScopes] as $scope) {
+                Permission::findOrCreate($scope, $guard)->legalEntityTypes()
+                    ->syncWithoutDetaching([$entity->legalEntityTypeId]);
+            }
+
+            foreach ($roleScopes as $roleName => $scope) {
+                Role::findOrCreate($roleName, $guard)->syncPermissions([$scope]);
+                $user->assignRole($roleName);
+            }
+
+            // Reproduce permissions saved by an older login, still allowed for the legal entity type.
+            foreach ($staleScopes as $scope) {
+                DB::table('model_has_permissions')->insert([
+                    'permission_id' => Permission::findByName($scope, $guard)->id,
+                    'model_type' => $user->getMorphClass(),
+                    'model_id' => $user->id,
+                    'legal_entity_id' => $entity->id,
+                ]);
+            }
+        }
+
+        Auth::shouldUse('ehealth');
+        $user->refresh();
+        $this->assertEqualsCanonicalizing($staleScopes, $user->getDirectPermissions()->pluck('name')->unique()->all());
+        $this->assertEmpty(array_diff($staleScopes, $user->getAllPermissions()->pluck('name')->all()));
+
+        if ($form === 'standard') {
+            $component = new Login();
+            $component->legalEntityUuid = $entity->uuid;
+            $url = new ReflectionMethod(Login::class, 'buildEHealthLoginUrl')->invoke($component, $user);
+            parse_str(parse_url($url, PHP_URL_QUERY), $query);
+
+            $this->assertEqualsCanonicalizing(array_values($roleScopes), explode(' ', $query['scope']));
+        } else {
+            $api = Mockery::mock(AuthApi::class);
+            $api->shouldReceive('login')->once()->with($user->email, 'password')
+                ->andReturn($this->response(['user_id' => $user->uuid, 'value' => 'app-token']));
+            $api->shouldReceive('authorize')->once()->withArgs(
+                function (string $token, string $scopes, string $uuid) use ($entity, $roleScopes): bool {
+                    $this->assertEqualsCanonicalizing(array_values($roleScopes), explode(' ', $scopes));
+
+                    return $token === 'app-token' && $uuid === $entity->uuid;
+                }
+            )->andReturn($this->response(['value' => 'test-code', 'details' => ['client_id' => $entity->uuid]]));
+            $this->instance(AuthApi::class, $api);
+            $component = Mockery::mock(LoginDev::class)->makePartial()->shouldAllowMockingProtectedMethods();
+            $component->legalEntityUuid = $entity->uuid;
+            $component->email = $user->email;
+            $component->shouldReceive('validate')->once()->andReturn([
+                'email' => $user->email, 'password' => 'password', 'legalEntityUuid' => $entity->uuid,
+            ]);
+            $component->shouldReceive('ensureIsNotRateLimited')->once()->andReturnTrue();
+            $component->login();
+        }
     }
 
     public function test_single_owner_login_does_not_grant_the_alias_to_an_ineligible_party_user(): void
@@ -243,7 +355,8 @@ class CombinedRolesLoginTest extends TestCase
             foreach (self::ROLE_SCOPES as $roleName => $scope) {
                 $permission = Permission::findOrCreate($scope, $guard);
                 $permission->legalEntityTypes()->syncWithoutDetaching([$typeId]);
-                Role::findOrCreate($roleName, $guard)->givePermissionTo($permission);
+                // Installed roles already carry their full production scope sets; narrow them to the one under test.
+                Role::findOrCreate($roleName, $guard)->syncPermissions([$permission]);
             }
             if (!empty($initial[$guard])) {
                 $user->assignRole($initial[$guard]);
@@ -272,6 +385,7 @@ class CombinedRolesLoginTest extends TestCase
             ->where('model_has_roles.model_type', $user->getMorphClass())
             ->where('model_has_roles.model_id', $user->id)
             ->where('model_has_roles.legal_entity_id', $entity->id)
+            // Guards excluded from the scope synchronization (e.g. api) must not receive roles.
             ->get(['roles.name', 'roles.guard_name']);
         $this->assertCount(8, $rows);
         foreach (['web', 'ehealth'] as $guard) {

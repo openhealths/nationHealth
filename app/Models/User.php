@@ -122,13 +122,14 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     /**
      * If User is able to consume multiple roles or permissions from different guards
-     * this method helps make sure that User class's operate within all allowed guards defined in config/auth.php
+     * this method helps make sure that User class's operate within all allowed guards defined in config/auth.php,
+     * except those excluded from the scope synchronization (auth.scope_sync_excluded_guards).
      *
      * @return Collection
      */
     public function guardName(): Collection
     {
-        return collect(array_keys((array)config('auth.guards')))->values();
+        return collect(activeGuards());
     }
 
     public function person(): BelongsTo
@@ -314,14 +315,24 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     }
 
     /**
-     * Retrieves the scopes assigned to a specific user.
+     * Retrieves the OAuth scopes for roles in the selected legal entity.
      *
      * @return string The concatenated string of user's scopes
      */
     public function getScopes(): string
     {
-        // Collect all permissions (direct + via roles)
-        return $this->getAllPermissions()->pluck('name')->unique()->join(' ');
+        // Request current role permissions only: scopes saved from an older token may outlive a role change.
+        $roles = $this->loadMissing('roles')->roles->whereIn('guard_name', activeGuards());
+
+        $scopes = $roles->loadMissing('permissions')->flatMap(
+            fn (ModelsRole $role) => $role->permissions->where('guard_name', $role->guard_name)->pluck('name')
+        );
+
+        if (config('permission.teams') && getPermissionsTeamId()) {
+            $scopes = $scopes->intersect($this->allowedPermissionNamesForCurrentTeam());
+        }
+
+        return $scopes->unique()->join(' ');
     }
 
     /**

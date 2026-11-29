@@ -232,7 +232,7 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
             setPermissionsTeamId($legalEntity->id);
         }
 
-        foreach (array_keys((array) config('auth.guards')) as $guard) {
+        foreach (activeGuards() as $guard) {
             ModelsRole::findOrCreate($roleName, $guard);
             $user->assignRole($roleName, $guard);
         }

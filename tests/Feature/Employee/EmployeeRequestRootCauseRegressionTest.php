@@ -182,6 +182,48 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
         $this->assertSame(101, $match?->id);
     }
 
+    public static function loginFallbackStatuses(): iterable
+    {
+        foreach (Status::cases() as $status) {
+            if ($status->isEmploymentStatus()) {
+                yield $status->value => [$status];
+            }
+        }
+    }
+
+    #[DataProvider('loginFallbackStatuses')]
+    public function test_login_date_fallback_uses_only_approved_employees(Status $status): void
+    {
+        [$legalEntity, $party] = $this->fixture();
+        $employee = Employee::create([
+            'uuid' => (string) Str::uuid(),
+            'legal_entity_id' => $legalEntity->id,
+            'legal_entity_uuid' => $legalEntity->uuid,
+            'party_id' => $party->id,
+            'employee_type' => 'SPECIALIST',
+            'position' => 'P8',
+            'start_date' => '2024-01-01',
+            'status' => $status,
+            'is_active' => true,
+        ]);
+        $request = $this->newPositionRequest(101, 'division-a', '2024-01-01 12:00:00', $this->partyData());
+        $request->legalEntityUuid = $legalEntity->uuid;
+        $request->startDate = null;
+        $remote = [
+            'uuid' => $employee->uuid,
+            'employee_type' => 'SPECIALIST',
+            'position' => 'P8',
+            'start_date' => '2024-01-01',
+            'division_id' => 'division-a',
+            'party' => ['uuid' => $party->uuid] + $this->partyData(),
+        ];
+
+        $match = (new ReflectionMethod(EmployeeCreate::class, 'findMatchingLocalRequest'))
+            ->invoke(new EmployeeCreate(), collect([$request]), $remote);
+
+        $this->assertSame($status === Status::APPROVED ? $request : null, $match);
+    }
+
     public function test_latest_request_is_preferred_when_versions_are_linked_to_the_exact_same_employee(): void
     {
         $party = $this->partyData();

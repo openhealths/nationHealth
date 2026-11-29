@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Support\Collection;
 
 class Employee extends BaseEmployee
 {
@@ -189,6 +190,73 @@ class Employee extends BaseEmployee
     protected function forUserInLegalEntity(Builder $query, User $user, LegalEntity $legalEntity): Builder
     {
         return $query->forParty($user->partyId)->whereLegalEntityId($legalEntity->id)->active();
+    }
+
+    /**
+     * Scope APPROVED employees whose type, position, and start date match at least
+     * one supplied approved request. An empty collection matches no employees.
+     * Apply to a party's employees() relation to restrict matches to that person.
+     * Login identification ignores is_active for non-owner employees. OWNER and PHARMACY_OWNER
+     * positions still require is_active = true.
+     *
+     * @param  Builder<Employee>  $query The employee query to filter.
+     * @param  int  $legalEntityId The legal entity in which the employees must work.
+     * @param  Collection<int, EmployeeRequest>  $employeeRequests Approved requests for the account email and legal entity, with a start date.
+     * @return Builder<Employee> An unexecuted query that supports additional filters, update(), and exists().
+     */
+    #[Scope]
+    protected function matchingApprovedRequests(Builder $query, int $legalEntityId, Collection $employeeRequests): Builder
+    {
+        return $query->whereLegalEntityId($legalEntityId)
+            ->where('status', Status::APPROVED)
+            ->where(fn (Builder $query) => $query
+                ->whereNotIn('employee_type', [Role::OWNER->value, Role::PHARMACY_OWNER->value])
+                ->orWhere('is_active', true))
+            ->when($employeeRequests->isEmpty(), fn (Builder $query) => $query->whereKey([]))
+            ->where(function (Builder $query) use ($employeeRequests): void {
+                foreach ($employeeRequests as $request) {
+                    $query->orWhere(
+                        fn (Builder $match) => $match
+                            ->where('employee_type', $request->employee_type)
+                            ->where('position', $request->position)
+                            ->where('start_date', $request->getRawOriginal('start_date'))
+                    );
+                }
+            });
+    }
+
+    /**
+     * Find employee records for the identified party that match an approved request for the role selected at login.
+     *
+     * The employee must be APPROVED in the request's legal entity. is_active is required only for OWNER
+     * and PHARMACY_OWNER positions. The employee type, position,
+     * division, and employment start date must match the request. The employee's user_id must be null or
+     * match the account signing in. If the request has an employee ID or its revision has an employee UUID,
+     * the employee record must match each identifier provided.
+     */
+    #[Scope]
+    protected function matchingLoginRequest(Builder $query, EmployeeRequest $request, int $partyId, int $userId): Builder
+    {
+        $employeeUuid = data_get($request->revision?->data, 'employee_uuid');
+
+        return $query->forParty($partyId)
+            ->whereLegalEntityId($request->legalEntityId)
+            ->where('status', Status::APPROVED)
+            ->when(
+                in_array($request->employeeType, [Role::OWNER->value, Role::PHARMACY_OWNER->value], true),
+                fn (Builder $query) => $query->whereIsActive(true)
+            )
+            ->whereEmployeeType($request->employeeType)
+            ->wherePosition($request->position)
+            ->where('start_date', $request->getRawOriginal('start_date'))
+            ->where(fn (Builder $query) => $query->whereNull('user_id')->orWhere('user_id', $userId))
+            ->when(
+                $request->divisionUuid,
+                fn (Builder $query, string $uuid) => $query->where('division_uuid', $uuid),
+                fn (Builder $query) => $query->where('division_id', $request->divisionId)
+            )
+            ->when($request->employeeId, fn (Builder $query, int $id) => $query->whereKey($id))
+            ->when($employeeUuid, fn (Builder $query, string $uuid) => $query->whereUuid($uuid));
     }
 
     public function scopeEmployeeInstance(Builder $query, int $userId, string $legalEntityUUID, array $roles, bool $isInclude = false): void

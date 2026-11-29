@@ -182,10 +182,16 @@ class EmployeeRequestProcessor
                 throw new \RuntimeException('Cannot apply approved request: Tax ID is missing.');
             }
 
-            // 2. Resolve Employee UUID (from eHealth request details or Tax ID search)
+            // 2. Resolve Employee UUID and keep the activity flag returned by the same Tax ID search.
             $employeeUuid = $eHealthData['employee_id']
                 ?? $eHealthData['employee_uuid']
-                ?? $this->resolveEmployeeUuid($request, $taxId);
+                ?? null;
+            $remoteEmployee = null;
+
+            if ($employeeUuid === null) {
+                $remoteEmployee = $this->matcher->findApprovedForRequest($request, $taxId, $request->legalEntity->uuid);
+                $employeeUuid = $remoteEmployee['uuid'] ?? null;
+            }
 
             if (!$employeeUuid) {
                 throw new \RuntimeException(
@@ -218,8 +224,12 @@ class EmployeeRequestProcessor
             // We prioritize eHealth status and dates, but use local ID for Division
             $systemOverrides = Arr::only(
                 $eHealthData,
-                ['status', 'start_date', 'end_date', 'position', 'employee_type']
+                ['status', 'start_date', 'end_date', 'position', 'employee_type', 'is_active']
             );
+
+            if (isset($remoteEmployee['is_active'])) {
+                $systemOverrides['is_active'] = $remoteEmployee['is_active'];
+            }
 
             // Handle Division: API returns UUID, we need local ID
             if (isset($eHealthData['division_id'])) {
@@ -353,18 +363,6 @@ class EmployeeRequestProcessor
         return filled($remoteData['updated_at'] ?? null)
             ? Carbon::parse($remoteData['updated_at'])
             : now();
-    }
-
-    /**
-     * Resolves the Employee UUID by searching eHealth using Tax ID.
-     * Since User Token endpoints do not return the created ID, we must find it
-     * by matching Tax ID + Position + Start Date within the current Legal Entity.
-     */
-    private function resolveEmployeeUuid(EmployeeRequest $request, string $taxId): ?string
-    {
-        $remote = $this->matcher->findApprovedForRequest($request, $taxId, legalEntity()->uuid);
-
-        return $remote['uuid'] ?? null;
     }
 
     /**

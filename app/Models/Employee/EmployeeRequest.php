@@ -8,10 +8,12 @@ use App\Models\User;
 use App\Models\Revision;
 use App\Casts\EHealthDateCast;
 use App\Enums\Employee\RequestStatus;
+use App\Enums\User\Role;
 use App\Models\Relations\ScienceDegree;
 use App\Models\Relations\Education;
 use App\Models\Relations\Qualification;
 use App\Models\Relations\Speciality;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
@@ -160,6 +162,33 @@ class EmployeeRequest extends BaseEmployee
                         ->whereNotNull('uuid');
                 });
         });
+    }
+
+    /**
+     * Find approved requests for an account email within one legal entity.
+     *
+     * @param  Builder<EmployeeRequest> $query
+     *
+     * @return Builder<EmployeeRequest>
+     */
+    #[Scope]
+    protected function approvedForEmail(Builder $query, string $email, int $legalEntityId): Builder
+    {
+        return $query
+            ->where('email', $email)
+            ->filterByLegalEntityId($legalEntityId)
+            ->where('status', RequestStatus::APPROVED);
+    }
+
+    /**
+     * Find approved eHealth requests for the account email, legal entity, and role selected at login.
+     */
+    #[Scope]
+    protected function approvedForLogin(Builder $query, string $email, int $legalEntityId, Role $role): Builder
+    {
+        return $query->approvedForEmail($email, $legalEntityId)
+            ->where('employee_type', $role->value)
+            ->whereNotNull('uuid');
     }
 
     /**

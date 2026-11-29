@@ -74,6 +74,98 @@ readonly class EmployeeRepository
         return $employee && $this->requestMatchesEmployee($request, $employee) ? $employee : null;
     }
 
+    /**
+     * Resolve an approved invitation to one synchronized position during the login transaction.
+     */
+    public function approvedEmployeeForLoginRequest(EmployeeRequest $request, User $user): ?Employee
+    {
+        $identity = data_get($request->revision?->data, 'party');
+
+        if ($request->status !== RequestStatus::APPROVED
+            || ($request->userId !== null && $request->userId !== $user->id)
+            || !$request->getRawOriginal('start_date') || blank($request->position)
+            || !is_array($identity)) {
+            return null;
+        }
+
+        foreach (['tax_id', 'first_name', 'last_name', 'birth_date'] as $field) {
+            if (!is_string($identity[$field] ?? null) || trim($identity[$field]) === '') {
+                return null;
+            }
+        }
+
+        $parties = Party::whereTaxId(trim($identity['tax_id']))->get()->filter(
+            fn (Party $party): bool => mb_strtolower(trim((string) $party->firstName)) === mb_strtolower(trim($identity['first_name']))
+                && mb_strtolower(trim((string) $party->lastName)) === mb_strtolower(trim($identity['last_name']))
+                && $party->getRawOriginal('birth_date') === substr($identity['birth_date'], 0, 10)
+        );
+
+        if ($parties->count() !== 1) {
+            return null;
+        }
+
+        $party = $parties->first();
+        if (($user->partyId !== null && $user->partyId !== $party->id)
+            || ($request->partyId !== null && $request->partyId !== $party->id)) {
+            return null;
+        }
+
+        $matches = Employee::matchingLoginRequest($request, $party->id, $user->id)
+            ->orderBy('id')
+            ->limit(2)
+            ->lockForUpdate()
+            ->get();
+
+        return $matches->count() === 1 ? $matches->first()->setRelation('party', $party) : null;
+    }
+
+    /**
+     * Save the links between the confirmed position, its request, and the account signing in.
+     *
+     * @return void
+     */
+    public function linkLoginEmployee(User $user, Employee $employee, EmployeeRequest $request): void
+    {
+        if ($employee->userId !== $user->id) {
+            $employee->update(['user_id' => $user->id]);
+        }
+
+        $employee->users()->syncWithoutDetaching([$user->id]);
+
+        if ($user->partyId === null && $employee->partyId !== null) {
+            $user->party()->associate($employee->partyId)->save();
+
+            Log::info('[EmployeeCreate] Associated User with Party from Employee record.', [
+                'user_id' => $user->id,
+                'party_id' => $employee->partyId,
+            ]);
+        }
+
+        $request->update([
+            'employee_id' => $employee->id,
+            'status' => RequestStatus::APPROVED,
+            'user_id' => $user->id,
+            'party_id' => $employee->partyId,
+        ]);
+    }
+
+    /**
+     * Save confirmed eHealth terminations for positions already stored in the selected legal entity.
+     *
+     * @param  list<string>  $employeeUuids
+     */
+    public function markStoppedByUuids(int $legalEntityId, array $employeeUuids): void
+    {
+        if ($employeeUuids === []) {
+            return;
+        }
+
+        Employee::whereLegalEntityId($legalEntityId)
+            ->whereIn('uuid', $employeeUuids)
+            ->where(fn (Builder $query) => $query->where('status', '!=', Status::STOPPED)->orWhereNull('status'))
+            ->update(['status' => Status::STOPPED]);
+    }
+
     public function latestDraftForEmployee(Employee $employee): ?EmployeeRequest
     {
         return EmployeeRequest::whereEmployeeId($employee->id)

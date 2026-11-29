@@ -84,7 +84,7 @@ class ScopeCacheInvalidationTest extends TestCase
         setPermissionsTeamId($this->entityIds[0]);
         $permissionIds = [];
 
-        foreach (array_keys(config('auth.guards')) as $guard) {
+        foreach (activeGuards() as $guard) {
             Auth::shouldUse($guard);
             $permissions = collect(self::OLD_SCOPES)
                 ->map(fn (string $scope): Permission => Permission::findOrCreate($scope, $guard));
@@ -126,7 +126,7 @@ class ScopeCacheInvalidationTest extends TestCase
             config('ehealth.legal_entity_types.' . LegalEntity::TYPE_PRIMARY_CARE)
         ));
 
-        foreach (array_keys(config('auth.guards')) as $guard) {
+        foreach (activeGuards() as $guard) {
             Auth::shouldUse($guard);
             $user = User::without('person')->findOrFail($this->user->id);
             $this->actingAs($user, $guard);
@@ -179,7 +179,7 @@ class ScopeCacheInvalidationTest extends TestCase
         $expectedScopes = array_values(array_intersect($roleScopes, config('ehealth.legal_entity_types.' . $typeName)));
         $this->assertNotEmpty($expectedScopes);
         setPermissionsTeamId($entityId);
-        $guards = array_diff(array_keys(config('auth.guards')), config('auth.scope_sync_excluded_guards', []));
+        $guards = activeGuards();
 
         foreach ($guards as $guard) {
             $user = User::factory()->create();
@@ -244,7 +244,7 @@ class ScopeCacheInvalidationTest extends TestCase
             'guard_name' => 'web',
         ]);
 
-        $guards = array_diff(array_keys(config('auth.guards')), config('auth.scope_sync_excluded_guards', []));
+        $guards = activeGuards();
 
         foreach ($guards as $guard) {
             $this->assertEqualsCanonicalizing(
@@ -362,6 +362,24 @@ class ScopeCacheInvalidationTest extends TestCase
         ];
     }
 
+    public function test_malformed_second_source_aborts_scope_sync_before_config_or_database_updates(): void
+    {
+        $this->app->setLocale('en');
+        $storage = Storage::fake();
+        $storage->put('scopes/legal_entity_types.json', '{"data":[{"name":"PRIMARY_CARE","scope":"legal_entity:read"}]}');
+        $storage->put('scopes/roles.json', '{"data":');
+
+        $command = Mockery::mock(Update::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $command->shouldNotReceive('saveScopesToFile');
+        $command->shouldNotReceive('syncLegalEntityTypes');
+        $command->setOutput(new OutputStyle(new ArrayInput([]), new BufferedOutput()));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Invalid JSON in scopes file scopes/roles.json.');
+
+        new ReflectionMethod($command, 'syncScopes')->invoke($command);
+    }
+
     #[DataProvider('priorityLegalEntityTypes')]
     public function test_missing_type_role_configuration_rolls_back_scope_sync(string $typeName): void
     {
@@ -418,7 +436,7 @@ class ScopeCacheInvalidationTest extends TestCase
             ? LegalEntity::TYPE_OUTPATIENT
             : LegalEntity::TYPE_PRIMARY_CARE;
         $otherType = LegalEntityType::whereName($otherTypeName)->firstOrFail();
-        $guards = array_diff(array_keys(config('auth.guards')), config('auth.scope_sync_excluded_guards'));
+        $guards = activeGuards();
 
         foreach ($guards as $guard) {
             $this->assertEqualsCanonicalizing(

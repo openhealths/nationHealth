@@ -61,6 +61,7 @@ return [
             'data_saving' => 'AUTH: An error occurred while saving authentication data',
             'employee_instance' => 'Not found any employee data for authenticated user',
             'get_employee_instance' => 'Cannot get any Employee or EmployeeRequest Instance',
+            'no_active_position_for_role' => 'No active position with the :role role was found for your account in this legal entity. Contact the administrator.',
             'email_already_verified' => 'Email already verified',
             'reset_password' => 'Error resetting password',
             'throttle' => 'Too many attempts. Please, try again later',

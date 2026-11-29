@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Session;
 
 class PartyRepository
 {
-    public function syncUserEmployeesAndRoles(Party $party, LegalEntity $legalEntity): void
+    public function syncUserEmployeesAndRoles(Party $party, LegalEntity $legalEntity, ?Employee $selectedEmployee = null): void
     {
         $isLegalEntityCanBeReorganized = $legalEntity->type->name  === LegalEntity::TYPE_PRIMARY_CARE || $legalEntity->type->name === LegalEntity::TYPE_OUTPATIENT;
 
@@ -25,9 +25,6 @@ class PartyRepository
 
             $partyEmployees = $partyEmployees->merge($reorganizedEmployees)->unique('id')->values();
         }
-
-        // Get all employee-user relations from pivot table for the legal entity to compare with the new candidates we want to sync later
-        $pivotEmployeeUsers = $this->getPivotEmployeeUsers($legalEntity->id);
 
         if ($partyEmployees->isEmpty()) {
             return;
@@ -42,12 +39,13 @@ class PartyRepository
             return;
         }
 
+        $pivotEmployeeUsers = $this->getPivotEmployeeUsers($legalEntity->id);
         $employeesToSync = [];
         $employeesToDelete = [];
         $employeesCandidatesToSync = [];
         $usersToSync = $partyUsers->pluck('id')->all();
 
-        $guards = collect(array_keys((array) config('auth.guards')))->values();
+        $guards = activeGuards();
         $savedGuard = Auth::getDefaultDriver();
         $loginedRole = Session::get('single_role_login');
 
@@ -58,6 +56,7 @@ class PartyRepository
 
         $loginedEmployee = $loginedEmployeeType
             ? $partyEmployees->first(fn (Employee $employee) => $employee->employeeType === $loginedEmployeeType
+                && ($selectedEmployee === null || $employee->is($selectedEmployee))
                 && ($loginedEmployeeType !== Role::OWNER->value || $employee->userId === Auth::id()))
             : null;
 
@@ -177,29 +176,16 @@ class PartyRepository
     /**
      * Get all existing employee-user relations from the pivot table for a given legal entity.
      *
-     * Fetches employees that already have at least one associated user, then flattens
-     * the result into a list of `employee_id` / `user_id` pairs for later comparison
-     * during sync operations.
-     *
-     * @param  int   $legalEntityId
-     *
      * @return array<int, array{employee_id: int, user_id: int}>
      */
     protected function getPivotEmployeeUsers(int $legalEntityId): array
     {
-        // First iteration: get all employees with user_id and their users from pivot table
-         $pivotEmployeeUsers = Employee::getEmployeesViaPivot($legalEntityId)->get()->map(fn(Employee $employee) => [
-            'id' => $employee->id,
-            'users' => $employee->users()->allRelatedIds()->all(),
-        ])->toArray();
-
-        // Second iteration: flatten the pivot data to have a list of employee_id and user_id pairs for easier syncing later
-        return collect($pivotEmployeeUsers)->flatMap(fn($item) =>
-                collect($item['users'])->map(fn($userId) => [
-                    'employee_id'   => $item['id'],
-                    'user_id' => $userId,
-                ])
-            )->values()->all();
+        return DB::table('employee_users')
+            ->join('employees', 'employees.id', '=', 'employee_users.employee_id')
+            ->where('employees.legal_entity_id', $legalEntityId)
+            ->get(['employee_users.employee_id', 'employee_users.user_id'])
+            ->map(fn (object $relation): array => (array) $relation)
+            ->all();
     }
 
     /**

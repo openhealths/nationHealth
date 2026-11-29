@@ -243,21 +243,21 @@ class Login extends Component
     /**
      * Check if the user has roles assigned for the selected Legal Entity
      *
-     * @param  User|null  $user
+     * @param  User  $user
+     * @param  int|null  $legalEntityId
      * @return bool
      */
-    protected function userHasRolesForLegalEntity(?User $user): bool
+    protected function userHasRolesForLegalEntity(User $user, ?int $legalEntityId = null): bool
     {
-        if (!$user) {
-            return false;
-        }
-
-        $legalEntityId = LegalEntity::where('uuid', $this->legalEntityUuid)->value('id');
+        $legalEntityId ??= LegalEntity::where('uuid', $this->legalEntityUuid)->value('id');
 
         return DB::table('model_has_roles')
-            ->where('model_type', $user->getMorphClass())
-            ->where('model_id', $user->id)
-            ->where('legal_entity_id', $legalEntityId)
+            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.model_type', $user->getMorphClass())
+            ->where('model_has_roles.model_id', $user->id)
+            ->where('model_has_roles.legal_entity_id', $legalEntityId)
+            ->whereIn('roles.guard_name', activeGuards())
+            ->where(fn ($query) => $query->whereNull('roles.legal_entity_id')->orWhere('roles.legal_entity_id', $legalEntityId))
             ->exists();
     }
 

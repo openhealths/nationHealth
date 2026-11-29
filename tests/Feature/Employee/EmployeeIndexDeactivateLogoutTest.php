@@ -97,7 +97,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
             Permission::findOrCreate($permissionName, 'ehealth');
         }
 
-        foreach (array_keys((array) config('auth.guards')) as $guard) {
+        foreach (activeGuards() as $guard) {
             ModelsRole::findOrCreate(Role::ADMIN->value, $guard);
             $user->assignRole(Role::ADMIN->value, $guard);
         }
