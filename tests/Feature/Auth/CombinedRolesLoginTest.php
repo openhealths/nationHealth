@@ -159,6 +159,80 @@ class CombinedRolesLoginTest extends TestCase
         return [['standard'], ['dev']];
     }
 
+    public static function missingActiveRoleScenarios(): iterable
+    {
+        foreach (['standard', 'dev'] as $form) {
+            yield $form.' without roles' => [$form, false];
+            yield $form.' with only an excluded guard role' => [$form, true];
+        }
+    }
+
+    #[DataProvider('missingActiveRoleScenarios')]
+    public function test_an_existing_user_without_active_roles_is_asked_to_select_a_role(string $form, bool $legacyRole): void
+    {
+        [$entity, , $user] = $this->fixture([]);
+
+        if ($legacyRole) {
+            DB::table('model_has_roles')->insert([
+                'role_id' => Role::findOrCreate('HR', 'api')->id,
+                'model_type' => $user->getMorphClass(), 'model_id' => $user->id,
+                'legal_entity_id' => $entity->id,
+            ]);
+        }
+
+        if ($form === 'dev') {
+            $api = Mockery::mock(AuthApi::class);
+            $api->shouldReceive('login')->once()->with($user->email, 'password')
+                ->andReturn($this->response(['user_id' => $user->uuid, 'value' => 'app-token']));
+            $api->shouldNotReceive('authorize');
+            $this->instance(AuthApi::class, $api);
+        }
+
+        $component = Mockery::mock($form === 'dev' ? LoginDev::class : Login::class)
+            ->makePartial()->shouldAllowMockingProtectedMethods();
+        $component->legalEntityUuid = $entity->uuid;
+        $component->email = $user->email;
+        $component->shouldReceive('validate')->once()->andReturn([
+            'email' => $user->email, 'password' => 'password', 'legalEntityUuid' => $entity->uuid,
+        ]);
+        $component->shouldReceive('ensureIsNotRateLimited')->once()->andReturnTrue();
+        $component->login();
+
+        $this->assertTrue($component->showRoleSelect);
+    }
+
+    public function test_single_role_login_prefers_the_employee_already_linked_to_the_user(): void
+    {
+        [$entity, $party, $user] = $this->fixture([]);
+        $otherUser = User::forceCreate([
+            'uuid' => (string) Str::uuid(), 'email' => Str::uuid().'@example.test', 'password' => 'unused',
+            'party_id' => $party->id, 'inserted_at' => '2024-12-01 00:00:00',
+        ]);
+        $employees = [];
+        foreach ([$otherUser, $user] as $employeeUser) {
+            $employees[] = Employee::create([
+                'uuid' => (string) Str::uuid(), 'employee_type' => 'HR', 'position' => 'P1',
+                'legal_entity_id' => $entity->id, 'party_id' => $party->id, 'user_id' => $employeeUser->id,
+                'status' => 'APPROVED', 'is_active' => true, 'start_date' => '2024-12-02',
+                'inserted_at' => '2024-12-02 00:00:00',
+            ]);
+        }
+        $employees[1]->users()->attach($user->id);
+        foreach (activeGuards() as $guard) {
+            Role::findOrCreate('HR', $guard);
+        }
+        $this->actingAs($user, 'ehealth');
+        Session::put('single_role_login', 'HR');
+
+        new PartyRepository()->syncUserEmployeesAndRoles($party, $entity);
+
+        $this->assertDatabaseHas('employee_users', ['employee_id' => $employees[1]->id, 'user_id' => $user->id]);
+        $this->assertDatabaseMissing('employee_users', ['employee_id' => $employees[0]->id, 'user_id' => $user->id]);
+        foreach (activeGuards() as $guard) {
+            $this->assertTrue($user->fresh()->hasRole('HR', $guard));
+        }
+    }
+
     public function test_single_owner_login_does_not_grant_the_alias_to_an_ineligible_party_user(): void
     {
         [$entity, $party, $user] = $this->fixture([]);
@@ -243,7 +317,8 @@ class CombinedRolesLoginTest extends TestCase
             foreach (self::ROLE_SCOPES as $roleName => $scope) {
                 $permission = Permission::findOrCreate($scope, $guard);
                 $permission->legalEntityTypes()->syncWithoutDetaching([$typeId]);
-                Role::findOrCreate($roleName, $guard)->givePermissionTo($permission);
+                // Keep this fixture independent of the permissions already installed in testing.
+                Role::findOrCreate($roleName, $guard)->syncPermissions([$permission]);
             }
             if (!empty($initial[$guard])) {
                 $user->assignRole($initial[$guard]);

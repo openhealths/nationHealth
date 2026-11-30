@@ -128,7 +128,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
      */
     public function guardName(): Collection
     {
-        return collect(array_keys((array)config('auth.guards')))->values();
+        return collect(activeGuards());
     }
 
     public function person(): BelongsTo
@@ -314,14 +314,18 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     }
 
     /**
-     * Retrieves the scopes assigned to a specific user.
+     * Retrieve current role scopes allowed for the selected legal entity type.
      *
      * @return string The concatenated string of user's scopes
      */
     public function getScopes(): string
     {
-        // Collect all permissions (direct + via roles)
-        return $this->getAllPermissions()->pluck('name')->unique()->join(' ');
+        // Scopes saved from an older token must not restore permissions removed from the user's roles.
+        $roleScopes = $this->getPermissionsViaRoles()
+            ->whereIn('guard_name', activeGuards())
+            ->pluck('name');
+
+        return $this->getAllPermissions()->pluck('name')->intersect($roleScopes)->unique()->join(' ');
     }
 
     /**
