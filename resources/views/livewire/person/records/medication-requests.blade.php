@@ -11,7 +11,7 @@
 
     <x-slot name="headerActions">
         <div class="flex w-full flex-wrap items-center gap-2">
-            @if ($this->canCreateMedicalEvents && Auth::user()->can('create', Encounter::class))
+            @if ($this->canCreateMedicalEvent(Encounter::class))
                 <a
                     href="{{
                         $prepersonId

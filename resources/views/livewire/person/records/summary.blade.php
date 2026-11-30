@@ -13,7 +13,7 @@
 >
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
     <x-slot name="headerActions">
-        @if ($this->canCreateMedicalEvents && Auth::user()->can('create', Encounter::class))
+        @if ($this->canCreateMedicalEvent(Encounter::class))
             <a
                 href="{{
                     $prepersonId

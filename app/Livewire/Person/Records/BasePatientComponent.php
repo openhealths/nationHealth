@@ -8,6 +8,7 @@ use App\Models\LegalEntity;
 use App\Models\Person\Person;
 use App\Models\Preperson;
 use App\Traits\FormTrait;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -104,6 +105,17 @@ abstract class BasePatientComponent extends Component
     public function canCreateMedicalEvents(): bool
     {
         return $this->prepersonId === null || Auth::user()->can('createMedicalEvents', Preperson::class);
+    }
+
+    /**
+     * Whether the user can create the given medical record for this patient.
+     *
+     * @param  class-string<Model>  $modelClass
+     * @return bool
+     */
+    public function canCreateMedicalEvent(string $modelClass): bool
+    {
+        return $this->canCreateMedicalEvents && Auth::user()->can('create', $modelClass);
     }
 
     /**

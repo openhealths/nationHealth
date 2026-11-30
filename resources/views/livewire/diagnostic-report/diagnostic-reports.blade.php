@@ -5,7 +5,7 @@
 
 <x-layouts.patient :personId="$personId" :prepersonId="$prepersonId" :patientFullName="$patientFullName">
     <x-slot name="headerActions">
-        @if ($this->canCreateMedicalEvents && Auth::user()->can('create', DiagnosticReport::class))
+        @if ($this->canCreateMedicalEvent(DiagnosticReport::class))
             <a
                 href="{{
                     $prepersonId
