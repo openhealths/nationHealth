@@ -170,7 +170,7 @@
                             @if ($person)
                                 <div class="flex items-center space-x-6">
                                     <a
-                                        href="{{ route('persons.patient-data', [legalEntity(), 'person' => $person->id]) }}"
+                                        href="{{ route('persons.personal-data', [legalEntity(), 'person' => $person->id]) }}"
                                         class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
                                     >
                                         @icon('file-lines', 'w-4 h-4')

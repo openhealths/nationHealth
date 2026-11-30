@@ -16,7 +16,7 @@
         $person = null;
         // A Livewire action runs on its own endpoint, so the page's route is found again from the URL it was sent from
         $route = Livewire::isLivewireRequest()
-            ? rescue(static fn () => app('router')->getRoutes()->match(Request::create(Livewire::originalUrl())), null, false)
+            ? rescue(static fn() => app('router')->getRoutes()->match(Request::create(Livewire::originalUrl())), null, false)
             : request()->route();
 
         if ($route) {
@@ -58,7 +58,7 @@
                 ['label' => __('forms.home'), 'url' => $dashboardUrl],
                 $isPreperson
                     ? ['label' => __('preperson.label'), 'url' => route('prepersons.index', [legalEntity()])]
-                    : ['label' => __('patients.patients'), 'url' => route('persons.index', [legalEntity()])]
+                    : ['label' => __('patients.patients'), 'url' => route('persons.index', [legalEntity()])],
             ];
 
             $patientName = $person->fullName;
@@ -68,8 +68,8 @@
                 $crumbs[] = [
                     'label' => $patientName,
                     'url' => $isPreperson
-                        ? route('prepersons.patient-data', [legalEntity(), 'preperson' => $person->id])
-                        : route('persons.patient-data', [legalEntity(), 'person' => $person->id])
+                        ? route('prepersons.personal-data', [legalEntity(), 'preperson' => $person->id])
+                        : route('persons.personal-data', [legalEntity(), 'person' => $person->id]),
                 ];
                 $crumbs[] = ['label' => $cleanTitle];
             } else {
@@ -81,13 +81,13 @@
                 $crumbs = [
                     ['label' => __('forms.home'), 'url' => $dashboardUrl],
                     ['label' => __('patients.patients'), 'url' => route('persons.index', [legalEntity()])],
-                    $title ? ['label' => $title] : null
+                    $title ? ['label' => $title] : null,
                 ];
                 $crumbs = array_filter($crumbs);
             } else {
                 $crumbs = [
                     ['label' => __('forms.home'), 'url' => $dashboardUrl],
-                    $title ? ['label' => $title] : null
+                    $title ? ['label' => $title] : null,
                 ];
                 $crumbs = array_filter($crumbs);
             }

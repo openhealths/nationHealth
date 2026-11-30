@@ -161,7 +161,7 @@
             $mergeRequests = $preperson->mergeRequests;
 
             $confirmedMergeRequest = $mergeRequests->first(
-                fn (MergeRequest $mergeRequest): bool => in_array($mergeRequest->status->value, ['APPROVED', 'SIGNED'], true)
+                fn(MergeRequest $mergeRequest): bool => in_array($mergeRequest->status->value, ['APPROVED', 'SIGNED'], true),
             );
         @endphp
 
@@ -303,7 +303,7 @@
                     <div>
                         @if ($confirmedMergeRequest?->masterPerson)
                             <a
-                                href="{{ route('persons.patient-data', [legalEntity(), $confirmedMergeRequest->masterPerson->id]) }}"
+                                href="{{ route('persons.personal-data', [legalEntity(), $confirmedMergeRequest->masterPerson->id]) }}"
                                 class="mt-4 inline-block cursor-pointer text-sm font-medium text-[#2f54eb] transition-colors hover:text-blue-700 dark:text-blue-400"
                             >
                                 {{ __('preperson.go_to_merged_patient') }}

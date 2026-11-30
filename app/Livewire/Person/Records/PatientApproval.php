@@ -4,30 +4,30 @@ declare(strict_types=1);
 
 namespace App\Livewire\Person\Records;
 
-use App\Models\CarePlan;
 use App\Classes\eHealth\EHealth;
-use App\Exceptions\EHealth\EHealthException;
-use App\Exceptions\EHealth\EHealthConnectionException;
-use App\Exceptions\EHealth\EHealthResponseException;
-use App\Exceptions\EHealth\EHealthValidationException;
+use App\Enums\JobStatus;
 use App\Enums\Person\AuthenticationMethod;
 use App\Enums\Status;
 use App\Enums\User\Role;
-use App\Enums\JobStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
+use App\Exceptions\EHealth\EHealthResponseException;
+use App\Exceptions\EHealth\EHealthValidationException;
 use App\Exceptions\MedicalEvents\ApprovalVerificationException;
+use App\Livewire\Person\Forms\PatientApprovalForm;
+use App\Models\CarePlan;
+use App\Models\Employee\Employee;
 use App\Models\Icd10;
 use App\Models\MedicalEvents\Sql\Approval;
 use App\Models\MedicalEvents\Sql\ServiceRequestRequest;
 use App\Models\Person\Person;
-use App\Models\Employee\Employee;
-use App\Repositories\Repository;
 use App\Repositories\MedicalEvents\Repository as MedicalEventsRepository;
+use App\Repositories\Repository;
 use App\Services\MedicalEvents\Fhir;
 use App\Services\MedicalEvents\PatientApprovalService;
-use App\Livewire\Person\Forms\PatientApprovalForm;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Session;
@@ -129,11 +129,11 @@ class PatientApproval extends Component
                 'diagnoses_group' => $this->diagnosisCodeRows(
                     EHealth::diagnoseGroup()
                         ->getDetails($groupId)
-                        ->getData()['diagnoses_group_codes']
+                        ->getData()['diagnoses_group_codes'],
                 ),
                 'forbidden_group' => $this->forbiddenGroupRows(
                     $section,
-                    EHealth::forbiddenGroup()->getDetails($groupId)->getData()
+                    EHealth::forbiddenGroup()->getDetails($groupId)->getData(),
                 ),
                 'service_group' => $this->serviceRows($group),
             };
@@ -141,7 +141,7 @@ class PatientApproval extends Component
             $this->previewRows = $rows;
             $this->previewCodingSystem = 'all';
 
-            $this->previewTitle = trim(($group['code'] ?? '').' '.$group['name']).' — '.(
+            $this->previewTitle = trim(($group['code'] ?? '') . ' ' . $group['name']) . ' — ' . (
                 $section === 'codes' ? __('patients.list_of_diagnosis_codes') : __('patients.list_of_services')
             );
 
@@ -182,13 +182,13 @@ class PatientApproval extends Component
             $resources = $referralData['permitted_resources'] ?? [];
 
             $this->previewRows = collect($resources)
-                ->map(static fn (array $resource): array => [
+                ->map(static fn(array $resource): array => [
                     'code' => data_get($resource, 'identifier.type.coding.0.code'),
                     'name' => data_get($resource, 'identifier.value'),
                 ])
                 ->all();
 
-            $this->previewTitle = __('approval.create.referral_prefix').' '.(
+            $this->previewTitle = __('approval.create.referral_prefix') . ' ' . (
                 $referral?->requestNumber ?? $this->remoteReferrals[$uuid]['requisition']
             );
             $this->previewSection = 'referral';
@@ -227,7 +227,7 @@ class PatientApproval extends Component
         $icpcSystem = 'eHealth/ICPC2/condition_codes';
 
         $items = collect($codes)
-            ->map(static fn (array $item): array => [
+            ->map(static fn(array $item): array => [
                 ...$item,
                 'system' => $item['system'] ?? $icdSystem,
             ]);
@@ -243,7 +243,7 @@ class PatientApproval extends Component
             ->asCodeDescription();
 
         return $items
-            ->map(static fn (array $item): array => [
+            ->map(static fn(array $item): array => [
                 'code' => $item['code'],
                 'name' => ($item['system'] === $icdSystem ? $icdDescriptions : $icpcDescriptions)->get($item['code'], ''),
                 'system' => $item['system'],
@@ -341,7 +341,7 @@ class PatientApproval extends Component
             'search',
             'includeDetectedIssue',
             'grantToLegalEntity',
-            'accessLevel'
+            'accessLevel',
         );
 
         $this->closePreview();
@@ -505,13 +505,13 @@ class PatientApproval extends Component
             return;
         }
 
-        $like = '%'.$search.'%';
+        $like = '%' . $search . '%';
 
         $matchingCodes = in_array($type, ['encounter', 'specimen'], true)
             ? collect($this->recordTypeNames)
                 ->filter(
-                    static fn (string $name, string $code): bool =>
-                    str_contains(mb_strtolower($name), mb_strtolower($search)) || str_contains(mb_strtolower($code), mb_strtolower($search))
+                    static fn(string $name, string $code): bool
+                    => str_contains(mb_strtolower($name), mb_strtolower($search)) || str_contains(mb_strtolower($code), mb_strtolower($search)),
                 )
                 ->keys()
                 ->all()
@@ -530,7 +530,7 @@ class PatientApproval extends Component
                     $query->orWhereHas('code', static function (Builder $code) use ($like): void {
                         $code->whereLike('display_value', $like)
                             ->orWhereLike('value', $like)
-                            ->orWhereHas('type.coding', static fn (Builder $coding) => $coding->whereLike('code', $like));
+                            ->orWhereHas('type.coding', static fn(Builder $coding) => $coding->whereLike('code', $like));
                     });
                     break;
 
@@ -539,21 +539,21 @@ class PatientApproval extends Component
                 case 'clinical_impression':
                     $query->orWhereHas('code', static function (Builder $code) use ($like): void {
                         $code->whereLike('text', $like)
-                            ->orWhereHas('coding', static fn (Builder $coding) => $coding->whereLike('code', $like));
+                            ->orWhereHas('coding', static fn(Builder $coding) => $coding->whereLike('code', $like));
                     });
                     break;
 
                 case 'immunization':
                     $query->orWhereHas('vaccineCode', static function (Builder $code) use ($like): void {
                         $code->whereLike('text', $like)
-                            ->orWhereHas('coding', static fn (Builder $coding) => $coding->whereLike('code', $like));
+                            ->orWhereHas('coding', static fn(Builder $coding) => $coding->whereLike('code', $like));
                     });
                     break;
 
                 case 'device':
                     $query->orWhereHas('type', static function (Builder $type) use ($like): void {
                         $type->whereLike('text', $like)
-                            ->orWhereHas('coding', static fn (Builder $coding) => $coding->whereLike('code', $like));
+                            ->orWhereHas('coding', static fn(Builder $coding) => $coding->whereLike('code', $like));
                     });
                     break;
 
@@ -615,7 +615,7 @@ class PatientApproval extends Component
             ->whereIn('uuid', $ids)
             ->with($this->recordRelations($type))
             ->get()
-            ->map(fn ($record): array => $this->recordOption($record, $type))
+            ->map(fn($record): array => $this->recordOption($record, $type))
             ->all();
     }
 
@@ -650,7 +650,7 @@ class PatientApproval extends Component
 
         $query = $model::query();
 
-        return $this->mode === 'child' && $type === 'activity' ? $query->whereHas('carePlan', fn (Builder $plan) => $plan->where('person_id', $this->personId)) : $query->where('person_id', $this->personId);
+        return $this->mode === 'child' && $type === 'activity' ? $query->whereHas('carePlan', fn(Builder $plan) => $plan->where('person_id', $this->personId)) : $query->where('person_id', $this->personId);
     }
 
     private function recordRelations(string $type): array
@@ -706,24 +706,24 @@ class PatientApproval extends Component
 
         $date = match ($type) {
             'episode_of_care', 'encounter' => collect([
-                $record->period?->start, $record->period?->end
-            ])->filter()->map(fn ($date) => formatDisplayDate($date))->implode(' — '),
+                $record->period?->start, $record->period?->end,
+            ])->filter()->map(fn($date) => formatDisplayDate($date))->implode(' — '),
             'diagnostic_report' => $record->effectiveDateTime
                 ? formatDisplayDate($record->effectiveDateTime)
                 : (collect([
                     $record->effectivePeriod?->start,
                     $record->effectivePeriod?->end,
-                ])->filter()->map(fn ($date) => formatDisplayDate($date))->implode(' — ') ?: formatDisplayDate($record->issued)),
+                ])->filter()->map(fn($date) => formatDisplayDate($date))->implode(' — ') ?: formatDisplayDate($record->issued)),
             'procedure' => $record->performedDateTime
                 ? formatDisplayDate($record->performedDateTime)
                 : collect([
                     $record->performedPeriod?->start,
                     $record->performedPeriod?->end,
-                ])->filter()->map(fn ($date) => formatDisplayDate($date))->implode(' — '),
+                ])->filter()->map(fn($date) => formatDisplayDate($date))->implode(' — '),
             CarePlan::RESOURCE_TYPE => collect([
                 $record->periodStart,
                 $record->periodEnd,
-            ])->filter()->map(fn ($date) => formatDisplayDate($date))->implode(' — '),
+            ])->filter()->map(fn($date) => formatDisplayDate($date))->implode(' — '),
             'specimen' => formatDisplayDate($record->collection?->collectedDateTime ?? $record->collection?->collectedPeriod?->start ?? $record->receivedTime ?? $record->ehealthInsertedAt),
             'service_request' => formatDisplayDate($record->startedAt),
             'condition' => formatDisplayDate($record->assertedDate ?? $record->onsetDate),
@@ -738,7 +738,7 @@ class PatientApproval extends Component
 
         return [
             'uuid' => $record->uuid,
-            'name' => $name ?: __('approval.create.'.$type),
+            'name' => $name ?: __('approval.create.' . $type),
             'date' => $date,
             'status' => $type === 'service_request' ? $record->status : null,
             'processing_status' => $type === 'service_request' ? $record->programProcessingStatus : null,
@@ -758,9 +758,9 @@ class PatientApproval extends Component
             ->filter(static function (array $referral) use ($search): bool {
                 return $search === '' || str_contains(mb_strtolower($referral['requisition']), $search) || str_contains(mb_strtolower($referral['id']), $search);
             })
-            ->sortByDesc(static fn (array $referral): bool => $referral['status'] === 'active')
+            ->sortByDesc(static fn(array $referral): bool => $referral['status'] === 'active')
             ->take(5)
-            ->map(fn (array $referral): array => $this->remoteReferralOption($referral))
+            ->map(fn(array $referral): array => $this->remoteReferralOption($referral))
             ->values()
             ->all();
     }
@@ -797,8 +797,8 @@ class PatientApproval extends Component
 
             'service_group' => dictionary()
                 ->services()
-                ->flatMap(static fn (array $service): array => $service['groups'] ?? [])
-                ->filter(static fn (array $group): bool => $group['is_active'] ?? false)
+                ->flatMap(static fn(array $service): array => $service['groups'] ?? [])
+                ->filter(static fn(array $group): bool => $group['is_active'] ?? false)
                 ->values()
                 ->toArray(),
 
@@ -853,7 +853,7 @@ class PatientApproval extends Component
 
             return;
         }
-        $lock = Cache::lock('care-plan-read-approval:'.legalEntity()->id.':'.$this->personId.':'.$employee->uuid, 300);
+        $lock = Cache::lock('care-plan-read-approval:' . legalEntity()->id . ':' . $this->personId . ':' . $employee->uuid, 300);
         if (!$lock->get()) {
             Session::flash('info', __('care-plan.read_access_pending'));
 
@@ -935,7 +935,7 @@ class PatientApproval extends Component
         try {
             $result = $service->create(
                 $this->person(),
-                $payload
+                $payload,
             );
 
             $this->selectedAuthType = $method['type'];
@@ -961,7 +961,7 @@ class PatientApproval extends Component
 
             Session::flash('error', __('approval.create.create_ehealth_failed'));
 
-            $this->redirectRoute('persons.patient-data', [
+            $this->redirectRoute('persons.personal-data', [
                 legalEntity(),
                 'person' => $this->personId,
             ]);
@@ -979,7 +979,7 @@ class PatientApproval extends Component
         try {
             $status = app(PatientApprovalService::class)->jobStatus(
                 $this->linkId,
-                $this->person()
+                $this->person(),
             );
 
             if ($status['status'] === 'pending') {
@@ -1016,7 +1016,7 @@ class PatientApproval extends Component
 
             Session::flash('error', __('approval.create.create_ehealth_failed'));
 
-            $this->redirectRoute('persons.patient-data', [
+            $this->redirectRoute('persons.personal-data', [
                 legalEntity(),
                 'person' => $this->personId,
             ]);
@@ -1118,7 +1118,7 @@ class PatientApproval extends Component
             $this->linkId = app(PatientApprovalService::class)->verify(
                 $this->person(),
                 $this->approvalId,
-                (int) $this->verificationCode
+                (int) $this->verificationCode,
             );
 
             if ($this->linkId !== null) {
@@ -1133,7 +1133,7 @@ class PatientApproval extends Component
 
             $this->addError(
                 'verificationCode',
-                $message === 'Invalid verification code' ? __('errors.ehealth.messages.invalid_verification_code') : __('approval.create.verify_ehealth_failed')
+                $message === 'Invalid verification code' ? __('errors.ehealth.messages.invalid_verification_code') : __('approval.create.verify_ehealth_failed'),
             );
         } catch (Throwable) {
             $this->addError('verificationCode', __('approval.create.verify_processing_failed'));
@@ -1182,7 +1182,7 @@ class PatientApproval extends Component
             return;
         }
 
-        $this->redirectRoute('persons.patient-data', [
+        $this->redirectRoute('persons.personal-data', [
             legalEntity(),
             'person' => $this->personId,
         ]);
@@ -1244,7 +1244,7 @@ class PatientApproval extends Component
                 'includeDetectedIssue' => $this->includeDetectedIssue,
                 'grantToLegalEntity' => $this->grantToLegalEntity,
                 'accessLevel' => $this->accessLevel,
-            ]
+            ],
         );
     }
 
@@ -1255,7 +1255,7 @@ class PatientApproval extends Component
         return Fhir::approval()->toFhir(
             $selection,
             $employeeUuid,
-            legalEntity()->uuid
+            legalEntity()->uuid,
         );
     }
 
@@ -1287,7 +1287,7 @@ class PatientApproval extends Component
         }
         // Recheck after the authoritative refresh: expired/revoked or partially covered grants must not hide missing access.
         $covered = $repository->verifiedCarePlanReadRequests($person, $employee->uuid, $this->resourceIds)
-            ->flatMap(fn (Approval $approval): array => $repository->carePlanReadRequestUuids($approval))->unique()->all();
+            ->flatMap(fn(Approval $approval): array => $repository->carePlanReadRequestUuids($approval))->unique()->all();
         $remaining = array_values(array_diff($this->resourceIds, $covered));
         if ($remaining === $this->resourceIds) {
             return false;

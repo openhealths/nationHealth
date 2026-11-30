@@ -10,11 +10,10 @@ use App\Enums\JobStatus;
 use App\Enums\Person\AuthenticationMethod;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\MedicalEvents\ApprovalVerificationException;
-use App\Livewire\Person\Forms\PersonForm;
 use App\Livewire\CarePlan\Forms\CarePlanForm;
-use App\Livewire\Person\Records\PatientData;
+use App\Livewire\Person\Forms\PersonForm;
 use App\Livewire\Person\Records\PatientApproval;
-use App\Services\MedicalEvents\PatientApprovalService;
+use App\Livewire\Person\Records\PersonalData;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\MedicalEvents\Sql\Approval;
@@ -27,25 +26,26 @@ use App\Repositories\MedicalEvents\ApprovalRepository;
 use App\Repositories\MedicalEvents\Repository;
 use App\Repositories\PersonRepository;
 use App\Repositories\Repository as GeneralRepository;
+use App\Services\MedicalEvents\PatientApprovalService;
 use App\Traits\HasApproval;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Response as HttpResponse;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
-use Mockery;
 use Livewire\Component;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -62,7 +62,7 @@ class PatientApprovalConfirmationTest extends TestCase
 
     public function createApplication(): Application
     {
-        $app = require dirname(__DIR__, 3).'/bootstrap/app.php';
+        $app = require dirname(__DIR__, 3) . '/bootstrap/app.php';
 
         // Isolate the test before providers boot, even when development config is cached.
         $app->afterBootstrapping(LoadConfiguration::class, static function (Application $app): void {
@@ -179,7 +179,7 @@ class PatientApprovalConfirmationTest extends TestCase
             ]);
         }
         $service->shouldReceive('verify')->once()->with(
-            Mockery::on(fn (Person $person): bool => $person->is($this->person)),
+            Mockery::on(fn(Person $person): bool => $person->is($this->person)),
             $component->approvalId,
             null,
         )->andReturnUsing(function () use ($component): null {
@@ -249,16 +249,18 @@ class PatientApprovalConfirmationTest extends TestCase
         $approval = $this->createApproval(['status' => 'active', 'is_verified' => true]);
         $attributesBefore = $approval->fresh()->getAttributes();
         $filters = ['granted_resource_type' => 'person', 'granted_resources' => $this->person->uuid];
-        $validator = fn (EHealthResponse $response): array => (new \ReflectionMethod(ApprovalApi::class, 'validateApprovalList'))
+        $validator = fn(EHealthResponse $response): array => (new \ReflectionMethod(ApprovalApi::class, 'validateApprovalList'))
             ->invoke($this->api, $response);
         if ($failsOnSecondPage) {
             $this->api->shouldReceive('getMany')->once()->with($filters)->andReturn(new EHealthResponse(
-                new Response(200, [], '{"data":[],"paging":{"page_number":1,"total_pages":2}}'), $validator,
+                new Response(200, [], '{"data":[],"paging":{"page_number":1,"total_pages":2}}'),
+                $validator,
             ));
             $filters['page'] = 2;
         }
         $this->api->shouldReceive('getMany')->once()->with($filters)->andReturn(new EHealthResponse(
-            new Response(200, [], '{}'), $validator,
+            new Response(200, [], '{}'),
+            $validator,
         ));
 
         Repository::approval()->syncApprovals($this->person, 'person');
@@ -287,7 +289,7 @@ class PatientApprovalConfirmationTest extends TestCase
             $query = $page === 1 ? $filters : $filters + ['page' => $page];
             $response = new EHealthResponse(new Response(200, [], json_encode([
                 'data' => [], 'paging' => [$pageField => $page, 'total_pages' => 2],
-            ], JSON_THROW_ON_ERROR)), fn (EHealthResponse $response): array => (new \ReflectionMethod(ApprovalApi::class, 'validateApprovalList'))
+            ], JSON_THROW_ON_ERROR)), fn(EHealthResponse $response): array => (new \ReflectionMethod(ApprovalApi::class, 'validateApprovalList'))
                 ->invoke($this->api, $response));
             $this->api->shouldReceive('getMany')->once()->with($query)->andReturnUsing(function () use ($approval, $response): EHealthResponse {
                 $this->assertSame('active', $approval->fresh()->status);
@@ -395,7 +397,7 @@ class PatientApprovalConfirmationTest extends TestCase
         $this->mock(ApprovalRepository::class)->makePartial()->shouldReceive('sync')->once()->with(
             $details,
             $this->person,
-            Mockery::on(fn (Approval $selected): bool => $selected->is($approval)),
+            Mockery::on(fn(Approval $selected): bool => $selected->is($approval)),
         );
 
         $this->assertTrue($this->actions->verifyApproval($this->person, '1234'));
@@ -436,7 +438,7 @@ class PatientApprovalConfirmationTest extends TestCase
         $this->actions->resendApprovalSms($approval);
 
         $this->assertSame(
-            __('patients.errors.approval_sms_error').': '.__('patients.errors.approval_already_verified'),
+            __('patients.errors.approval_sms_error') . ': ' . __('patients.errors.approval_already_verified'),
             Session::get('error'),
         );
         $this->assertSame($attributesBefore, $approval->fresh()->getAttributes());
@@ -481,7 +483,7 @@ class PatientApprovalConfirmationTest extends TestCase
         if ($attributes !== null) {
             $this->createApproval($attributes);
         }
-        $expectedError = __('patients.errors.'.$error, ['status' => $attributes['status'] ?? 'pending']);
+        $expectedError = __('patients.errors.' . $error, ['status' => $attributes['status'] ?? 'pending']);
         $approvalsBefore = Approval::all()->map->getAttributes()->all();
 
         try {
@@ -499,13 +501,13 @@ class PatientApprovalConfirmationTest extends TestCase
 
         $this->assertFalse($this->actions->verifyApproval($this->person, 1234));
         $this->assertSame(
-            __('patients.errors.approval_verification_failed').': '.$expectedError,
+            __('patients.errors.approval_verification_failed') . ': ' . $expectedError,
             Session::get('error'),
         );
 
         $this->actions->resendApprovalSms($this->person);
 
-        $this->assertSame(__('patients.errors.approval_sms_error').': '.$expectedError, Session::get('error'));
+        $this->assertSame(__('patients.errors.approval_sms_error') . ': ' . $expectedError, Session::get('error'));
         $this->assertSame($approvalsBefore, Approval::all()->map->getAttributes()->all());
     }
 
@@ -535,7 +537,7 @@ class PatientApprovalConfirmationTest extends TestCase
         $this->api->shouldReceive('verify')->once()->andThrow(new EHealthResponseException(
             new HttpResponse(new Response(400, [], json_encode(['error' => ['message' => 'Invalid verification code']]))),
         ));
-        $component = new PatientData();
+        $component = new PersonalData();
         $component->personId = $this->person->id;
         $component->form = Mockery::mock(PersonForm::class);
         $component->form->shouldReceive('rulesForApprove')->once()->andReturn([]);
@@ -603,8 +605,8 @@ class PatientApprovalConfirmationTest extends TestCase
         $component = $this->makeSyncComponent();
         $component->shouldNotReceive('syncPersonDataAfterGetApproval');
         $component->shouldReceive('createApproval')->once()->with(
-            Mockery::on(fn (Person $person): bool => $person->is($this->person)),
-            Mockery::on(fn (array $payload): bool => $payload['granted_to']['value'] === $this->employeeUuid),
+            Mockery::on(fn(Person $person): bool => $person->is($this->person)),
+            Mockery::on(fn(array $payload): bool => $payload['granted_to']['value'] === $this->employeeUuid),
         );
 
         $component->syncPersonDataFromEHealth();
@@ -688,7 +690,7 @@ class PatientApprovalConfirmationTest extends TestCase
         Auth::user()->shouldReceive('cannot')->once()->with('syncPersonData', Person::class)->andReturnTrue();
         $this->mock(ApprovalRepository::class)->shouldNotReceive('hasPendingCreation');
         $this->mock(PersonRepository::class)->shouldNotReceive('updateSynchronizationStatusById');
-        $component = Mockery::mock(PatientData::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $component = Mockery::mock(PersonalData::class)->makePartial()->shouldAllowMockingProtectedMethods();
         $component->personId = $this->person->id;
         $component->shouldNotReceive('createApproval');
         $component->shouldNotReceive('syncPersonDataAfterGetApproval');
@@ -756,8 +758,8 @@ class PatientApprovalConfirmationTest extends TestCase
             ->andReturn(new EHealthResponse(new Response(200, [], json_encode(['data' => $details]))));
         $this->mock(ApprovalRepository::class)->makePartial()->shouldReceive('sync')->once()->with(
             $details,
-            Mockery::on(fn (Person $person): bool => $person->is($this->person)),
-            Mockery::on(fn (Approval $selected): bool => $selected->is($approval)),
+            Mockery::on(fn(Person $person): bool => $person->is($this->person)),
+            Mockery::on(fn(Approval $selected): bool => $selected->is($approval)),
         );
 
         $component->syncPersonDataFromEHealth();
@@ -791,7 +793,7 @@ class PatientApprovalConfirmationTest extends TestCase
         $this->useSyncPolicy();
         Bus::fake();
         $approvalsBefore = Approval::count();
-        $component = Mockery::mock(PatientData::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $component = Mockery::mock(PersonalData::class)->makePartial()->shouldAllowMockingProtectedMethods();
         $component->personId = $this->person->id;
         $component->shouldNotReceive('createApproval');
         $component->shouldNotReceive('syncPersonDataAfterGetApproval');
@@ -844,7 +846,7 @@ class PatientApprovalConfirmationTest extends TestCase
         Auth::user()->shouldNotReceive('can')->with('createForEmployee', Mockery::type('array'));
         Bus::fake();
         $approvalsBefore = Approval::count();
-        $component = Mockery::mock(PatientData::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $component = Mockery::mock(PersonalData::class)->makePartial()->shouldAllowMockingProtectedMethods();
         $component->personId = $this->person->id;
         $component->shouldNotReceive('createApproval');
         $component->shouldNotReceive('syncPersonDataAfterGetApproval');
@@ -905,8 +907,8 @@ class PatientApprovalConfirmationTest extends TestCase
         $this->useSyncPolicy();
         $component = $this->makeSyncComponent();
         $component->shouldReceive('createApproval')->once()->with(
-            Mockery::on(fn (Person $person): bool => $person->is($this->person)),
-            Mockery::on(fn (array $payload): bool => $payload['granted_to']['value'] === $this->employeeUuid
+            Mockery::on(fn(Person $person): bool => $person->is($this->person)),
+            Mockery::on(fn(array $payload): bool => $payload['granted_to']['value'] === $this->employeeUuid
                 && $payload['created_by']['value'] === $this->employeeUuid),
         );
 
@@ -1017,14 +1019,14 @@ class PatientApprovalConfirmationTest extends TestCase
         $availableRoles ??= array_keys($roles);
         $user = Auth::user();
         $user->shouldReceive('getAllowedRolesAttribute')->andReturn(collect($availableRoles));
-        $user->shouldReceive('hasAllowedRole')->andReturnUsing(static fn ($roles): bool => collect(is_array($roles) ? $roles : [$roles])
-            ->contains(static fn ($role): bool => in_array($role instanceof \BackedEnum ? $role->value : $role, $availableRoles, true)));
+        $user->shouldReceive('hasAllowedRole')->andReturnUsing(static fn($roles): bool => collect(is_array($roles) ? $roles : [$roles])
+            ->contains(static fn($role): bool => in_array($role instanceof \BackedEnum ? $role->value : $role, $availableRoles, true)));
         $user->shouldReceive('can')->with('create', Approval::class)
-            ->andReturnUsing(fn (): bool => (new ApprovalPolicy())->create($user)->allowed());
+            ->andReturnUsing(fn(): bool => (new ApprovalPolicy())->create($user)->allowed());
         $user->shouldReceive('cannot')->with('create', Approval::class)
-            ->andReturnUsing(fn (): bool => (new ApprovalPolicy())->create($user)->denied());
+            ->andReturnUsing(fn(): bool => (new ApprovalPolicy())->create($user)->denied());
         $user->shouldReceive('can')->with('createForEmployee', Mockery::type('array'))
-            ->andReturnUsing(fn (string $ability, array $arguments): bool => (new ApprovalPolicy())->createForEmployee($user, $arguments[1])->allowed());
+            ->andReturnUsing(fn(string $ability, array $arguments): bool => (new ApprovalPolicy())->createForEmployee($user, $arguments[1])->allowed());
         Auth::shouldReceive('getDefaultDriver')->andReturn('web');
     }
 
@@ -1034,7 +1036,7 @@ class PatientApprovalConfirmationTest extends TestCase
         $user->shouldReceive('can')->with('personal_data:read')->andReturnTrue();
         $user->shouldReceive('can')->with('confidant_person_relationship:read')->andReturnTrue();
         $user->shouldReceive('cannot')->with('syncPersonData', Person::class)
-            ->andReturnUsing(fn (): bool => (new PersonPolicy())->syncPersonData($user)->denied());
+            ->andReturnUsing(fn(): bool => (new PersonPolicy())->syncPersonData($user)->denied());
     }
 
     private function createEmployee(array $attributes = [], int $userId = 1): Employee
@@ -1048,9 +1050,9 @@ class PatientApprovalConfirmationTest extends TestCase
         return Employee::findOrFail($id);
     }
 
-    private function makeSyncComponent(): PatientData
+    private function makeSyncComponent(): PersonalData
     {
-        $component = Mockery::mock(PatientData::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $component = Mockery::mock(PersonalData::class)->makePartial()->shouldAllowMockingProtectedMethods();
         $component->personId = $this->person->id;
         $component->uuid = $this->person->uuid;
         $component->authenticationMethods = [['type' => 'OTP', 'uuid' => (string) Str::uuid()]];

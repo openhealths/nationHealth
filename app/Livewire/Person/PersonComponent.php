@@ -13,6 +13,7 @@ use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Exceptions\Signature\SignatureException;
 use App\Livewire\Person\Forms\PersonForm as Form;
+use App\Livewire\Person\Traits\SearchesConfidantPerson;
 use App\Models\Person\Person;
 use App\Models\Person\PersonRequest;
 use App\Models\Relations\Address;
@@ -40,6 +41,7 @@ class PersonComponent extends Component
 {
     use BaseAddress;
     use FormTrait;
+    use SearchesConfidantPerson;
     use WithFileUploads;
 
     private const int SMS_RESEND_LIMIT = 1;
@@ -50,7 +52,7 @@ class PersonComponent extends Component
      * @var array
      */
     public array $addresses = [
-        ['country' => Address::DEFAULT_COUNTRY, 'type' => Address::DEFAULT_TYPE]
+        ['country' => Address::DEFAULT_COUNTRY, 'type' => Address::DEFAULT_TYPE],
     ];
 
     /**
@@ -191,7 +193,7 @@ class PersonComponent extends Component
         'ISSUING_COUNTRY',
         'COUNTRY',
         'ADDRESS_TYPE',
-        'PREFERRED_WAY_COMMUNICATION'
+        'PREFERRED_WAY_COMMUNICATION',
     ];
 
     public function baseMount(): void
@@ -207,10 +209,9 @@ class PersonComponent extends Component
     #[Computed]
     public function documentTypes(): array
     {
-        return array_intersect_key(
-            $this->dictionaries['DOCUMENT_TYPE'],
-            array_flip(config('ehealth.person_documents.person_registration_document_types'))
-        );
+        return config('ehealth.person_documents.person_registration_document_types')
+            |> array_flip(...)
+            |> (fn(array $types): array => array_intersect_key($this->dictionaries['DOCUMENT_TYPE'], $types));
     }
 
     /**
@@ -222,10 +223,9 @@ class PersonComponent extends Component
     #[Computed]
     public function legalCapacityDocumentTypes(): array
     {
-        return array_intersect_key(
-            $this->dictionaries['DOCUMENT_TYPE'],
-            array_flip(config('ehealth.person_documents.person_legal_capacity_document_types'))
-        );
+        return config('ehealth.person_documents.person_legal_capacity_document_types')
+            |> array_flip(...)
+            |> (fn(array $types): array => array_intersect_key($this->dictionaries['DOCUMENT_TYPE'], $types));
     }
 
     /**
@@ -257,18 +257,15 @@ class PersonComponent extends Component
         }
 
         $this->selectedConfidantPersonId = $personData['id'];
+        $this->form->person['confidantPerson']['personId'] = $personData['id'];
 
-        if (!$this instanceof PersonUpdate) {
-            $this->form->person['confidantPerson']['personId'] = $personData['id'];
+        // Show data about person that will be confidant
+        $person = Person::whereUuid($personData['id'])->with(['documents', 'phones'])->first();
+        $personData['documents'] = $person?->documents->toArray() ?? [];
+        $personData['phones'] = $person?->phones->toArray() ?? [];
+        $this->newConfidantPerson = $personData;
 
-            // Show data about person that will be confidant
-            $person = Person::whereUuid($personData['id'])->with(['documents', 'phones'])->first();
-            $personData['documents'] = $person?->documents->toArray() ?? [];
-            $personData['phones'] = $person?->phones->toArray() ?? [];
-            $this->newConfidantPerson = $personData;
-
-            $this->form->person['authenticationMethods'][0]['value'] = $personData['id'];
-        }
+        $this->form->person['authenticationMethods'][0]['value'] = $personData['id'];
     }
 
     /**
@@ -301,40 +298,6 @@ class PersonComponent extends Component
 
         $this->form->person['confidantPerson']['documentsRelationship'] = [];
         $this->newConfidantPerson = [];
-    }
-
-    /**
-     * Search for person with provided filters.
-     *
-     * @return void
-     */
-    public function searchForPerson(): void
-    {
-        if (Auth::user()->cannot('viewAny', Person::class)) {
-            Session::flash('error', __('patients.policy.view_any'));
-
-            return;
-        }
-
-        try {
-            $validated = $this->form->validate($this->form->rulesForSearch());
-        } catch (ValidationException $exception) {
-            Session::flash('error', $exception->validator->errors()->first());
-            $this->setErrorBag($exception->validator->getMessageBag());
-
-            return;
-        }
-
-        try {
-            $this->confidantPerson = array_map(
-                static fn (array $person): array => [...$person, 'birthDate' => convertToAppDateFormat($person['birthDate'] ?? null)],
-                Arr::toCamelCase(EHealth::person()->searchForPersonByParams($validated)->validate())
-            );
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when searching for person');
-
-            return;
-        }
     }
 
     /**
@@ -413,12 +376,12 @@ class PersonComponent extends Component
                 Repository::personRequest()->updateDraft(
                     $this->form->person['id'],
                     removeEmptyKeys($this->withSettlementTypes($response->map($response->validate()))),
-                    $selectedConfidantPersonData
+                    $selectedConfidantPersonData,
                 );
             } else {
                 Repository::personRequest()->create(
                     removeEmptyKeys($this->withSettlementTypes($response->map($response->validate()))),
-                    $selectedConfidantPersonData
+                    $selectedConfidantPersonData,
                 );
             }
         } catch (Throwable $exception) {
@@ -457,7 +420,7 @@ class PersonComponent extends Component
         try {
             // A draft is not sent to eHealth yet, so the leaflet has not been shown for it either
             $validated = $this->form->validate(
-                Arr::except($this->form->rulesForCreate(), 'processDisclosureDataConsent')
+                Arr::except($this->form->rulesForCreate(), 'processDisclosureDataConsent'),
             );
             $this->formKey++;
         } catch (ValidationException $exception) {
@@ -479,13 +442,13 @@ class PersonComponent extends Component
                 Repository::personRequest()->updateDraft(
                     $this->form->person['id'],
                     removeEmptyKeys(Arr::toSnakeCase($validated)),
-                    $selectedConfidantPersonData
+                    $selectedConfidantPersonData,
                 );
                 $successMessage = __('patients.messages.person_request_updated');
             } else {
                 Repository::personRequest()->create(
                     removeEmptyKeys(Arr::toSnakeCase($validated)),
-                    $selectedConfidantPersonData
+                    $selectedConfidantPersonData,
                 );
                 $successMessage = __('patients.messages.person_request_created');
             }
@@ -595,7 +558,7 @@ class PersonComponent extends Component
      */
     public function updatingAddresses(mixed $value, ?string $key): void
     {
-        [$index, $field] = array_pad(explode('.', (string)$key, 2), 2, null);
+        [$index, $field] = array_pad(explode('.', (string) $key, 2), 2, null);
 
         if ($field !== 'country') {
             return;
@@ -878,7 +841,7 @@ class PersonComponent extends Component
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             $exception->handle('Error when signing data');
@@ -902,19 +865,19 @@ class PersonComponent extends Component
             DB::transaction(function () use ($responseData, $approvedPersonRequest, &$successMessage) {
                 Repository::personRequest()->updateStatusByUuid($responseData);
                 $personData = $this->withSettlementTypes(
-                    $approvedPersonRequest->map($approvedPersonRequest->validate())
+                    $approvedPersonRequest->map($approvedPersonRequest->validate()),
                 );
 
                 if ($this instanceof PersonUpdate) {
                     Repository::person()->update(
                         $personData,
-                        $responseData['person_id']
+                        $responseData['person_id'],
                     );
                     $successMessage = __('patients.messages.person_updated');
                 } else {
                     Repository::person()->create(
                         $personData,
-                        $responseData['person_id']
+                        $responseData['person_id'],
                     );
                     $successMessage = __('patients.messages.person_created');
                 }
@@ -968,8 +931,8 @@ class PersonComponent extends Component
     protected function withSettlementTypes(array $personData): array
     {
         foreach (array_keys($personData['person']['addresses'] ?? []) as $index) {
-            $personData['person']['addresses'][$index]['settlement_type'] =
-                $this->addresses[$index]['settlementType'] ?? null;
+            $personData['person']['addresses'][$index]['settlement_type']
+                = $this->addresses[$index]['settlementType'] ?? null;
         }
 
         return $personData;
@@ -985,9 +948,9 @@ class PersonComponent extends Component
         return collect($this->confidantPerson)
             ->where('id', $this->selectedConfidantPersonId)
             // change id key to uuid
-            ->map(static fn (array $person) => array_merge(
+            ->map(static fn(array $person) => array_merge(
                 Arr::except($person, 'id'),
-                ['uuid' => $person['id']]
+                ['uuid' => $person['id']],
             ))
             ->first();
     }
