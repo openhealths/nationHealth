@@ -661,7 +661,10 @@ class OwnerReplacementSessionTest extends TestCase
             $request->revision()->create(['status' => 'SENT', 'data' => ['party' => $details['party']]]);
         }
         $api = Mockery::mock(EmployeeApi::class);
-        $api->shouldReceive('getMany')->once()->with(['legal_entity_id' => $entity->uuid, 'tax_id' => '1234567890'], 1, true)
+        $api->shouldReceive('getMany')->once()->with([
+            'legal_entity_id' => $entity->uuid, 'tax_id' => '1234567890',
+            'page_size' => config('ehealth.api.page_size_max'),
+        ], 1, true)
             ->andReturn($this->response([$details]));
         $api->shouldReceive('getMany')->once()->with(['legal_entity_id' => $entity->uuid, 'status' => 'APPROVED', 'employee_type' => 'OWNER'])
             ->andReturn($this->response([['uuid' => $details['uuid']]]));
