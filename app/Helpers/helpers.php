@@ -209,3 +209,19 @@ if (!function_exists('signatureService')) {
         return app(SignatureProvider::class);
     }
 }
+
+if (!function_exists('activeGuards')) {
+    /**
+     * Guards whose roles and permissions are managed by the application:
+     * return only available guard from config/auth.php except those listed in auth.scope_sync_excluded_guards.
+     *
+     * @return list<string>
+     */
+    function activeGuards(): array
+    {
+        return array_values(array_diff(
+            array_keys((array) config('auth.guards', [])),
+            (array) config('auth.scope_sync_excluded_guards', [])
+        ));
+    }
+}
