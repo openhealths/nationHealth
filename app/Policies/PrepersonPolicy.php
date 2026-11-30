@@ -25,12 +25,14 @@ class PrepersonPolicy
     ];
 
     /**
-     * Roles that view prepersons, by legal entity type.
+     * Roles that view prepersons, by legal entity type. SPECIALIST in EMERGENCY only merges the records of prepersons,
+     * which starts from the preperson's page.
      *
      * @var array
      */
     protected const array READ_ROLES = [
         LegalEntity::TYPE_OUTPATIENT => [Role::SPECIALIST, Role::ASSISTANT, Role::RECEPTIONIST],
+        LegalEntity::TYPE_EMERGENCY => [Role::SPECIALIST],
         LegalEntity::TYPE_PRIMARY_CARE => [Role::DOCTOR],
     ];
 

@@ -8,7 +8,7 @@
     activeTab="specimens"
 >
     <x-slot name="headerActions">
-        @if ($this->canCreateMedicalEvents && Auth::user()->can('create', Specimen::class))
+        @if ($this->canCreateMedicalEvent(Specimen::class))
             <a
                 href="{{ $prepersonId ? route('prepersons.specimens.create', [legalEntity(), 'preperson' => $prepersonId]) : route('persons.specimens.create', [legalEntity(), 'person' => $personId]) }}"
                 class="button-primary"
