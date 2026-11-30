@@ -27,6 +27,8 @@ return [
             'reset_link' => 'A password reset link has been sent to the specified email'
         ],
         'error' => [
+            'registration_verification_failed' => 'Your account was created, but the verification email could not be sent. Please request another email.',
+            'vlink_not_sent' => 'The verification email could not be sent.',
             'server' => [
                 'response' => 'AUTH: Failed to process the server response',
                 'user_credentials' => 'ESOZ: error in user credentials. Please contact the administrator',

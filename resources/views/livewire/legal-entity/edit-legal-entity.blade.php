@@ -11,18 +11,23 @@
             isEdit: @json($isEdit),
             openModal: false,
             isTermDisabled: @entangle('legalEntityForm.publicOffer.consent').defer,
+            unhookCommit: null,
             init() {
-                Livewire.hook('commit', ({ succeed }) => {
+                this.unhookCommit = this.$wire.$hook('commit', ({ succeed }) => {
                     succeed(() => {
                         this.$nextTick(() => {
-                            const firstErrorMessage = document.querySelector('.scroll-to-error')
+                            const firstErrorMessage = this.$el.querySelector('.scroll-to-error')
 
                             if (firstErrorMessage !== null) {
                                 firstErrorMessage.scrollIntoView({ block: 'center', inline: 'center' });
+                                firstErrorMessage.focus({ preventScroll: true });
                             }
                         })
                     })
                 })
+            },
+            destroy() {
+                this.unhookCommit?.();
             }
         }"
     >
@@ -72,6 +77,10 @@
                                 </button>
                             </div>
                         </div>
+
+                        @error('legalEntityForm.publicOffer.consent')
+                            <div class="validation-error">{{ $message }}</div>
+                        @enderror
                     </div>
                 </div>
             </form>

@@ -72,6 +72,9 @@ class LegalEntityNoTaxIdValidationTest extends TestCase
     public function test_signing_stops_with_a_validation_error_when_a_supported_document_is_missing(string $componentClass, array $documents): void
     {
         $component = $this->legalEntityComponent($componentClass, $documents);
+        $component->legalEntityForm->publicOffer = ['consent' => true];
+        $component->legalEntityForm->knedp = 'test';
+        $component->legalEntityForm->useSigningSecrets('test-key', 'test-password');
 
         try {
             new ReflectionMethod(LegalEntityComponent::class, 'signLegalEntity')->invoke($component);
@@ -170,7 +173,10 @@ class LegalEntityNoTaxIdValidationTest extends TestCase
             'email' => 'owner@example.test',
             'position' => 'P1',
             'phones' => [['type' => 'MOBILE', 'number' => '+380501234567']],
-            'documents' => $documents,
+            'documents' => array_map(
+                fn (array $document): array => $document + ['issuedBy' => 'ДМС України', 'issuedAt' => '01.01.2020'],
+                $documents
+            ),
             'noTaxId' => true,
             'taxId' => '',
         ];

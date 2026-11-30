@@ -161,7 +161,7 @@ class LegalEntitiesForms extends BaseForm
             'owner.documents.*.type' => [
                 'required','string',
                 new InDictionary('DOCUMENT_TYPE'),
-                Rule::in($this->component->ownerDocumentTypes()),
+                Rule::in(config('ehealth.employee_identity_document_types', [])),
                 new OnlyOneDocument($this->owner['documents'] ?? [])
             ],
             'owner.documents.*.number' => [
@@ -187,7 +187,8 @@ class LegalEntitiesForms extends BaseForm
                 }
             ],
             'owner.documents.*.issuedAt' => [
-                'nullable',
+                'bail',
+                'required',
                 new DateFormat(),
                 'before_or_equal:today',
                 function ($attribute, $value, $fail) {
@@ -201,7 +202,7 @@ class LegalEntitiesForms extends BaseForm
                     }
                 }
             ],
-            'owner.documents.*.issuedBy' => ['nullable', 'string'],
+            'owner.documents.*.issuedBy' => ['required', 'string'],
             'owner.phones' => 'required|array',
             'owner.phones.*.number' => ['required', 'string', new PhoneNumber()],
             'owner.phones.*.type' => [
@@ -286,6 +287,8 @@ class LegalEntitiesForms extends BaseForm
             'owner.documents' => __('validation.attributes.errors.requiredDocument'),
             'owner.documents.*.type.required' => __('validation.attributes.errors.requiredDocumentType'),
             'owner.documents.*.number.required' => __('validation.attributes.errors.requiredDocumentNumber'),
+            'owner.documents.*.issuedBy.required' => __('validation.attributes.errors.requiredIssuedBy'),
+            'owner.documents.*.issuedAt.required' => __('validation.attributes.errors.requiredIssuedDate'),
             'owner.documents.*.issuedAt.before_or_equal' => __('validation.attributes.errors.expiryDateGreat'),
             'owner.position.required' => __('validation.attributes.errors.requiredPostion'),
             'owner.email.unique' => __('validation.attributes.errors.requiredEmail'),
@@ -438,6 +441,17 @@ class LegalEntitiesForms extends BaseForm
         $modelRules = array_merge($archiveRules, $beneficiaryRules, $fundsCodeRules);
 
         $this->validate($modelRules);
+    }
+
+    /**
+     * Return the validation rules for signing the legal entity form.
+     * The signer must accept the public offer in addition to providing valid signing credentials.
+     *
+     * @return array<string, list<string>>
+     */
+    public function signingRules(): array
+    {
+        return [...parent::signingRules(), 'publicOffer.consent' => ['accepted']];
     }
 
     public function rulesForSignificancy()

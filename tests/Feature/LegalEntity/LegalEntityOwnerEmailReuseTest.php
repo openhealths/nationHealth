@@ -70,7 +70,9 @@ class LegalEntityOwnerEmailReuseTest extends TestCase
         $component = $this->registration($signedIn, $storedTaxId, $storedNoTaxId);
         $component->legalEntityForm->owner['noTaxId'] = $noTaxId;
         $component->legalEntityForm->owner['taxId'] = $noTaxId ? '' : $storedTaxId;
-        $component->legalEntityForm->owner['documents'] = [['type' => $documentType, 'number' => $documentNumber]];
+        $component->legalEntityForm->owner['documents'] = [[
+            'type' => $documentType, 'number' => $documentNumber, 'issuedBy' => 'ДМС України', 'issuedAt' => '01.01.2020',
+        ]];
 
         $this->assertTrue($component->nextStep(2));
 
@@ -172,7 +174,9 @@ class LegalEntityOwnerEmailReuseTest extends TestCase
             'email' => $user->email,
             'position' => 'P1',
             'phones' => [['type' => 'MOBILE', 'number' => '+380501234567']],
-            'documents' => [['type' => 'PASSPORT', 'number' => 'АА123456']],
+            'documents' => [[
+                'type' => 'PASSPORT', 'number' => 'АА123456', 'issuedBy' => 'ДМС України', 'issuedAt' => '01.01.2020',
+            ]],
             'noTaxId' => false,
             'taxId' => $storedTaxId,
         ];
