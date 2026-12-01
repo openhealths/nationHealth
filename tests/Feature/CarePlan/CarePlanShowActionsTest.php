@@ -62,6 +62,7 @@ use App\Models\MedicalEvents\Sql\Episode;
 use App\Repositories\CarePlanActivityRepository;
 use App\Livewire\CarePlan\Activity\Show\CarePlanActivityShow;
 use App\Livewire\Dictionary\ServiceCatalog;
+use App\Services\Dictionary\DictionaryManager;
 use App\Models\CarePlanActivity;
 use App\Services\MedicalEvents\CarePlanActivityEHealthGuard;
 use App\Services\MedicalEvents\EHealthJobResolver;
@@ -1146,11 +1147,27 @@ class CarePlanShowActionsTest extends TestCase
         $this->assertDatabaseCount('service_request_requests', 0);
     }
 
-    public function test_active_group_can_be_prescribed_without_permission_to_issue_a_referral(): void
+    public function test_group_not_allowed_for_requests_cannot_be_prescribed(): void
     {
         $this->actingAs($this->user);
         $groupId = (string) Str::uuid();
         $this->cacheServicePickerCatalog($groupId, (string) Str::uuid(), requestAllowed: false);
+        $plan = $this->makeSignedNewPlan();
+        $this->grantCarePlanWriteApproval($plan, $this->employee);
+
+        Livewire::test(CarePlanShow::class, ['carePlan' => $plan])
+            ->call('initActivityForm', 'service_request')
+            ->call('selectCarePlanServiceFromCatalog', ['id' => $groupId])
+            ->assertSet('activityForm.product_reference', '')
+            ->assertSee(__('care-plan.service_selection_unavailable'));
+    }
+
+    public function test_group_no_longer_allowed_for_requests_cannot_be_referred(): void
+    {
+        $this->actingAs($this->user);
+        $groupId = (string) Str::uuid();
+        $laboratoryId = (string) Str::uuid();
+        $this->cacheServicePickerCatalog($groupId, $laboratoryId);
         $plan = $this->makeSignedNewPlan();
         $this->grantCarePlanWriteApproval($plan, $this->employee);
         $component = Livewire::test(CarePlanShow::class, ['carePlan' => $plan])
@@ -1159,6 +1176,8 @@ class CarePlanShowActionsTest extends TestCase
             ->assertHasNoErrors();
         $activity = CarePlanActivity::whereCarePlanId($plan->id)->firstOrFail();
         $activity->update(['status' => 'scheduled']);
+        $this->cacheServicePickerCatalog($groupId, $laboratoryId, requestAllowed: false);
+        $this->app->forgetInstance(DictionaryManager::class);
         $this->mock(CarePlanActivityEHealthGuard::class)
             ->shouldReceive('assertRegisteredInEHealth')->once()->andReturnNull();
         $component->call('initReferralForm', $activity->id)->assertSet('showReferralDrawer', false)

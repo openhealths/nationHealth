@@ -86,7 +86,6 @@ return [
         'search_pending' => 'Натисніть «Шукати» або Enter, щоб оновити список послуг за новим запитом.',
         'title' => 'Каталог послуг',
         'search_services' => 'Пошук послуг',
-        'search_placeholder' => 'Код / назва',
         'service_category' => 'Категорія послуг',
         'service_active' => 'Послуга активна',
         'service_group_active' => 'Група послуг активна',

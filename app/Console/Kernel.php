@@ -20,7 +20,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        $schedule->job(new UpdateICD10TableJob())->weekly();
+        $schedule->job(new UpdateICD10TableJob())->daily();
         $schedule->job(new ConfigurationMetadataSync())->twiceDaily()->withoutOverlapping();
         $schedule->job(new VaccineLotSync())->hourly()->withoutOverlapping();
         // Prune old queue batches older than a week

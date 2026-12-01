@@ -13,6 +13,7 @@
             :legal-entity="legalEntity()"
             :selection-mode="true"
             :allow-group-selection="true"
+            :request-allowed-only="true"
             selection-event="care-plan-service-selected"
             :key="'care-plan-service-catalog-'.$carePlan->id"
         />
