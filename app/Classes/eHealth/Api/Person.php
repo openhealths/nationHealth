@@ -866,10 +866,20 @@ class Person extends Request
             '*.documents_relationship.*.issued_by' => ['nullable', 'string', 'max:255'],
             '*.documents_relationship.*.issued_at' => ['nullable', 'date'],
             '*.documents_relationship.*.active_to' => ['nullable', 'date'],
+            '*.documents_relationship.*.record_type' => [
+                'nullable',
+                new InDictionary('DOCUMENT_RELATIONSHIP_RECORD_TYPE'),
+            ],
             '*.relationship_verification_details' => ['nullable', 'array'],
             '*.relationship_verification_details.verification_comment' => ['nullable', 'string'],
-            '*.relationship_verification_details.verification_reason' => ['nullable', 'string', 'max:255'],
-            '*.relationship_verification_details.verification_status' => ['nullable', 'string', 'max:255'],
+            '*.relationship_verification_details.verification_reason' => [
+                'nullable',
+                new InDictionary('PERSONS_RELATIONSHIP_VERIFICATION_REASONS'),
+            ],
+            '*.relationship_verification_details.verification_status' => [
+                'nullable',
+                new InDictionary('PERSONS_RELATIONSHIP_VERIFICATION_STATUSES'),
+            ],
         ]);
 
         if ($validator->fails()) {

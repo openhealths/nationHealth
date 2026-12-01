@@ -850,9 +850,9 @@
                                     @if (!empty($confidantPersons))
                                         @foreach ($confidantPersons as $key => $relationship)
                                             @php
-                                                $cp = $relationship['person'] ?? [];
-                                                $cpName = $cp['names'][0] ?? [];
-                                                $firstCpPhone = $cp['phones'][0] ?? null;
+                                                $confidant = $relationship['person'] ?? [];
+                                                $confidantName = $confidant['names'][0] ?? [];
+                                                $confidantPhone = $confidant['phones'][0] ?? null;
                                             @endphp
                                             <tr
                                                 wire:key="confidant-{{ $key }}"
@@ -860,21 +860,25 @@
                                             >
                                                 <td class="td-input align-top font-medium text-gray-900 dark:text-white">
                                                     <div>
-                                                        {{ $cpName['lastName'] ?? '' }} {{ $cpName['firstName'] ?? '' }} {{ $cpName['secondName'] ?? '' }}
+                                                        {{ $confidantName['lastName'] ?? '' }} {{ $confidantName['firstName'] ?? '' }} {{ $confidantName['secondName'] ?? '' }}
                                                     </div>
                                                     <div class="mt-1 text-xs font-normal text-gray-500">
-                                                        {{ __('forms.gender') }} : {{ Gender::tryFrom($cp['gender'] ?? '')?->label() ?? '-' }}
+                                                        {{ __('forms.gender') }} : {{ Gender::tryFrom($confidant['gender'] ?? '')?->label() ?? '-' }}
                                                     </div>
                                                     <div class="text-xs font-normal text-gray-500">
-                                                        {{ __('forms.rnokpp') }}: {{ ($cp['taxId'] ?? null) ?: '-' }}
+                                                        @if ($confidant['noTaxId'] ?? false)
+                                                            {{ __('forms.rnokpp') }}: {{ __('forms.no_tax_id') }}
+                                                        @else
+                                                            {{ __('forms.rnokpp') }}: {{ ($confidant['taxId'] ?? null) ?: '-' }}
+                                                        @endif
                                                     </div>
                                                     <div class="text-xs font-normal text-gray-500">
-                                                        {{ __('patients.unzr') }}: {{ ($cp['unzr'] ?? null) ?: '-' }}
+                                                        {{ __('patients.unzr') }}: {{ ($confidant['unzr'] ?? null) ?: '-' }}
                                                     </div>
                                                 </td>
                                                 <td class="td-input align-top">
-                                                    @if (!empty($cp['documents']))
-                                                        @foreach ($cp['documents'] as $doc)
+                                                    @if (!empty($confidant['documents']))
+                                                        @foreach ($confidant['documents'] as $doc)
                                                             <div class="mb-1">
                                                                 <span
                                                                     class="font-medium"
@@ -888,10 +892,10 @@
                                                     @endif
                                                 </td>
                                                 <td class="td-input align-top">
-                                                    @if ($firstCpPhone)
-                                                        <span class="font-medium">{{ $dictionaries['PHONE_TYPE'][$firstCpPhone['type']] ?? $firstCpPhone['type'] }}</span>
+                                                    @if ($confidantPhone)
+                                                        <span class="font-medium">{{ $dictionaries['PHONE_TYPE'][$confidantPhone['type']] ?? $confidantPhone['type'] }}</span>
                                                         <br />
-                                                        <span class="text-xs text-gray-500">{{ $firstCpPhone['number'] ?? '' }}</span>
+                                                        <span class="text-xs text-gray-500">{{ $confidantPhone['number'] ?? '' }}</span>
                                                     @else
                                                         -
                                                     @endif
@@ -908,6 +912,10 @@
                                                                     >{{ $dictionaries['DOCUMENT_RELATIONSHIP_TYPE'][$docRel['type']] ?? $docRel['type'] }}</span
                                                                 ><br />
                                                                 <span class="text-xs text-gray-500">{{ $docRel['number'] ?? '' }}</span>
+                                                                <br />
+                                                                <span class="text-xs text-gray-500">
+                                                                    {{ $docRel['recordType'] ? $dictionaries['DOCUMENT_RELATIONSHIP_RECORD_TYPE'][$docRel['recordType']] : '-' }}
+                                                                </span>
                                                             </div>
                                                         @endforeach
                                                     @else
@@ -924,6 +932,17 @@
                                                             {{ __('patients.inactive_status') }}
                                                         </span>
                                                     @endif
+                                                    <div class="mt-2 text-xs text-gray-500">
+                                                        {{ __('patients.verification_status') }}:
+                                                        {{ $relationship['verificationStatus'] ? $dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_STATUSES'][$relationship['verificationStatus']] : '-' }}
+                                                    </div>
+                                                    <div class="text-xs text-gray-500">
+                                                        {{ __('patients.verification_reason') }}:
+                                                        {{ $relationship['verificationReason'] ? $dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_REASONS'][$relationship['verificationReason']] : '-' }}
+                                                    </div>
+                                                    <div class="text-xs text-gray-500">
+                                                        {{ __('patients.verification_comment') }}: {{ $relationship['verificationComment'] ?: '-' }}
+                                                    </div>
                                                 </td>
                                                 <td class="td-input text-center align-top">
                                                     <div
@@ -952,7 +971,7 @@
                                                                             type="button"
                                                                             class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm whitespace-nowrap text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                                             @click.prevent="
-                                                                                $wire.selectedConfidantPersonId = '{{ $cp['uuid'] ?? '' }}';
+                                                                                $wire.selectedConfidantPersonId = '{{ $confidant['uuid'] ?? '' }}';
                                                                                 selectedConfidantIndex = '{{ $key }}';
                                                                                 showDeactivateConfidantPersonDrawer = true;
                                                                                 openDropdown = false;

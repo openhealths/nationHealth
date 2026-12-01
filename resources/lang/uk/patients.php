@@ -165,6 +165,8 @@ return [
     'sync_confidant_persons' => 'Синхронізувати дані про законних представників ЕСОЗ',
     'relationship_active_to' => "Дата, до якої зв'язок активний",
     'relationship_confirmation_document' => "Документ підтвердження зв'язку",
+    'verification_reason' => 'Причина статусу верифікації',
+    'verification_comment' => 'Коментар',
     'deactivate_relationship' => "Деактивувати зв'язок",
     'activate_relationship' => "Активувати зв'язок",
     'relationship_terminated' => "Зв'язок з представником розірвано",

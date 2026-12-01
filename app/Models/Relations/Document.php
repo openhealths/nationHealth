@@ -30,7 +30,8 @@ class Document extends Model
         'issuing_country',
         'issued_at',
         'expiration_date',
-        'active_to'
+        'active_to',
+        'record_type'
     ];
 
     protected $casts = [

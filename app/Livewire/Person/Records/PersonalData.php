@@ -137,8 +137,11 @@ class PersonalData extends BasePatientComponent
     public array $dictionaryNames = [
         'DOCUMENT_TYPE',
         'DOCUMENT_RELATIONSHIP_TYPE',
+        'DOCUMENT_RELATIONSHIP_RECORD_TYPE',
         'GENDER',
         'LANGUAGE',
+        'PERSONS_RELATIONSHIP_VERIFICATION_REASONS',
+        'PERSONS_RELATIONSHIP_VERIFICATION_STATUSES',
         'PHONE_TYPE',
         'SETTLEMENT_TYPE',
         'STREET_TYPE'

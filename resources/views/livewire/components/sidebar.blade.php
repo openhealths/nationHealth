@@ -1,7 +1,7 @@
 @php
     use App\Enums\Status;
     use App\Models\Connection;
-    use App\Models\{Contracts\Contract,Contracts\ContractRequest,Declaration,DeclarationRequest,Division,Equipment,HealthcareService,LegalEntity,License};
+    use App\Models\{Contracts\Contract,Contracts\ContractRequest,Declaration,DeclarationRequest,Division,EmployeeRole,Equipment,HealthcareService,LegalEntity,License};
     use App\Models\Employee\{Employee,EmployeeRequest};
     use App\Models\MedicalEvents\Sql\DeviceRequestRequest;
     use App\Models\MedicalEvents\Sql\Specimen;
@@ -219,15 +219,17 @@
                                 </li>
                             @endcan
 
-                            <li>
-                                <a
-                                    href="{{ route('employee-role.index', [legalEntity()]) }}"
-                                    class="submenu-item {{ request()->routeIs('employee-role.*') ? 'submenu-item-active' : '' }}"
-                                >
-                                    @icon('users-roles')
-                                    <span class="ml-3">{{ __('employee-roles.label') }}</span>
-                                </a>
-                            </li>
+                            @can('viewAny', EmployeeRole::class)
+                                <li>
+                                    <a
+                                        href="{{ route('employee-role.index', [legalEntity()]) }}"
+                                        class="submenu-item {{ request()->routeIs('employee-role.*') ? 'submenu-item-active' : '' }}"
+                                    >
+                                        @icon('users-roles')
+                                        <span class="ml-3">{{ __('employee-roles.label') }}</span>
+                                    </a>
+                                </li>
+                            @endcan
 
                             @can('party_verification:details')
                                 <li>

@@ -462,7 +462,9 @@ trait ManagesConfidantPersonRelationships
                 fn(array $request): bool => $request['uuid'] !== $this->confidantPersonRelationshipRequestId,
             ));
 
-            $this->fetchConfidantPersons();
+            if (Auth::user()->can('view', ConfidantPerson::class)) {
+                $this->fetchConfidantPersons();
+            }
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
                 'Error when getting confidant person relationships after signing',
@@ -552,11 +554,15 @@ trait ManagesConfidantPersonRelationships
                     'uuid' => $relationship->uuid,
                     'isActive' => $relationship->isActive,
                     'activeTo' => $relationship->activeTo,
+                    'verificationStatus' => $relationship->verificationStatus,
+                    'verificationReason' => $relationship->verificationReason,
+                    'verificationComment' => $relationship->verificationComment,
                     'documentsRelationship' => $relationship->relationLoaded('documentsRelationship')
                         ? $relationship->documentsRelationship
                             ->map(static fn(Document $document): array => [
                                 'type' => $document->type,
                                 'number' => Str::mask($document->number, '*', 0, -2),
+                                'recordType' => $document->recordType,
                             ])
                             ->all()
                         : [],
@@ -565,6 +571,7 @@ trait ManagesConfidantPersonRelationships
                         'name' => $confidant->fullName,
                         'names' => Arr::toCamelCase($confidant->names->toArray()),
                         'gender' => $confidant->gender,
+                        'noTaxId' => $confidant->noTaxId,
                         'taxId' => $confidant->taxId === null ? null : Str::mask($confidant->taxId, '*', 0, -2),
                         'unzr' => $confidant->unzr === null ? null : Str::mask($confidant->unzr, '*', 0, -2),
                         'documents' => $confidant->documents

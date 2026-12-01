@@ -167,6 +167,9 @@ class ConfidantPersonRepository
                         'person_id' => $confidantPerson->id,
                         'subject_person_id' => $subjectPerson->id,
                         'active_to' => $relationshipData['active_to'] ?? null,
+                        'verification_status' => $relationshipData['relationship_verification_details']['verification_status'] ?? null,
+                        'verification_reason' => $relationshipData['relationship_verification_details']['verification_reason'] ?? null,
+                        'verification_comment' => $relationshipData['relationship_verification_details']['verification_comment'] ?? null,
                         'sync_status' => JobStatus::COMPLETED,
                     ],
                 );
@@ -181,6 +184,7 @@ class ConfidantPersonRepository
                             'issued_by' => $document['issued_by'] ?? null,
                             'issued_at' => $document['issued_at'] ?? null,
                             'active_to' => $document['active_to'] ?? null,
+                            'record_type' => $document['record_type'] ?? null,
                         ])
                         ->all(),
                 );
