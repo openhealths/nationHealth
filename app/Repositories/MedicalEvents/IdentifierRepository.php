@@ -79,7 +79,7 @@ class IdentifierRepository extends BaseRepository
     public function store(IdentifierData|string $value, ?string $displayValue = null): SqlIdentifier
     {
         if ($value instanceof IdentifierData) {
-            $identifier = $this->model->create(['value' => $value->value]);
+            $identifier = $this->model->create(['value' => $value->value, 'display_value' => $value->displayValue]);
             $identifier->type()->save(Repository::codeableConcept()->store($value->type));
 
             return $identifier;
