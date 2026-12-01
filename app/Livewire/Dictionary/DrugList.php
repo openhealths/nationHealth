@@ -7,6 +7,7 @@ namespace App\Livewire\Dictionary;
 use App\Classes\eHealth\EHealth;
 use App\Enums\MedicalProgram\Type;
 use App\Models\LegalEntity;
+use App\Services\Dictionary\MedicationProgramPicker;
 use App\Traits\FormTrait;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
@@ -79,9 +80,7 @@ class DrugList extends Component
     {
         $this->getDictionary();
 
-        $this->programs = dictionary()->medicalPrograms()
-            ->where('is_active', true)
-            ->where('type', Type::MEDICATION)
+        $this->programs = MedicationProgramPicker::forCurrentUser(dictionary()->medicalPrograms()->where('type', Type::MEDICATION))
             ->map(fn (array $program) => [
                 'id' => $program['id'],
                 'name' => $program['name']

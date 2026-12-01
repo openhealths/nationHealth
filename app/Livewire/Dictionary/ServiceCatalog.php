@@ -11,6 +11,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -19,13 +20,14 @@ class ServiceCatalog extends Component
     use WithPagination;
     use FormTrait;
 
-    public string $filterCodeOrName = '';
+    public string $filterCode = '';
+    public string $filterName = '';
     public string $filterCategory = '';
     public string $filterServiceIsActive = '';
     public string $filterGroupIsActive = '';
     public string $filterRequestAllowed = '';
     public bool $selectionMode = false;
-    #[\Livewire\Attributes\Locked]
+    #[Locked]
     public bool $allowGroupSelection = false;
     public string $selectionEvent = 'service-selected';
     public array $allowedCategories = [];
@@ -97,7 +99,8 @@ class ServiceCatalog extends Component
     public function resetFilters(): void
     {
         $this->reset([
-            'filterCodeOrName',
+            'filterCode',
+            'filterName',
             'filterCategory',
             'filterServiceIsActive',
             'filterGroupIsActive',
@@ -114,7 +117,8 @@ class ServiceCatalog extends Component
      */
     public function hasActiveFilters(): bool
     {
-        return trim($this->filterCodeOrName) !== ''
+        return trim($this->filterCode) !== ''
+            || trim($this->filterName) !== ''
             || $this->filterCategory !== ''
             || $this->filterServiceIsActive !== ''
             || $this->filterGroupIsActive !== ''
@@ -123,33 +127,37 @@ class ServiceCatalog extends Component
 
     /**
      * Keep only the part of a catalog node that matches the search and the filters, along with the path to it.
-     * A group found by code or name keeps all of its content, a group without matches inside is dropped.
+     * The code and the name may be found on the node itself or on a group above it, so a group code can be
+     * combined with a service name. A group that satisfies the search keeps all of its content,
+     * a group without matches inside is dropped.
      *
      * @param  array  $item
-     * @param  bool  $isFoundByAncestor  Whether a group above was found by code or name
+     * @param  bool  $isCodeFoundByAncestor  Whether a group above matches the searched code
+     * @param  bool  $isNameFoundByAncestor  Whether a group above matches the searched name
      * @return array|null
      */
-    private function pruneItem(array $item, bool $isFoundByAncestor = false): ?array
+    private function pruneItem(array $item, bool $isCodeFoundByAncestor = false, bool $isNameFoundByAncestor = false): ?array
     {
         // Only a service carries a category, and one outside any group can't match a group filter
         if (array_key_exists('category', $item)) {
             $hasGroupFilters = $this->filterGroupIsActive !== '' || $this->filterRequestAllowed !== '';
 
-            return !$hasGroupFilters && $this->serviceMatches($item, $isFoundByAncestor) ? $item : null;
+            return !$hasGroupFilters && $this->serviceMatches($item, $isCodeFoundByAncestor, $isNameFoundByAncestor) ? $item : null;
         }
 
-        $isFound = $isFoundByAncestor || $this->matchesCodeOrName($item);
+        $isCodeFound = $isCodeFoundByAncestor || $this->matchesCode($item);
+        $isNameFound = $isNameFoundByAncestor || $this->matchesName($item);
         $isGroupMatched = $this->groupMatches($item);
 
         $item['services'] = $isGroupMatched
             ? collect($item['services'] ?? [])
-                ->filter(fn (array $service): bool => $this->serviceMatches($service, $isFound))
+                ->filter(fn (array $service): bool => $this->serviceMatches($service, $isCodeFound, $isNameFound))
                 ->values()
                 ->all()
             : [];
 
         $item['groups'] = collect($item['groups'] ?? [])
-            ->map(fn (array $group): ?array => $this->pruneItem($group, $isFound))
+            ->map(fn (array $group): ?array => $this->pruneItem($group, $isCodeFound, $isNameFound))
             ->filter()
             ->values()
             ->all();
@@ -160,21 +168,22 @@ class ServiceCatalog extends Component
 
         // A group without content of its own stays when it matches and no service filter is set
         $hasServiceFilters = $this->filterCategory !== '' || $this->filterServiceIsActive !== '';
-        $isSearchMatched = trim($this->filterCodeOrName) === '' || $isFound;
 
-        return $isGroupMatched && $isSearchMatched && !$hasServiceFilters ? $item : null;
+        return $isGroupMatched && $isCodeFound && $isNameFound && !$hasServiceFilters ? $item : null;
     }
 
     /**
      * Check a service against the search and the service filters.
      *
      * @param  array  $service
-     * @param  bool  $isFoundByAncestor  Whether a group above was found by code or name
+     * @param  bool  $isCodeFoundByAncestor  Whether a group above matches the searched code
+     * @param  bool  $isNameFoundByAncestor  Whether a group above matches the searched name
      * @return bool
      */
-    private function serviceMatches(array $service, bool $isFoundByAncestor): bool
+    private function serviceMatches(array $service, bool $isCodeFoundByAncestor, bool $isNameFoundByAncestor): bool
     {
-        if (!$isFoundByAncestor && trim($this->filterCodeOrName) !== '' && !$this->matchesCodeOrName($service)) {
+        if (!($isCodeFoundByAncestor || $this->matchesCode($service))
+            || !($isNameFoundByAncestor || $this->matchesName($service))) {
             return false;
         }
 
@@ -203,23 +212,30 @@ class ServiceCatalog extends Component
     }
 
     /**
-     * Whether the code or the name of a catalog node contains the searched text.
+     * Whether the code of a catalog node contains the searched code. An empty search matches any node.
      *
      * @param  array  $item
      * @return bool
      */
-    private function matchesCodeOrName(array $item): bool
+    private function matchesCode(array $item): bool
     {
-        $searchTerm = trim($this->filterCodeOrName);
+        $searchedCode = trim($this->filterCode);
 
-        if ($searchTerm === '') {
-            return false;
-        }
+        return $searchedCode === '' || mb_stripos((string) ($item['code'] ?? ''), $searchedCode) !== false;
+    }
 
-        $terms = preg_split('/[\s;,]+/u', $searchTerm, flags: PREG_SPLIT_NO_EMPTY) ?: [$searchTerm];
-        foreach ($terms as $term) {
-            if (mb_stripos((string) ($item['code'] ?? ''), $term) === false
-                && mb_stripos((string) ($item['name'] ?? ''), $term) === false) {
+    /**
+     * Whether the name of a catalog node contains every searched word, in any order. An empty search matches any node.
+     *
+     * @param  array  $item
+     * @return bool
+     */
+    private function matchesName(array $item): bool
+    {
+        $words = preg_split('/[\s;,]+/u', trim($this->filterName), flags: PREG_SPLIT_NO_EMPTY) ?: [];
+
+        foreach ($words as $word) {
+            if (mb_stripos((string) ($item['name'] ?? ''), $word) === false) {
                 return false;
             }
         }
