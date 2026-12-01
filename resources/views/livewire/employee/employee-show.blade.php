@@ -48,6 +48,8 @@
                 <dd>
                     @if ($employee instanceof EmployeeRequest && $employee->isPendingEhealth())
                         Підписано в ЄСОЗ
+                    @elseif ($employee instanceof Employee)
+                        {{ $employee->status?->employmentLabel() }}
                     @else
                         {{ $employee->status?->label() ?? $employee->status }}
                     @endif

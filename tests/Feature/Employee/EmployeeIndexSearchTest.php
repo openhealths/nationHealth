@@ -171,29 +171,32 @@ class EmployeeIndexSearchTest extends TestCase
     }
 
     #[Test]
-    public function status_filter_options_do_not_duplicate_labels(): void
+    public function status_filter_options_follow_the_employee_status_dictionary(): void
     {
         $options = (new EmployeeIndex())->statusFilterOptions();
         $blade = file_get_contents(resource_path('views/livewire/employee/employee-index.blade.php'));
 
-        $this->assertSame(array_values($options), array_values(array_unique($options)));
+        // TV 3.23.3.1.1: filter by the position status codes of the eHealth EMPLOYEE_STATUS dictionary.
+        $this->assertSame([
+            Status::APPROVED->value => 'Активний',
+            Status::REORGANIZED->value => 'Реорганізований',
+            Status::STOPPED->value => 'Припинено',
+            Status::DISMISSED->value => 'Звільнений',
+            Status::ENTERED_IN_ERROR->value => 'Внесений помилково',
+            Status::DEACTIVATED->value => 'Деактивований',
+        ], $options);
+        $this->assertArrayNotHasKey(Status::NEW->value, $options);
         $this->assertArrayNotHasKey(Status::SIGNED->value, $options);
-        $this->assertArrayNotHasKey(Status::DISMISSED->value, $options);
         $this->assertStringContainsString('statusFilterOptions()', $blade);
-        $this->assertSame(1, substr_count(implode("\n", $options), __('forms.status.new')));
-        $this->assertSame(1, substr_count(implode("\n", $options), __('forms.status.stopped')));
     }
 
     #[Test]
-    public function statuses_for_query_expand_new_and_stopped_aliases(): void
+    public function statuses_for_query_keep_only_position_statuses(): void
     {
         $component = new EmployeeIndex();
-        $component->status = [Status::NEW->value, Status::STOPPED->value];
+        $component->status = [Status::NEW->value, Status::STOPPED->value, Status::DISMISSED->value, 'VERIFIED'];
 
-        $this->assertEqualsCanonicalizing(
-            [Status::NEW->value, Status::SIGNED->value, Status::STOPPED->value, Status::DISMISSED->value],
-            $component->statusesForQuery(),
-        );
+        $this->assertSame([Status::STOPPED->value, Status::DISMISSED->value], $component->statusesForQuery());
     }
 
     #[Test]
