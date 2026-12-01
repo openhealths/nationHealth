@@ -60,20 +60,33 @@
                     <p>{{ __('dictionaries.search_title') }}</p>
                 </div>
 
-                <div class="form-row-3">
+                <div class="form-row-3 items-end">
                     <div class="form-group group w-full">
-                        <select id="program" name="program" class="peer input-select" x-model="selectedProgramId">
-                            <option value="" selected>{{ __('forms.select') }}</option>
+                        <label for="program" class="mb-1 block text-xs text-gray-500 dark:text-gray-400 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-500">
+                            {{ __('dictionaries.program_label') }}
+                        </label>
+
+                        <select
+                            id="program"
+                            name="program"
+                            class="peer input-select"
+                            x-model="selectedProgramId"
+                        >
+                            <option value="" selected>
+                                {{ __('forms.select') }}
+                            </option>
                             <template x-for="program in filteredPrograms" :key="program.id">
                                 <option :value="program.id" x-text="program.name"></option>
                             </template>
                         </select>
-
-                        <label for="program" class="label"> {{ __('dictionaries.program_label') }} </label>
                     </div>
 
                     @if (auth()->user()->hasAllowedRole(Role::DOCTOR))
                         <div class="form-group group w-full">
+                            <label for="skipDeclarationFilter" class="mb-1 block text-xs text-gray-500 dark:text-gray-400 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-500">
+                                {{ __('dictionaries.medication_programs.skip_request_employee_declaration_verify') }}
+                            </label>
+
                             <select
                                 id="skipDeclarationFilter"
                                 name="skipDeclarationFilter"
@@ -81,17 +94,23 @@
                                 x-model="skipDeclarationFilter"
                                 @change="dropFilteredOutSelection()"
                             >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                <option value="true">{{ __('forms.yes') }}</option>
-                                <option value="false">{{ __('forms.no') }}</option>
+                                <option value="" selected>
+                                    {{ __('forms.select') }}
+                                </option>
+                                <option value="true">
+                                    {{ __('forms.yes') }}
+                                </option>
+                                <option value="false">
+                                    {{ __('forms.no') }}
+                                </option>
                             </select>
-
-                            <label for="skipDeclarationFilter" class="label">
-                                {{ __('dictionaries.medication_programs.skip_request_employee_declaration_verify') }}
-                            </label>
                         </div>
 
                         <div class="form-group group w-full">
+                            <label for="skipLegalEntityDeclarationFilter" class="mb-1 block text-xs text-gray-500 dark:text-gray-400 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-500">
+                                {{ __('dictionaries.medication_programs.skip_request_legal_entity_declaration_verify') }}
+                            </label>
+
                             <select
                                 id="skipLegalEntityDeclarationFilter"
                                 name="skipLegalEntityDeclarationFilter"
@@ -99,14 +118,16 @@
                                 x-model="skipLegalEntityDeclarationFilter"
                                 @change="dropFilteredOutSelection()"
                             >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                <option value="true">{{ __('forms.yes') }}</option>
-                                <option value="false">{{ __('forms.no') }}</option>
+                                <option value="" selected>
+                                    {{ __('forms.select') }}
+                                </option>
+                                <option value="true">
+                                    {{ __('forms.yes') }}
+                                </option>
+                                <option value="false">
+                                    {{ __('forms.no') }}
+                                </option>
                             </select>
-
-                            <label for="skipLegalEntityDeclarationFilter" class="label">
-                                {{ __('dictionaries.medication_programs.skip_request_legal_entity_declaration_verify') }}
-                            </label>
                         </div>
                     @endif
                 </div>
