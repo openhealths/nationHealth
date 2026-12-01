@@ -220,11 +220,22 @@
                                             ></span>
                                         </div>
                                         <div class="text-sm text-gray-500 dark:text-gray-400">
-                                            <span x-text="confidantPerson.person?.gender === '{{ Gender::MALE->value }}' ? '{{ Gender::MALE->label() }}' : (confidantPerson.person?.gender === '{{ Gender::FEMALE->value }}' ? '{{ Gender::FEMALE->label() }}' : '')"></span>
+                                            @foreach (Gender::cases() as $gender)
+                                                <span
+                                                    data-gender="{{ $gender->value }}"
+                                                    x-show="confidantPerson.person?.gender === $el.dataset.gender"
+                                                >
+                                                    {{ $gender->label() }}
+                                                </span>
+                                            @endforeach
                                         </div>
                                         <div class="text-sm text-gray-500 dark:text-gray-400">
                                             <span>{{ __('forms.rnokpp') }} </span>
-                                            <span x-text="confidantPerson.person?.taxId || '-'"></span>
+                                            <span x-show="confidantPerson.person?.noTaxId">{{ __('forms.no_tax_id') }}</span>
+                                            <span
+                                                x-show="! confidantPerson.person?.noTaxId"
+                                                x-text="confidantPerson.person?.taxId || '-'"
+                                            ></span>
                                         </div>
                                         <div
                                             class="text-sm text-gray-500 dark:text-gray-400"
@@ -281,6 +292,18 @@
                                             class="text-gray-900 dark:text-white"
                                             x-text="confidantPerson.activeTo || '-'"
                                         ></div>
+                                        <div class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                                            <span>{{ __('patients.verification_status') }}:</span>
+                                            <span x-text="confidantPerson.verificationStatus ? $wire.dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_STATUSES'][confidantPerson.verificationStatus] : '-'"></span>
+                                        </div>
+                                        <div class="text-sm text-gray-500 dark:text-gray-400">
+                                            <span>{{ __('patients.verification_reason') }}:</span>
+                                            <span x-text="confidantPerson.verificationReason ? $wire.dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_REASONS'][confidantPerson.verificationReason] : '-'"></span>
+                                        </div>
+                                        <div class="text-sm text-gray-500 dark:text-gray-400">
+                                            <span>{{ __('patients.verification_comment') }}:</span>
+                                            <span x-text="confidantPerson.verificationComment || '-'"></span>
+                                        </div>
                                     </td>
                                     {{-- Relationship Confirmation Documents --}}
                                     <td class="td-input align-top">
@@ -297,6 +320,10 @@
                                                     <div
                                                         class="text-sm text-gray-500 dark:text-gray-400"
                                                         x-text="doc.number"
+                                                    ></div>
+                                                    <div
+                                                        class="text-sm text-gray-500 dark:text-gray-400"
+                                                        x-text="doc.recordType ? $wire.dictionaries['DOCUMENT_RELATIONSHIP_RECORD_TYPE'][doc.recordType] : '-'"
                                                     ></div>
                                                 </div>
                                             </template>
@@ -381,7 +408,14 @@
                                             <span x-text="confidantPerson.names?.[0]?.secondName || ''"></span>
                                         </div>
                                         <div class="text-sm text-gray-500 dark:text-gray-400">
-                                            <span x-text="confidantPerson.gender === '{{ Gender::MALE->value }}' ? '{{ Gender::MALE->label() }}' : (confidantPerson.gender === '{{ Gender::FEMALE->value }}' ? '{{ Gender::FEMALE->label() }}' : '')"></span>
+                                            @foreach (Gender::cases() as $gender)
+                                                <span
+                                                    data-gender="{{ $gender->value }}"
+                                                    x-show="confidantPerson.gender === $el.dataset.gender"
+                                                >
+                                                    {{ $gender->label() }}
+                                                </span>
+                                            @endforeach
                                         </div>
                                         <div class="text-sm text-gray-500 dark:text-gray-400">
                                             <span>{{ __('forms.rnokpp') }} </span>

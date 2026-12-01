@@ -187,6 +187,7 @@ class PersonComponent extends Component
     public array $dictionaryNames = [
         'DOCUMENT_TYPE',
         'DOCUMENT_RELATIONSHIP_TYPE',
+        'DOCUMENT_RELATIONSHIP_RECORD_TYPE',
         'GENDER',
         'PHONE_TYPE',
         'LANGUAGE',
@@ -194,6 +195,8 @@ class PersonComponent extends Component
         'COUNTRY',
         'ADDRESS_TYPE',
         'PREFERRED_WAY_COMMUNICATION',
+        'PERSONS_RELATIONSHIP_VERIFICATION_REASONS',
+        'PERSONS_RELATIONSHIP_VERIFICATION_STATUSES',
     ];
 
     public function baseMount(): void

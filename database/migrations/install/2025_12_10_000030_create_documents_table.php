@@ -24,6 +24,9 @@ return new class extends Migration
             $table->date('issued_at')->nullable();
             $table->date('expiration_date')->nullable();
             $table->date('active_to')->nullable();
+            $table->string('record_type')
+                ->nullable()
+                ->comment('Dictionary DOCUMENT_RELATIONSHIP_RECORD_TYPE, set for confidant relationship documents');
             $table->morphs('documentable');
             $table->timestamps();
         });
