@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Livewire\ClinicalImpression\ClinicalImpressionIndex;
 use App\Livewire\ClinicalImpression\ClinicalImpressionView;
 use App\Livewire\Composition\CompositionCreate;
+use App\Livewire\Composition\CompositionCreateNewbornNew;
 use App\Livewire\Composition\CompositionTempDisabilityCreate;
 use App\Livewire\Condition\ConditionIndex;
 use App\Livewire\Condition\ConditionView;
@@ -202,6 +203,10 @@ Route::prefix('prepersons')
                 ->can('createMedicalEvents', 'preperson')
                 ->can('createNewborn', Composition::class)
                 ->name('compositions.newborn.create');
+            Route::get('/compositions/newborn/create-new', CompositionCreateNewbornNew::class)
+                ->can('createMedicalEvents', Preperson::class)
+                ->can('createNewborn', Composition::class)
+                ->name('compositions.newborn.create-new');
 
             Route::get('/encounters/create', EncounterPackageCreate::class)
                 ->can('createMedicalEvents', 'preperson')

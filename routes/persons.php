@@ -6,6 +6,7 @@ use App\Livewire\CarePlan\CarePlanCreate;
 use App\Livewire\ClinicalImpression\ClinicalImpressionIndex;
 use App\Livewire\ClinicalImpression\ClinicalImpressionView;
 use App\Livewire\Composition\CompositionCreate;
+use App\Livewire\Composition\CompositionCreateNewbornNew;
 use App\Livewire\Composition\CompositionTempDisabilityCreate;
 use App\Livewire\Condition\ConditionIndex;
 use App\Livewire\Condition\ConditionView;
@@ -253,6 +254,9 @@ Route::prefix('persons')->whereNumber('person')
                 Route::get('/compositions/newborn/create', CompositionCreate::class)
                     ->can('createNewborn', Composition::class)
                     ->name('compositions.newborn.create');
+                Route::get('/compositions/newborn/create-new', CompositionCreateNewbornNew::class)
+                    ->can('createNewborn', Composition::class)
+                    ->name('compositions.newborn.create-new');
             });
         });
 
