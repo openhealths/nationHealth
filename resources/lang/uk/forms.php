@@ -276,7 +276,7 @@ return [
     'cyrillic_with_spaces_and_dots' => ':Attribute має містити лише кириличні символи, пробіли та крапки.',
     'dracs_status' => 'Статус ДРАЦСГ',
     'type_drafts_patients' => 'Тип (чернетки/пацієнти)',
-    'update_verification_status_dracs' => 'Оновити статус верифікації працівника в ДРАЦС',
+    'update_verification_status_dracs' => 'Оновити статус верифікації працівника в ДРАЦСГ',
     'no_positions_found' => 'Посади відсутні',
     'application_register' => 'Реєстр заявок працівників',
     'sync_all' => 'Синхронізувати всі',

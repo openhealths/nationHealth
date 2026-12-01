@@ -38,10 +38,10 @@ return [
     // Types of checks (Streams)
     'types' => [
         'drfo' => 'ДРФО',
-        'dracs_death' => 'ДРАЦС (смерть)',
+        'dracs_death' => 'ДРАЦСГ (смерть)',
         'mvs_passport' => 'МВС (паспорт)',
         'dms_passport' => 'ДМС (паспорт)',
-        'dracs_name_change' => 'ДРАЦС (зміна ПІБ)',
+        'dracs_name_change' => 'ДРАЦСГ (зміна ПІБ)',
     ],
 
     // Reasons - According to the EHR documentation
