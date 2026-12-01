@@ -9,6 +9,7 @@ use App\Enums\CarePlanStatus;
 use App\Models\CarePlanActivity;
 use App\Repositories\CarePlanActivityRepository;
 use App\Repositories\CarePlanRepository;
+use App\Repositories\Repository;
 use App\Services\Dictionary\Collections\BasicDictionaryCollection;
 use App\Services\Dictionary\ServiceSearch;
 use App\Services\Dictionary\MedicationProgramPicker;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Throwable;
 use UnitEnum;
 
@@ -1100,13 +1102,13 @@ trait ManagesCarePlanActivities
         $this->selectProduct($this->compactDeviceForState($product), 'device_request');
     }
 
-    #[\Livewire\Attributes\On('care-plan-service-selected')]
+    #[On('care-plan-service-selected')]
     public function selectCarePlanServiceFromCatalog(array $service): void
     {
         $this->authorizeCarePlanActivityWrite();
         $product = dictionary()->services()->flattened()
             ->firstWhere('id', $service['id'] ?? null);
-        if ($product === null) {
+        if ($product === null || !$product['request_allowed']) {
             Session::flash('error', __('care-plan.service_selection_unavailable'));
 
             return;
@@ -1258,7 +1260,7 @@ trait ManagesCarePlanActivities
 
     protected function ensureCarePlanEffectivePeriodSynced(CarePlanRepository $repository): void
     {
-        $this->carePlan = app(\App\Repositories\CarePlanRepository::class)->findById($this->carePlan->id);
+        $this->carePlan = Repository::carePlan()->findById($this->carePlan->id);
 
         if ($this->carePlan->effectivePeriod && $repository->resolveEHealthPeriodBounds($this->carePlan)['start']) {
             return;
