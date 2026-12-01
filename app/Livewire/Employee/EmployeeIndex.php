@@ -52,8 +52,8 @@ class EmployeeIndex extends EmployeeComponent
     protected const string BATCH_NAME = 'EmployeeFullSync';
     protected const string DEPENDENT_BATCH_NAME = 'EmployeeDetailsSync';
 
-    /** Position statuses of the eHealth EMPLOYEE_STATUS dictionary, in filter order. */
-    protected const array POSITION_STATUSES = [
+    /** Statuses of the eHealth EMPLOYEE_STATUS dictionary, in filter order. */
+    protected const array EMPLOYEE_STATUS = [
         Status::APPROVED, Status::REORGANIZED, Status::STOPPED,
         Status::DISMISSED, Status::ENTERED_IN_ERROR, Status::DEACTIVATED,
     ];
@@ -250,14 +250,14 @@ class EmployeeIndex extends EmployeeComponent
     }
 
     /**
-     * Position statuses of the eHealth EMPLOYEE_STATUS dictionary.
+     * Statuses of the eHealth EMPLOYEE_STATUS dictionary.
      *
      * @return array<string, string>
      */
     public function statusFilterOptions(): array
     {
         $options = [];
-        foreach (self::POSITION_STATUSES as $status) {
+        foreach (self::EMPLOYEE_STATUS as $status) {
             $options[$status->value] = $status->employmentLabel();
         }
 
@@ -272,7 +272,7 @@ class EmployeeIndex extends EmployeeComponent
     public function statusesForQuery(): array
     {
         // Called for every party card; compare enum values without building translated labels.
-        $allowed = array_map(static fn (Status $status): string => $status->value, self::POSITION_STATUSES);
+        $allowed = array_map(static fn (Status $status): string => $status->value, self::EMPLOYEE_STATUS);
 
         return array_values(array_intersect($allowed, $this->status));
     }
