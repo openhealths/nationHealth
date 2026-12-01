@@ -932,6 +932,7 @@
                                                 >
                                                     <option
                                                         :value="option.value"
+                                                        :selected="option.value === detail.deviceCode"
                                                         x-text="option.label"
                                                     ></option>
                                                 </template>
@@ -962,6 +963,7 @@
                                                 >
                                                     <option
                                                         :value="deviceDefinition.id"
+                                                        :selected="deviceDefinition.id === detail.deviceDefinitionId"
                                                         x-text="deviceDefinition.name"
                                                     ></option>
                                                 </template>
