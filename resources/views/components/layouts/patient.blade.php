@@ -6,7 +6,7 @@
     'showLegacyMessages' => true,
     'title' => null,
     'breadcrumbs' => [],
-    'activeTab' => null
+    'activeTab' => null,
 ])
 
 @php
@@ -14,18 +14,18 @@
     use App\Models\MedicalEvents\Sql\DetectedIssue;
     use App\Models\MedicalEvents\Sql\DeviceAssociation;
     use App\Models\MedicalEvents\Sql\DeviceRequestRequest;
-    use Illuminate\Support\Facades\Auth;
     use App\Models\MedicalEvents\Sql\Encounter;
     use App\Models\Person\Person;
     use App\Models\Relations\PersonVerificationDetail;
     use Illuminate\Http\Request;
+    use Illuminate\Support\Facades\Auth;
     use Livewire\Livewire;
 
     // A Livewire action runs on its own endpoint, so the page's route is found again from the URL it was sent from
     $currentRoute = Livewire::isLivewireRequest()
-        ? rescue(static fn () => app('router')->getRoutes()->match(Request::create(Livewire::originalUrl())), null, false)
+        ? rescue(static fn() => app('router')->getRoutes()->match(Request::create(Livewire::originalUrl())), null, false)
         : request()->route();
-    $isCurrentRoute = static fn (string $name): bool => (bool) $currentRoute?->named($name);
+    $isCurrentRoute = static fn(string $name): bool => (bool) $currentRoute?->named($name);
 
     $routePrefix = !is_null($prepersonId) ? 'prepersons' : 'persons';
     $routeParamKey = !is_null($prepersonId) ? 'preperson' : 'person';
@@ -66,8 +66,8 @@
                 <div class="space-y-1">
                     <div class="summary-nav-row">
                         <a
-                            href="{{ route("$routePrefix.patient-data", [legalEntity(), $routeParamKey => $recordId]) }}"
-                            class="summary-tab {{ ($activeTab === 'patient-data' || $isCurrentRoute("$routePrefix.patient-data")) ? 'summary-tab-active' : 'summary-tab-inactive' }}"
+                            href="{{ route("$routePrefix.personal-data", [legalEntity(), $routeParamKey => $recordId]) }}"
+                            class="summary-tab {{ ($activeTab === 'personal-data' || $isCurrentRoute("$routePrefix.personal-data")) ? 'summary-tab-active' : 'summary-tab-inactive' }}"
                         >
                             {{ __('patients.patient_data') }}
                         </a>

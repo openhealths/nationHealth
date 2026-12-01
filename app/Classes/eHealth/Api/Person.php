@@ -47,7 +47,7 @@ class Person extends Request
         'mvs_passport' => 'status',
         'dms_passport' => 'status',
         'unzr' => 'status',
-        'legal_capacity' => null
+        'legal_capacity' => null,
     ];
 
     /**
@@ -172,7 +172,7 @@ class Person extends Request
      */
     public function getPersonsVerificationStatuses(
         string $employeeId,
-        array $query = []
+        array $query = [],
     ): PromiseInterface|EHealthResponse {
         $this->setValidator($this->validatePersonsVerificationStatuses(...));
         $this->setDefaultPageSize();
@@ -251,15 +251,15 @@ class Person extends Request
         string $id,
         string $relationshipId,
         array $documentsRelationship,
-        ?string $authorizeWith = null
+        ?string $authorizeWith = null,
     ): PromiseInterface|EHealthResponse {
         $this->setValidator($this->validateCreateConfidantRelationship(...));
 
         $payload = [
             'confidant_person_relationship' => [
                 'id' => $relationshipId,
-                'documents_relationship' => $documentsRelationship
-            ]
+                'documents_relationship' => $documentsRelationship,
+            ],
         ];
 
         if (!is_null($authorizeWith)) {
@@ -283,32 +283,30 @@ class Person extends Request
      */
     public function getConfidantPersonRelationshipRequestsList(
         string $id,
-        array $query = []
+        array $query = [],
     ): PromiseInterface|EHealthResponse {
         $this->setValidator($this->validateConfidantePersonRequests(...));
+        $this->setDefaultPageSize();
 
         return $this->get(self::URL . "/$id/confidant_person_relationship_requests", $query);
     }
 
     /**
-     * Get details of previously created Confidant Person relationship requests.
+     * Get details of a previously created Confidant Person relationship request.
      *
-     * @param  string  $id
+     * @param  string  $id  Person ID
      * @param  string  $confidantPersonRelationshipRequestId
-     * @param  array{status?: value-of<ConfidantPersonRelationshipRequestStatus>, page?: int, page_size?: int}  $query
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
-     *
-     * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/persons/get-confidant-person-relationship-requests-list
      */
     public function getConfidantPersonRelationshipRequestById(
         string $id,
         string $confidantPersonRelationshipRequestId,
-        array $query = []
     ): PromiseInterface|EHealthResponse {
+        $this->setValidator($this->validateConfidantRelationshipRequest(...));
+
         return $this->get(
             self::URL . "/$id/confidant_person_relationship_requests/$confidantPersonRelationshipRequestId",
-            $query
         );
     }
 
@@ -326,11 +324,13 @@ class Person extends Request
     public function approveConfidantPersonRelationshipRequest(
         string $id,
         string $confidantPersonRelationshipRequestId,
-        array $data = []
+        array $data = [],
     ): PromiseInterface|EHealthResponse {
+        $this->setValidator($this->validateConfidantRelationshipRequest(...));
+
         return $this->patch(
             self::URL . "/$id/confidant_person_relationship_requests/$confidantPersonRelationshipRequestId/actions/approve",
-            $data ?: (object)$data
+            $data ?: (object) $data,
         );
     }
 
@@ -348,13 +348,13 @@ class Person extends Request
     public function signConfidantPersonRelationshipRequest(
         string $id,
         string $confidantPersonRelationshipRequestId,
-        array $data = []
+        array $data = [],
     ): PromiseInterface|EHealthResponse {
         $this->setValidator($this->validateSignConfidantRelationship(...));
 
         return $this->patch(
             self::URL . "/$id/confidant_person_relationship_requests/$confidantPersonRelationshipRequestId/actions/sign",
-            $data
+            $data,
         );
     }
 
@@ -372,11 +372,11 @@ class Person extends Request
     public function resendAuthOtpOnConfidantPersonRelationship(
         string $id,
         string $confidantPersonRelationshipRequestId,
-        array $data = []
+        array $data = [],
     ): PromiseInterface|EHealthResponse {
         return $this->post(
             self::URL . "/$id/confidant_person_relationship_requests/$confidantPersonRelationshipRequestId/actions/resend_otp",
-            $data
+            $data,
         );
     }
 
@@ -413,7 +413,7 @@ class Person extends Request
 
         $data = [
             'action' => AuthenticationMethodAction::DEACTIVATE->value,
-            'authentication_method' => ['id' => $authId]
+            'authentication_method' => ['id' => $authId],
         ];
 
         return $this->post(self::URL . "/$id/authentication_method_requests", $data);
@@ -437,7 +437,7 @@ class Person extends Request
         AuthenticationMethod $type,
         ?string $phoneNumber = null,
         ?string $value = null,
-        ?string $alias = null
+        ?string $alias = null,
     ): PromiseInterface|EHealthResponse {
         $this->setValidator($this->validateCreateAuthMethod(...));
 
@@ -445,12 +445,12 @@ class Person extends Request
             'type' => $type->value,
             'phone_number' => $phoneNumber,
             'value' => $value,
-            'alias' => $alias
+            'alias' => $alias,
         ]);
 
         $data = [
             'action' => AuthenticationMethodAction::INSERT->value,
-            'authentication_method' => $authenticationMethod
+            'authentication_method' => $authenticationMethod,
         ];
 
         return $this->post(self::URL . "/$id/authentication_method_requests", $data);
@@ -475,8 +475,8 @@ class Person extends Request
             'action' => AuthenticationMethodAction::UPDATE->value,
             'authentication_method' => [
                 'id' => $authId,
-                'alias' => $alias
-            ]
+                'alias' => $alias,
+            ],
         ];
 
         return $this->post(self::URL . "/$id/authentication_method_requests", $data);
@@ -499,7 +499,7 @@ class Person extends Request
 
         return $this->patch(
             self::URL . "/$id/authentication_method_requests/$requestId/actions/approve",
-            $data ?: (object)$data
+            $data ?: (object) $data,
         );
     }
 
@@ -537,7 +537,7 @@ class Person extends Request
             '*.person_id' => ['required', 'uuid'],
             '*.status' => ['required', new Enum(MergedPersonStatus::class)],
             '*.ehealth_inserted_at' => ['required', 'date'],
-            '*.ehealth_updated_at' => ['required', 'date']
+            '*.ehealth_updated_at' => ['required', 'date'],
         ]);
 
         if ($validator->fails()) {
@@ -572,7 +572,7 @@ class Person extends Request
                     'person_id' => $personId,
                     'merged_uuid' => $mergedUuid,
                     'merged_person_id' => $localPersonIds[$mergedUuid] ?? null,
-                    'merged_preperson_id' => $prepersonIds[$mergedUuid] ?? null
+                    'merged_preperson_id' => $prepersonIds[$mergedUuid] ?? null,
                 ];
             })
             ->values()
@@ -600,7 +600,7 @@ class Person extends Request
             '*.phones' => ['nullable', 'array'],
             '*.phones.*.number' => ['required', 'regex:/^\+[0-9]{11,12}$/'],
             '*.phones.*.type' => ['required', new InDictionary('PHONE_TYPE')],
-            '*.tax_id' => ['nullable', 'digits:10']
+            '*.tax_id' => ['nullable', 'digits:10'],
         ]);
 
         if ($validator->fails()) {
@@ -637,7 +637,7 @@ class Person extends Request
             '*.confidant_person.no_tax_id' => ['nullable', 'boolean:strict'],
             '*.confidant_person.phones.number' => ['nullable', 'string'],
             '*.confidant_person.tax_id' => ['nullable', 'string'],
-            '*.confidant_person.unzr' => ['nullable', 'string']
+            '*.confidant_person.unzr' => ['nullable', 'string'],
         ]);
 
         if ($validator->fails()) {
@@ -663,11 +663,11 @@ class Person extends Request
             $rules["$prefix.$source"] = ['present', 'array'];
             $rules["$prefix.$source.verification_status"] = [
                 'required',
-                new InDictionary('PERSON_VERIFICATION_STATUSES')
+                new InDictionary('PERSON_VERIFICATION_STATUSES'),
             ];
             $rules["$prefix.$source.verification_reason"] = [
                 'required',
-                new InDictionary('PERSON_VERIFICATION_STATUS_REASONS')
+                new InDictionary('PERSON_VERIFICATION_STATUS_REASONS'),
             ];
 
             if ($extraField === null) {
@@ -677,7 +677,7 @@ class Person extends Request
             $rules["$prefix.$source.$extraField"] = match ($extraField) {
                 'verification_comment' => ['nullable', 'string'],
                 'status' => ['nullable', 'numeric', new InDictionary('EIS_MVS_STATUS')],
-                'result' => ['nullable', 'numeric', new InDictionary('DRFO_RESULT')]
+                'result' => ['nullable', 'numeric', new InDictionary('DRFO_RESULT')],
             };
         }
 
@@ -688,7 +688,7 @@ class Person extends Request
     {
         $validator = Validator::make($response->getData(), [
             'verification_status' => ['required', new InDictionary('PERSON_VERIFICATION_STATUSES')],
-            ...$this->personVerificationDetailsRules('details')
+            ...$this->personVerificationDetailsRules('details'),
         ]);
 
         if ($validator->fails()) {
@@ -711,7 +711,7 @@ class Person extends Request
             '*.declaration_number' => ['nullable', 'string', 'max:255'],
             '*.declaration_status' => ['nullable', 'string', 'max:255'],
             '*.verification_status' => ['required', new InDictionary('PERSON_VERIFICATION_STATUSES')],
-            ...$this->personVerificationDetailsRules('*.details')
+            ...$this->personVerificationDetailsRules('*.details'),
         ]);
 
         if ($validator->fails()) {
@@ -732,7 +732,7 @@ class Person extends Request
             'channel' => ['required', 'string', 'max:255'],
             'status' => ['required', 'string', 'max:255'],
             'documents.*.type' => ['nullable', new InDictionary('DOCUMENT_TYPE')],
-            'documents.*.url' => ['nullable', 'url']
+            'documents.*.url' => ['nullable', 'url'],
         ]);
 
         if ($validator->fails()) {
@@ -749,7 +749,7 @@ class Person extends Request
         $validator = Validator::make($data, [
             'channel' => ['required', 'string', 'max:255'],
             'id' => ['required', 'uuid'],
-            'status' => ['required', 'string', 'max:255']
+            'status' => ['required', 'string', 'max:255'],
         ]);
 
         if ($validator->fails()) {
@@ -781,16 +781,16 @@ class Person extends Request
             'channel' => ['required', 'string'],
             'confidant_person_id' => [
                 'required_if:action,' . ConfidantPersonRelationshipRequestAction::INSERT->value,
-                'uuid'
+                'uuid',
             ],
             'confidant_person_relationship' => [
                 'required_if:action,' . ConfidantPersonRelationshipRequestAction::DEACTIVATE->value,
-                'array'
+                'array',
             ],
             'confidant_person_relationship.id' => [
                 'required_if:action,' . ConfidantPersonRelationshipRequestAction::DEACTIVATE->value,
-                'uuid'
-            ]
+                'uuid',
+            ],
         ]);
 
         if ($validator->fails()) {
@@ -798,6 +798,46 @@ class Person extends Request
         }
 
         return $validator->validate();
+    }
+
+    /**
+     * Validate a confidant person relationship request as approving it or getting it by ID returns it. The request is
+     * what the user signs, so it is returned whole once checked: a signature over only its validated part would not
+     * match the request.
+     *
+     * @param  EHealthResponse  $response
+     * @return array
+     */
+    protected function validateConfidantRelationshipRequest(EHealthResponse $response): array
+    {
+        $validator = Validator::make($response->getData(), [
+            'id' => ['required', 'uuid'],
+            'status' => ['nullable', Rule::in(ConfidantPersonRelationshipRequestStatus::values())],
+            'action' => ['nullable', Rule::in(ConfidantPersonRelationshipRequestAction::values())],
+            'channel' => ['required', 'string'],
+            'confidant_person_id' => ['nullable', 'uuid'],
+            'documents_relationship' => ['nullable', 'array'],
+            'documents_relationship.*.type' => ['required', 'string'],
+            'documents_relationship.*.number' => ['required', 'string'],
+            'documents_relationship.*.issued_by' => ['required', 'string'],
+            'documents_relationship.*.issued_at' => ['required', 'string'],
+            'documents_relationship.*.active_to' => ['nullable', 'string'],
+            'confidant_person_relationship' => ['nullable', 'array'],
+            'confidant_person_relationship.id' => ['required_with:confidant_person_relationship', 'uuid'],
+            'confidant_person_relationship.documents_relationship' => [
+                'required_with:confidant_person_relationship',
+                'array',
+            ],
+            'authorize_with' => ['nullable', 'uuid'],
+        ]);
+
+        if ($validator->fails()) {
+            Log::channel('e_health_errors')->error('Validation failed: ' . implode(', ', $validator->errors()->all()));
+        }
+
+        $validator->validate();
+
+        return $response->getData();
     }
 
     protected function validateConfidantPersonRelationships(EHealthResponse $response): array
@@ -829,7 +869,7 @@ class Person extends Request
             '*.relationship_verification_details' => ['nullable', 'array'],
             '*.relationship_verification_details.verification_comment' => ['nullable', 'string'],
             '*.relationship_verification_details.verification_reason' => ['nullable', 'string', 'max:255'],
-            '*.relationship_verification_details.verification_status' => ['nullable', 'string', 'max:255']
+            '*.relationship_verification_details.verification_status' => ['nullable', 'string', 'max:255'],
         ]);
 
         if ($validator->fails()) {
@@ -883,7 +923,7 @@ class Person extends Request
                 'required',
                 'string',
                 'nullable',
-                new InDictionary('DOCUMENT_TYPE')
+                new InDictionary('DOCUMENT_TYPE'),
             ],
             'confidant_person.*.documents_person.*.number' => ['required', 'string'],
             'confidant_person.*.documents_person.*.issued_by' => ['nullable', 'string'],
@@ -894,7 +934,7 @@ class Person extends Request
                 'required',
                 'string',
                 'nullable',
-                new InDictionary('DOCUMENT_TYPE')
+                new InDictionary('DOCUMENT_TYPE'),
             ],
             'confidant_person.*.documents_relationship.*.number' => ['required', 'string'],
             'confidant_person.*.documents_relationship.*.issued_by' => ['nullable', 'string'],
@@ -917,19 +957,19 @@ class Person extends Request
                 'required',
                 'string',
                 'nullable',
-                new InDictionary('DOCUMENT_TYPE')
+                new InDictionary('DOCUMENT_TYPE'),
             ],
             'confidant_person_relationship.*.relationship_verification_details.verification_status' => [
                 'required',
-                'string'
+                'string',
             ],
             'confidant_person_relationship.*.relationship_verification_details.verification_reason' => [
                 'required',
-                'string'
+                'string',
             ],
             'confidant_person_relationship.*.relationship_verification_details.verification_comment' => [
                 'required',
-                'string'
+                'string',
             ],
             'confidant_person_relationship.*.confidant_person.person_id' => ['required', 'uuid'],
             'confidant_person_relationship.*.confidant_person.name' => ['required', 'string', 'max:255'],
@@ -943,8 +983,8 @@ class Person extends Request
                 'string',
                 'nullable',
                 new InDictionary(
-                    'DOCUMENT_TYPE'
-                )
+                    'DOCUMENT_TYPE',
+                ),
             ],
             'confidant_person_relationship.*.confidant_person.documents_person.*.number' => ['required', 'string'],
             'confidant_person_relationship.*.confidant_person.phones' => ['nullable', 'array'],
@@ -952,7 +992,7 @@ class Person extends Request
             'confidant_person_relationship.*.confidant_person.phones.*.type' => [
                 'required',
                 'string',
-                new InDictionary('PHONE_TYPE')
+                new InDictionary('PHONE_TYPE'),
             ],
 
             'death_date' => ['nullable', 'date'],
@@ -1023,7 +1063,7 @@ class Person extends Request
                 'ended_at' => 'ehealth_ended_at',
                 'inserted_at' => 'ehealth_inserted_at',
                 'updated_at' => 'ehealth_updated_at',
-                default => $key
+                default => $key,
             };
 
             // Recursive for changing in confidant person id to uuid
@@ -1044,7 +1084,7 @@ class Person extends Request
      */
     public function getMedicationRequestPrintoutForm(
         string $personId,
-        string $medicationRequestId
+        string $medicationRequestId,
     ): PromiseInterface|EHealthResponse {
         $this->setValidator($this->validateMedicationRequestPrintout(...));
 
@@ -1088,7 +1128,7 @@ class Person extends Request
             // The listing leaves the action out, while the answer to creating or deactivating a request carries it
             $prefix . 'action' => [$isArray ? 'nullable' : 'required', 'string'],
             $prefix . 'status' => ['required', Rule::in(ConfidantPersonRelationshipRequestStatus::values())],
-            $prefix . 'channel' => ['required', 'string']
+            $prefix . 'channel' => ['required', 'string'],
         ];
 
         $validator = Validator::make($replaced, $rules);

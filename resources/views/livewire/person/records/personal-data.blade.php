@@ -9,8 +9,10 @@
 @use('App\Enums\Person\AuthenticationMethod')
 @use('App\Enums\Person\AuthStep')
 @use('App\Enums\Person\Gender')
+@use('App\Enums\Person\ConfidantPersonRelationshipRequestStatus')
+@use('Carbon\Carbon')
 
-<x-layouts.patient :personId="$personId" :patientFullName="$patientFullName" :activeTab="'patient-data'">
+<x-layouts.patient :personId="$personId" :patientFullName="$patientFullName" :activeTab="'personal-data'">
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
             @can('create', Encounter::class)
@@ -345,7 +347,7 @@
                                     class="input peer"
                                     placeholder=" "
                                     readonly
-                                    value="{{ !empty($form->person['birthDate']) ? \Carbon\Carbon::parse($form->person['birthDate'])->format('d.m.Y') : '-' }}"
+                                    value="{{ !empty($form->person['birthDate']) ? Carbon::parse($form->person['birthDate'])->format('d.m.Y') : '-' }}"
                                 />
                                 <label class="label">{{ __('forms.birth_date') }}</label>
                             </div>
@@ -426,10 +428,10 @@
                                                         {{ $document['issuedBy'] ?? '-' }}
                                                     </td>
                                                     <td class="td-input text-gray-700 dark:text-gray-300">
-                                                        {{ !empty($document['issuedAt']) ? \Carbon\Carbon::parse($document['issuedAt'])->format('d.m.Y') : '-' }}
+                                                        {{ !empty($document['issuedAt']) ? Carbon::parse($document['issuedAt'])->format('d.m.Y') : '-' }}
                                                     </td>
                                                     <td class="td-input text-gray-700 dark:text-gray-300">
-                                                        {{ !empty($document['expirationDate']) ? \Carbon\Carbon::parse($document['expirationDate'])->format('d.m.Y') : '-' }}
+                                                        {{ !empty($document['expirationDate']) ? Carbon::parse($document['expirationDate'])->format('d.m.Y') : '-' }}
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -895,7 +897,7 @@
                                                     @endif
                                                 </td>
                                                 <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                    {{ !empty($relationship['activeTo']) ? \Carbon\Carbon::parse($relationship['activeTo'])->format('d.m.Y') : '-' }}
+                                                    {{ !empty($relationship['activeTo']) ? Carbon::parse($relationship['activeTo'])->format('d.m.Y') : '-' }}
                                                 </td>
                                                 <td class="td-input align-top">
                                                     @if (!empty($relationship['documentsRelationship']))
@@ -998,11 +1000,27 @@
                         </div>
 
                         @can('viewRequests', ConfidantPerson::class)
-                            <div class="mt-8 border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
+                            <div
+                                x-data="{ status: '' }"
+                                class="mt-8 border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700"
+                            >
                                 <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
                                     <h3 class="text-base font-semibold text-gray-900 dark:text-white">
                                         {{ __('patients.confidant_relationship_requests') }}
                                     </h3>
+                                    <div class="form-group group ml-auto w-48">
+                                        <select
+                                            id="filterRequestStatus"
+                                            x-model="status"
+                                            class="input-select peer w-full"
+                                        >
+                                            <option value="" selected>{{ __('forms.select') }}</option>
+                                            @foreach (ConfidantPersonRelationshipRequestStatus::awaitingUser() as $requestStatus)
+                                                <option value="{{ $requestStatus->value }}">{{ $requestStatus->label() }}</option>
+                                            @endforeach
+                                        </select>
+                                        <label class="label" for="filterRequestStatus">{{ __('forms.status.label') }}</label>
+                                    </div>
                                     <button
                                         wire:click.prevent="syncConfidantPersonRelationshipRequestsList"
                                         type="button"
@@ -1028,17 +1046,20 @@
                                     <tbody>
                                         @if (!empty($confidantPersonRelationshipRequests))
                                             @foreach ($confidantPersonRelationshipRequests as $index => $req)
-                                                <tr>
+                                                <tr
+                                                    data-status="{{ $req['status']->value }}"
+                                                    x-show="status === '' || status === $el.dataset.status"
+                                                >
                                                     <td class="td-input align-top text-sm font-medium break-all text-gray-900 dark:text-white">
                                                         {{ $req['uuid'] }}
                                                     </td>
                                                     <td class="td-input align-top">
                                                         @php
                                                             $statusClass = match ($req['status']) {
-                                                                \App\Enums\Person\ConfidantPersonRelationshipRequestStatus::APPROVED,
-                                                                \App\Enums\Person\ConfidantPersonRelationshipRequestStatus::COMPLETED => 'text-green-800 bg-green-100 dark:bg-green-900 dark:text-green-200',
-                                                                \App\Enums\Person\ConfidantPersonRelationshipRequestStatus::NEW => 'text-yellow-800 bg-yellow-100 dark:bg-yellow-900 dark:text-yellow-200',
-                                                                \App\Enums\Person\ConfidantPersonRelationshipRequestStatus::CANCELLED => 'text-red-800 bg-red-100 dark:bg-red-900 dark:text-red-200',
+                                                                ConfidantPersonRelationshipRequestStatus::APPROVED,
+                                                                ConfidantPersonRelationshipRequestStatus::COMPLETED => 'text-green-800 bg-green-100 dark:bg-green-900 dark:text-green-200',
+                                                                ConfidantPersonRelationshipRequestStatus::NEW => 'text-yellow-800 bg-yellow-100 dark:bg-yellow-900 dark:text-yellow-200',
+                                                                ConfidantPersonRelationshipRequestStatus::CANCELLED => 'text-red-800 bg-red-100 dark:bg-red-900 dark:text-red-200',
                                                                 default => 'text-gray-800 bg-gray-100 dark:bg-gray-700 dark:text-gray-200',
                                                             };
                                                         @endphp
@@ -1077,13 +1098,23 @@
                                                                 class="absolute right-0 z-10 w-44 rounded border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
                                                             >
                                                                 <div class="py-1">
-                                                                    <button
-                                                                        type="button"
-                                                                        class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                                        wire:click.prevent="approveFromRequest('{{ $req['uuid'] }}')"
-                                                                    >
-                                                                        {{ __('forms.confirm') }}
-                                                                    </button>
+                                                                    @if ($req['status'] === ConfidantPersonRelationshipRequestStatus::APPROVED)
+                                                                        <button
+                                                                            type="button"
+                                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                                            wire:click.prevent="signFromRequest('{{ $req['uuid'] }}')"
+                                                                        >
+                                                                            {{ __('forms.sign') }}
+                                                                        </button>
+                                                                    @else
+                                                                        <button
+                                                                            type="button"
+                                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                                            wire:click.prevent="approveFromRequest('{{ $req['uuid'] }}')"
+                                                                        >
+                                                                            {{ __('forms.confirm') }}
+                                                                        </button>
+                                                                    @endif
                                                                 </div>
                                                             </div>
                                                         </div>

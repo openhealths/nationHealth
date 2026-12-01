@@ -37,7 +37,7 @@ use App\Livewire\Person\Traits\InteractsWithAuthenticationMethods;
 use App\Livewire\Person\Traits\InteractsWithEmergencyContact;
 use App\Livewire\Person\Traits\ManagesConfidantPersonRelationships;
 
-class PatientData extends BasePatientComponent
+class PersonalData extends BasePatientComponent
 {
     use FormTrait;
     use InteractsWithAuthenticationMethods;
@@ -512,7 +512,7 @@ class PatientData extends BasePatientComponent
         try {
             DB::transaction(function () use ($personalData, $confidantValidated) {
                 Repository::person()->sync($personalData, $this->uuid);
-                Repository::confidantPerson()->sync($confidantValidated, $this->uuid);
+                Repository::confidantPerson()->sync($confidantValidated, $this->patient());
             });
         } catch (Exception $exception) {
             $this->handleDatabaseErrors($exception, __('Error occurred while trying to sync person data'));
@@ -531,6 +531,6 @@ class PatientData extends BasePatientComponent
 
     public function render(): View
     {
-        return view('livewire.person.records.patient-data');
+        return view('livewire.person.records.personal-data');
     }
 }

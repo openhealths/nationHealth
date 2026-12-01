@@ -38,7 +38,7 @@
         :prepersonId="$preperson->id"
         :patientFullName="$preperson->fullName"
         :title="'ID ' . $preperson->externalId"
-        :activeTab="'patient-data'"
+        :activeTab="'personal-data'"
     >
         <x-slot name="headerActions">
             @if (Auth::user()->can('createMedicalEvents', Preperson::class) && Auth::user()->can('create', Encounter::class))

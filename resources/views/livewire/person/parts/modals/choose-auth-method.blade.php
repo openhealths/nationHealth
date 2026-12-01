@@ -1,6 +1,6 @@
 @use('App\Enums\Person\AuthenticationMethod')
 @use('App\Enums\Person\AuthStep')
-@use('App\Livewire\Person\Records\PatientData')
+@use('App\Livewire\Person\Records\PersonalData')
 
 <div
     x-data="{
@@ -175,7 +175,7 @@
                                                     </div>
                                                 </div>
 
-                                                @unless ($this instanceof PatientData)
+                                                @unless ($this instanceof PersonalData)
                                                     <template x-if="method.type === '{{ AuthenticationMethod::OTP->value }}'">
                                                         <button
                                                             class="button-primary whitespace-nowrap"
@@ -435,7 +435,7 @@
                         $stepsFilledFromServer = [
                             AuthStep::CHANGE_FROM_OFFLINE->value,
                             AuthStep::UPDATE_ALIAS->value,
-                            AuthStep::ADD_NEW_BY_DOCUMENT->value
+                            AuthStep::ADD_NEW_BY_DOCUMENT->value,
                         ];
                     @endphp
 

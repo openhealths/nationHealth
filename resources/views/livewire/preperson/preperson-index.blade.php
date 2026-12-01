@@ -158,7 +158,7 @@
                             @endcan
                         @else
                             <a
-                                href="{{ route('prepersons.patient-data', [legalEntity(), $preperson->id]) }}"
+                                href="{{ route('prepersons.personal-data', [legalEntity(), $preperson->id]) }}"
                                 class="flex cursor-pointer items-center gap-1.5 font-medium text-blue-600 hover:text-blue-800"
                             >
                                 @icon('file-lines', 'w-4 h-4')

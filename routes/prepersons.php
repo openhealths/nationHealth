@@ -75,7 +75,7 @@ Route::prefix('prepersons')
         Route::get('/{preperson}/edit', PrepersonEdit::class)->can('edit', 'preperson')->name('edit');
 
         Route::prefix('{preperson}')->middleware('can:view,preperson')->group(static function () {
-            Route::get('/patient-data', PrepersonData::class)->name('patient-data');
+            Route::get('/personal-data', PrepersonData::class)->name('personal-data');
             Route::get('/summary', PatientSummary::class)
                 ->can('viewSummary', 'preperson')
                 ->name('summary');

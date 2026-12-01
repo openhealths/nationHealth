@@ -19,6 +19,16 @@ enum ConfidantPersonRelationshipRequestStatus: string
     case CANCELLED = 'CANCELLED';
     case EXPIRED = 'EXPIRED';
 
+    /**
+     * Statuses of the requests that still wait for the user to approve or sign them, the only ones the list shows.
+     *
+     * @return array<self>
+     */
+    public static function awaitingUser(): array
+    {
+        return [self::NEW, self::APPROVED];
+    }
+
     public function label(): string
     {
         return match ($this) {
@@ -26,7 +36,7 @@ enum ConfidantPersonRelationshipRequestStatus: string
             self::APPROVED => __('patients.status.approved'),
             self::COMPLETED => __('patients.status.completed'),
             self::CANCELLED => __('patients.status.cancelled'),
-            self::EXPIRED => __('patients.status.expired')
+            self::EXPIRED => __('patients.status.expired'),
         };
     }
 
@@ -35,11 +45,8 @@ enum ConfidantPersonRelationshipRequestStatus: string
         return match ($this) {
             self::APPROVED,
             self::COMPLETED => 'badge-green',
-
             self::NEW => 'badge-yellow',
-
             self::CANCELLED => 'badge-red',
-
             self::EXPIRED => 'badge-dark',
         };
     }

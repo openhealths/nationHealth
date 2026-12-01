@@ -47,7 +47,6 @@ use App\Livewire\Person\PersonRequestEdit;
 use App\Livewire\Person\PersonUpdate;
 use App\Livewire\Person\Records\PatientCarePlans;
 use App\Livewire\Person\Records\PatientCompositions;
-use App\Livewire\Person\Records\PatientData;
 use App\Livewire\Person\Records\PatientDeviceRequests;
 use App\Livewire\Person\Records\PatientDeviceRequestView;
 use App\Livewire\Person\Records\PatientMedicationRequests;
@@ -59,6 +58,7 @@ use App\Livewire\Person\Records\PatientSpecimens;
 use App\Livewire\Person\Records\PatientSpecimenView;
 use App\Livewire\Person\Records\PatientSummary;
 use App\Livewire\Person\Records\PatientVerification;
+use App\Livewire\Person\Records\PersonalData;
 use App\Livewire\Procedure\ProcedureCreate;
 use App\Livewire\Procedure\ProcedureEdit;
 use App\Livewire\Procedure\ProcedureIndex;
@@ -116,9 +116,9 @@ Route::prefix('persons')->whereNumber('person')
                 ->whereNumber('personRequest')
                 ->name('update-request');
 
-            Route::get('/{person}/patient-data', PatientData::class)
+            Route::get('/{person}/personal-data', PersonalData::class)
                 ->can('viewAny', Person::class)
-                ->name('patient-data');
+                ->name('personal-data');
 
             Route::get('/{person}/verification', PatientVerification::class)
                 ->can('view', PersonVerificationDetail::class)

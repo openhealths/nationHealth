@@ -187,7 +187,7 @@ abstract class DeclarationComponent extends Component
         // NA stands for the absence of a method, and an expired one cannot authenticate the declaration either,
         // so neither of them may be offered as an authentication option
         $this->authMethods = $authMethods
-            ->reject(static fn (array $authMethod): bool => $authMethod['type'] === AuthenticationMethod::NA->value
+            ->reject(static fn(array $authMethod): bool => $authMethod['type'] === AuthenticationMethod::NA->value
                 || (!empty($authMethod['ehealth_ended_at'])
                     && CarbonImmutable::parse($authMethod['ehealth_ended_at'])->isPast()))
             ->values()
@@ -276,7 +276,7 @@ abstract class DeclarationComponent extends Component
         // Only the newly created request stays pending, the patient's earlier ones are cancelled
         Repository::declarationRequest()->cancelPendingRequests(
             $declarationRequest->personId,
-            $declarationRequest->id
+            $declarationRequest->id,
         );
 
         if ($responseUrgent['authentication_method_current']['type'] === AuthenticationMethod::OFFLINE->value) {
@@ -292,7 +292,7 @@ abstract class DeclarationComponent extends Component
         $this->redirectRoute(
             'declaration.edit',
             [legalEntity(), 'person' => $declarationRequest->person_id, 'declarationRequest' => $this->declarationRequestId],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -334,7 +334,7 @@ abstract class DeclarationComponent extends Component
         try {
             $response = EHealth::declarationRequest()->approve(
                 $this->declarationRequestUuid,
-                ['verification_code' => $validated['verificationCode']]
+                ['verification_code' => $validated['verificationCode']],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when approving a declaration');
@@ -348,7 +348,7 @@ abstract class DeclarationComponent extends Component
             Repository::declarationRequest()->updateAfterApprove($responseData['id'], $responseData);
 
             $toBeSignedData = $responseData['data_to_be_signed'];
-            DB::transaction(fn () => $this->syncDeclarationRelatedData($toBeSignedData));
+            DB::transaction(fn() => $this->syncDeclarationRelatedData($toBeSignedData));
         } catch (Exception|Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Error while approving declaration request');
 
@@ -411,7 +411,7 @@ abstract class DeclarationComponent extends Component
             try {
                 $response = EHealth::declarationRequest()->uploadDocument(
                     $this->uploadedDocuments[$key]['url'],
-                    $document
+                    $document,
                 );
 
                 if ($response->getStatusCode() === 200) {
@@ -519,14 +519,14 @@ abstract class DeclarationComponent extends Component
 
             Repository::declarationRequest()->updateAfterApprove(
                 $responseData['id'],
-                $responseData
+                $responseData,
             );
 
             $toBeSignedData = $responseData['data_to_be_signed'];
 
             // Simplify resigned declaration don't need to sync person data
             if (!$this->isNeedToResign) {
-                DB::transaction(fn () => $this->syncDeclarationRelatedData($toBeSignedData));
+                DB::transaction(fn() => $this->syncDeclarationRelatedData($toBeSignedData));
             }
         } catch (Exception|Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Error while approving uploaded declaration request');
@@ -602,7 +602,7 @@ abstract class DeclarationComponent extends Component
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             $exception->handle('Error when signing data');
@@ -624,7 +624,7 @@ abstract class DeclarationComponent extends Component
         try {
             $response = EHealth::declarationRequest()->sign(
                 $declarationRequest->uuid,
-                ['signed_declaration_request' => $signedContent]
+                ['signed_declaration_request' => $signedContent],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when signing declaration request');
@@ -675,25 +675,25 @@ abstract class DeclarationComponent extends Component
             ->filterByLegalEntityId(legalEntity()->id)
             ->active()
             ->whereNotNull('division_id')
-            ->whereHas('specialities', static fn (Builder $query) => $query->where('speciality_officio', true))
+            ->whereHas('specialities', static fn(Builder $query) => $query->where('speciality_officio', true))
             ->when(
                 $user->hasAllowedRole(Role::DOCTOR),
-                static fn (Builder $query) => $query->whereHas(
+                static fn(Builder $query) => $query->whereHas(
                     'users',
-                    static fn (Builder $userQuery) => $userQuery->whereKey($user->id)
-                )
+                    static fn(Builder $userQuery) => $userQuery->whereKey($user->id),
+                ),
             )
             ->with([
                 'division:id,uuid,name',
-                'party:id,first_name,last_name,second_name'
+                'party:id,first_name,last_name,second_name',
             ])
             ->get();
-        $this->employeesInfo = $employees->map(static fn (Employee $employee) => [
+        $this->employeesInfo = $employees->map(static fn(Employee $employee) => [
             'employeeId' => $employee->uuid,
             'fullName' => $employee->fullName,
             'position' => $employee->position,
             'divisionId' => $employee->division->uuid,
-            'divisionName' => $employee->division->name
+            'divisionName' => $employee->division->name,
         ])->toArray();
 
         if (count($this->employeesInfo) === 1) {
@@ -786,6 +786,6 @@ abstract class DeclarationComponent extends Component
     {
         $personId ??= $this->personId;
 
-        $this->redirectRoute('persons.patient-data', [legalEntity(), 'person' => $personId]);
+        $this->redirectRoute('persons.personal-data', [legalEntity(), 'person' => $personId]);
     }
 }
