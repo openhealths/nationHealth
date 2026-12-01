@@ -6,6 +6,7 @@ namespace App\Livewire\DeviceDispense;
 
 use App\Core\Arr;
 use App\Enums\JobStatus;
+use App\Enums\MedicalProgram\Type;
 use App\Enums\DeviceDispense\Status;
 use App\Models\CarePlanActivity;
 use App\Models\Declaration;
@@ -34,6 +35,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\WithPagination;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 use Throwable;
 
 class DeviceDispenses extends BasePatientComponent
@@ -50,6 +52,9 @@ class DeviceDispenses extends BasePatientComponent
     public string $filterOrganization = '';
     public string $filterPractitioner = '';
     public string $filterProcedureId = '';
+    public string $filterBasedOnId = '';
+    public string $filterLocationId = '';
+    public string $filterProgramId = '';
     public string $filterCarePlanId = '';
     public string $filterRelatedEpisodeId = '';
     public string $filterDispenseDateFrom = '';
@@ -65,6 +70,9 @@ class DeviceDispenses extends BasePatientComponent
     public array $episodes = [];
     public array $organizations = [];
     public array $procedures = [];
+    public array $deviceRequests = [];
+    public array $divisions = [];
+    public array $programs = [];
     public array $carePlans = [];
     public array $relatedEpisodes = [];
 
@@ -149,6 +157,9 @@ class DeviceDispenses extends BasePatientComponent
             'filterOrganization',
             'filterPractitioner',
             'filterProcedureId',
+            'filterBasedOnId',
+            'filterLocationId',
+            'filterProgramId',
             'filterCarePlanId',
             'filterRelatedEpisodeId',
             'filterDispenseDateFrom',
@@ -324,17 +335,27 @@ class DeviceDispenses extends BasePatientComponent
             ->get()
             ->keyBy('uuid');
 
+        $encounterUuids = $paginator->getCollection()
+            ->pluck('encounter.value')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $episodeIds = Repository::deviceDispense()->getEpisodeIdsByEncounterUuids(
+            $this->patient(),
+            $encounterUuids,
+            $this->hasPatientAccess
+        );
+
         $paginator->setCollection(
             $paginator->getCollection()->map(
-                static function (DeviceDispense $dispense) use ($deviceRequests, $carePlanActivities, $employeeNames, $legalEntityNames, $deviceNames): array {
+                function (DeviceDispense $dispense) use ($deviceRequests, $carePlanActivities, $employeeNames, $legalEntityNames, $deviceNames, $episodeIds): array {
                     $deviceRequest = $dispense->basedOn ? $deviceRequests->get($dispense->basedOn->value) : null;
                     $carePlanActivity = $deviceRequest?->basedOn ? $carePlanActivities->get($deviceRequest->basedOn->value) : null;
                     $data = Arr::toCamelCase($dispense->toArray());
                     $data['id'] = $dispense->id;
-                    $deviceUuid = $dispense->details->first()?->device?->value;
-                    if ($deviceUuid && !data_get($data, 'details.0.device.displayValue') && isset($deviceNames[$deviceUuid])) {
-                        data_set($data, 'details.0.device.displayValue', $deviceNames[$deviceUuid]);
-                    }
+                    $data['deviceNames'] = $this->resolveDeviceNames($data['details'] ?? [], $deviceNames);
                     $performerUuid = $dispense->performer?->value;
 
                     if ($performerUuid && isset($employeeNames[$performerUuid])) {
@@ -351,7 +372,7 @@ class DeviceDispenses extends BasePatientComponent
                     $data['carePlanId'] = $carePlanActivity?->carePlan?->uuid;
                     $data['originEpisodeId'] = $dispense->originEpisodeId;
                     $data['encounterId'] = $dispense->encounter?->value;
-                    $data['contextEpisodeId'] = $dispense->contextEpisodeId;
+                    $data['contextEpisodeId'] = $dispense->contextEpisodeId ?? $episodeIds[$data['encounterId']] ?? null;
                     $data['createdAt'] = $dispense->created_at?->toDateTimeString();
 
                     return $data;
@@ -378,7 +399,14 @@ class DeviceDispenses extends BasePatientComponent
                 $this->buildSearchParams()
             );
 
-            $deviceDispenses = collect(Arr::toCamelCase($this->formatDatesForDisplay($response->validate(), 'd.m.Y H:i')));
+            $validatedData = $response->validate();
+
+            Repository::deviceDispense()->assertPatientSubjects(
+                $this->patient(),
+                $validatedData
+            );
+
+            $deviceDispenses = collect(Arr::toCamelCase($this->formatDatesForDisplay($validatedData, 'd.m.Y H:i')));
             $performerUuids = $deviceDispenses
                 ->pluck('performer.identifier.value')
                 ->filter()
@@ -399,13 +427,22 @@ class DeviceDispenses extends BasePatientComponent
 
             $deviceNames = $this->getDeviceNames();
 
-            $deviceDispenses = $deviceDispenses->map(
-                static function (array $deviceDispense) use ($employeeNames, $legalEntityNames, $deviceNames): array {
-                    $deviceUuid = data_get($deviceDispense, 'details.0.device.identifier.value');
+            $encounterUuids = $deviceDispenses
+                ->pluck('encounter.identifier.value')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
 
-                    if ($deviceUuid && !data_get($deviceDispense, 'details.0.device.displayValue') && isset($deviceNames[$deviceUuid])) {
-                        data_set($deviceDispense, 'details.0.device.displayValue', $deviceNames[$deviceUuid]);
-                    }
+            $episodeIds = Repository::deviceDispense()->getEpisodeIdsByEncounterUuids(
+                $this->patient(),
+                $encounterUuids,
+                $this->hasPatientAccess
+            );
+
+            $deviceDispenses = $deviceDispenses->map(
+                function (array $deviceDispense) use ($employeeNames, $legalEntityNames, $deviceNames, $episodeIds): array {
+                    $deviceDispense['deviceNames'] = $this->resolveDeviceNames($deviceDispense['details'] ?? [], $deviceNames);
 
                     $performerUuid = data_get($deviceDispense, 'performer.identifier.value');
 
@@ -420,6 +457,7 @@ class DeviceDispenses extends BasePatientComponent
                     }
                     $deviceDispense['procedureId'] = data_get($deviceDispense, 'partOf.identifier.value');
                     $deviceDispense['encounterId'] = data_get($deviceDispense, 'encounter.identifier.value');
+                    $deviceDispense['contextEpisodeId'] = $deviceDispense['contextEpisodeId'] ?? $episodeIds[$deviceDispense['encounterId']] ?? null;
                     $deviceDispense['createdAt'] = data_get($deviceDispense, 'ehealthInsertedAt');
 
                     return $deviceDispense;
@@ -429,6 +467,11 @@ class DeviceDispenses extends BasePatientComponent
             $total = $response->getPaging()['total_entries'];
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while loading device dispenses');
+
+            $deviceDispenses = collect();
+            $total = 0;
+        } catch (InvalidArgumentException $exception) {
+            $this->handleDatabaseErrors($exception, 'Invalid patient context while loading device dispenses', __('device-dispenses.messages.invalid_patient_context'));
 
             $deviceDispenses = collect();
             $total = 0;
@@ -453,6 +496,37 @@ class DeviceDispenses extends BasePatientComponent
             ->toArray();
     }
 
+    /**
+     * Resolve medical device names for all dispense details.
+     *
+     * @param  array  $details
+     * @param  array  $deviceNames
+     * @return array
+     */
+    private function resolveDeviceNames(array $details, array $deviceNames): array
+    {
+        return collect($details)
+            ->map(function (array $detail) use ($deviceNames): string {
+                $displayValue = data_get($detail, 'device.displayValue');
+
+                if ($displayValue) {
+                    return $displayValue;
+                }
+
+                $deviceUuid = data_get($detail, 'device.identifier.value') ?? data_get($detail, 'device.value');
+
+                if ($deviceUuid) {
+                    return $deviceNames[$deviceUuid] ?? $deviceUuid;
+                }
+
+                $deviceCode = data_get($detail, 'deviceCode.coding.0.code');
+
+                return $this->dictionaries['device_definition_classification_type'][$deviceCode] ?? $deviceCode ?? '-';
+            })
+            ->values()
+            ->all();
+    }
+
     private function loadFilterOptions(): void
     {
         $this->episodes = Repository::episode()->getByPersonId($this->patient());
@@ -464,6 +538,9 @@ class DeviceDispenses extends BasePatientComponent
         $this->getOrganizationsFromDb();
         $this->getPractitionersFromDb();
         $this->getProceduresFromDb();
+        $this->getDeviceRequestsFromDb();
+        $this->getDivisionsFromDb();
+        $this->getPrograms();
         $this->getCarePlansFromDb();
     }
 
@@ -496,7 +573,11 @@ class DeviceDispenses extends BasePatientComponent
 
     private function getOrganizationsFromDb(): void
     {
-        $this->organizations = LegalEntity::get()->map->only(['uuid', 'name'])->toArray();
+        $this->organizations = LegalEntity::query()
+            ->when(!$this->hasPatientAccess, static fn ($query) => $query->whereUuid(legalEntity()->uuid))
+            ->get(['uuid', 'edr', 'beneficiary'])
+            ->map->only(['uuid', 'name'])
+            ->toArray();
     }
 
     private function getPractitionersFromDb(): void
@@ -536,6 +617,61 @@ class DeviceDispenses extends BasePatientComponent
                     'name' => $services->get($procedure->code?->value) ?: $procedure->uuid
                 ];
             })
+            ->sortBy('name')
+            ->values()
+            ->toArray();
+    }
+
+    /**
+     * Get device requests referenced by readable device dispenses.
+     *
+     * @return void
+     */
+    private function getDeviceRequestsFromDb(): void
+    {
+        $this->deviceRequests = DeviceDispense::readableFor($this->patient(), $this->hasPatientAccess)
+            ->notInDraftEncounter($this->patient())
+            ->whereNotNull('based_on_id')
+            ->with('basedOn')
+            ->get(['id', 'based_on_id'])
+            ->map(static fn (DeviceDispense $dispense): array => [
+                'uuid' => $dispense->basedOn?->value,
+                'name' => $dispense->basedOn?->displayValue ?: $dispense->basedOn?->value
+            ])
+            ->filter(static fn (array $request): bool => !empty($request['uuid']))
+            ->unique('uuid')
+            ->sortBy('name')
+            ->values()
+            ->toArray();
+    }
+
+    /**
+     * Get divisions of the current legal entity.
+     *
+     * @return void
+     */
+    private function getDivisionsFromDb(): void
+    {
+        $this->divisions = legalEntity()->divisions()
+            ->whereNotNull('uuid')
+            ->orderBy('name')
+            ->get(['uuid', 'name'])
+            ->toArray();
+    }
+
+    /**
+     * Get medical programs for medical devices.
+     *
+     * @return void
+     */
+    private function getPrograms(): void
+    {
+        $this->programs = dictionary()->medicalPrograms()
+            ->where('type', Type::DEVICE->value)
+            ->map(static fn (array $program): array => [
+                'uuid' => $program['id'],
+                'name' => $program['name']
+            ])
             ->sortBy('name')
             ->values()
             ->toArray();
@@ -597,9 +733,12 @@ class DeviceDispenses extends BasePatientComponent
             'encounter' => $this->filterEncounterId ?: null,
             'status' => $this->filterStatus ?: null,
             'context_episode_id' => $this->filterEpisodeId ?: null,
-            'performer_legal_entity' => $this->filterOrganization ?: $performerLegalEntityId,
+            'performer_legal_entity' => $performerLegalEntityId ?? ($this->filterOrganization ?: null),
             'performer' => $this->filterPractitioner ?: null,
             'part_of' => $this->filterProcedureId ?: null,
+            'based_on' => $this->filterBasedOnId ?: null,
+            'location' => $this->filterLocationId ?: null,
+            'program' => $this->filterProgramId ?: null,
             'origin_episode_id' => $this->filterRelatedEpisodeId ?: null,
             'when_handed_over_from' => $this->filterDispenseDateFrom
                 ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateFrom, config('app.timezone'))
@@ -637,6 +776,9 @@ class DeviceDispenses extends BasePatientComponent
             'filterOrganization' => ['nullable', 'uuid'],
             'filterPractitioner' => ['nullable', 'uuid'],
             'filterProcedureId' => ['nullable', 'uuid'],
+            'filterBasedOnId' => ['nullable', 'uuid'],
+            'filterLocationId' => ['nullable', 'uuid'],
+            'filterProgramId' => ['nullable', 'uuid'],
             'filterCarePlanId' => ['nullable', 'uuid'],
             'filterRelatedEpisodeId' => ['nullable', 'uuid'],
             'filterDispenseDateFrom' => ['nullable', 'date_format:' . config('app.date_format')],
