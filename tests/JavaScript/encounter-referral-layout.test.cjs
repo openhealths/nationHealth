@@ -137,7 +137,7 @@ async function mount(t, dark = false, width = 1440, selected = false, realLivewi
             });
             window.referralTestState = state;
             const catalogState = Alpine.reactive({
-                filterCodeOrName: '', filterCategory: '', filterServiceIsActive: '',
+                filterCode: '', filterName: '', filterCategory: '', filterServiceIsActive: '',
                 filterGroupIsActive: '', filterRequestAllowed: '',
                 set: state.set,
             });

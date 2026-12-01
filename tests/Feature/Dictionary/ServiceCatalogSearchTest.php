@@ -44,7 +44,7 @@ class ServiceCatalogSearchTest extends TestCase
     {
         $component = Livewire::test(ServiceCatalog::class, [
             'legalEntity' => new LegalEntity(), 'selectionMode' => true, 'selectionEvent' => $event,
-        ])->set('filterServiceIsActive', '1')->set('filterCodeOrName', $query)->call('search')
+        ])->set('filterServiceIsActive', '1')->set('filterName', $query)->call('search')
             ->assertSee('Медичні послуги')->assertSee('Консультації')->assertSee('Огляд; неврологічний')
             ->assertDontSee('Артрографія')->assertDontSee('Огляд; неврологічний, повторний');
         $component->call('selectService', 'neurological')->assertDispatched($event, static fn ($name, array $parameters): bool =>
@@ -68,7 +68,7 @@ class ServiceCatalogSearchTest extends TestCase
     public function test_a_group_search_keeps_its_children_and_still_applies_other_filters(): void
     {
         Livewire::test(ServiceCatalog::class, ['legalEntity' => new LegalEntity(), 'selectionMode' => true])
-            ->set('filterCodeOrName', 'Консультації')->set('filterCategory', 'counselling')
+            ->set('filterName', 'Консультації')->set('filterCategory', 'counselling')
             ->set('filterServiceIsActive', '0')->call('search')
             ->assertSee('Огляд; неврологічний, повторний')->assertDontSee('Артрографія');
     }
@@ -76,10 +76,17 @@ class ServiceCatalogSearchTest extends TestCase
     public function test_code_search_and_reset_from_another_page_restore_the_catalog(): void
     {
         $component = Livewire::test(ServiceCatalog::class, ['legalEntity' => new LegalEntity(), 'selectionMode' => true])
-            ->call('setPage', 4)->set('filterCodeOrName', 'N0002')->call('search')
+            ->call('setPage', 4)->set('filterCode', 'N0002')->call('search')
             ->assertSet('paginators.page', 1)->assertSee('Огляд; неврологічний')->assertDontSee('Артрографія');
-        $component->set('filterCodeOrName', 'неврологічний артрографія')->call('search')
+        $component->set('filterCode', '')->set('filterName', 'неврологічний артрографія')->call('search')
             ->assertDontSee('Огляд; неврологічний')->assertDontSee('Артрографія')
-            ->call('resetFilters')->assertSet('filterCodeOrName', '')->assertSee('Артрографія');
+            ->call('resetFilters')->assertSet('filterCode', '')->assertSet('filterName', '')->assertSee('Артрографія');
+    }
+
+    public function test_a_group_code_combines_with_a_service_name(): void
+    {
+        Livewire::test(ServiceCatalog::class, ['legalEntity' => new LegalEntity(), 'selectionMode' => true])
+            ->set('filterCode', 'CONSULT')->set('filterName', 'артрографія')->call('search')
+            ->assertSee('Консультації')->assertSee('Артрографія')->assertDontSee('Огляд; неврологічний');
     }
 }

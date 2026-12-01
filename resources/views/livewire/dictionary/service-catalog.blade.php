@@ -15,11 +15,11 @@
         </x-header-navigation>
     @endif
 
-    <p wire:dirty wire:target="filterCodeOrName" role="status" class="mt-4 text-sm text-gray-500 dark:text-gray-400">
+    <p wire:dirty wire:target="filterCode, filterName" role="status" class="mt-4 text-sm text-gray-500 dark:text-gray-400">
         {{ __('dictionaries.service_catalog.search_pending') }}
     </p>
 
-    <div wire:dirty.remove wire:target="filterCodeOrName" @class(['flow-root mt-8 pl-3.5', 'shift-content' => !$selectionMode,])>
+    <div wire:dirty.remove wire:target="filterCode, filterName" @class(['flow-root mt-8 pl-3.5', 'shift-content' => !$selectionMode,])>
         <div @class(['max-w-screen-xl' => !$selectionMode, 'w-full' => $selectionMode])>
             <div class="index-table-wrapper">
                 <table class="index-table">
@@ -38,7 +38,7 @@
                     </thead>
 
                     <tbody
-                        wire:key="service-catalog-tree-{{ $this->getId() }}-{{ md5(json_encode([$filterCodeOrName, $filterCategory, $filterServiceIsActive, $filterGroupIsActive, $filterRequestAllowed, $services->currentPage()])) }}"
+                        wire:key="service-catalog-tree-{{ $this->getId() }}-{{ md5(json_encode([$filterCode, $filterName, $filterCategory, $filterServiceIsActive, $filterGroupIsActive, $filterRequestAllowed, $services->currentPage()])) }}"
                         x-data="{
                             openIds: {},
 
@@ -444,7 +444,7 @@
         </div>
     </div>
 
-    <div wire:dirty.remove wire:target="filterCodeOrName" class="pagination">{{ $this->services->links() }}</div>
+    <div wire:dirty.remove wire:target="filterCode, filterName" class="pagination">{{ $this->services->links() }}</div>
 
     <x-forms.loading />
     <livewire:components.x-message :key="time()" />
