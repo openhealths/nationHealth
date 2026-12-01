@@ -4,6 +4,7 @@
     'label',
     'isDisabled' => 'false',
     'isRequired' => false,
+    'isClearable' => false,
     'placeholder' => null
 ])
 
@@ -20,10 +21,12 @@
     >
         <button
             x-listbox:button
+            x-ref="trigger"
             type="button"
             :disabled="{{ $isDisabled }}"
             @class([
                 'input-select peer relative h-auto min-h-10.5 text-left whitespace-normal! overflow-visible! wrap-break-word disabled:cursor-default',
+                'pr-16!' => $isClearable,
                 'input-error' => $errors->has($bind)
             ])
             aria-invalid="{{ $errors->has($bind) ? 'true' : 'false' }}"
@@ -36,6 +39,20 @@
         <label x-listbox:label class="label">
             {{ $label }}@if ($isRequired)<span aria-hidden="true"> *</span>@endif
         </label>
+
+        @if ($isClearable)
+            <button
+                type="button"
+                x-cloak
+                x-show="selectedValue != null && selectedValue !== ''"
+                :disabled="{{ $isDisabled }}"
+                @click="selectedValue = ''; $refs.trigger.focus()"
+                aria-label="{{ __('forms.clear_selection') }}"
+                class="absolute right-7 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-gray-500 hover:bg-gray-100 disabled:hidden dark:text-gray-400 dark:hover:bg-gray-700"
+            >
+                @icon('close', 'size-4')
+            </button>
+        @endif
 
         <ul
             x-listbox:options
