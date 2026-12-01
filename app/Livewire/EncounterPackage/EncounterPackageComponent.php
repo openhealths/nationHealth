@@ -1055,9 +1055,9 @@ class EncounterPackageComponent extends Component
     }
 
     /**
-     * Load remaining quantity (and unit) for a selected Device Request.
+     * Load remaining quantity and unit for a selected Device Request.
      *
-     * @return array{remainingQuantity: mixed, quantityCode: mixed}
+     * @return array
      */
     public function loadDeviceRequestDetails(string $deviceRequestId): array
     {
@@ -1065,19 +1065,35 @@ class EncounterPackageComponent extends Component
             return [];
         }
 
+        $index = collect($this->deviceRequests)
+            ->search(static fn (array $item): bool => $item['uuid'] === $deviceRequestId);
+
+        $cachedRequest = $index !== false ? $this->deviceRequests[$index] : [];
+
+        if ($index !== false) {
+            $this->deviceRequests[$index]['quantityDetailsLoaded'] = false;
+        }
+
         try {
             $request = EHealth::deviceRequest()
                 ->getById($this->patientUuid, $deviceRequestId)
                 ->getData();
 
-            $details = [
-                'remainingQuantity' => data_get($request, 'remaining_quantity.value'),
-                'quantityCode' => data_get($request, 'quantity.code'),
-            ];
+            $remainingQuantity = data_get($request, 'remaining_quantity.value');
 
-            $index = collect($this->deviceRequests)->search(
-                static fn (array $item): bool => $item['uuid'] === $deviceRequestId
-            );
+            $hasQuantityLimit = isset($request['quantity'])
+                || is_numeric($remainingQuantity)
+                || is_numeric($cachedRequest['remainingQuantity'] ?? null)
+                || is_numeric($cachedRequest['quantityValue'] ?? null)
+                || ($cachedRequest['hasQuantityLimit'] ?? false);
+
+            $details = [
+                'remainingQuantity' => is_numeric($remainingQuantity) ? $remainingQuantity : ($cachedRequest['remainingQuantity'] ?? null),
+                'quantityValue' => data_get($request, 'quantity.value') ?? ($cachedRequest['quantityValue'] ?? null),
+                'quantityCode' => data_get($request, 'quantity.code') ?? ($cachedRequest['quantityCode'] ?? null),
+                'quantityDetailsLoaded' => !empty($request) && (!$hasQuantityLimit || is_numeric($remainingQuantity)),
+                'hasQuantityLimit' => $hasQuantityLimit
+            ];
 
             if ($index !== false) {
                 $this->deviceRequests[$index] = array_merge($this->deviceRequests[$index], $details);
@@ -1088,6 +1104,29 @@ class EncounterPackageComponent extends Component
             $exception->handle('Error while loading Device Request details');
 
             return [];
+        }
+    }
+
+    /**
+     * Refresh remaining quantities for referenced device requests.
+     *
+     * @return void
+     */
+    protected function refreshDeviceRequestQuantities(): void
+    {
+        $deviceRequestIds = collect($this->deviceDispenseForm->deviceDispenses)
+            ->pluck('basedOnId')
+            ->filter()
+            ->unique();
+
+        foreach ($deviceRequestIds as $deviceRequestId) {
+            $index = collect($this->deviceRequests)->search(static fn (array $request): bool => $request['uuid'] === $deviceRequestId);
+
+            if ($index === false) {
+                continue;
+            }
+
+            $this->loadDeviceRequestDetails($deviceRequestId);
         }
     }
 
@@ -1631,6 +1670,7 @@ class EncounterPackageComponent extends Component
             ->map(static fn (array $deviceDefinition): array => [
                 'id' => $deviceDefinition['id'],
                 'name' => $deviceDefinition['device_names'][0]['name'],
+                'packagingCount' => (int) data_get($deviceDefinition, 'packaging.packaging_count', 0),
                 'typeCodes' => collect($deviceDefinition['classification_types'])
                     ->where('system', 'device_definition_classification_type')
                     ->pluck('code')

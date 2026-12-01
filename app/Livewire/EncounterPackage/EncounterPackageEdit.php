@@ -468,6 +468,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
 
         try {
             $this->syncEncounterParticipants();
+            $this->refreshDeviceRequestQuantities();
             // Validating from the component runs every form of the package and collects their errors in one pass
             $validated = $this->validate();
             $this->resolveAllReferrals($validated);
@@ -569,7 +570,16 @@ class EncounterPackageEdit extends EncounterPackageComponent
                 );
                 Repository::deviceDispense()->sync(
                     $this->patient(),
-                    array_map($this->fhirToSync(...), $fhir['deviceDispenses'])
+                    array_map(
+                        fn (array $deviceDispense): array => array_merge(
+                            [
+                                'report_origin' => null,
+                                'external_provider' => null
+                            ],
+                            $this->fhirToSync($deviceDispense)
+                        ),
+                        $fhir['deviceDispenses']
+                    )
                 );
                 Repository::specimen()->sync($this->patient(), array_map($this->fhirToSync(...), $fhir['specimens']));
                 Repository::clinicalImpression()->sync(

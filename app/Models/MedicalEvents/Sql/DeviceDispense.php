@@ -29,14 +29,21 @@ class DeviceDispense extends Model
         'uuid',
         'person_id',
         'preperson_id',
+        'subject_id',
         'based_on_id',
         'status',
+        'primary_source',
+        'report_origin_id',
         'performer_id',
+        'external_performer',
+        'external_provider',
         'location_id',
         'when_handed_over',
         'note',
         'performer_legal_entity_id',
         'program_id',
+        'payment_id',
+        'payment_amount',
         'part_of_id',
         'encounter_id',
         'context_episode_id',
@@ -44,11 +51,16 @@ class DeviceDispense extends Model
         'status_reason_id',
         'explanatory_letter',
         'ehealth_inserted_at',
-        'ehealth_updated_at'
+        'ehealth_inserted_by',
+        'ehealth_updated_at',
+        'ehealth_updated_by'
     ];
 
     protected $casts = [
         'status' => Status::class,
+        'primary_source' => 'boolean',
+        'external_provider' => 'array',
+        'payment_amount' => 'float',
         'when_handed_over' => EHealthTimestampCast::class,
         'ehealth_inserted_at' => EHealthTimestampCast::class,
         'ehealth_updated_at' => EHealthTimestampCast::class
@@ -58,7 +70,9 @@ class DeviceDispense extends Model
         'id',
         'person_id',
         'preperson_id',
+        'subject_id',
         'based_on_id',
+        'report_origin_id',
         'performer_id',
         'location_id',
         'performer_legal_entity_id',
@@ -80,6 +94,11 @@ class DeviceDispense extends Model
     public function preperson(): BelongsTo
     {
         return $this->belongsTo(Preperson::class);
+    }
+
+    public function subject(): BelongsTo
+    {
+        return $this->belongsTo(Identifier::class, 'subject_id');
     }
 
     public function basedOn(): BelongsTo
@@ -117,14 +136,39 @@ class DeviceDispense extends Model
         return $this->belongsTo(Identifier::class, 'encounter_id');
     }
 
+    public function reportOrigin(): BelongsTo
+    {
+        return $this->belongsTo(CodeableConcept::class, 'report_origin_id');
+    }
+
     public function statusReason(): BelongsTo
     {
         return $this->belongsTo(CodeableConcept::class, 'status_reason_id');
     }
 
+    /**
+     * User who created the device dispense in eHealth.
+     *
+     * @return BelongsTo
+     */
+    public function insertedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ehealth_inserted_by', 'uuid');
+    }
+
+    /**
+     * User who last updated the device dispense in eHealth.
+     *
+     * @return BelongsTo
+     */
+    public function updatedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ehealth_updated_by', 'uuid');
+    }
+
     public function details(): HasMany
     {
-        return $this->hasMany(DeviceDispenseDetail::class);
+        return $this->hasMany(DeviceDispenseDetail::class)->orderBy('id');
     }
 
     public function supportingInfo(): BelongsToMany
@@ -136,6 +180,7 @@ class DeviceDispense extends Model
     protected function withAllRelations(Builder $query): Builder
     {
         return $query->with([
+            'subject.type.coding',
             'basedOn.type.coding',
             'performer.type.coding',
             'location.type.coding',
@@ -143,6 +188,7 @@ class DeviceDispense extends Model
             'program.type.coding',
             'partOf.type.coding',
             'encounter.type.coding',
+            'reportOrigin.coding',
             'statusReason.coding',
             'details.device.type.coding',
             'details.deviceCode.coding',
