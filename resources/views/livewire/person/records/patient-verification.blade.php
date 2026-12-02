@@ -1,9 +1,7 @@
-@php
-    use App\Enums\Person\VerificationStatus;
-    use App\Livewire\Person\Forms\PersonVerificationForm;
-    use App\Models\MedicalEvents\Sql\Encounter;
-    use App\Models\Relations\PersonVerificationDetail;
-@endphp
+@use(App\Enums\Person\VerificationStatus)
+@use(App\Livewire\Person\Forms\PersonVerificationForm)
+@use(App\Models\MedicalEvents\Sql\Encounter)
+@use(App\Models\Relations\PersonVerificationDetail)
 
 <x-layouts.patient :personId="$personId" :patientFullName="$patientFullName" :activeTab="'verification'">
     <x-slot name="headerActions">
@@ -63,63 +61,51 @@
         @endif
 
         {{-- Verification Details Table --}}
-        <div class="index-table-wrapper overflow-x-auto">
-            <table class="index-table">
-                <thead class="index-table-thead">
-                    <tr>
-                        <th class="index-table-th w-[20%] uppercase">{{ __('patient-verifications.direction') }}</th>
-                        <th class="index-table-th w-[15%] whitespace-nowrap uppercase">
-                            {{ __('patient-verifications.status_header') }}
-                        </th>
-                        <th class="index-table-th w-[15%] uppercase">
-                            {{ __('patient-verifications.reason_header') }}
-                        </th>
-                        <th class="index-table-th w-[10%] uppercase">
-                            {{ __('patient-verifications.comment_header') }}
-                        </th>
-                        <th class="index-table-th w-[40%] uppercase">
-                            {{ __('patient-verifications.recommendations_header') }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($this->verificationDetails as $detail)
-                        <tr class="index-table-tr" wire:key="verification-row-{{ $detail->source->value }}">
-                            <td class="index-table-td align-top font-semibold text-gray-900 dark:text-white">
-                                {{ __('patient-verifications.sources.' . $detail->source->value) }}
-                            </td>
-                            <td class="index-table-td align-top whitespace-nowrap">
-                                <span class="{{ $detail->verificationStatus->color() }} inline-block whitespace-nowrap">
-                                    {{ $detail->verificationStatus->label() }}
-                                </span>
-                            </td>
-                            <td class="index-table-td align-top whitespace-nowrap text-gray-600 dark:text-gray-400">
-                                {{ $this->dictionaries['PERSON_VERIFICATION_STATUS_REASONS'][$detail->verificationReason] }}
-                            </td>
-                            <td class="index-table-td align-top text-gray-600 dark:text-gray-400">
-                                {{ $detail->verificationComment ?? '-' }}
-                            </td>
-                            <td class="index-table-td align-top text-xs leading-relaxed text-gray-600 dark:text-gray-300">
-                                {{
-                                    $detail->verificationStatus === VerificationStatus::NOT_VERIFIED
-                                    ? __(
-                                        'patient-verifications.recommendations.' . $detail->source->value,
-                                        ['comment' => $detail->verificationComment ?? '-']
-                                    )
-                                    : '-'
-                                }}
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="index-table-td !py-6 text-center text-gray-400">
-                                {{ __('patient-verifications.empty_description') }}
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+        <x-tables.index
+            :columns="[
+                ['label' => __('patient-verifications.direction'), 'class' => 'w-[20%] uppercase'],
+                ['label' => __('patient-verifications.status_header'), 'class' => 'w-[15%] whitespace-nowrap uppercase'],
+                ['label' => __('patient-verifications.reason_header'), 'class' => 'w-[15%] uppercase'],
+                ['label' => __('patient-verifications.comment_header'), 'class' => 'w-[10%] uppercase'],
+                ['label' => __('patient-verifications.recommendations_header'), 'class' => 'w-[40%] uppercase'],
+            ]"
+            class="overflow-x-auto"
+        >
+            @forelse ($this->verificationDetails as $detail)
+                <tr wire:key="verification-row-{{ $detail->source->value }}">
+                    <td class="align-top font-semibold text-gray-900 dark:text-white">
+                        {{ __('patient-verifications.sources.' . $detail->source->value) }}
+                    </td>
+                    <td class="align-top whitespace-nowrap">
+                        <span class="{{ $detail->verificationStatus->color() }} inline-block whitespace-nowrap">
+                            {{ $detail->verificationStatus->label() }}
+                        </span>
+                    </td>
+                    <td class="align-top whitespace-nowrap text-gray-600 dark:text-gray-400">
+                        {{ $this->dictionaries['PERSON_VERIFICATION_STATUS_REASONS'][$detail->verificationReason] }}
+                    </td>
+                    <td class="align-top text-gray-600 dark:text-gray-400">
+                        {{ $detail->verificationComment ?? '-' }}
+                    </td>
+                    <td class="align-top text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+                        {{
+                            $detail->verificationStatus === VerificationStatus::NOT_VERIFIED
+                            ? __(
+                                'patient-verifications.recommendations.' . $detail->source->value,
+                                ['comment' => $detail->verificationComment ?? '-']
+                            )
+                            : '-'
+                        }}
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="5" class="!py-6 text-center text-gray-400">
+                        {{ __('patient-verifications.empty_description') }}
+                    </td>
+                </tr>
+            @endforelse
+        </x-tables.index>
 
         {{-- Action Button --}}
         @can('update', [PersonVerificationDetail::class, $person])

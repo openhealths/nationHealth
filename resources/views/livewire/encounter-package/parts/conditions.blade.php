@@ -1113,45 +1113,38 @@
                             </legend>
 
                             <div class="mt-2 flex flex-col gap-4">
-                                <div class="index-table-wrapper">
-                                    <table class="index-table">
-                                        <thead class="index-table-thead">
-                                            <tr>
-                                                <th scope="col" class="index-table-th">ДАТА</th>
-                                                <th scope="col" class="index-table-th">КОД ТА НАЗВА</th>
-                                                <th scope="col" class="index-table-th">ЕПІЗОД</th>
-                                                <th scope="col" class="index-table-th text-center">ДІЯ</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <template x-if="registeredCondition">
-                                                <tr class="index-table-tr">
-                                                    <td
-                                                        class="index-table-td-primary"
-                                                        x-text="registeredCondition.onsetDate"
-                                                    ></td>
-                                                    <td
-                                                        class="index-table-td"
-                                                        x-text="registeredConditionLabel(registeredCondition)"
-                                                    ></td>
-                                                    <td
-                                                        class="index-table-td"
-                                                        x-text="registeredCondition.episodeName"
-                                                    ></td>
-                                                    <td class="index-table-td-actions">
-                                                        <button
-                                                            type="button"
-                                                            @click="registeredCondition = null"
-                                                            class="cursor-pointer text-gray-500 hover:text-red-600"
-                                                        >
-                                                            @icon('trash', 'w-5 h-5')
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            </template>
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <x-tables.index
+                                    :columns="[
+                                        ['label' => 'ДАТА'],
+                                        ['label' => 'КОД ТА НАЗВА'],
+                                        ['label' => 'ЕПІЗОД'],
+                                        ['label' => 'ДІЯ', 'class' => 'text-center'],
+                                    ]"
+                                >
+                                    <template x-if="registeredCondition">
+                                        <tr>
+                                            <td
+                                                class="index-table-td-primary"
+                                                x-text="registeredCondition.onsetDate"
+                                            ></td>
+                                            <td
+                                                x-text="registeredConditionLabel(registeredCondition)"
+                                            ></td>
+                                            <td
+                                                x-text="registeredCondition.episodeName"
+                                            ></td>
+                                            <td class="index-table-td-actions">
+                                                <button
+                                                    type="button"
+                                                    @click="registeredCondition = null"
+                                                    class="cursor-pointer text-gray-500 hover:text-red-600"
+                                                >
+                                                    @icon('trash', 'w-5 h-5')
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </x-tables.index>
 
                                 <div>
                                     <button

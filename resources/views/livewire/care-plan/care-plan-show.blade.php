@@ -1,3 +1,7 @@
+@use(App\Enums\JobStatus)
+@use(App\Models\CarePlan)
+@use(Carbon\CarbonImmutable)
+@use(Illuminate\Support\Facades\Lang)
 @use('App\Livewire\CarePlan\CarePlanShow')
 @use('App\Enums\CarePlanStatus')
 
@@ -352,41 +356,37 @@
                 <fieldset class="fieldset !mb-6 !max-w-full !rounded-xl !border-gray-100 bg-white !p-6 !shadow-none dark:!border-gray-700 dark:bg-gray-800">
                     <legend class="legend">{{ __('care-plan.condition_diagnosis') ?? 'Стан/діагноз' }}</legend>
 
-                    <div class="index-table-wrapper mt-4">
-                        <table class="index-table w-full">
-                            <thead class="index-table-thead">
-                                <tr>
-                                    <th class="index-table-th w-40">{{ __('care-plan.date') }}</th>
-                                    <th class="index-table-th">{{ __('care-plan.name') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($carePlan->addresses ?? [] as $address)
-                                    @php
-                                        $condId = is_array($address['reference'] ?? null) ? ($address['reference']['identifier']['value'] ?? null) : ($address['reference'] ?? null);
-                                        if (str_contains($condId ?? '', '/')) {
-                                            $condId = last(explode('/', $condId));
-                                        }
-                                        $condition = $addressConditions->get($condId);
-                                    @endphp
-                                    <tr class="index-table-tr">
-                                        <td class="index-table-td">
-                                            {{ $condition?->onsetDate ? \Carbon\CarbonImmutable::parse($condition->onsetDate)->format('d.m.Y') : '-' }}
-                                        </td>
-                                        <td class="index-table-td-primary">
-                                            {{ $condition?->code?->text ?: ($condition?->code?->coding->first()?->code ?? ($address['text'] ?? data_get($address, 'coding.0.code', '-'))) }}
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="2" class="index-table-td !py-3 text-center text-gray-400">
-                                            {{ __('care-plan.no_diagnoses') }}
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                    <x-tables.index
+                        :columns="[
+                            ['label' => __('care-plan.date'), 'class' => 'w-40'],
+                            ['label' => __('care-plan.name')],
+                        ]"
+                        class="mt-4"
+                    >
+                        @forelse ($carePlan->addresses ?? [] as $address)
+                            @php
+                                $condId = is_array($address['reference'] ?? null) ? ($address['reference']['identifier']['value'] ?? null) : ($address['reference'] ?? null);
+                                if (str_contains($condId ?? '', '/')) {
+                                    $condId = last(explode('/', $condId));
+                                }
+                                $condition = $addressConditions->get($condId);
+                            @endphp
+                            <tr>
+                                <td>
+                                    {{ $condition?->onsetDate ? CarbonImmutable::parse($condition->onsetDate)->format('d.m.Y') : '-' }}
+                                </td>
+                                <td class="index-table-td-primary">
+                                    {{ $condition?->code?->text ?: ($condition?->code?->coding->first()?->code ?? ($address['text'] ?? data_get($address, 'coding.0.code', '-'))) }}
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="2" class="!py-3 text-center text-gray-400">
+                                    {{ __('care-plan.no_diagnoses') }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </x-tables.index>
                 </fieldset>
 
                 {{-- Supporting Information --}}
@@ -403,68 +403,60 @@
                             <div class="text-sm font-semibold text-gray-700 dark:text-gray-300">
                                 {{ __('care-plan.episodes') ?? 'Епізоди' }}
                             </div>
-                            <div class="index-table-wrapper overflow-x-auto">
-                                <table class="index-table w-full">
-                                    <thead class="index-table-thead">
-                                        <tr>
-                                            <th class="index-table-th w-32">{{ __('care-plan.date') }}</th>
-                                            <th class="index-table-th">{{ __('care-plan.name_episode') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @forelse ($episodes as $item)
-                                            @php
-                                                $ref = $item['name'] ?? ($item['reference'] ?? ($item['uuid'] ?? '-'));
-                                                $date = $item['date'] ?? '—';
-                                            @endphp
-                                            <tr class="index-table-tr">
-                                                <td class="index-table-td">{{ $date }}</td>
-                                                <td class="index-table-td-primary">{{ $ref }}</td>
-                                            </tr>
-                                        @empty
-                                            <tr>
-                                                <td colspan="2" class="index-table-td !py-3 text-center text-gray-400">
-                                                    {{ __('care-plan.no_episodes') ?? 'Немає пов\'язаних епізодів' }}
-                                                </td>
-                                            </tr>
-                                        @endforelse
-                                    </tbody>
-                                </table>
-                            </div>
+                            <x-tables.index
+                                :columns="[
+                                    ['label' => __('care-plan.date'), 'class' => 'w-32'],
+                                    ['label' => __('care-plan.name_episode')],
+                                ]"
+                                class="overflow-x-auto"
+                            >
+                                @forelse ($episodes as $item)
+                                    @php
+                                        $ref = $item['name'] ?? ($item['reference'] ?? ($item['uuid'] ?? '-'));
+                                        $date = $item['date'] ?? '—';
+                                    @endphp
+                                    <tr>
+                                        <td>{{ $date }}</td>
+                                        <td class="index-table-td-primary">{{ $ref }}</td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="2" class="!py-3 text-center text-gray-400">
+                                            {{ __('care-plan.no_episodes') ?? 'Немає пов\'язаних епізодів' }}
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </x-tables.index>
                         </div>
 
                         <div class="space-y-3">
                             <div class="text-sm font-semibold text-gray-700 dark:text-gray-300">
                                 {{ __('care-plan.medical_records') ?? 'Медичні записи' }}
                             </div>
-                            <div class="index-table-wrapper overflow-x-auto">
-                                <table class="index-table w-full">
-                                    <thead class="index-table-thead">
-                                        <tr>
-                                            <th class="index-table-th w-32">{{ __('care-plan.date') }}</th>
-                                            <th class="index-table-th">{{ __('care-plan.medical_record') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @forelse ($medical_records as $item)
-                                            @php
-                                                $ref = $item['name'] ?? ($item['reference'] ?? ($item['uuid'] ?? '-'));
-                                                $date = $item['date'] ?? \Carbon\CarbonImmutable::now()->format('d.m.Y');
-                                            @endphp
-                                            <tr class="index-table-tr">
-                                                <td class="index-table-td">{{ $date }}</td>
-                                                <td class="index-table-td-primary">{{ $ref }}</td>
-                                            </tr>
-                                        @empty
-                                            <tr>
-                                                <td colspan="2" class="index-table-td !py-3 text-center text-gray-400">
-                                                    {{ __('care-plan.no_records') ?? 'Немає пов\'язаних медичних записів' }}
-                                                </td>
-                                            </tr>
-                                        @endforelse
-                                    </tbody>
-                                </table>
-                            </div>
+                            <x-tables.index
+                                :columns="[
+                                    ['label' => __('care-plan.date'), 'class' => 'w-32'],
+                                    ['label' => __('care-plan.medical_record')],
+                                ]"
+                                class="overflow-x-auto"
+                            >
+                                @forelse ($medical_records as $item)
+                                    @php
+                                        $ref = $item['name'] ?? ($item['reference'] ?? ($item['uuid'] ?? '-'));
+                                        $date = $item['date'] ?? CarbonImmutable::now()->format('d.m.Y');
+                                    @endphp
+                                    <tr>
+                                        <td>{{ $date }}</td>
+                                        <td class="index-table-td-primary">{{ $ref }}</td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="2" class="!py-3 text-center text-gray-400">
+                                            {{ __('care-plan.no_records') ?? 'Немає пов\'язаних медичних записів' }}
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </x-tables.index>
                         </div>
                     </div>
                 </fieldset>
@@ -494,10 +486,10 @@
 
                 <div
                     class="mb-6"
-                    @if (in_array($planSubmission['status'] ?? null, [\App\Enums\JobStatus::PENDING->value, \App\Enums\JobStatus::PROCESSING->value], true) || in_array($inpatientApprovalStatus, ['queued', 'pending'], true)) wire:poll.3s="checkPlanSubmissionStatus" @endif
+                    @if (in_array($planSubmission['status'] ?? null, [JobStatus::PENDING->value, JobStatus::PROCESSING->value], true) || in_array($inpatientApprovalStatus, ['queued', 'pending'], true)) wire:poll.3s="checkPlanSubmissionStatus" @endif
                 >
                     <livewire:components.submission-status
-                        :record-type="\App\Models\CarePlan::class"
+                        :record-type="CarePlan::class"
                         :record-id="$carePlan->id"
                         :record-status-label="CarePlanStatus::labelFor($carePlan->status)"
                         :edit-url="$this->canSignPlan && auth()->user()->can('update', $carePlan) ? route('care-plans.edit', [legalEntity(), $carePlan->id]) : null"
@@ -520,7 +512,7 @@
                         {{ __('care-plan.inpatient_registered') }}
                     </p>
                 @endif
-                @if ($carePlan->status !== CarePlanStatus::DRAFT->value && ($planSubmission['status'] ?? null) !== \App\Enums\JobStatus::PENDING->value)
+                @if ($carePlan->status !== CarePlanStatus::DRAFT->value && ($planSubmission['status'] ?? null) !== JobStatus::PENDING->value)
                     <div class="mb-6">
                         @livewire('care-plan.care-plan-approvals', ['carePlan' => $carePlan], key('care-plan-approvals-'.$carePlan->id.'-'.$carePlan->status))
                     </div>
@@ -595,218 +587,214 @@
                 <fieldset class="fieldset !mb-6 !max-w-full !rounded-xl !border-gray-100 bg-white !p-6 !shadow-none dark:!border-gray-700 dark:bg-gray-800">
                     <legend class="legend">{{ __('care-plan.activities') }}</legend>
 
-                    <div class="index-table-wrapper mt-4">
-                        <table class="index-table w-full">
-                            <thead class="index-table-thead">
-                                <tr>
-                                    <th class="index-table-th w-[35%]">{{ __('care-plan.kind') }}</th>
-                                    <th class="index-table-th w-[15%]">{{ __('care-plan.quantity') }}</th>
-                                    <th class="index-table-th w-[20%]">{{ __('forms.start_date') }}</th>
-                                    <th class="index-table-th w-[15%]">{{ __('forms.status.label') }}</th>
-                                    <th class="index-table-th w-[15%] text-right">{{ __('forms.actions') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($carePlan->activities ?? [] as $activity)
-                                    <tr class="index-table-tr">
-                                        <td class="index-table-td">
-                                            @php
-                                                $resolvedKind = $activity->resolvedKind();
-                                                $kindTranslationKey = 'care-plan.activity_kind.' . $resolvedKind;
-                                                $translatedKind = \Illuminate\Support\Facades\Lang::has($kindTranslationKey) ? __($kindTranslationKey) : $resolvedKind;
-                                            @endphp
-                                            <div class="font-medium text-gray-900 dark:text-white">
-                                                {{ $translatedKind ?: '-' }}
-                                            </div>
-                                            <div class="mt-1 text-xs text-gray-400 dark:text-gray-500">
-                                                @if ($activity->uuid)
-                                                    ID:
-                                                    <span class="font-mono">{{ $activity->uuid }}</span>
-                                                @else
-                                                    ID:
-                                                    <span class="font-mono">{{ $activity->id }} ({{ __('care-plan.status.draft') }})</span>
-                                                @endif
-                                            </div>
-                                        </td>
-                                        <td class="index-table-td">
-                                            @if (is_array($activity->quantity))
-                                                {{ $activity->quantity['value'] ?? '-' }} {{ $activity->quantity['unit'] ?? '' }}
-                                            @else
-                                                {{ $activity->quantity ?? '-' }}
-                                            @endif
-                                        </td>
-                                        <td class="index-table-td">
-                                            {{ $activity->scheduled_period_start?->format('d.m.Y') }}
-                                        </td>
-                                        <td class="index-table-td">
-                                            @php
-                                                $activityStatus = is_array($activity->status) ? ($activity->status['coding'][0]['code'] ?? ($activity->status['text'] ?? '')) : $activity->status;
-                                                $activityStatusEnum = CarePlanStatus::tryFrom(strtolower(str_replace('_', '-', (string) $activityStatus)));
-                                                $statusKey = 'care-plan.status.' . strtolower($activityStatus);
-                                                $activityStatusDisplay = $activityStatusEnum?->label()
-                                                    ?? (\Illuminate\Support\Facades\Lang::has($statusKey) ? __($statusKey) : (is_array($activity->status) ? ($activity->status['text'] ?? ($activity->status['coding'][0]['display'] ?? $activityStatus)) : $activityStatus));
-                                                $activityBadgeColor = $activityStatusEnum === CarePlanStatus::DRAFT
-                                                    ? 'badge-red'
-                                                    : ($activityStatusEnum?->color()
-                                                        ?? (in_array(strtoupper($activityStatus), ['NEW', 'DRAFT']) ? 'badge-yellow' : 'badge-green'));
-                                            @endphp
-                                            <span class="{{ $activityBadgeColor }}">
-                                                {{ $activityStatusDisplay }}
-                                            </span>
-                                        </td>
-                                        <td class="index-table-td text-right">
-                                            <div
-                                                x-data="{
-                                                    open: false,
-                                                    toggle() {
-                                                        if (this.open) {
-                                                            return this.close();
-                                                        }
-                                                        this.$refs.button.focus();
-                                                        this.open = true;
-                                                    },
-                                                    close(focusAfter) {
-                                                        if (! this.open) return;
-                                                        this.open = false;
-                                                        focusAfter && focusAfter.focus();
-                                                    },
-                                                }"
-                                                @keydown.escape.prevent.stop="close($refs.button)"
-                                                @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                                x-id="['dropdown-button']"
-                                                class="relative inline-block text-left"
+                    <x-tables.index
+                        :columns="[
+                            ['label' => __('care-plan.kind'), 'class' => 'w-[35%]'],
+                            ['label' => __('care-plan.quantity'), 'class' => 'w-[15%]'],
+                            ['label' => __('forms.start_date'), 'class' => 'w-[20%]'],
+                            ['label' => __('forms.status.label'), 'class' => 'w-[15%]'],
+                            ['label' => __('forms.actions'), 'class' => 'w-[15%] text-right'],
+                        ]"
+                        class="mt-4"
+                    >
+                        @forelse ($carePlan->activities ?? [] as $activity)
+                            <tr>
+                                <td>
+                                    @php
+                                        $resolvedKind = $activity->resolvedKind();
+                                        $kindTranslationKey = 'care-plan.activity_kind.' . $resolvedKind;
+                                        $translatedKind = Lang::has($kindTranslationKey) ? __($kindTranslationKey) : $resolvedKind;
+                                    @endphp
+                                    <div class="font-medium text-gray-900 dark:text-white">
+                                        {{ $translatedKind ?: '-' }}
+                                    </div>
+                                    <div class="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                                        @if ($activity->uuid)
+                                            ID:
+                                            <span class="font-mono">{{ $activity->uuid }}</span>
+                                        @else
+                                            ID:
+                                            <span class="font-mono">{{ $activity->id }} ({{ __('care-plan.status.draft') }})</span>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (is_array($activity->quantity))
+                                        {{ $activity->quantity['value'] ?? '-' }} {{ $activity->quantity['unit'] ?? '' }}
+                                    @else
+                                        {{ $activity->quantity ?? '-' }}
+                                    @endif
+                                </td>
+                                <td>
+                                    {{ $activity->scheduled_period_start?->format('d.m.Y') }}
+                                </td>
+                                <td>
+                                    @php
+                                        $activityStatus = is_array($activity->status) ? ($activity->status['coding'][0]['code'] ?? ($activity->status['text'] ?? '')) : $activity->status;
+                                        $activityStatusEnum = CarePlanStatus::tryFrom(strtolower(str_replace('_', '-', (string) $activityStatus)));
+                                        $statusKey = 'care-plan.status.' . strtolower($activityStatus);
+                                        $activityStatusDisplay = $activityStatusEnum?->label()
+                                            ?? (Lang::has($statusKey) ? __($statusKey) : (is_array($activity->status) ? ($activity->status['text'] ?? ($activity->status['coding'][0]['display'] ?? $activityStatus)) : $activityStatus));
+                                        $activityBadgeColor = $activityStatusEnum === CarePlanStatus::DRAFT
+                                            ? 'badge-red'
+                                            : ($activityStatusEnum?->color()
+                                                ?? (in_array(strtoupper($activityStatus), ['NEW', 'DRAFT']) ? 'badge-yellow' : 'badge-green'));
+                                    @endphp
+                                    <span class="{{ $activityBadgeColor }}">
+                                        {{ $activityStatusDisplay }}
+                                    </span>
+                                </td>
+                                <td class="text-right">
+                                    <div
+                                        x-data="{
+                                            open: false,
+                                            toggle() {
+                                                if (this.open) {
+                                                    return this.close();
+                                                }
+                                                this.$refs.button.focus();
+                                                this.open = true;
+                                            },
+                                            close(focusAfter) {
+                                                if (! this.open) return;
+                                                this.open = false;
+                                                focusAfter && focusAfter.focus();
+                                            },
+                                        }"
+                                        @keydown.escape.prevent.stop="close($refs.button)"
+                                        @focusin.window="! $refs.panel.contains($event.target) && close()"
+                                        x-id="['dropdown-button']"
+                                        class="relative inline-block text-left"
+                                    >
+                                        <button
+                                            @click="toggle()"
+                                            x-ref="button"
+                                            :aria-expanded="open"
+                                            :aria-controls="$id('dropdown-button')"
+                                            type="button"
+                                            class="record-inner-action-btn inline-flex items-center justify-center rounded-lg p-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                                        >
+                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                        </button>
+
+                                        <div
+                                            x-show="open"
+                                            x-cloak
+                                            x-ref="panel"
+                                            x-transition.origin.top.right
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            class="absolute right-0 z-50 mt-2 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                                        >
+                                            <a
+                                                href="{{ route('care-plans.activities.show', [legalEntity(), $carePlan->id, $activity->id]) }}"
+                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                wire:navigate
                                             >
+                                                @icon('eye', 'w-5 h-5 text-gray-500')
+                                                {{ __('forms.view_details') }}
+                                            </a>
+
+                                            @if ($this->canManageActivities && in_array(strtoupper($activityStatus), ['NEW', 'DRAFT']))
                                                 <button
-                                                    @click="toggle()"
-                                                    x-ref="button"
-                                                    :aria-expanded="open"
-                                                    :aria-controls="$id('dropdown-button')"
                                                     type="button"
-                                                    class="record-inner-action-btn inline-flex items-center justify-center rounded-lg p-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                                                    @click="close()"
+                                                    wire:click="editActivity({{ $activity->id }})"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                 >
-                                                    @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                                    @icon('edit', 'w-5 h-5 text-gray-500')
+                                                    {{ __('forms.edit') }}
                                                 </button>
-
-                                                <div
-                                                    x-show="open"
-                                                    x-cloak
-                                                    x-ref="panel"
-                                                    x-transition.origin.top.right
-                                                    @click.outside="close($refs.button)"
-                                                    :id="$id('dropdown-button')"
-                                                    class="absolute right-0 z-50 mt-2 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                                                <button
+                                                    type="button"
+                                                    @click="close()"
+                                                    wire:click="openSignatureModal('sign_activity', {{ $activity->id }})"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                 >
-                                                    <a
-                                                        href="{{ route('care-plans.activities.show', [legalEntity(), $carePlan->id, $activity->id]) }}"
-                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        wire:navigate
+                                                    @icon('check', 'w-5 h-5 text-gray-500')
+                                                    {{ __('care-plan.sign_activity') }}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    @click="close()"
+                                                    wire:click="confirmDeleteActivity({{ $activity->id }})"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('trash', 'w-5 h-5 text-gray-500')
+                                                    {{ __('forms.delete') }}
+                                                </button>
+                                            @elseif ($this->canManageActivities && in_array(strtoupper($activityStatus), ['ACTIVE', 'SCHEDULED', 'IN-PROGRESS', 'IN_PROGRESS', 'ON-HOLD', 'PROCESSED']))
+                                                @if ($resolvedKind === 'medication_request')
+                                                    <button
+                                                        type="button"
+                                                        @click="
+                                                            close();
+                                                            activeTab = 'activities';
+                                                        "
+                                                        wire:click="initEPrescriptionForm({{ $activity->id }})"
+                                                        class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                     >
-                                                        @icon('eye', 'w-5 h-5 text-gray-500')
-                                                        {{ __('forms.view_details') }}
-                                                    </a>
-
-                                                    @if ($this->canManageActivities && in_array(strtoupper($activityStatus), ['NEW', 'DRAFT']))
-                                                        <button
-                                                            type="button"
-                                                            @click="close()"
-                                                            wire:click="editActivity({{ $activity->id }})"
-                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('edit', 'w-5 h-5 text-gray-500')
-                                                            {{ __('forms.edit') }}
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            @click="close()"
-                                                            wire:click="openSignatureModal('sign_activity', {{ $activity->id }})"
-                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('check', 'w-5 h-5 text-gray-500')
-                                                            {{ __('care-plan.sign_activity') }}
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            @click="close()"
-                                                            wire:click="confirmDeleteActivity({{ $activity->id }})"
-                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('trash', 'w-5 h-5 text-gray-500')
-                                                            {{ __('forms.delete') }}
-                                                        </button>
-                                                    @elseif ($this->canManageActivities && in_array(strtoupper($activityStatus), ['ACTIVE', 'SCHEDULED', 'IN-PROGRESS', 'IN_PROGRESS', 'ON-HOLD', 'PROCESSED']))
-                                                        @if ($resolvedKind === 'medication_request')
-                                                            <button
-                                                                type="button"
-                                                                @click="
-                                                                    close();
-                                                                    activeTab = 'activities';
-                                                                "
-                                                                wire:click="initEPrescriptionForm({{ $activity->id }})"
-                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('check', 'w-5 h-5 text-gray-500')
-                                                                {{ __('care-plan.issue_eprescription') }}
-                                                            </button>
-                                                        @elseif ($resolvedKind === 'device_request')
-                                                            <button
-                                                                type="button"
-                                                                @click="
-                                                                    close();
-                                                                    activeTab = 'activities';
-                                                                "
-                                                                wire:click="initReferralForm({{ $activity->id }})"
-                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('check', 'w-5 h-5 text-gray-500')
-                                                                {{ __('care-plan.issue_device_eprescription') }}
-                                                            </button>
-                                                        @elseif ($resolvedKind === 'service_request')
-                                                            <button
-                                                                type="button"
-                                                                @click="
-                                                                    close();
-                                                                    activeTab = 'activities';
-                                                                "
-                                                                wire:click="initReferralForm({{ $activity->id }})"
-                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('check', 'w-5 h-5 text-gray-500')
-                                                                {{ __('care-plan.create_referral') }}
-                                                            </button>
-                                                        @endif
-                                                        <button
-                                                            type="button"
-                                                            @click="close()"
-                                                            wire:click="openSignatureModal('cancel_activity', {{ $activity->id }})"
-                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('close', 'w-5 h-5 text-gray-500')
-                                                            {{ __('care-plan.cancel_activity') }}
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            @click="close()"
-                                                            wire:click="openSignatureModal('complete_activity', {{ $activity->id }})"
-                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('check-circle', 'w-5 h-5 text-gray-500')
-                                                            {{ __('care-plan.complete_activity') }}
-                                                        </button>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="5" class="index-table-td !py-8 text-center text-gray-400">
-                                            {{ __('care-plan.no_activities') }}
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                                                        @icon('check', 'w-5 h-5 text-gray-500')
+                                                        {{ __('care-plan.issue_eprescription') }}
+                                                    </button>
+                                                @elseif ($resolvedKind === 'device_request')
+                                                    <button
+                                                        type="button"
+                                                        @click="
+                                                            close();
+                                                            activeTab = 'activities';
+                                                        "
+                                                        wire:click="initReferralForm({{ $activity->id }})"
+                                                        class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('check', 'w-5 h-5 text-gray-500')
+                                                        {{ __('care-plan.issue_device_eprescription') }}
+                                                    </button>
+                                                @elseif ($resolvedKind === 'service_request')
+                                                    <button
+                                                        type="button"
+                                                        @click="
+                                                            close();
+                                                            activeTab = 'activities';
+                                                        "
+                                                        wire:click="initReferralForm({{ $activity->id }})"
+                                                        class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('check', 'w-5 h-5 text-gray-500')
+                                                        {{ __('care-plan.create_referral') }}
+                                                    </button>
+                                                @endif
+                                                <button
+                                                    type="button"
+                                                    @click="close()"
+                                                    wire:click="openSignatureModal('cancel_activity', {{ $activity->id }})"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('close', 'w-5 h-5 text-gray-500')
+                                                    {{ __('care-plan.cancel_activity') }}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    @click="close()"
+                                                    wire:click="openSignatureModal('complete_activity', {{ $activity->id }})"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('check-circle', 'w-5 h-5 text-gray-500')
+                                                    {{ __('care-plan.complete_activity') }}
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="!py-8 text-center text-gray-400">
+                                    {{ __('care-plan.no_activities') }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </x-tables.index>
                 </fieldset>
 
                 <div class="mt-8 flex flex-wrap items-center justify-start gap-4 pt-4 pb-12">

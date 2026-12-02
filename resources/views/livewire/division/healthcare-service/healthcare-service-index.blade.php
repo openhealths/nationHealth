@@ -165,195 +165,187 @@
     >
         <div class="max-w-7xl">
             @if ($healthcareServices->isNotEmpty())
-                <div class="index-table-wrapper">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th class="index-table-th w-[24%]">{{ __('healthcare-services.specialisation') }}</th>
-                                <th class="index-table-th w-[24%]">{{ __('forms.division_name') }}</th>
-                                <th class="index-table-th w-[18%]">
-                                    {{ __('healthcare-services.providing_condition') }}
-                                </th>
-                                <th class="index-table-th w-[14%]">{{ __('forms.created_at') }}</th>
-                                <th class="index-table-th w-[14%]">{{ __('healthcare-services.status') }}</th>
-                                <th class="index-table-th w-[6%]">{{ __('forms.action') }}</th>
-                            </tr>
-                        </thead>
+                <x-tables.index
+                    :columns="[
+                        ['label' => __('healthcare-services.specialisation'), 'class' => 'w-[24%]'],
+                        ['label' => __('forms.division_name'), 'class' => 'w-[24%]'],
+                        ['label' => __('healthcare-services.providing_condition'), 'class' => 'w-[18%]'],
+                        ['label' => __('forms.created_at'), 'class' => 'w-[14%]'],
+                        ['label' => __('healthcare-services.status'), 'class' => 'w-[14%]'],
+                        ['label' => __('forms.action'), 'class' => 'w-[6%]'],
+                    ]"
+                >
+                    @foreach ($healthcareServices as $service)
+                        <tr wire:key="healthcare-service-{{ $service->id }}">
+                            <td class="index-table-td-primary">
+                                {{ $dictionaries['SPECIALITY_TYPE'][$service->specialityType] ?? '-' }}
+                            </td>
 
-                        <tbody>
-                            @foreach ($healthcareServices as $service)
-                                <tr wire:key="healthcare-service-{{ $service->id }}" class="index-table-tr">
-                                    <td class="index-table-td-primary">
-                                        {{ $dictionaries['SPECIALITY_TYPE'][$service->specialityType] ?? '-' }}
-                                    </td>
+                            <td>{{ $service->division->name }}</td>
 
-                                    <td class="index-table-td">{{ $service->division->name }}</td>
+                            <td>
+                                {{ $dictionaries['PROVIDING_CONDITION'][$service->providingCondition] ?? '-' }}
+                            </td>
 
-                                    <td class="index-table-td">
-                                        {{ $dictionaries['PROVIDING_CONDITION'][$service->providingCondition] ?? '-' }}
-                                    </td>
+                            <td>
+                                {{ $service->ehealthInsertedAt?->format(config('app.date_format')) ?? $service->createdAt->format(config('app.date_format')) }}
+                            </td>
 
-                                    <td class="index-table-td">
-                                        {{ $service->ehealthInsertedAt?->format(config('app.date_format')) ?? $service->createdAt->format(config('app.date_format')) }}
-                                    </td>
+                            <td>
+                                <span
+                                    class="{{
+                                        match ($service->status) {
+                                            Status::DRAFT => 'badge-dark',
+                                            Status::ACTIVE => 'badge-green',
+                                            Status::INACTIVE => 'badge-red',
+                                            default => '',
+                                        }
+                                    }}"
+                                >
+                                    {{ $service->status->label() }}
+                                </span>
+                            </td>
 
-                                    <td class="index-table-td">
-                                        <span
-                                            class="{{
-                                                match ($service->status) {
-                                                    Status::DRAFT => 'badge-dark',
-                                                    Status::ACTIVE => 'badge-green',
-                                                    Status::INACTIVE => 'badge-red',
-                                                    default => '',
-                                                }
-                                            }}"
+                            <td class="index-table-td-actions">
+                                <div class="relative flex justify-center">
+                                    <div
+                                        x-data="{
+                                            open: false,
+                                            toggle() {
+                                                this.open
+                                                    ? this.close()
+                                                    : (this.$refs.button.focus(), (this.open = true));
+                                            },
+                                            close(focusAfter) {
+                                                if (! this.open) return;
+                                                this.open = false;
+                                                focusAfter && focusAfter.focus();
+                                            },
+                                        }"
+                                        @keydown.escape.prevent.stop="close($refs.button)"
+                                        @focusin.window="! $refs.panel.contains($event.target) && close()"
+                                        x-id="['dropdown-button']"
+                                        class="relative"
+                                    >
+                                        <button
+                                            @click="toggle()"
+                                            x-ref="button"
+                                            :aria-expanded="open"
+                                            :aria-controls="$id('dropdown-button')"
+                                            type="button"
+                                            class="hover:text-primary cursor-pointer"
                                         >
-                                            {{ $service->status->label() }}
-                                        </span>
-                                    </td>
+                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                        </button>
 
-                                    <td class="index-table-td-actions">
-                                        <div class="relative flex justify-center">
-                                            <div
-                                                x-data="{
-                                                    open: false,
-                                                    toggle() {
-                                                        this.open
-                                                            ? this.close()
-                                                            : (this.$refs.button.focus(), (this.open = true));
-                                                    },
-                                                    close(focusAfter) {
-                                                        if (! this.open) return;
-                                                        this.open = false;
-                                                        focusAfter && focusAfter.focus();
-                                                    },
-                                                }"
-                                                @keydown.escape.prevent.stop="close($refs.button)"
-                                                @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                                x-id="['dropdown-button']"
-                                                class="relative"
-                                            >
-                                                <button
-                                                    @click="toggle()"
-                                                    x-ref="button"
-                                                    :aria-expanded="open"
-                                                    :aria-controls="$id('dropdown-button')"
-                                                    type="button"
-                                                    class="hover:text-primary cursor-pointer"
-                                                >
-                                                    @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                                </button>
+                                        <div
+                                            x-show="open"
+                                            wire:key="dropdown-{{ $service->id }}-{{ $service->status->value }}"
+                                            x-cloak
+                                            x-ref="panel"
+                                            x-transition.origin.top.left
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            class="absolute right-0 z-50 mt-2 w-auto max-w-[20rem] min-w-40 rounded-md border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-700"
+                                        >
+                                            @if ($service->status === Status::ACTIVE)
+                                                @can('view', $service)
+                                                    <a
+                                                        href="{{ route('healthcare-services.show', [legalEntity(), $service->division, $service->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                        {{ __('forms.view') }}
+                                                    </a>
+                                                @endcan
 
-                                                <div
-                                                    x-show="open"
-                                                    wire:key="dropdown-{{ $service->id }}-{{ $service->status->value }}"
-                                                    x-cloak
-                                                    x-ref="panel"
-                                                    x-transition.origin.top.left
-                                                    @click.outside="close($refs.button)"
-                                                    :id="$id('dropdown-button')"
-                                                    class="absolute right-0 z-50 mt-2 w-auto max-w-[20rem] min-w-40 rounded-md border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-700"
-                                                >
-                                                    @if ($service->status === Status::ACTIVE)
-                                                        @can('view', $service)
-                                                            <a
-                                                                href="{{ route('healthcare-services.show', [legalEntity(), $service->division, $service->id]) }}"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                                {{ __('forms.view') }}
-                                                            </a>
-                                                        @endcan
+                                                @can('update', $service)
+                                                    <a
+                                                        href="{{ route('healthcare-services.update', [legalEntity(), $service->division, $service->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('edit', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                        {{ __('forms.update') }}
+                                                    </a>
+                                                @endcan
 
-                                                        @can('update', $service)
-                                                            <a
-                                                                href="{{ route('healthcare-services.update', [legalEntity(), $service->division, $service->id]) }}"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('edit', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                                {{ __('forms.update') }}
-                                                            </a>
-                                                        @endcan
+                                                @can('deactivate', $service)
+                                                    <button
+                                                        type="button"
+                                                        wire:key="deactivate-{{ $service->id }}"
+                                                        @click.prevent="
+                                                            serviceId= {{ $service->getKey() }};
+                                                            textConfirmation = @js(__('healthcare-services.modals.deactivate.confirmation_text'));
+                                                            actionType = 'deactivate';
+                                                            actionTitle = @js(__('healthcare-services.modals.deactivate.title'));
+                                                            actionButtonText = @js(__('forms.deactivate'));
+                                                            open = ! open;
+                                                        "
+                                                        class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
+                                                        {{ __('forms.deactivate') }}
+                                                    </button>
+                                                @endcan
+                                            @elseif ($service->status === Status::DRAFT)
+                                                @can('edit', $service)
+                                                    <a
+                                                        href="{{ route('healthcare-services.edit', [legalEntity(), $service->division->id, $service->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('edit', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                        {{ __('healthcare-services.continue') }}
+                                                    </a>
+                                                @endcan
 
-                                                        @can('deactivate', $service)
-                                                            <button
-                                                                type="button"
-                                                                wire:key="deactivate-{{ $service->id }}"
-                                                                @click.prevent="
-                                                                    serviceId= {{ $service->getKey() }};
-                                                                    textConfirmation = @js(__('healthcare-services.modals.deactivate.confirmation_text'));
-                                                                    actionType = 'deactivate';
-                                                                    actionTitle = @js(__('healthcare-services.modals.deactivate.title'));
-                                                                    actionButtonText = @js(__('forms.deactivate'));
-                                                                    open = ! open;
-                                                                "
-                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
-                                                                {{ __('forms.deactivate') }}
-                                                            </button>
-                                                        @endcan
-                                                    @elseif ($service->status === Status::DRAFT)
-                                                        @can('edit', $service)
-                                                            <a
-                                                                href="{{ route('healthcare-services.edit', [legalEntity(), $service->division->id, $service->id]) }}"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('edit', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                                {{ __('healthcare-services.continue') }}
-                                                            </a>
-                                                        @endcan
+                                                @can('delete', $service)
+                                                    <button
+                                                        wire:click="delete({{ $service->getKey() }}); toggle()"
+                                                        @click="openDropdown = false"
+                                                        type="button"
+                                                        class="flex cursor-pointer items-center gap-3 py-2 pr-5 pl-4 text-nowrap text-red-500 hover:bg-gray-50 dark:text-red-400 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
+                                                        {{ __('healthcare-services.delete') }}
+                                                    </button>
+                                                @endcan
+                                            @else
+                                                @can('view', $service)
+                                                    <a
+                                                        href="{{ route('healthcare-services.show', [legalEntity(), $service->division, $service->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 first-of-type:rounded-t-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                        {{ __('forms.view') }}
+                                                    </a>
+                                                @endcan
 
-                                                        @can('delete', $service)
-                                                            <button
-                                                                wire:click="delete({{ $service->getKey() }}); toggle()"
-                                                                @click="openDropdown = false"
-                                                                type="button"
-                                                                class="flex cursor-pointer items-center gap-3 py-2 pr-5 pl-4 text-nowrap text-red-500 hover:bg-gray-50 dark:text-red-400 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
-                                                                {{ __('healthcare-services.delete') }}
-                                                            </button>
-                                                        @endcan
-                                                    @else
-                                                        @can('view', $service)
-                                                            <a
-                                                                href="{{ route('healthcare-services.show', [legalEntity(), $service->division, $service->id]) }}"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 first-of-type:rounded-t-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                                {{ __('forms.view') }}
-                                                            </a>
-                                                        @endcan
-
-                                                        @can('activate', $service)
-                                                            <button
-                                                                type="button"
-                                                                wire:key="activate-{{ $service->id }}"
-                                                                @click.prevent="
-                                                                    serviceId= {{ $service->getKey() }};
-                                                                    textConfirmation = @js(__('healthcare-services.modals.activate.confirmation_text'));
-                                                                    actionType = 'activate';
-                                                                    actionTitle = @js(__('healthcare-services.modals.activate.title'));
-                                                                    actionButtonText = @js(__('forms.activate'));
-                                                                    open = ! open;
-                                                                "
-                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('check-circle', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                                {{ __('forms.activate') }}
-                                                            </button>
-                                                        @endcan
-                                                    @endif
-                                                </div>
-                                            </div>
+                                                @can('activate', $service)
+                                                    <button
+                                                        type="button"
+                                                        wire:key="activate-{{ $service->id }}"
+                                                        @click.prevent="
+                                                            serviceId= {{ $service->getKey() }};
+                                                            textConfirmation = @js(__('healthcare-services.modals.activate.confirmation_text'));
+                                                            actionType = 'activate';
+                                                            actionTitle = @js(__('healthcare-services.modals.activate.title'));
+                                                            actionButtonText = @js(__('forms.activate'));
+                                                            open = ! open;
+                                                        "
+                                                        class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('check-circle', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                        {{ __('forms.activate') }}
+                                                    </button>
+                                                @endcan
+                                            @endif
                                         </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @else
                 <x-nothing-found />
             @endif

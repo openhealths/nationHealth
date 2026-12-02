@@ -159,206 +159,214 @@
     <div class="shift-content mt-8 flow-root pl-3.5">
         <div class="max-w-7xl">
             @if ($divisions->isNotEmpty())
-                <div class="index-table-wrapper">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th class="index-table-th w-[22%]">{{ __('forms.name') }}</th>
-                                <th class="index-table-th w-[15%]">{{ __('forms.type') }}</th>
-                                <th class="index-table-th w-[18%]">{{ __('forms.phone') }}</th>
-                                <th class="index-table-th w-[23%]">{{ __('forms.email') }}</th>
-                                <th class="index-table-th w-[14%]">{{ __('forms.status.label') }}</th>
-                                <th class="index-table-th w-[6%]">{{ __('forms.action') }}</th>
-                            </tr>
-                        </thead>
+                <x-tables.index
+                    :columns="[
+                        ['label' => __('forms.name'), 'class' => 'w-[22%]'],
+                        ['label' => __('forms.type'), 'class' => 'w-[15%]'],
+                        ['label' => __('forms.phone'), 'class' => 'w-[18%]'],
+                        ['label' => __('forms.email'), 'class' => 'w-[23%]'],
+                        ['label' => __('forms.status.label'), 'class' => 'w-[14%]'],
+                        ['label' => __('forms.action'), 'class' => 'w-[6%]'],
+                    ]"
+                    :paginator="$divisions"
+                >
+                    @foreach ($divisions as $division)
+                        <tr
+                            wire:key='{{ $division->id }}'
+                            x-data="{ divisionTypes: $wire.entangle('dictionaries.DIVISION_TYPE') }"
+                        >
+                            <td class="index-table-td-primary">
+                                {{ $division->name ?? '' }}
+                            </td>
+                            <td x-text="divisionTypes['{{ $division->type }}']"></td>
+                            <td>
+                                {{ $division->phones()->first()?->number ?? '' }}
+                            </td>
+                            <td>
+                                {{ $division->email ?? '' }}
+                            </td>
 
-                        <tbody>
-                            @foreach ($divisions as $division)
-                                <tr
-                                    wire:key='{{ $division->id }}'
-                                    x-data="{ divisionTypes: $wire.entangle('dictionaries.DIVISION_TYPE') }"
-                                    class="index-table-tr"
-                                >
-                                    <td class="index-table-td-primary">{{ $division->name ?? '' }}</td>
-                                    <td x-text="divisionTypes['{{ $division->type }}']" class="index-table-td"></td>
-                                    <td class="index-table-td">{{ $division->phones()->first()?->number ?? '' }}</td>
-                                    <td class="index-table-td">{{ $division->email ?? '' }}</td>
+                            <td>
+                                @if ($division->status === Status::INACTIVE)
+                                    <span class="badge-red">
+                                        {{ __('forms.status.non_active') }}
+                                    </span>
+                                @elseif ($division->status === Status::DRAFT)
+                                    <span class="badge-red">
+                                        {{ __('forms.status.draft') }}
+                                    </span>
+                                @elseif ($division->status === Status::UNSYNCED)
+                                    <span class="badge-yellow">
+                                        {{ __('forms.status.unsynced') }}
+                                    </span>
+                                @else
+                                    <span class="badge-green">
+                                        {{ __('forms.status.active') }}
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="index-table-td-actions">
+                                <div class="relative flex justify-center">
+                                    <div
+                                        x-data="{
+                                            open: false,
 
-                                    <td class="index-table-td">
-                                        @if ($division->status === Status::INACTIVE)
-                                            <span class="badge-red">{{ __('forms.status.non_active') }}</span>
-                                        @elseif ($division->status === Status::DRAFT)
-                                            <span class="badge-red">{{ __('forms.status.draft') }}</span>
-                                        @elseif ($division->status === Status::UNSYNCED)
-                                            <span class="badge-yellow">{{ __('forms.status.unsynced') }}</span>
-                                        @else
-                                            <span class="badge-green">{{ __('forms.status.active') }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="index-table-td-actions">
-                                        <div class="relative flex justify-center">
-                                            <div
-                                                x-data="{
-                                                    open: false,
-                                                    toggle() {
-                                                        if (this.open) {
-                                                            return this.close();
-                                                        }
-                                                        this.$refs.button.focus();
+                                            toggle() {
+                                                if (this.open) {
+                                                    return this.close();
+                                                }
+                                                this.$refs.button.focus();
 
-                                                        this.open = true;
-                                                    },
-                                                    close(focusAfter) {
-                                                        if (! this.open) return;
+                                                this.open = true;
+                                            },
 
-                                                        this.open = false;
+                                            close(focusAfter) {
+                                                if (! this.open) return;
 
-                                                        focusAfter && focusAfter.focus();
-                                                    },
-                                                }"
-                                                @keydown.escape.prevent.stop="close($refs.button)"
-                                                @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                                x-id="['dropdown-button']"
-                                                class="relative"
-                                            >
-                                                <button
-                                                    @click="toggle()"
-                                                    x-ref="button"
-                                                    :aria-expanded="open"
-                                                    :aria-controls="$id('dropdown-button')"
-                                                    type="button"
-                                                    class="hover:text-primary cursor-pointer"
-                                                    outline="none"
-                                                    id="menu-{{ $division->id }}"
+                                                this.open = false;
+
+                                                focusAfter && focusAfter.focus();
+                                            },
+                                        }"
+                                        @keydown.escape.prevent.stop="close($refs.button)"
+                                        @focusin.window="! $refs.panel.contains($event.target) && close()"
+                                        x-id="['dropdown-button']"
+                                        class="relative"
+                                    >
+                                        <button
+                                            @click="toggle()"
+                                            x-ref="button"
+                                            :aria-expanded="open"
+                                            :aria-controls="$id('dropdown-button')"
+                                            type="button"
+                                            class="hover:text-primary cursor-pointer"
+                                            outline="none"
+                                            id="menu-{{ $division->id }}"
+                                        >
+                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                        </button>
+
+                                        <div
+                                            x-show="open"
+                                            x-cloak
+                                            x-ref="panel"
+                                            x-transition.origin.top.left
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            class="absolute right-0 z-50 mt-2 w-40 rounded-md border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-700"
+                                            wire:key="menu-{{ $division->id }}-{{ is_string($division->status) ? $division->status : ($division->status?->value ?? 'unknown') }}"
+                                        >
+                                            @if ($division->status !== Status::DRAFT)
+                                                @can('viewAny', HealthcareService::class)
+                                                    <a
+                                                        href="{{ route('healthcare-services.index', [legalEntity(), 'division' => $division->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 first-of-type:rounded-t-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('settings', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                        {{ __('forms.services') }}
+                                                    </a>
+                                                @endcan
+                                            @endif
+
+                                            @can('view', $division)
+                                                <a
+                                                    href="{{ route('division.view', [legalEntity(), $division]) }}"
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                 >
-                                                    @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                                </button>
+                                                    @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                    {{ __('forms.view') }}
+                                                </a>
+                                            @endcan
 
-                                                <div
-                                                    x-show="open"
-                                                    x-cloak
-                                                    x-ref="panel"
-                                                    x-transition.origin.top.left
-                                                    @click.outside="close($refs.button)"
-                                                    :id="$id('dropdown-button')"
-                                                    class="absolute right-0 z-50 mt-2 w-40 rounded-md border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-700"
-                                                    wire:key="menu-{{ $division->id }}-{{ is_string($division->status) ? $division->status : ($division->status?->value ?? 'unknown') }}"
+                                            @can('update', $division)
+                                                <a
+                                                    href="{{ route('division.edit', [legalEntity(), $division]) }}"
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                 >
-                                                    @if ($division->status !== Status::DRAFT)
-                                                        @can('viewAny', HealthcareService::class)
-                                                            <a
-                                                                href="{{ route('healthcare-services.index', [legalEntity(), 'division' => $division->id]) }}"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 first-of-type:rounded-t-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                            >
-                                                                @icon('settings', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                                {{ __('forms.services') }}
-                                                            </a>
-                                                        @endcan
-                                                    @endif
+                                                    @icon('edit', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                    {{ __('forms.edit') }}
+                                                </a>
+                                            @endcan
 
-                                                    @can('view', $division)
-                                                        <a
-                                                            href="{{ route('division.view', [legalEntity(), $division]) }}"
-                                                            class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                            {{ __('forms.view') }}
-                                                        </a>
-                                                    @endcan
+                                            @can('activate', $division)
+                                                <a
+                                                    href="#"
+                                                    wire:key="activate-{{ $division->id }}"
+                                                    @click.prevent="
+                                                        divisionId = {{ $division->id }};
+                                                        textConfirmation = @js(__('divisions.modals.activate.confirmation_text'));
+                                                        actionType='activate';
+                                                        actionTitle = @js(__('divisions.modals.activate.title'));
+                                                        actionButtonText = @js(__('forms.activate'));
+                                                        open = ! open;
+                                                    "
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-green-600 first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-green-50 dark:text-green-400 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('check-circle', 'w-5 h-5 text-green-600 dark:text-green-400')
+                                                    {{ __('forms.activate') }}
+                                                </a>
+                                            @endcan
 
-                                                    @can('update', $division)
-                                                        <a
-                                                            href="{{ route('division.edit', [legalEntity(), $division]) }}"
-                                                            class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('edit', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                            {{ __('forms.edit') }}
-                                                        </a>
-                                                    @endcan
+                                            @can('deactivate', $division)
+                                                <a
+                                                    href="#"
+                                                    wire:key="deactivate-{{ $division->id }}"
+                                                    @click.prevent="
+                                                        divisionId= {{ $division->id }};
+                                                        textConfirmation = @js(__('divisions.modals.deactivate.confirmation_text') . ($division->status === Status::UNSYNCED ? ' ' . __('divisions.modals.deactivate.unsynced_warning') : ''));
+                                                        actionType = 'deactivate';
+                                                        actionTitle = @js(__('divisions.modals.deactivate.title'));
+                                                        actionButtonText = @js(__('forms.deactivate'));
+                                                        open = ! open;
+                                                    "
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
+                                                    {{ __('forms.deactivate') }}
+                                                </a>
+                                            @endcan
 
-                                                    @can('activate', $division)
-                                                        <a
-                                                            href="#"
-                                                            wire:key="activate-{{ $division->id }}"
-                                                            @click.prevent="
-                                                                divisionId = {{ $division->id }};
-                                                                textConfirmation = @js(__('divisions.modals.activate.confirmation_text'));
-                                                                actionType='activate';
-                                                                actionTitle = @js(__('divisions.modals.activate.title'));
-                                                                actionButtonText = @js(__('forms.activate'));
-                                                                open = ! open;
-                                                            "
-                                                            class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-green-600 first-of-type:rounded-t-md last-of-type:rounded-b-md hover:bg-green-50 dark:text-green-400 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('check-circle', 'w-5 h-5 text-green-600 dark:text-green-400')
-                                                            {{ __('forms.activate') }}
-                                                        </a>
-                                                    @endcan
+                                            @can('delete', $division)
+                                                <a
+                                                    href="#"
+                                                    @click.prevent="
+                                                        divisionId = {{ $division->id }};
+                                                        textConfirmation = @js(__('divisions.modals.delete.confirmation_text'));
+                                                        actionType= 'delete';
+                                                        actionTitle = @js(__('divisions.modals.delete.title'));
+                                                        actionButtonText = @js(__('forms.delete'));
+                                                        open = ! open;
+                                                    "
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 last-of-type:rounded-b-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
+                                                    <svg
+                                                        class="h-5 w-5 text-gray-600 dark:text-gray-300"
+                                                        aria-hidden="true"
+                                                        xmlns="http://www.w3.org/2000/svg"
+                                                        width="24"
+                                                        height="24"
+                                                        fill="none"
+                                                        viewBox="0 0 24 24"
+                                                    >
+                                                        <path
+                                                            stroke="currentColor"
+                                                            stroke-linecap="round"
+                                                            stroke-linejoin="round"
+                                                            stroke-width="2"
+                                                            d="M5 7h14m-9 3v8m4-8v8M10 3h4a1 1 0 0 1 1 1v3H9V4a1 1 0 0 1 1-1ZM6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7Z"
+                                                        />
+                                                    </svg>
 
-                                                    @can('deactivate', $division)
-                                                        <a
-                                                            href="#"
-                                                            wire:key="deactivate-{{ $division->id }}"
-                                                            @click.prevent="
-                                                                divisionId= {{ $division->id }};
-                                                                textConfirmation = @js(__('divisions.modals.deactivate.confirmation_text') . ($division->status === Status::UNSYNCED ? ' ' . __('divisions.modals.deactivate.unsynced_warning') : ''));
-                                                                actionType = 'deactivate';
-                                                                actionTitle = @js(__('divisions.modals.deactivate.title'));
-                                                                actionButtonText = @js(__('forms.deactivate'));
-                                                                open = ! open;
-                                                            "
-                                                            class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
-                                                        >
-                                                            @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
-                                                            {{ __('forms.deactivate') }}
-                                                        </a>
-                                                    @endcan
-
-                                                    @can('delete', $division)
-                                                        <a
-                                                            href="#"
-                                                            @click.prevent="
-                                                                divisionId = {{ $division->id }};
-                                                                textConfirmation = @js(__('divisions.modals.delete.confirmation_text'));
-                                                                actionType= 'delete';
-                                                                actionTitle = @js(__('divisions.modals.delete.title'));
-                                                                actionButtonText = @js(__('forms.delete'));
-                                                                open = ! open;
-                                                            "
-                                                            class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 last-of-type:rounded-b-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                        >
-                                                            <svg
-                                                                class="h-5 w-5 text-gray-600 dark:text-gray-300"
-                                                                aria-hidden="true"
-                                                                xmlns="http://www.w3.org/2000/svg"
-                                                                width="24"
-                                                                height="24"
-                                                                fill="none"
-                                                                viewBox="0 0 24 24"
-                                                            >
-                                                                <path
-                                                                    stroke="currentColor"
-                                                                    stroke-linecap="round"
-                                                                    stroke-linejoin="round"
-                                                                    stroke-width="2"
-                                                                    d="M5 7h14m-9 3v8m4-8v8M10 3h4a1 1 0 0 1 1 1v3H9V4a1 1 0 0 1 1-1ZM6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7Z"
-                                                                />
-                                                            </svg>
-
-                                                            {{ __('forms.delete') }}
-                                                        </a>
-                                                    @endcan
-                                                </div>
-                                            </div>
+                                                    {{ __('forms.delete') }}
+                                                </a>
+                                            @endcan
                                         </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="pagination">{{ $divisions->links() }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @else
                 <x-nothing-found />
             @endif

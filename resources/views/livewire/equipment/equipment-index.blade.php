@@ -149,172 +149,163 @@
     >
         <div class="max-w-7xl">
             @if ($equipments->isNotEmpty())
-                <div class="index-table-wrapper">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th class="index-table-th w-[13%]">{{ __('forms.name') }}</th>
-                                <th class="index-table-th w-[9%]">{{ __('equipments.inventory_number') }}</th>
-                                <th class="index-table-th w-[15%]">{{ __('forms.type') }}</th>
-                                <th class="index-table-th w-[13%]">{{ __('forms.institution') }}</th>
-                                <th class="index-table-th w-[11%]">{{ __('forms.created_at') }}</th>
-                                <th class="index-table-th w-[15%]">{{ __('forms.status.label') }}</th>
-                                <th class="index-table-th w-[19%]">{{ __('equipments.availability_status.label') }}</th>
-                                <th class="index-table-th w-[5%]">{{ __('forms.action') }}</th>
-                            </tr>
-                        </thead>
+                <x-tables.index
+                    :paginator="$equipments"
+                    :columns="[
+                        ['label' => __('forms.name'), 'class' => 'w-[13%]'],
+                        ['label' => __('equipments.inventory_number'), 'class' => 'w-[9%]'],
+                        ['label' => __('forms.type'), 'class' => 'w-[15%]'],
+                        ['label' => __('forms.institution'), 'class' => 'w-[13%]'],
+                        ['label' => __('forms.created_at'), 'class' => 'w-[11%]'],
+                        ['label' => __('forms.status.label'), 'class' => 'w-[15%]'],
+                        ['label' => __('equipments.availability_status.label'), 'class' => 'w-[19%]'],
+                        ['label' => __('forms.action'), 'class' => 'w-[5%]'],
+                    ]"
+                >
+                    @foreach ($equipments as $equipment)
+                        <tr wire:key="equipment-{{ $equipment->id }}">
+                            <td class="index-table-td-primary">
+                                <ul>
+                                    @foreach ($equipment->names as $name)
+                                        <li>{{ $name->name }}</li>
+                                    @endforeach
+                                </ul>
+                            </td>
+                            <td>{{ $equipment->inventoryNumber ?? '-' }}</td>
+                            <td>
+                                {{ $this->dictionaries['device_definition_classification_type'][$equipment->type] }}
+                            </td>
+                            <td>{{ $equipment->division?->name ?? '-' }}</td>
+                            <td class="whitespace-nowrap!">
+                                <span class="whitespace-nowrap">
+                                    {{ $equipment->ehealthInsertedAt?->format(config('app.date_format')) ?? $equipment->createdAt->format(config('app.date_format')) }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="inline-flex items-center whitespace-nowrap {{ $equipment->status->color() }}">
+                                    {{ $equipment->status->label() }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="inline-flex items-center whitespace-nowrap {{ $equipment->availabilityStatus->color() }}">
+                                    {{ $equipment->availabilityStatus->label() }}
+                                </span>
+                            </td>
+                            <td class="index-table-td-actions">
+                                <div class="relative flex justify-center">
+                                    <div
+                                        x-data="{
+                                            open: false,
+                                            toggle() {
+                                                this.open
+                                                    ? this.close()
+                                                    : (this.$refs.button.focus(), (this.open = true));
+                                            },
+                                            close(focusAfter) {
+                                                if (! this.open) return;
+                                                this.open = false;
+                                                focusAfter && focusAfter.focus();
+                                            },
+                                        }"
+                                        @keydown.escape.prevent.stop="close($refs.button)"
+                                        @focusin.window="! $refs.panel.contains($event.target) && close()"
+                                        x-id="['dropdown-button']"
+                                        class="relative"
+                                    >
+                                        <button
+                                            @click="toggle()"
+                                            x-ref="button"
+                                            :aria-expanded="open"
+                                            :aria-controls="$id('dropdown-button')"
+                                            type="button"
+                                            class="hover:text-primary cursor-pointer"
+                                        >
+                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                        </button>
 
-                        <tbody>
-                            @foreach ($equipments as $equipment)
-                                <tr wire:key="equipment-{{ $equipment->id }}" class="index-table-tr">
-                                    <td class="index-table-td-primary">
-                                        <ul>
-                                            @foreach ($equipment->names as $name)
-                                                <li>{{ $name->name }}</li>
-                                            @endforeach
-                                        </ul>
-                                    </td>
-                                    <td class="index-table-td">{{ $equipment->inventoryNumber ?? '-' }}</td>
-                                    <td class="index-table-td">
-                                        {{ $this->dictionaries['device_definition_classification_type'][$equipment->type] }}
-                                    </td>
-                                    <td class="index-table-td">{{ $equipment->division?->name ?? '-' }}</td>
-                                    <td class="index-table-td whitespace-nowrap!">
-                                        <span class="whitespace-nowrap">
-                                            {{ $equipment->ehealthInsertedAt?->format(config('app.date_format')) ?? $equipment->createdAt->format(config('app.date_format')) }}
-                                        </span>
-                                    </td>
-                                    <td class="index-table-td">
-                                        <span class="inline-flex items-center whitespace-nowrap {{ $equipment->status->color() }}">
-                                            {{ $equipment->status->label() }}
-                                        </span>
-                                    </td>
-                                    <td class="index-table-td">
-                                        <span class="inline-flex items-center whitespace-nowrap {{ $equipment->availabilityStatus->color() }}">
-                                            {{ $equipment->availabilityStatus->label() }}
-                                        </span>
-                                    </td>
-                                    <td class="index-table-td-actions">
-                                        <div class="relative flex justify-center">
-                                            <div
-                                                x-data="{
-                                                    open: false,
-                                                    toggle() {
-                                                        this.open
-                                                            ? this.close()
-                                                            : (this.$refs.button.focus(), (this.open = true));
-                                                    },
-                                                    close(focusAfter) {
-                                                        if (! this.open) return;
-                                                        this.open = false;
-                                                        focusAfter && focusAfter.focus();
-                                                    },
-                                                }"
-                                                @keydown.escape.prevent.stop="close($refs.button)"
-                                                @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                                x-id="['dropdown-button']"
-                                                class="relative"
-                                            >
-                                                <button
-                                                    @click="toggle()"
-                                                    x-ref="button"
-                                                    :aria-expanded="open"
-                                                    :aria-controls="$id('dropdown-button')"
-                                                    type="button"
-                                                    class="hover:text-primary cursor-pointer"
-                                                >
-                                                    @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                                </button>
+                                        <div
+                                            x-show="open"
+                                            wire:key="dropdown-{{ $equipment->id }}-{{ $equipment->status->value }}"
+                                            x-cloak
+                                            x-ref="panel"
+                                            x-transition.origin.top.left
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            class="absolute right-0 z-50 mt-2 w-auto max-w-[20rem] min-w-40 rounded-md bg-white shadow-md"
+                                        >
+                                            @if ($equipment->status === Status::ACTIVE || $equipment->status === Status::INACTIVE)
+                                                @can('view', $equipment)
+                                                    <a
+                                                        href="{{ route('equipment.view', [legalEntity(), $equipment->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
+                                                    >
+                                                        @icon('eye', 'w-5 h-5 text-gray-600')
+                                                        {{ __('forms.view') }}
+                                                    </a>
+                                                @endcan
 
-                                                <div
-                                                    x-show="open"
-                                                    wire:key="dropdown-{{ $equipment->id }}-{{ $equipment->status->value }}"
-                                                    x-cloak
-                                                    x-ref="panel"
-                                                    x-transition.origin.top.left
-                                                    @click.outside="close($refs.button)"
-                                                    :id="$id('dropdown-button')"
-                                                    class="absolute right-0 z-50 mt-2 w-auto max-w-[20rem] min-w-40 rounded-md bg-white shadow-md"
-                                                >
-                                                    @if ($equipment->status === Status::ACTIVE || $equipment->status === Status::INACTIVE)
-                                                        @can('view', $equipment)
-                                                            <a
-                                                                href="{{ route('equipment.view', [legalEntity(), $equipment->id]) }}"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
-                                                            >
-                                                                @icon('eye', 'w-5 h-5 text-gray-600')
-                                                                {{ __('forms.view') }}
-                                                            </a>
-                                                        @endcan
+                                                @can('updateStatus', $equipment)
+                                                    <a
+                                                        href="#"
+                                                        @click.prevent="$dispatch('open-update-status-modal', {
+                                                       uuid: '{{ $equipment->uuid }}',
+                                                       name: '{{ $equipment->names->first()->name }}',
+                                                       status: '{{ $equipment->status }}',
+                                                       availabilityStatus: '{{ $equipment->availabilityStatus }}'
+                                                   })"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
+                                                    >
+                                                        @icon('edit', 'w-5 h-5 text-gray-600')
+                                                        {{ __('equipments.update_status') }}
+                                                    </a>
+                                                @endcan
 
-                                                        @can('updateStatus', $equipment)
-                                                            <a
-                                                                href="#"
-                                                                @click.prevent="$dispatch('open-update-status-modal', {
-                                                               uuid: '{{ $equipment->uuid }}',
-                                                               name: '{{ $equipment->names->first()->name }}',
-                                                               status: '{{ $equipment->status }}',
-                                                               availabilityStatus: '{{ $equipment->availabilityStatus }}'
-                                                           })"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
-                                                            >
-                                                                @icon('edit', 'w-5 h-5 text-gray-600')
-                                                                {{ __('equipments.update_status') }}
-                                                            </a>
-                                                        @endcan
-
-                                                        @can('updateAvailabilityStatus', $equipment)
-                                                            @if ($equipment->status === Status::ACTIVE)
-                                                                <a
-                                                                    href="#"
-                                                                    @click.prevent="$dispatch('open-update-availability-status-modal', {
-                                                                   uuid: '{{ $equipment->uuid }}',
-                                                                   name: '{{ $equipment->names->first()->name }}',
-                                                                   status: '{{ $equipment->availabilityStatus }}'
-                                                               })"
-                                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
-                                                                >
-                                                                    @icon('edit', 'w-5 h-5 text-gray-600')
-                                                                    {{ __('equipments.update_availability_status') }}
-                                                                </a>
-                                                            @endif
-                                                        @endcan
-                                                    @else
-                                                        @can('view', $equipment)
-                                                            <a
-                                                                href="{{ route('equipment.view', [legalEntity(), $equipment->id]) }}"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
-                                                            >
-                                                                @icon('eye', 'w-5 h-5 text-gray-600')
-                                                                {{ __('forms.view') }}
-                                                            </a>
-                                                        @endcan
-
-                                                        @can('edit', $equipment)
-                                                            <a
-                                                                href="{{ route('equipment.edit', [legalEntity(), $equipment->id]) }}"
-                                                                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
-                                                            >
-                                                                @icon('edit', 'w-5 h-5 text-gray-600')
-                                                                {{ __('forms.edit') }}
-                                                            </a>
-                                                        @endcan
+                                                @can('updateAvailabilityStatus', $equipment)
+                                                    @if ($equipment->status === Status::ACTIVE)
+                                                        <a
+                                                            href="#"
+                                                            @click.prevent="$dispatch('open-update-availability-status-modal', {
+                                                           uuid: '{{ $equipment->uuid }}',
+                                                           name: '{{ $equipment->names->first()->name }}',
+                                                           status: '{{ $equipment->availabilityStatus }}'
+                                                       })"
+                                                            class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
+                                                        >
+                                                            @icon('edit', 'w-5 h-5 text-gray-600')
+                                                            {{ __('equipments.update_availability_status') }}
+                                                        </a>
                                                     @endif
-                                                </div>
-                                            </div>
+                                                @endcan
+                                            @else
+                                                @can('view', $equipment)
+                                                    <a
+                                                        href="{{ route('equipment.view', [legalEntity(), $equipment->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
+                                                    >
+                                                        @icon('eye', 'w-5 h-5 text-gray-600')
+                                                        {{ __('forms.view') }}
+                                                    </a>
+                                                @endcan
+
+                                                @can('edit', $equipment)
+                                                    <a
+                                                        href="{{ route('equipment.edit', [legalEntity(), $equipment->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
+                                                    >
+                                                        @icon('edit', 'w-5 h-5 text-gray-600')
+                                                        {{ __('forms.edit') }}
+                                                    </a>
+                                                @endcan
+                                            @endif
                                         </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @else
                 <x-nothing-found />
-            @endif
-
-            @if ($equipments->isNotEmpty())
-                <div class="pagination">{{ $equipments->links() }}</div>
             @endif
         </div>
     </div>

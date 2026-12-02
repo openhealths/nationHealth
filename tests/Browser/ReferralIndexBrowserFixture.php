@@ -48,10 +48,14 @@ class ReferralIndexBrowserFixture extends ReferralTest
         }
 
         $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive('getData')->once()->andReturn(['data' => $rows]);
+        $response->shouldReceive('validate')->times(4)->andReturn($rows, [], [], []);
+        $response->shouldReceive('getPaging')->times(4)->andReturn(['total_pages' => 1]);
         $api = Mockery::mock(PatientServiceRequestApi::class);
-        $api->shouldReceive('searchForServiceRequestsByParams')->once()
-            ->with(['requisition' => 'ABCD-1234-EFGH-5678'])->andReturn($response);
+        foreach (['active', 'completed', 'entered_in_error', 'recalled'] as $status) {
+            $api->shouldReceive('searchForServiceRequestsByParams')->once()
+                ->with(['requisition' => 'ABCD-1234-EFGH-5678', 'status' => $status, 'page' => 1, 'page_size' => 100])
+                ->andReturn($response);
+        }
         $this->instance(PatientServiceRequestApi::class, $api);
 
         $component = Livewire::test(ReferralIndexFixture::class, ['legalEntity' => $this->legalEntity]);

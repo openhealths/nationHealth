@@ -260,76 +260,58 @@
             </form>
 
             @if ($requests)
-                <div class="index-table-wrapper overflow-x-auto">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th scope="col" class="index-table-th w-[15%]">
-                                    {{ __('device-requests.labels.number') }}
-                                </th>
-                                <th scope="col" class="index-table-th w-[24%]">
-                                    {{ __('device-requests.labels.device') }}
-                                </th>
-                                <th scope="col" class="index-table-th w-[12%]">
-                                    {{ __('device-requests.labels.status') }}
-                                </th>
-                                <th scope="col" class="index-table-th w-[8%]">
-                                    {{ __('device-requests.labels.quantity') }}
-                                </th>
-                                <th scope="col" class="index-table-th w-[10%]">
-                                    {{ __('device-requests.labels.program_short') }}
-                                </th>
-                                <th scope="col" class="index-table-th w-[11%]">
-                                    {{ __('device-requests.labels.doctor') }}
-                                </th>
-                                <th scope="col" class="index-table-th w-[12%]">
-                                    {{ __('device-requests.labels.requester_entity') }}
-                                </th>
-                                <th scope="col" class="index-table-th w-[8%] text-center">{{ __('forms.action') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($requests as $record)
-                                <tr wire:key="request-{{ $record['id'] }}" class="index-table-tr">
-                                    <td class="index-table-td">{{ $record['requisition'] ?? '-' }}</td>
-                                    <td class="index-table-td-primary">
-                                        {{ data_get($record, 'code_reference.display_value', data_get($record, 'code.coding.0.display', data_get($record, 'code.coding.0.code', '-'))) }}
-                                    </td>
-                                    <td class="index-table-td">
-                                        <span class="{{ DeviceRequestStatus::colorFor($record['status']) }} inline-flex items-center justify-center text-center whitespace-normal">
-                                            {{ DeviceRequestStatus::labelFor($record['status']) }}
-                                        </span>
-                                    </td>
-                                    <td class="index-table-td">
-                                        {{ data_get($record, 'quantity.value', '-') }} {{ data_get($record, 'quantity.unit', data_get($record, 'quantity.code')) }}
-                                    </td>
-                                    <td class="index-table-td">
-                                        {{ data_get($record, 'program.display_value', '-') }}
-                                    </td>
-                                    <td class="index-table-td">
-                                        {{ data_get($record, 'requester.display_value', '-') }}
-                                    </td>
-                                    <td class="index-table-td">
-                                        {{ data_get($record, 'requester_legal_entity.display_value', '-') }}
-                                    </td>
-                                    <td class="index-table-td-actions">
-                                        <button
-                                            type="button"
-                                            wire:click="showDetails('{{ $record['id'] }}')"
-                                            wire:loading.attr="disabled"
-                                            wire:target="showDetails"
-                                            class="hover:text-primary cursor-pointer"
-                                            aria-label="{{ __('device-requests.labels.details') }}"
-                                            title="{{ __('device-requests.labels.details') }}"
-                                        >
-                                            @icon('eye', 'svg-hover-action w-6 h-6 text-gray-800 dark:text-gray-300')
-                                        </button>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                <x-tables.index
+                    :columns="[
+                        ['label' => __('device-requests.labels.number'), 'class' => 'w-[15%]'],
+                        ['label' => __('device-requests.labels.device'), 'class' => 'w-[24%]'],
+                        ['label' => __('device-requests.labels.status'), 'class' => 'w-[12%]'],
+                        ['label' => __('device-requests.labels.quantity'), 'class' => 'w-[8%]'],
+                        ['label' => __('device-requests.labels.program_short'), 'class' => 'w-[10%]'],
+                        ['label' => __('device-requests.labels.doctor'), 'class' => 'w-[11%]'],
+                        ['label' => __('device-requests.labels.requester_entity'), 'class' => 'w-[12%]'],
+                        ['label' => __('forms.action'), 'class' => 'w-[8%] text-center'],
+                    ]"
+                    class="overflow-x-auto"
+                >
+                    @foreach ($requests as $record)
+                        <tr wire:key="request-{{ $record['id'] }}">
+                            <td>{{ $record['requisition'] ?? '-' }}</td>
+                            <td class="index-table-td-primary">
+                                {{ data_get($record, 'code_reference.display_value', data_get($record, 'code.coding.0.display', data_get($record, 'code.coding.0.code', '-'))) }}
+                            </td>
+                            <td>
+                                <span class="{{ DeviceRequestStatus::colorFor($record['status']) }} inline-flex items-center justify-center text-center whitespace-normal">
+                                    {{ DeviceRequestStatus::labelFor($record['status']) }}
+                                </span>
+                            </td>
+                            <td>
+                                {{ data_get($record, 'quantity.value', '-') }} {{ data_get($record, 'quantity.unit', data_get($record, 'quantity.code')) }}
+                            </td>
+                            <td>
+                                {{ data_get($record, 'program.display_value', '-') }}
+                            </td>
+                            <td>
+                                {{ data_get($record, 'requester.display_value', '-') }}
+                            </td>
+                            <td>
+                                {{ data_get($record, 'requester_legal_entity.display_value', '-') }}
+                            </td>
+                            <td class="index-table-td-actions">
+                                <button
+                                    type="button"
+                                    wire:click="showDetails('{{ $record['id'] }}')"
+                                    wire:loading.attr="disabled"
+                                    wire:target="showDetails"
+                                    class="hover:text-primary cursor-pointer"
+                                    aria-label="{{ __('device-requests.labels.details') }}"
+                                    title="{{ __('device-requests.labels.details') }}"
+                                >
+                                    @icon('eye', 'svg-hover-action w-6 h-6 text-gray-800 dark:text-gray-300')
+                                </button>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @else
                 <x-nothing-found />
             @endif

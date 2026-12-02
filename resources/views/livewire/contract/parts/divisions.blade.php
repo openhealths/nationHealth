@@ -4,41 +4,37 @@
             {{ __('contracts.divisions_places') }}
             <span class="show-badge-count">{{ count(data_get($data, 'contractor_divisions', [])) }}</span>
         </legend>
-        <div class="show-fieldset-table-wrapper">
-            <table class="show-fieldset-table">
-                <thead class="index-table-thead">
-                    <tr>
-                        <th class="index-table-th">{{ __('contracts.name') }}</th>
-                        <th class="index-table-th">{{ __('contracts.address') }}</th>
-                        <th class="index-table-th">{{ __('contracts.contacts') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse(data_get($data, 'contractor_divisions', []) as $division)
-                        <tr class="index-table-tr">
-                            <td class="index-table-td-primary">{{ $division['name'] ?? '---' }}</td>
-                            <td class="index-table-td">
-                                @foreach($division['addresses'] ?? [] as $addr)
-                                    <div>{{ $addr['settlement'] ?? '' }}, {{ $addr['street'] ?? '' }} {{ $addr['building'] ?? '' }}</div>
-                                @endforeach
-                            </td>
-                            <td class="index-table-td">
-                                @foreach($division['phones'] ?? [] as $phone)
-                                    <div class="flex items-center gap-1">@icon('phone', 'w-3 h-3') {{ $phone['number'] }}</div>
-                                @endforeach
-                                @if(isset($division['email']))
-                                    <div class="flex items-center gap-1 mt-1">@icon('mail', 'w-3 h-3') {{ $division['email'] }}</div>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr class="index-table-tr">
-                            <td colspan="3" class="index-table-td text-center">{{ __('contracts.no_divisions_in_contract') }}</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+        <x-tables.index
+            :columns="[
+                ['label' => __('contracts.name')],
+                ['label' => __('contracts.address')],
+                ['label' => __('contracts.contacts')],
+            ]"
+            fieldset
+        >
+            @forelse(data_get($data, 'contractor_divisions', []) as $division)
+                <tr>
+                    <td class="index-table-td-primary">{{ $division['name'] ?? '---' }}</td>
+                    <td>
+                        @foreach($division['addresses'] ?? [] as $addr)
+                            <div>{{ $addr['settlement'] ?? '' }}, {{ $addr['street'] ?? '' }} {{ $addr['building'] ?? '' }}</div>
+                        @endforeach
+                    </td>
+                    <td>
+                        @foreach($division['phones'] ?? [] as $phone)
+                            <div class="flex items-center gap-1">@icon('phone', 'w-3 h-3') {{ $phone['number'] }}</div>
+                        @endforeach
+                        @if(isset($division['email']))
+                            <div class="flex items-center gap-1 mt-1">@icon('mail', 'w-3 h-3') {{ $division['email'] }}</div>
+                        @endif
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="3" class="text-center">{{ __('contracts.no_divisions_in_contract') }}</td>
+                </tr>
+            @endforelse
+        </x-tables.index>
     </fieldset>
 @else
     <fieldset class="fieldset">

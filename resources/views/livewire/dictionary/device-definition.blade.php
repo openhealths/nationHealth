@@ -134,94 +134,82 @@
                      }"
                     >
                         <div class="max-w-screen-xl">
-                            <div class="index-table-wrapper">
-                                <table class="index-table">
-                                    <thead class="index-table-thead">
-                                        <tr>
-                                            <th class="index-table-th w-[26%]">{{ __('forms.name') }}</th>
-                                            <th class="index-table-th w-[26%]">{{ __('forms.type') }}</th>
-                                            <th class="index-table-th w-[20%]">
-                                                {{ __('dictionaries.medical_device.table.package') }}
-                                            </th>
-                                            <th class="index-table-th w-[22%]">
-                                                {{ __('dictionaries.medical_device.table.program_participants') }}
-                                            </th>
-                                            <th class="index-table-th w-[6%]">{{ __('forms.action') }}</th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-                                        @foreach ($this->deviceDefinitions as $deviceDefinition)
-                                            <tr class="index-table-tr">
-                                                <td class="index-table-td-primary">
-                                                    <div class="flex flex-col gap-1">
-                                                        @foreach ($deviceDefinition['device_names'] as $deviceName)
-                                                            <span>{{ $deviceName['name'] }}</span>
-                                                        @endforeach
-                                                    </div>
-                                                </td>
-                                                <td class="index-table-td">
-                                                    <div class="flex flex-col gap-1">
-                                                        {{-- The same type may come more than once --}}
-                                                        @foreach (collect($deviceDefinition['classification_types'])->unique(static fn (array $type): string => $type['system'] . '|' . $type['code']) as $classificationType)
-                                                            <span x-text="translateClassificationType('{{ $classificationType['code'] }}', '{{ $classificationType['system'] }}')"></span>
-                                                        @endforeach
-                                                    </div>
-                                                </td>
-                                                <td class="index-table-td">
-                                                    {{ $this->dictionaries['device_definition_packaging_type'][$deviceDefinition['packaging']['packaging_type']] }} {{ $deviceDefinition['packaging']['packaging_count'] }} {{ $this->dictionaries['device_unit'][$deviceDefinition['packaging']['packaging_unit']] }}
-                                                </td>
-                                                <td class="index-table-td">
-                                                    @if ($embedded)
-                                                        <div class="space-y-2">
-                                                            @foreach ($deviceDefinition['program_devices'] ?? [] as $programDevice)
-                                                                @php
-                                                                    $participantProgramId = $programDevice['medical_program_id'] ?? $programDevice['program_id'] ?? null;
-                                                                    $participantName = $programDevice['name'] ?? data_get($programDevice, 'medical_program.name')
-                                                                        ?? (collect($programs)->firstWhere('id', $participantProgramId)['name'] ?? data_get($deviceDefinition, 'device_names.0.name', '-'));
-                                                                    $participant = [
-                                                                        'name' => $participantName,
-                                                                        'period' => (filled($programDevice['start_date'] ?? null) ? convertToAppDateFormat($programDevice['start_date']) : '-')
-                                                                            .' — '.(filled($programDevice['end_date'] ?? null) ? convertToAppDateFormat($programDevice['end_date']) : __('dictionaries.medical_device.participant_details.end_date_not_set')),
-                                                                        'maxDailyCount' => $programDevice['max_daily_count'] ?? '-',
-                                                                        'unit' => $dictionaries['device_unit'][data_get($deviceDefinition, 'packaging.packaging_unit', '')] ?? '',
-                                                                    ];
-                                                                @endphp
-                                                                <div class="flex items-center gap-2">
-                                                                    <span>{{ $participantName }}</span>
-                                                                    <button
-                                                                        type="button"
-                                                                        class="record-inner-action-btn shrink-0 p-1"
-                                                                        aria-haspopup="dialog"
-                                                                        aria-label="{{ __('device-requests.patient.participant_details') }}: {{ $participantName }}"
-                                                                        @click.stop="selectedParticipant = @js($participant); participantDetails = true"
-                                                                    >
-                                                                        @icon('question-mark-circle', 'w-4 h-4')
-                                                                    </button>
-                                                                </div>
-                                                            @endforeach
+                            <x-tables.index
+                                :paginator="$this->deviceDefinitions"
+                                :columns="[
+                                    ['label' => __('forms.name'), 'class' => 'w-[26%]'],
+                                    ['label' => __('forms.type'), 'class' => 'w-[26%]'],
+                                    ['label' => __('dictionaries.medical_device.table.package'), 'class' => 'w-[20%]'],
+                                    ['label' => __('dictionaries.medical_device.table.program_participants'), 'class' => 'w-[22%]'],
+                                    ['label' => __('forms.action'), 'class' => 'w-[6%]'],
+                                ]"
+                            >
+                                @foreach ($this->deviceDefinitions as $deviceDefinition)
+                                    <tr>
+                                        <td class="index-table-td-primary">
+                                            <div class="flex flex-col gap-1">
+                                                @foreach ($deviceDefinition['device_names'] as $deviceName)
+                                                    <span>{{ $deviceName['name'] }}</span>
+                                                @endforeach
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="flex flex-col gap-1">
+                                                {{-- The same type may come more than once --}}
+                                                @foreach (collect($deviceDefinition['classification_types'])->unique(static fn (array $type): string => $type['system'] . '|' . $type['code']) as $classificationType)
+                                                    <span x-text="translateClassificationType('{{ $classificationType['code'] }}', '{{ $classificationType['system'] }}')"></span>
+                                                @endforeach
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {{ $this->dictionaries['device_definition_packaging_type'][$deviceDefinition['packaging']['packaging_type']] }} {{ $deviceDefinition['packaging']['packaging_count'] }} {{ $this->dictionaries['device_unit'][$deviceDefinition['packaging']['packaging_unit']] }}
+                                        </td>
+                                        <td>
+                                            @if ($embedded)
+                                                <div class="space-y-2">
+                                                    @foreach ($deviceDefinition['program_devices'] ?? [] as $programDevice)
+                                                        @php
+                                                            $participantProgramId = $programDevice['medical_program_id'] ?? $programDevice['program_id'] ?? null;
+                                                            $participantName = $programDevice['name'] ?? data_get($programDevice, 'medical_program.name')
+                                                                ?? (collect($programs)->firstWhere('id', $participantProgramId)['name'] ?? data_get($deviceDefinition, 'device_names.0.name', '-'));
+                                                            $participant = [
+                                                                'name' => $participantName,
+                                                                'period' => (filled($programDevice['start_date'] ?? null) ? convertToAppDateFormat($programDevice['start_date']) : '-')
+                                                                    .' — '.(filled($programDevice['end_date'] ?? null) ? convertToAppDateFormat($programDevice['end_date']) : __('dictionaries.medical_device.participant_details.end_date_not_set')),
+                                                                'maxDailyCount' => $programDevice['max_daily_count'] ?? '-',
+                                                                'unit' => $dictionaries['device_unit'][data_get($deviceDefinition, 'packaging.packaging_unit', '')] ?? '',
+                                                            ];
+                                                        @endphp
+                                                        <div class="flex items-center gap-2">
+                                                            <span>{{ $participantName }}</span>
+                                                            <button
+                                                                type="button"
+                                                                class="record-inner-action-btn shrink-0 p-1"
+                                                                aria-haspopup="dialog"
+                                                                aria-label="{{ __('device-requests.patient.participant_details') }}: {{ $participantName }}"
+                                                                @click.stop="selectedParticipant = @js($participant); participantDetails = true"
+                                                            >
+                                                                @icon('question-mark-circle', 'w-4 h-4')
+                                                            </button>
                                                         </div>
-                                                    @else
-                                                        {{ count($deviceDefinition['program_devices']) }}
-                                                    @endif
-                                                </td>
-                                                <td class="index-table-td-actions">
-                                                    <button
-                                                        type="button"
-                                                        class="text-primary hover:text-primary/80 flex cursor-pointer items-center justify-center"
-                                                        @click="toggleDetails('{{ $deviceDefinition['id'] }}')"
-                                                    >
-                                                        @icon('plus-circle', 'w-4 h-4')
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            {{-- Pagination --}}
-                            <div class="pagination">{{ $this->deviceDefinitions->links() }}</div>
+                                                    @endforeach
+                                                </div>
+                                            @else
+                                                {{ count($deviceDefinition['program_devices']) }}
+                                            @endif
+                                        </td>
+                                        <td class="index-table-td-actions">
+                                            <button
+                                                type="button"
+                                                class="text-primary hover:text-primary/80 flex cursor-pointer items-center justify-center"
+                                                @click="toggleDetails('{{ $deviceDefinition['id'] }}')"
+                                            >
+                                                @icon('plus-circle', 'w-4 h-4')
+                                            </button>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </x-tables.index>
 
                             {{-- Details for each device --}}
                             @foreach ($this->deviceDefinitions as $deviceDefinition)
