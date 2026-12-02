@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature\LegalEntity;
 
 use App\Classes\eHealth\Api\Address as AddressApi;
+use App\Classes\eHealth\Api\Responses\Collections\Districts;
+use App\Classes\eHealth\Api\Responses\Collections\Settlements;
 use App\Classes\eHealth\EHealthResponse;
 use App\Livewire\LegalEntity\LegalEntityDetails;
 use App\Models\LegalEntity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -64,16 +67,91 @@ class LegalEntityDetailsLifecycleTest extends TestCase
         string $suggestionsProperty
     ): void {
         $suggestions = [['id' => 'result-id', 'name' => 'Новий запис']];
+        $responseData = match ($apiMethod) {
+            'getDistricts' => new Districts($suggestions),
+            'getSettlements' => new Settlements($suggestions),
+            default => $suggestions,
+        };
+        $mappedFields = match ($apiMethod) {
+            'getDistricts' => ['areaId' => null, 'area' => null],
+            'getSettlements' => ['settlementType' => null, 'region' => '-', 'areaId' => null, 'area' => null],
+            default => [],
+        };
+        $expectedResult = is_array($responseData)
+            ? $suggestions[0]
+            : new Collection(array_merge($suggestions[0], $mappedFields));
         $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive('getData')->once()->andReturn($suggestions);
+        $response->shouldReceive(is_array($responseData) ? 'getData' : 'validate')->once()->andReturn($responseData);
         $api = Mockery::mock(AddressApi::class);
         $api->shouldReceive($apiMethod)->once()->andReturn($response);
         $this->instance(AddressApi::class, $api);
 
         Livewire::test(LegalEntityDetailsLifecycleComponent::class)
             ->call($action, 'address', $suggestionsProperty, 'Новий запис')
-            ->assertSet($suggestionsProperty, $suggestions)
+            ->assertSet($suggestionsProperty, [$expectedResult])
             ->assertSee($this->legalEntity->uuid);
+    }
+
+    #[DataProvider('districtAreaFilters')]
+    public function test_district_search_filters_by_selected_area(array $address, array $query): void
+    {
+        $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn(new Districts());
+        $api = Mockery::mock(AddressApi::class);
+        $api->shouldReceive('getDistricts')->once()->with($query)->andReturn($response);
+        $this->instance(AddressApi::class, $api);
+
+        Livewire::test(LegalEntityDetailsLifecycleComponent::class)
+            ->set('address', $address)
+            ->call('updateRegion', 'address', 'districts', 'Ві')
+            ->assertSet('districts', [])
+            ->assertSee($this->legalEntity->uuid);
+    }
+
+    #[DataProvider('settlementGeographicFilters')]
+    public function test_settlement_search_filters_by_selected_area_and_district(array $address, array $query): void
+    {
+        $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn(new Settlements());
+        $api = Mockery::mock(AddressApi::class);
+        $api->shouldReceive('getSettlements')->once()->with($query)->andReturn($response);
+        $this->instance(AddressApi::class, $api);
+
+        Livewire::test(LegalEntityDetailsLifecycleComponent::class)
+            ->set('address', $address)
+            ->call('updateSettlement', 'address', 'settlements', 'Ірп')
+            ->assertSet('settlements', [])
+            ->assertSee($this->legalEntity->uuid);
+    }
+
+    public static function settlementGeographicFilters(): array
+    {
+        return [
+            'no area or district' => [[], ['name' => 'Ірп']],
+            'district only' => [['region' => 'БУЧАНСЬКИЙ'], ['name' => 'Ірп', 'district' => 'БУЧАНСЬКИЙ']],
+            'area only' => [['area' => 'КИЇВСЬКА'], ['name' => 'Ірп', 'region' => 'КИЇВСЬКА']],
+            'area and district' => [
+                ['area' => 'КИЇВСЬКА', 'region' => 'БУЧАНСЬКИЙ'],
+                ['name' => 'Ірп', 'region' => 'КИЇВСЬКА', 'district' => 'БУЧАНСЬКИЙ'],
+            ],
+            'empty area and district' => [['area' => '', 'region' => ''], ['name' => 'Ірп']],
+            'null area and district' => [['area' => null, 'region' => null], ['name' => 'Ірп']],
+            'dash without area' => [['region' => '-'], ['name' => 'Ірп']],
+            'area and dash' => [
+                ['area' => 'КИЇВСЬКА', 'region' => '-'],
+                ['name' => 'Ірп', 'region' => 'КИЇВСЬКА'],
+            ],
+        ];
+    }
+
+    public static function districtAreaFilters(): array
+    {
+        return [
+            'selected area' => [['area' => 'ЛЬВІВСЬКА'], ['name' => 'Ві', 'region' => 'ЛЬВІВСЬКА']],
+            'empty area' => [['area' => ''], ['name' => 'Ві']],
+            'null area' => [['area' => null], ['name' => 'Ві']],
+            'missing area' => [[], ['name' => 'Ві']],
+        ];
     }
 
     public static function addressSearchActions(): array

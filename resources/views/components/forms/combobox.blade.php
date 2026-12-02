@@ -48,6 +48,10 @@
         The key on the `model` object that receives the selected value. Pairs with `model`.
         Example: modelKey="id"
 
+    - alpineModel (string, optional):
+        An Alpine expression to bind to. In this mode, bind supplies the validation key.
+        Example: alpine-model="address.area"
+
     - label (string, not required):
         The floating label rendered for the input.
         Example: label="Episode"
@@ -67,6 +71,48 @@
         The dropdown still supports selecting local records by label or identifier.
         Example: allow-custom
 
+    - disabled (boolean, optional):
+        Disable the input while keeping the selected label visible.
+
+    - selectOnly (boolean, optional):
+        Set the bound value when an option is selected and clear it when the input is emptied.
+        Restore the selected label on blur.
+
+    - searchAction (string, optional)
+        Name of a public action on the owning Livewire component that accepts the
+        search query as its only argument. The action (request to the API) returns a list
+        of options containing the keys configured by bindValue and bindParam. Return []
+        for no matches and null for a handled search failure.
+
+        Requests are debounced by 400 ms, and outdated responses are ignored. The action
+        owns filtering, while limit caps the number of displayed results.
+
+        When both options and searchAction are supplied, opening the dropdown displays
+        the initial options. Typing a non-empty query calls the action and displays its
+        returned options. Clearing the search query restores the initial options.
+        With searchAction omitted, the component filters the supplied options locally
+        by bindParam using a case-insensitive substring match.
+
+        An action marked #[Renderless] can return options directly for Alpine to display.
+
+        Example usage: search-action="searchEmployees".
+
+    - searchErrorMessage (string, optional)
+        Translated text displayed when remote search fails. Defaults to
+        __('errors.ehealth.messages.request_error'). Pass the translated message through
+        :search-error-message to customize it for the current field.
+
+    Backspace behavior
+    - With searchAction, deleting text cancels any pending debounce and invalidates
+      older responses. While Backspace is pressed, each deletion updates the input.
+      If the text changed and the trimmed query is non-empty, releasing Backspace
+      schedules one search for the remaining text after 400 ms.
+    - Clearing the query with Backspace restores the initial options and clears the
+      bound value without a server request, including in selectOnly mode.
+    - In selectOnly mode, a partial deletion keeps the selected value. Blurring
+      the input restores its label if the selection still exists.
+    - With local search, each deletion immediately filters the supplied options.
+
     Example usage:
         <x-forms.combobox
             :options="$legalEntities"
@@ -74,6 +120,25 @@
             bindValue="uuid"
             bindParam="name"
         />
+
+    Remote search example
+        <x-forms.combobox
+            :options="$employees"
+            bind="selectedEmployeeUuid"
+            bind-value="uuid"
+            bind-param="name"
+            search-action="searchEmployees"
+            :search-error-message="__('Cannot perform search of employees')"
+            :label="__('Employee')"
+            select-only
+        />
+
+        The searchEmployees(string $query): ?array action returns options such as
+        [
+            ['uuid' => 'abc-123', 'name' => 'Employee A'],
+            ['uuid' => 'def-456', 'name' => 'Employee B'],
+        ]
+        Selecting an option assigns its uuid to selectedEmployeeUuid and displays its name.
 
     Notes:
     - The input is required by default. You can remove the `required` attribute if optional.
@@ -87,6 +152,7 @@
     'bind' => '',
     'model' => null,
     'modelKey' => '',
+    'alpineModel' => null,
     'bindValue' => '',
     'bindParam' => '',
     'label' => '',
@@ -94,7 +160,11 @@
     'limit' => 50,
     'isRequired' => false,
     'allowCustom' => false,
-    'showChevron' => false
+    'showChevron' => false,
+    'disabled' => false,
+    'selectOnly' => false,
+    'searchAction' => null,
+    'searchErrorMessage' => __('errors.ehealth.messages.request_error'),
 ])
 
 @php
@@ -103,19 +173,28 @@
 
 <div {{ $attributes->merge(['class' => "form-group group"]) }}
      :class="{ '!z-30': open }"
-     x-id="['input', 'listbox']"
+     x-id="['input', 'listbox', 'option', 'error']"
+     @if ($alpineModel)
+         x-modelable="value"
+         x-model="{{ $alpineModel }}"
+     @endif
      x-data="combobox({
          options: @js($options),
-         entangled: @if($bind !== '')$wire.entangle('{{ $bind }}')@else null @endif,
+         entangled: @if($bind !== '' && !$alpineModel)$wire.entangle('{{ $bind }}')@else null @endif,
          model: @if($model !== null && $model !== '') {{ $model }} @else null @endif,
          modelKey: '{{ $modelKey }}',
          value: '{{ $bindValue }}',
          param: '{{ $bindParam }}',
          limit: {{ (int) $limit }},
          allowCustom: @js((bool) $allowCustom),
-         showChevron: @js((bool) $showChevron)
+         showChevron: @js((bool) $showChevron),
+         usesAlpineModel: @js((bool) $alpineModel),
+         selectOnly: @js((bool) $selectOnly),
+         fetchOptions: @if ($searchAction) query => $wire.call(@js($searchAction), query) @else null @endif
      })"
-     @reset-comboboxes.window="reset()"
+     @unless ($disabled)
+         @reset-comboboxes.window="reset()"
+     @endunless
 >
     <input :id="$id('input')"
            :required="{{ $isRequired ?: 'false' }}"
@@ -124,7 +203,10 @@
            placeholder="{{ $placeholder ?? ' ' }}"
            x-model="search"
            autocomplete="off"
-           aria-describedby="{{ $hasSearchError ? 'hasSearchErrorHelp' : '' }}"
+           @disabled($disabled)
+           @if ($hasSearchError)
+               :aria-describedby="$id('error')"
+           @endif
            @class([
                'input peer',
                'cursor-pointer pe-9' => $showChevron,
@@ -132,15 +214,33 @@
                'input-error border-red-500 focus:border-red-500' => $hasSearchError,
            ])
            @focus="open = true"
-           @input="typing = true; value = ''"
-           @if ($allowCustom)
+           x-on:input="startSearch($el.value)"
+           @if ($searchAction)
+               @keydown.backspace="backspaceStartValue ??= $el.value"
+               @keyup.backspace="finishBackspace($el.value)"
+           @endif
+           @if ($selectOnly)
+               role="combobox"
+               aria-autocomplete="list"
+               :aria-expanded="open"
+               :aria-controls="$id('listbox')"
+               :aria-activedescendant="open && activeOptionIndex !== null ? $id('option', activeOptionIndex) : null"
+               @keydown.down.prevent="moveActiveOption(1)"
+               @keydown.up.prevent="moveActiveOption(-1)"
+               @keydown.enter.prevent="selectFromList()"
+           @elseif ($allowCustom)
                @keydown.enter.prevent="addCustomValue()"
            @endif
            @mousedown="open = !open"
-           @keydown.escape.window="open = false;"
-           @blur="typing = false; setTimeout(() => open = false, 100)"
+           @keydown.escape.window="open = false; if (selectOnly) finishSearch()"
+           @blur="finishSearch(); setTimeout(() => open = false, 100)"
            x-init="if (search) $el.classList.add('not-empty')"
-           x-effect="$el.classList.toggle('not-empty', !!search)"
+           x-effect="
+               $el.classList.toggle('not-empty', !!search);
+               @if ($selectOnly)
+                   $el.setCustomValidity(search && !value ? @js(__('forms.select')) : '');
+               @endif
+           "
     />
 
     @if ($showChevron)
@@ -156,6 +256,9 @@
         x-cloak
         wire:ignore
         :id="$id('listbox')"
+        @if ($selectOnly)
+            role="listbox"
+        @endif
         @class([
             'w-full max-h-60 overflow-auto',
             'dropdown-panel py-1' => $showChevron,
@@ -176,18 +279,31 @@
             </li>
         @endif
 
-        <template x-if="filtered.length > 0">
-            <template x-for="option in filtered" :key="option.index">
-                <li @mousedown.prevent="select(option.label, option.index)"
-                    x-text="option.label"
-                    tabindex=0
-                    :id="`option-${option.index}`"
-                    class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
-                ></li>
-            </template>
+        <template x-for="option in displayedOptions" :key="option.index">
+            <li @mousedown.prevent="select(option.label, option.index)"
+                x-text="option.label"
+                :id="$id('option', option.index)"
+                @if ($selectOnly)
+                    role="option"
+                    :aria-selected="activeOptionIndex === option.index"
+                    :class="{ 'bg-gray-100 dark:bg-blue-800 dark:text-gray-200': activeOptionIndex === option.index }"
+                @else
+                    tabindex="0"
+                @endif
+                class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
+            ></li>
         </template>
 
-        <template x-if="filtered.length === 0">
+        @if ($searchAction)
+            <li x-show="searching" role="status" class="px-4 py-2">
+                {{ __('forms.loading') }}
+            </li>
+            <li x-show="searchFailed" role="status" class="px-4 py-2 text-red-400">
+                {{ $searchErrorMessage }}
+            </li>
+        @endif
+
+        <template x-if="!searching && !searchFailed && displayedOptions.length === 0">
             <li class="px-4 py-2 text-red-400 cursor-not-allowed">
                 {{ __('forms.nothing_found') }}
             </li>
@@ -195,7 +311,7 @@
     </ul>
 
     @if($hasSearchError)
-        <p id="hasSearchErrorHelp" class="text-error">
+        <p :id="$id('error')" class="text-error">
             {{ $errors->first($bind) }}
         </p>
     @endif
@@ -211,9 +327,9 @@
     </label>
 </div>
 
-@push('scripts')
+@assets
     <script>
-        function combobox({ options, entangled, model, modelKey, value, param, limit, allowCustom = false, showChevron = false }) {
+        function combobox({ options, entangled, model, modelKey, value, param, limit, allowCustom = false, showChevron = false, usesAlpineModel = false, selectOnly = false, fetchOptions = null }) {
             const usesModel = model !== null && model !== undefined;
 
             return {
@@ -227,33 +343,162 @@
                 param: param,
                 limit: limit,
                 allowCustom: allowCustom,
+                selectOnly: selectOnly,
                 open: false,
                 typing: false,
+                activeOptionIndex: null,
+                displayedOptions: [],
+                searchResults: [],
+                searchTimer: null,
+                searchRequest: 0,
+                backspaceStartValue: null,
+                searching: false,
+                searchFailed: false,
+                selectedSearchOption: null,
 
                 init() {
                     if (this.value) {
-                        const selected = this.options.find((option) => option[this.valueName] === this.value);
-
-                        if (selected) {
-                            this.search = selected[this.param];
-                        } else if (this.allowCustom) {
-                            this.search = this.value;
-                        }
+                        this.restoreSearch();
                     }
+
+                    this.displayedOptions = this.filtered;
+                    this.$watch('filtered', () => {
+                        // Read the final options after Alpine has applied category and search changes.
+                        this.displayedOptions = this.filtered;
+                    });
 
                     this.$watch('value', (newValue) => {
                         if (this.usesModel) {
                             this.model[this.modelKey] = newValue ?? '';
                         }
 
-                        if (!newValue && !this.typing) {
+                        if (usesAlpineModel && !this.typing) {
+                            this.restoreSearch();
+                        } else if (!newValue && !this.typing) {
                             this.search = '';
                         }
                     });
                 },
 
+                get selectedLabel() {
+                    const selected = this.options.find((option) => option[this.valueName] === this.value);
+
+                    if (selected) {
+                        return selected[this.param];
+                    }
+
+                    if (this.selectedSearchOption && this.selectedSearchOption[this.valueName] === this.value) {
+                        return this.selectedSearchOption[this.param];
+                    }
+
+                    return this.allowCustom ? this.value ?? '' : '';
+                },
+
+                restoreSearch() {
+                    this.search = this.selectedLabel;
+                },
+
+                startSearch(input) {
+                    const query = input.trim();
+
+                    this.typing = true;
+                    this.activeOptionIndex = null;
+
+                    if (this.selectOnly) {
+                        this.open = true;
+                    }
+
+                    if (!this.selectOnly || query === '') {
+                        this.value = '';
+                    }
+
+                    if (fetchOptions) {
+                        this.scheduleSearch(query);
+                    }
+                },
+
+                finishBackspace(input) {
+                    const startValue = this.backspaceStartValue;
+                    this.backspaceStartValue = null;
+
+                    if (this.typing && startValue !== null && input !== startValue) {
+                        this.scheduleSearch(input.trim());
+                    }
+                },
+
+                scheduleSearch(query) {
+                    this.cancelSearch();
+
+                    if (!query || this.backspaceStartValue !== null) {
+                        return;
+                    }
+
+                    this.searching = true;
+                    const request = this.searchRequest;
+                    this.searchTimer = setTimeout(async () => {
+                        let results = null;
+
+                        try {
+                            results = await fetchOptions(query);
+                        } catch (error) {
+                            console.error(error);
+                        }
+
+                        if (request !== this.searchRequest) {
+                            return;
+                        }
+
+                        this.searching = false;
+                        this.searchFailed = !Array.isArray(results);
+                        this.searchResults = this.searchFailed ? [] : results;
+                    }, 400);
+                },
+
+                cancelSearch() {
+                    clearTimeout(this.searchTimer);
+                    this.searchRequest++;
+                    this.searchResults = [];
+                    this.searching = false;
+                    this.searchFailed = false;
+                },
+
+                destroy() {
+                    if (fetchOptions) {
+                        this.cancelSearch();
+                    }
+                },
+
+                finishSearch() {
+                    this.backspaceStartValue = null;
+
+                    if (fetchOptions) {
+                        this.cancelSearch();
+                    }
+
+                    this.typing = false;
+                    this.activeOptionIndex = null;
+
+                    if (this.selectOnly) {
+                        this.restoreSearch();
+                    }
+                },
+
+                get activeOptions() {
+                    return fetchOptions && this.typing && this.search.trim()
+                        ? this.searchResults
+                        : this.options;
+                },
+
                 get filtered() {
-                    if (!this.search || (showChevron && !this.typing && this.value != null && this.value !== '')) {
+                    if (fetchOptions) {
+                        return this.activeOptions.slice(0, this.limit).map((option, index) => ({ label: option[this.param], index }));
+                    }
+
+                    if (
+                        !this.search
+                        || (this.selectOnly && this.search === this.selectedLabel)
+                        || (showChevron && !this.typing && this.value != null && this.value !== '')
+                    ) {
                         return this.options.slice(0, this.limit).map((option, index) => ({ label: option[this.param], index }));
                     }
 
@@ -267,18 +512,70 @@
                                 || (this.allowCustom && String(option[this.valueName] ?? '').toLowerCase().includes(search));
                         });
 
-                    if (matches.length === 0 && !this.allowCustom) {
+                    if (matches.length === 0 && !this.allowCustom && !this.selectOnly) {
                         this.value = '';
                     }
 
                     return matches.slice(0, this.limit);
                 },
 
+                moveActiveOption(step) {
+                    this.open = true;
+                    const options = this.filtered;
+
+                    if (!options.length) {
+                        return;
+                    }
+
+                    const currentIndex = options.findIndex((option) => {
+                        if (this.activeOptionIndex === null && !this.typing) {
+                            return this.activeOptions[option.index][this.valueName] === this.value;
+                        }
+
+                        return option.index === this.activeOptionIndex;
+                    });
+                    const nextIndex = currentIndex === -1
+                        ? (step > 0 ? 0 : options.length - 1)
+                        : Math.max(0, Math.min(currentIndex + step, options.length - 1));
+
+                    this.activeOptionIndex = options[nextIndex].index;
+                    this.$nextTick(() => {
+                        this.$root.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+                    });
+                },
+
+                selectFromList() {
+                    const options = this.filtered;
+                    const search = this.search.trim().toLowerCase();
+                    const activeOption = this.open ? options.find((option) => option.index === this.activeOptionIndex) : null;
+                    const match = activeOption
+                        ?? options.find((option) => String(option.label).toLowerCase() === search)
+                        ?? (options.length === 1 ? options[0] : null);
+
+                    if (match) {
+                        this.select(match.label, match.index);
+                    } else {
+                        this.open = true;
+                    }
+                },
+
                 select(label, index) {
+                    const option = this.activeOptions[index];
+
+                    if (!option || option[this.param] !== label) {
+                        return;
+                    }
+
+                    if (fetchOptions) {
+                        this.selectedSearchOption = option;
+                        this.cancelSearch();
+                    }
+
                     this.search = label;
-                    this.value = this.options.find((option, currentIndex) => currentIndex === index && option[this.param] === label)[this.valueName];
+                    this.value = option[this.valueName];
                     this.open = false;
                     this.typing = false;
+                    this.activeOptionIndex = null;
                 },
 
                 addCustomValue() {
@@ -299,12 +596,18 @@
                 },
 
                 reset() {
+                    if (fetchOptions) {
+                        this.cancelSearch();
+                        this.selectedSearchOption = null;
+                    }
+
                     this.search = '';
                     this.value = '';
                     this.open = false;
                     this.typing = false;
+                    this.activeOptionIndex = null;
                 }
             }
         }
     </script>
-@endpush
+@endassets
