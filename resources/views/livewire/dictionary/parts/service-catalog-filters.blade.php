@@ -48,6 +48,10 @@
         </div>
     </div>
 
+    <p wire:dirty wire:target="filterCode, filterName" role="status" class="text-sm text-gray-500 dark:text-gray-400">
+        {{ __('dictionaries.service_catalog.search_pending') }}
+    </p>
+
     <div class="mt-6 mb-4 flex w-full flex-col gap-2 sm:flex-row">
         <button type="button" wire:click="search" class="button-primary flex items-center gap-2">
             @icon('search', 'w-4 h-4')

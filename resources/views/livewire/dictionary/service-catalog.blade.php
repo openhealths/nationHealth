@@ -15,13 +15,11 @@
         </x-header-navigation>
     @endif
 
-    <p wire:dirty wire:target="filterCode, filterName" role="status" class="mt-4 text-sm text-gray-500 dark:text-gray-400">
-        {{ __('dictionaries.service_catalog.search_pending') }}
-    </p>
-
-    <div wire:dirty.remove wire:target="filterCode, filterName" @class(['flow-root mt-8 pl-3.5', 'shift-content' => !$selectionMode,])>
-        <div @class(['max-w-screen-xl' => !$selectionMode, 'w-full' => $selectionMode])>
+    <div wire:dirty.remove.block wire:target="filterCode, filterName" @class(['flow-root mt-8 pl-3.5', 'shift-content' => !$selectionMode,])>
+        <div @class(['w-full', 'max-w-7xl' => !$selectionMode])>
             <x-tables.index
+                :paginator="$services"
+                class="overflow-x-auto"
                 :columns="[
                     ['label' => __('forms.name'), 'class' => 'w-[40%]'],
                     ['label' => __('dictionaries.service_catalog.allowed_for_en'), 'class' => 'w-[20%]'],
@@ -431,12 +429,6 @@
             @endif
         </div>
     </div>
-
-    @if ($services->hasPages())
-        <div wire:dirty.remove wire:target="filterCode, filterName" class="pagination">
-            {{ $services->links() }}
-        </div>
-    @endif
 
     <x-forms.loading />
     <livewire:components.x-message :key="time()" />

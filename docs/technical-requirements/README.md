@@ -1,11 +1,9 @@
 # Корпус технічних вимог
 
-`edition-39.json` отримано з PDF, наданого для цієї роботи:
-`39-MIS-Tehnichni-vymogy-v-redaktsii-nakazu-NSZU-464-vid-25.08.2026.pdf`.
-Публічне джерело: [ehealth.gov.ua — редакція 39](https://ehealth.gov.ua/wp-content/uploads/2026/08/39-MIS-Tehnichni-vymogy-v-redaktsii-nakazu-NSZU-464-vid-25.08.2026.pdf).
-Метадані містять SHA-256 оригінального PDF, редакцію, наказ і 218 фізичних сторінок.
-Оригінальний PDF зберігається окремо від Git; JSON містить текст 1629 нумерованих
-пунктів, а не модельний переказ. Сторінки є PDF-сторінками, включно з титульною.
+Для рев’ю використовується `edition-40.json`, отриманий з [офіційного PDF НСЗУ №629 від 20.11.2026](https://ehealth.gov.ua/wp-content/uploads/2026/11/40-MIS-Tehnichni-vymogy-v-redaktsii-nakazu-NSZU-629-vid-20.11.2026.pdf).
+Документ має 232 фізичні сторінки; основний текст починається на сторінці 11.
+JSON містить 1714 нумерованих пунктів і SHA-256 оригінального PDF.
+Редакція 39 залишається в репозиторії для відтворення попередніх перевірок.
 
 Пункт вибирається разом із усіма підпунктами за префіксом номера. Наприклад,
 `3.5.1.3` включає `3.5.1.3.1`, але не включає `3.5.1.4`.
@@ -23,13 +21,13 @@ PDF не завантажується і не парситься під час �
 3. У локальному середовищі з `pypdf` виконати:
 
    ```sh
-   python scripts/requirements/build-corpus.py input.pdf docs/technical-requirements/edition-40.json \
-     --edition 40 --order 'Номер і дата затвердженого наказу' --start-page 9
+   python scripts/requirements/build-corpus.py 40-MIS-Tehnichni-vymogy-v-redaktsii-nakazu-NSZU-629-vid-20.11.2026.pdf docs/technical-requirements/edition-40.json \
+     --edition 40 --order 'НСЗУ №629 від 20.11.2026' --start-page 11 --text-mode plain
    ```
 
 4. Перевірити результати за оригінальним PDF, зокрема багатосторінкові пункти,
-   списки, таблиці та межі сусідніх пунктів. Parser розрахований на відступи цього
-   PDF; інший layout потребує адаптації. Дублікати номерів зупиняють імпорт.
+   списки, таблиці та межі сусідніх пунктів. Для редакції 40 режим `plain` зберігає порядок слів,
+   для редакції 39 використовувався режим `layout`. Дублікати номерів зупиняють імпорт.
 5. У `azure-requirements-review.php` змінити `REQUIREMENTS_CORPUS`; оновити перевірки
    редакції та контрольних пунктів у `azure-requirements-review-test.php`.
 6. Провести review змін корпусу та перевірок через PR. Злиття оновлення змінює

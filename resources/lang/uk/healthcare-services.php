@@ -16,6 +16,10 @@ return [
 
     'add' => 'Нова послуга',
     'for_division' => 'Для «:name»',
+    'create_service' => 'Створити послугу',
+    'edit_draft' => 'Редагування чернетки послуги',
+    'license_status' => 'Статус за ліцензією',
+    'no_schedule' => 'Графік відсутній',
     'available_time' => 'Графік доступності',
     'providing_condition' => 'Умови надання послуги',
     'category' => 'Категорія послуги',

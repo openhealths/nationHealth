@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__.'/azure-openai-review.php';
 
 const REQUIREMENTS_MARKER = '<!-- azure-technical-requirements-review -->';
-const REQUIREMENTS_CORPUS = __DIR__.'/../../docs/technical-requirements/edition-39.json';
+const REQUIREMENTS_CORPUS = __DIR__.'/../../docs/technical-requirements/edition-40.json';
 const REQUIREMENTS_ALGORITHM = 'group-audit-v3';
 
 function requirementIds(string $text): array
