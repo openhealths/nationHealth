@@ -6,6 +6,7 @@ namespace App\Traits;
 
 use App\Models\Icd10;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Support\Collection;
 
@@ -44,13 +45,26 @@ trait FormTrait
     }
 
     /**
-     * Retrieves and sets the dictionaries by searching for the value of 'DICTIONARIES_PATH' in the dictionaries field.
-     *
-     * @return void
+     * Load form dictionaries, leaving an empty option list for missing names.
      */
     protected function getDictionary(): void
     {
-        $this->dictionaries = dictionary()->basics()->getMultipleFormatted($this->dictionaryNames ?? [])->toArray();
+        $catalog = dictionary()->basics();
+        $names = array_unique($this->dictionaryNames ?? []);
+        $missing = array_diff($names, $catalog->pluck('name')->all());
+        if ($missing !== []) {
+            Log::channel('e_health_errors')->warning('Form dictionaries missing from catalog', [
+                'names' => array_values($missing),
+                'form' => static::class
+            ]);
+        }
+
+        $availableNames = array_diff($names, $missing);
+        $this->dictionaries = $catalog->getMultipleFormatted($availableNames)->toArray();
+
+        foreach ($missing as $name) {
+            $this->dictionaries[$name] = [];
+        }
     }
 
     /**

@@ -107,6 +107,12 @@ class ObservationComponents implements ValidationRule
      */
     private function validateAnswer(array $component, array $configured, string $name, Closure $fail): void
     {
+        if (!dictionary()->basics()->contains('name', $configured['binding'])) {
+            $fail(__('observations.validation.answer_list_unavailable'));
+
+            return;
+        }
+
         $isValid = ($component['valueSystem'] ?? '') === $configured['binding'];
 
         if ($isValid) {
