@@ -1,8 +1,8 @@
-@php
-    use App\Enums\Division\Status;
-    use App\Models\Division;
-    use App\Models\LegalEntity;
+@use('App\Enums\Division\Status', 'DivisionStatus')
+@use('App\Enums\Status')
+@use('App\Models\LegalEntity')
 
+@php
     $readonly = $action === 'show';
 
     // Determine an appropriate HTTP-method
@@ -39,7 +39,7 @@
                 @can('sync', $division)
                     <div class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap">
                         <button
-                            @if ($division->status === \App\Enums\Status::UNSYNCED)
+                            @if ($division->status === Status::UNSYNCED)
                                 x-on:click.prevent="
                                 divisionId={{ $division->id }};
                                 textConfirmation=@js(__('divisions.modals.sync.confirmation_text'));
@@ -112,7 +112,7 @@
                                 <legend class="legend">{{ __('forms.status_division') }}</legend>
                                 <div class="{{ $statusStyle }} status-alert-full mb-6">
                                     <span class="flex-shrink-0">
-                                        @if ($division->status->value === Status::ACTIVE->value)
+                                        @if ($division->status->value === DivisionStatus::ACTIVE->value)
                                             @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
                                         @else
                                             @icon('alert-circle', 'w-5 h-5 text-red-700 mr-3')
@@ -221,30 +221,37 @@
                                 <!-- PHONES -->
                                 <div
                                     class="space-y-2"
-                                    x-data="{ phones: $wire.entangle('divisionForm.division.phones') }"
-                                    x-init="
-                                        if (! Array.isArray(phones) || phones.length === 0) {
-                                            phones = [{ type: '', number: '' }];
+                                    x-data="{
+                                        phones: $wire.entangle('divisionForm.division.phones'),
+                                        phoneErrors: $wire.$errors.messages(),
+
+                                        init() {
+                                            if (!Array.isArray(this.phones) || this.phones.length === 0) {
+                                                this.phones = [{ type: '', number: '' }];
+                                            }
+
+                                            this.$wire.$hook('morphed', () => {
+                                                this.phoneErrors = this.$wire.$errors.messages();
+                                            });
+                                        },
+
+                                        phoneError(index, field) {
+                                            return this.phoneErrors[`divisionForm.division.phones.${index}.${field}`]?.[0] ?? '';
                                         }
-                                    "
+                                    }"
                                     x-id="['phone']"
                                 >
                                     <template x-for="(phone, index) in phones" :key="index">
-                                        <div
-                                            x-data="{ errors: [] }"
-                                            x-init="errors = @js($errors->getMessages())"
-                                            class="grid grid-cols-1 items-center gap-6 md:grid-cols-3"
-                                        >
+                                        <div class="grid grid-cols-1 items-center gap-6 md:grid-cols-3">
                                             {{-- Phone Type Select --}}
                                             <div class="form-group">
                                                 <select
                                                     required
                                                     x-model="phones[index].type"
                                                     class="input-select"
-                                                    :class="{
-                                                        'input-error':
-                                                            errors[`divisionForm.division.phones.${index}.type`],
-                                                    }"
+                                                    :class="{ 'input-error': phoneError(index, 'type') }"
+                                                    :aria-invalid="!!phoneError(index, 'type')"
+                                                    :aria-describedby="phoneError(index, 'type') ? $id('phone', '_type_error_' + index) : null"
                                                     :disabled="isDisabled"
                                                     :id="$id('phone', '_type_' + index)"
                                                 >
@@ -264,10 +271,11 @@
                                                     </template>
                                                 </select>
 
-                                                <template x-if="errors[`divisionForm.division.phones.${index}.type`]">
+                                                <template x-if="phoneError(index, 'type')">
                                                     <p
                                                         class="text-error"
-                                                        x-text="errors[`divisionForm.division.phones.${index}.type`]"
+                                                        :id="$id('phone', '_type_error_' + index)"
+                                                        x-text="phoneError(index, 'type')"
                                                     ></p>
                                                 </template>
 
@@ -287,10 +295,9 @@
                                                         x-model="phones[index].number"
                                                         x-mask="+380999999999"
                                                         :id="$id('phone', '_number' + index)"
-                                                        :class="{
-                                                            'input-error border-red-500':
-                                                                errors[`divisionForm.division.phones.${index}.number`],
-                                                        }"
+                                                        :class="{ 'input-error border-red-500': phoneError(index, 'number') }"
+                                                        :aria-invalid="!!phoneError(index, 'number')"
+                                                        :aria-describedby="phoneError(index, 'number') ? $id('phone', '_number_error_' + index) : null"
                                                         :disabled="isDisabled"
                                                     />
 
@@ -299,10 +306,11 @@
                                                     </label>
                                                 </div>
 
-                                                <template x-if="errors[`divisionForm.division.phones.${index}.number`]">
+                                                <template x-if="phoneError(index, 'number')">
                                                     <p
                                                         class="text-error"
-                                                        x-text="errors[`divisionForm.division.phones.${index}.number`]"
+                                                        :id="$id('phone', '_number_error_' + index)"
+                                                        x-text="phoneError(index, 'number')"
                                                     ></p>
                                                 </template>
                                             </div>
