@@ -62,7 +62,21 @@
     {{-- P H O N E --}}
     <div
         class="form-row mt-6"
-        x-data="{ phones: $wire.entangle('legalEntityForm.phones') }"
+        data-phone-errors="{{ json_encode($errors->get('legalEntityForm.phones.*')) }}"
+        x-data="{
+            phones: $wire.entangle('legalEntityForm.phones'),
+            errors: {},
+            unhookMorphed: null,
+            init() {
+                this.errors = JSON.parse(this.$el.dataset.phoneErrors);
+                this.unhookMorphed = this.$wire.$hook('morphed', () => {
+                    this.errors = JSON.parse(this.$el.dataset.phoneErrors);
+                });
+            },
+            destroy() {
+                this.unhookMorphed?.();
+            }
+        }"
         x-init="
             if (! Array.isArray(phones) || phones.length === 0) {
                 phones = [{ type: '', number: '' }];
@@ -73,8 +87,6 @@
         <template x-for="(phone, index) in phones" :key="index">
             <div
                 class="form-row-3"
-                x-data="{ errors: [] }"
-                x-init="errors =@js($errors->getMessages())"
                 :class="{ 'mb-2': index == phones.length - 1 }"
             >
                 {{-- Phone Type Select --}}

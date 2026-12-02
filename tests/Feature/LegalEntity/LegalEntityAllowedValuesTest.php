@@ -80,8 +80,8 @@ class LegalEntityAllowedValuesTest extends TestCase
                 'unknown position' => ['position', 'UNKNOWN'],
                 'tax id as the only document' => ['documents.0.type', 'TAX_ID'],
                 'birth certificate' => ['documents.0.type', 'BIRTH_CERTIFICATE'],
-                'residence permit stays excluded' => ['documents.0.type', 'PERMANENT_RESIDENCE_PERMIT'],
                 'unknown document' => ['documents.0.type', 'UNKNOWN'],
+                'malformed document issue date' => ['documents.0.issuedAt', 'not a date'],
                 'unknown gender' => ['gender', 'UNKNOWN'],
                 'wrong gender case' => ['gender', 'male'],
             ] as $name => [$field, $value]) {
@@ -96,12 +96,14 @@ class LegalEntityAllowedValuesTest extends TestCase
     public function test_supported_identity_documents_remain_allowed_with_a_tax_id(string $class, string $type, string $number): void
     {
         $component = $this->screen($class);
-        $component->legalEntityForm->owner['documents'] = [['type' => $type, 'number' => $number]];
+        $component->legalEntityForm->owner['documents'] = [[
+            'type' => $type, 'number' => $number, 'issuedBy' => 'ДМС України', 'issuedAt' => '01.01.2020',
+        ]];
 
         $component->legalEntityForm->rulesForOwner();
 
         $this->assertFalse($component->getErrorBag()->any());
-        $this->assertContains($type, $component->ownerDocumentTypes());
+        $this->assertContains($type, config('ehealth.employee_identity_document_types', []));
     }
 
     public static function validOwnerDocuments(): array
@@ -115,6 +117,7 @@ class LegalEntityAllowedValuesTest extends TestCase
                 'COMPLEMENTARY_PROTECTION_CERTIFICATE' => 'АА123456',
                 'TEMPORARY_CERTIFICATE' => 'АА123456',
                 'TEMPORARY_PASSPORT' => 'AB123456',
+                'PERMANENT_RESIDENCE_PERMIT' => 'АА123456',
             ] as $type => $number) {
                 $cases[$class . ' ' . $type] = [$class, $type, $number];
             }
@@ -136,11 +139,11 @@ class LegalEntityAllowedValuesTest extends TestCase
         $component->legalEntityForm->rulesForOwner();
 
         $this->assertSame(['P7'], array_keys($component->dictionaries['POSITION']));
-        $this->assertSame($component->ownerDocumentTypes(), array_values(array_intersect(
-            $component->ownerDocumentTypes(),
+        $this->assertSame(config('ehealth.employee_identity_document_types', []), array_values(array_intersect(
+            config('ehealth.employee_identity_document_types', []),
             array_keys($component->dictionaries['DOCUMENT_TYPE'])
         )));
-        $this->assertArrayNotHasKey('PERMANENT_RESIDENCE_PERMIT', $component->dictionaries['DOCUMENT_TYPE']);
+        $this->assertArrayHasKey('PERMANENT_RESIDENCE_PERMIT', $component->dictionaries['DOCUMENT_TYPE']);
         $this->assertArrayNotHasKey('TAX_ID', $component->dictionaries['DOCUMENT_TYPE']);
     }
 
@@ -187,20 +190,109 @@ class LegalEntityAllowedValuesTest extends TestCase
         return ['create' => [CreateLegalEntity::class], 'edit' => [EditLegalEntity::class]];
     }
 
-    public function test_final_validation_reports_a_type_error_on_the_first_step(): void
+    #[DataProvider('components')]
+    public function test_missing_document_issue_fields_have_readable_messages(string $class): void
+    {
+        foreach (['issuedBy' => 'requiredIssuedBy', 'issuedAt' => 'requiredIssuedDate'] as $field => $messageKey) {
+            foreach ([null, ''] as $value) {
+                $component = $this->screen($class);
+                $component->legalEntityForm->owner['documents'][0][$field] = $value;
+
+                try {
+                    $component->legalEntityForm->rulesForOwner();
+                    $this->fail('A document issue field is required.');
+                } catch (ValidationException $exception) {
+                    $this->assertSame(
+                        [__('validation.attributes.errors.' . $messageKey)],
+                        $exception->errors()['legalEntityForm.owner.documents.0.' . $field] ?? []
+                    );
+                }
+            }
+        }
+
+        Http::assertNothingSent();
+    }
+
+    #[DataProvider('components')]
+    public function test_missing_contact_phone_fields_have_readable_messages(string $class): void
+    {
+        foreach (['type' => 'requiredPhoneType', 'number' => 'requiredPhoneNumber'] as $field => $messageKey) {
+            foreach ([null, ''] as $value) {
+                $component = $this->screen($class);
+                $component->legalEntityForm->email = 'contact@example.test';
+                $component->legalEntityForm->phones = [['type' => 'MOBILE', 'number' => '+380501234567']];
+                $component->legalEntityForm->phones[0][$field] = $value;
+
+                try {
+                    $component->legalEntityForm->rulesForContact();
+                    $this->fail('A contact phone field is required.');
+                } catch (ValidationException $exception) {
+                    $this->assertSame(
+                        [__('validation.attributes.errors.' . $messageKey)],
+                        $exception->errors()['legalEntityForm.phones.0.' . $field] ?? []
+                    );
+                }
+            }
+        }
+
+        Http::assertNothingSent();
+    }
+
+    #[DataProvider('components')]
+    public function test_missing_archive_fields_have_readable_messages(string $class): void
+    {
+        foreach (['date', 'place'] as $field) {
+            foreach ([null, ''] as $value) {
+                $component = $this->screen($class);
+                $component->legalEntityForm->archivationShow = true;
+                $component->legalEntityForm->archive = [['date' => '01.01.2020', 'place' => 'м. Київ']];
+                $component->legalEntityForm->archive[0][$field] = $value;
+
+                try {
+                    $component->legalEntityForm->rulesForAdditionalInformation();
+                    $this->fail('An enabled archive requires both the date and place.');
+                } catch (ValidationException $exception) {
+                    $this->assertSame(
+                        [__('validation.attributes.errors.requiredField')],
+                        $exception->errors()['legalEntityForm.archive.0.' . $field] ?? []
+                    );
+                }
+            }
+        }
+
+        Http::assertNothingSent();
+    }
+
+    #[DataProvider('finalValidationFields')]
+    public function test_final_validation_keeps_field_errors_for_display(string $field, string $step): void
     {
         $component = new CreateLegalEntity();
         $form = Mockery::mock(LegalEntitiesForms::class, [$component, 'legalEntityForm'])->makePartial();
+        $message = __('validation.attributes.errors.requiredField');
         $form->shouldReceive('allFieldsValidate')->once()->andThrow(ValidationException::withMessages([
-            'legalEntityForm.type' => 'Непідтримуваний тип закладу',
+            'legalEntityForm.' . $field => $message,
         ]));
         $component->legalEntityForm = $form;
 
         $valid = new ReflectionMethod(CreateLegalEntity::class, 'validationRequest')->invoke($component);
 
         $this->assertFalse($valid);
-        $this->assertSame(__('forms.edrpou'), $component->validationErrorStep);
+        $this->assertSame(__('forms.' . $step), $component->validationErrorStep);
+        $this->assertSame($message, $component->getErrorBag()->first('legalEntityForm.' . $field));
         Http::assertNothingSent();
+    }
+
+    public static function finalValidationFields(): array
+    {
+        return [
+            'type' => ['type', 'edrpou'],
+            'document issuer' => ['owner.documents.0.issuedBy', 'owner'],
+            'document issue date' => ['owner.documents.0.issuedAt', 'owner'],
+            'contact phone type' => ['phones.0.type', 'contacts'],
+            'contact phone number' => ['phones.1.number', 'contacts'],
+            'archive date' => ['archive.0.date', 'information'],
+            'archive place' => ['archive.1.place', 'information'],
+        ];
     }
 
     private function assertInvalid(LegalEntitiesForms $form, string $method, string $field): void
@@ -223,7 +315,9 @@ class LegalEntityAllowedValuesTest extends TestCase
             'lastName' => 'Керівник', 'firstName' => 'Іван', 'birthDate' => '01.01.1980',
             'gender' => 'MALE', 'email' => 'owner@example.test', 'position' => 'P1',
             'phones' => [['type' => 'MOBILE', 'number' => '+380501234567']],
-            'documents' => [['type' => 'NATIONAL_ID', 'number' => '123456789']],
+            'documents' => [[
+                'type' => 'NATIONAL_ID', 'number' => '123456789', 'issuedBy' => 'ДМС України', 'issuedAt' => '01.01.2020',
+            ]],
             'noTaxId' => false, 'taxId' => '1234567890',
         ];
 

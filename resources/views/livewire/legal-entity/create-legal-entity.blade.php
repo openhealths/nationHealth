@@ -11,6 +11,27 @@
                 headers: [],
                 openModal: false,
                 isTermDisabled: @entangle('legalEntityForm.publicOffer.consent').defer,
+                unhookMorphed: null,
+                init() {
+                    this.unhookMorphed = this.$wire.$hook('morphed', async () => {
+                        await this.$nextTick();
+                        const firstError = this.$el.querySelector('.scroll-to-error');
+                        if (! firstError) return;
+
+                        const fieldset = firstError.closest('fieldset');
+                        if (fieldset) this.activeStep = Alpine.$data(fieldset).index;
+
+                        await this.$nextTick();
+                        requestAnimationFrame(() => {
+                            firstError.scrollIntoView({ block: 'center', inline: 'center' });
+                            const field = firstError.control ?? firstError.querySelector('input, select, textarea') ?? firstError;
+                            field.focus({ preventScroll: true });
+                        });
+                    });
+                },
+                destroy() {
+                    this.unhookMorphed?.();
+                },
                 cleanHeaders() {
                     this.headers = [];
                 },
