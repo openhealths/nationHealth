@@ -581,6 +581,7 @@
                             <div class="form">
                                 <div class="form-group mb-4">
                                     <button
+                                        type="button"
                                         @click.prevent="working = ! working"
                                         x-text="working ? '{{ __('forms.remove_work_schedule') }}' : '{{ __('forms.work_schedule') }}'"
                                         class="item-add"
@@ -852,6 +853,7 @@
                                                             </template>
                                                             <template x-if="workingHours['{{ $key }}'].length < 4">
                                                                 <button
+                                                                    type="button"
                                                                     x-show="shift && ! isDisabled"
                                                                     class="item-add text-sm"
                                                                     @click.prevent="addAvailableShift('{{ $key }}')"

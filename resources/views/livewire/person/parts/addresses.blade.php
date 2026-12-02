@@ -40,6 +40,7 @@
                         :property="'addresses.' . $index"
                         :enableType="true"
                         :enableCountry="true"
+                        :settlementTypeRequired="false"
                         class="form-row-3 mt-8"
                     />
 
