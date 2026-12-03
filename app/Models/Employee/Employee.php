@@ -287,6 +287,18 @@ class Employee extends BaseEmployee
     }
 
     /**
+     * Active owner positions of the legal entity, including an owner who has not logged in yet.
+     * A replaced owner is STOPPED and no longer counts.
+     */
+    #[Scope]
+    protected function currentOwners(Builder $query, int $legalEntityId): Builder
+    {
+        return $query->where('legal_entity_id', $legalEntityId)
+            ->where('employee_type', Role::OWNER)
+            ->where('status', Status::APPROVED);
+    }
+
+    /**
      * Scope to get employees for a specific party within a legal entity.
      *
      * Falls back to the current legal entity and party if not provided.

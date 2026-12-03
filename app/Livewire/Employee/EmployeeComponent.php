@@ -28,6 +28,7 @@ abstract class EmployeeComponent extends Component
     use FormTrait;
 
     public Form $form;
+    #[Locked]
     public bool $isPersonalDataLocked = false;
     public bool $isPositionDataLocked = false;
 

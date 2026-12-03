@@ -566,6 +566,18 @@ class EmployeeForm extends BaseForm
     }
 
     /**
+     * Replaces submitted personal data with the stored one. The e-mail stays because it belongs to the position login.
+     */
+    public function restorePersonalData(Party $party): void
+    {
+        $email = $this->party['email'] ?? null;
+
+        $this->reset('party', 'documents');
+        $this->populatePartyData($party);
+        $this->party['email'] = $email;
+    }
+
+    /**
      * This eliminates all code duplication.
      */
     private function populatePartyData(Party $party): void
@@ -647,6 +659,10 @@ class EmployeeForm extends BaseForm
         $employee->loadMissing(['party.phones', 'party.documents', 'educations', 'specialities', 'qualifications', 'scienceDegree']);
         if ($employee->party) {
             $this->populatePartyData($employee->party);
+            // Personal data is locked in the position editor, so a party without a user (it never logged in here
+            // or came from another MIS) keeps the login e-mail of its latest request for this position.
+            $this->party['email'] = $this->party['email']
+                ?: EmployeeRequest::whereEmployeeId($employee->id)->whereNotNull('email')->latest('id')->value('email');
         }
         $this->position = $employee->position;
         $this->employeeType = $employee->employeeType;
