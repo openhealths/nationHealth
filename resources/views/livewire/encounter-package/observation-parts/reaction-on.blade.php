@@ -89,20 +89,22 @@
         </div>
 
         <div class="form-group group">
-            <select
-                x-model="reactionEpisodeId"
-                id="reactionEpisodeId"
-                class="input-select peer w-full"
-                @change="loadReactionImmunizations()"
-            >
-                <option value="">{{ __('forms.select') }}</option>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="reactionEpisodeId"
+                    id="reactionEpisodeId"
+                    class="input-select peer w-full"
+                    @change="loadReactionImmunizations()"
+                >
+                    <option value="">{{ __('forms.select') }}</option>
 
-                @foreach ($this->episodes as $episode)
-                    <option value="{{ data_get($episode, 'uuid') }}">
-                        {{ data_get($episode, 'name') }} ({{ mb_strtolower(__('episodes.status.active')) }}) від {{ convertToAppDateFormat(data_get($episode, 'period.start')) }}
-                    </option>
-                @endforeach
-            </select>
+                    @foreach ($this->episodes as $episode)
+                        <option value="{{ data_get($episode, 'uuid') }}">
+                            {{ data_get($episode, 'name') }} ({{ mb_strtolower(__('episodes.status.active')) }}) від {{ convertToAppDateFormat(data_get($episode, 'period.start')) }}
+                        </option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             <label for="reactionEpisodeId" class="label"> {{ __('episodes.label') }} </label>
         </div>

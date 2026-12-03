@@ -12,18 +12,20 @@
                             >
                                 {{ __('device-requests.medical_program') }}
                             </label>
-                            <select
-                                id="encounterEPrescriptionProgram"
-                                class="input-select peer w-full"
-                                wire:model.live="encounterEPrescriptionForm.program_id"
-                            >
-                                <option value="">{{ __('care-plan.prescription_medication') }}</option>
-                                @foreach ($encounterEPrescriptionPrograms as $program)
-                                    <option value="{{ $program['id'] }}">
-                                        {{ $program['name'] }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    id="encounterEPrescriptionProgram"
+                                    class="input-select peer w-full"
+                                    wire:model.live="encounterEPrescriptionForm.program_id"
+                                >
+                                    <option value="">{{ __('care-plan.prescription_medication') }}</option>
+                                    @foreach ($encounterEPrescriptionPrograms as $program)
+                                        <option value="{{ $program['id'] }}">
+                                            {{ $program['name'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             @if ($encounterEPrescriptionPrograms === [])
                                 <p class="mt-1 text-xs text-gray-500">{{ __('encounters.messages.medication_programs_unavailable') }}</p>
                             @endif
@@ -111,15 +113,17 @@
                                 class="label"
                                 >{{ __('forms.category') }}</label
                             >
-                            <select
-                                id="encounterEPrescriptionCategory"
-                                class="input-select peer w-full"
-                                wire:model="encounterEPrescriptionForm.category"
-                            >
-                                @foreach ($this->encounterEPrescriptionCategories as $code => $label)
-                                    <option value="{{ $code }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    id="encounterEPrescriptionCategory"
+                                    class="input-select peer w-full"
+                                    wire:model="encounterEPrescriptionForm.category"
+                                >
+                                    @foreach ($this->encounterEPrescriptionCategories as $code => $label)
+                                        <option value="{{ $code }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             @if ($this->encounterEPrescriptionCategories === [])
                                 <p class="text-error">{{ __('medication-requests.category_dictionary_unavailable') }}</p>
                             @endif
@@ -260,20 +264,22 @@
                         >
                             {{ __('encounters.eprescription.patient_authentication') }} *
                         </label>
-                        <select
-                            id="encounterEPrescriptionInformWith"
-                            class="input-select peer w-full"
-                            wire:model="encounterEPrescriptionForm.inform_with"
-                        >
-                            <option value="">{{ __('encounters.eprescription.select_authentication') }}</option>
-                            @foreach ($encounterEPrescriptionAuthMethods as $method)
-                                <option
-                                    value="{{ $method['value'] ?? $method['uuid'] }}"
-                                >
-                                    {{ $method['label'] }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="encounterEPrescriptionInformWith"
+                                class="input-select peer w-full"
+                                wire:model="encounterEPrescriptionForm.inform_with"
+                            >
+                                <option value="">{{ __('encounters.eprescription.select_authentication') }}</option>
+                                @foreach ($encounterEPrescriptionAuthMethods as $method)
+                                    <option
+                                        value="{{ $method['value'] ?? $method['uuid'] }}"
+                                    >
+                                        {{ $method['label'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         @error ('encounterEPrescriptionForm.inform_with')
                             <p class="text-error">{{ $message }}</p>
                         @enderror

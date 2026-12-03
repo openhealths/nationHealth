@@ -58,27 +58,31 @@
 
             <div class="form-row-3 mb-6">
                 <div class="form-group group">
-                    <select wire:model="filterType" name="filterType" id="filterType" class="input-select peer w-full">
-                        <option value="">{{ __('forms.select') }} ...</option>
-                        @foreach ($this->types as $type)
-                            <option value="{{ $type['value'] }}">{{ $type['label'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select wire:model="filterType" name="filterType" id="filterType" class="input-select peer w-full">
+                            <option value="">{{ __('forms.select') }} ...</option>
+                            @foreach ($this->types as $type)
+                                <option value="{{ $type['value'] }}">{{ $type['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="filterType" class="label"> {{ __('compositions.filter.type') }} </label>
                 </div>
 
                 <div class="form-group group">
-                    <select
-                        wire:model="filterStatus"
-                        name="filterStatus"
-                        id="filterStatus"
-                        class="input-select peer w-full"
-                    >
-                        <option value="">{{ __('forms.select') }} ...</option>
-                        @foreach ($this->statuses as $status)
-                            <option value="{{ $status['value'] }}">{{ $status['label'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model="filterStatus"
+                            name="filterStatus"
+                            id="filterStatus"
+                            class="input-select peer w-full"
+                        >
+                            <option value="">{{ __('forms.select') }} ...</option>
+                            @foreach ($this->statuses as $status)
+                                <option value="{{ $status['value'] }}">{{ $status['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="filterStatus" class="label"> {{ __('compositions.filter.status') }} </label>
                 </div>
 

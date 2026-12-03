@@ -429,64 +429,68 @@
                                         <label for="specialityLevel" class="label-modal"
                                             >{{ __('forms.speciality_level') }}
                                             <span class="text-red-600"> *</span></label>
-                                        <select
-                                            x-model="modalSpeciality.level"
-                                            id="specialityLevel"
-                                            class="input-modal"
-                                            required
-                                        >
-                                            <option value="">{{ __('forms.select_level') }}</option>
-                                            <template
-                                                x-if="
-                                                    modalSpeciality.level && ! availableLevels()[modalSpeciality.level]
-                                                "
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalSpeciality.level"
+                                                id="specialityLevel"
+                                                class="input-modal"
+                                                required
                                             >
-                                                <option
-                                                    :value="modalSpeciality.level"
-                                                    x-text="levelDict[modalSpeciality.level] ?? modalSpeciality.level"
-                                                ></option>
-                                            </template>
-                                            <template
-                                                x-for="(levelName, levelKey) in availableLevels()"
-                                                :key="levelKey"
-                                            >
-                                                <option :value="levelKey" x-text="levelName"></option>
-                                            </template>
-                                        </select>
+                                                <option value="">{{ __('forms.select_level') }}</option>
+                                                <template
+                                                    x-if="
+                                                        modalSpeciality.level && ! availableLevels()[modalSpeciality.level]
+                                                    "
+                                                >
+                                                    <option
+                                                        :value="modalSpeciality.level"
+                                                        x-text="levelDict[modalSpeciality.level] ?? modalSpeciality.level"
+                                                    ></option>
+                                                </template>
+                                                <template
+                                                    x-for="(levelName, levelKey) in availableLevels()"
+                                                    :key="levelKey"
+                                                >
+                                                    <option :value="levelKey" x-text="levelName"></option>
+                                                </template>
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
 
                                     <div>
                                         <label for="specialityQualificationType" class="label-modal"
                                             >{{ __('forms.qualificationType') }}
                                             <span class="text-red-600"> *</span></label>
-                                        <select
-                                            x-model="modalSpeciality.qualificationType"
-                                            id="specialityQualificationType"
-                                            class="input-modal"
-                                            required
-                                        >
-                                            <option value="">{{ __('forms.select_qualification_type') }}</option>
-                                            <template
-                                                x-if="
-                                                    modalSpeciality.qualificationType &&
-                                                    ! availableSpecQualifications()[modalSpeciality.qualificationType]
-                                                "
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalSpeciality.qualificationType"
+                                                id="specialityQualificationType"
+                                                class="input-modal"
+                                                required
                                             >
-                                                <option
-                                                    :value="modalSpeciality.qualificationType"
-                                                    x-text="
-                                                        specQualDict[modalSpeciality.qualificationType] ??
-                                                        modalSpeciality.qualificationType
+                                                <option value="">{{ __('forms.select_qualification_type') }}</option>
+                                                <template
+                                                    x-if="
+                                                        modalSpeciality.qualificationType &&
+                                                        ! availableSpecQualifications()[modalSpeciality.qualificationType]
                                                     "
-                                                ></option>
-                                            </template>
-                                            <template
-                                                x-for="(qualName, qualKey) in availableSpecQualifications()"
-                                                :key="qualKey"
-                                            >
-                                                <option :value="qualKey" x-text="qualName"></option>
-                                            </template>
-                                        </select>
+                                                >
+                                                    <option
+                                                        :value="modalSpeciality.qualificationType"
+                                                        x-text="
+                                                            specQualDict[modalSpeciality.qualificationType] ??
+                                                            modalSpeciality.qualificationType
+                                                        "
+                                                    ></option>
+                                                </template>
+                                                <template
+                                                    x-for="(qualName, qualKey) in availableSpecQualifications()"
+                                                    :key="qualKey"
+                                                >
+                                                    <option :value="qualKey" x-text="qualName"></option>
+                                                </template>
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
 
                                     <div>

@@ -201,31 +201,35 @@
                                 <div>
                                     <label for="scienceDegreeDegree" class="label-modal"
                                         >{{ __('forms.degree') }} <span class="text-red-600"> *</span></label>
-                                    <select
-                                        x-model="modalScienceDegree.degree"
-                                        id="scienceDegreeDegree"
-                                        class="input-modal"
-                                        required
-                                    >
-                                        <option value="">{{ __('forms.select_level') }}</option>
-                                        @foreach ($this->scienceDegreeOptions as $degreeValue => $degreeDescription)
-                                            <option value="{{ $degreeValue }}">{{ $degreeDescription }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            x-model="modalScienceDegree.degree"
+                                            id="scienceDegreeDegree"
+                                            class="input-modal"
+                                            required
+                                        >
+                                            <option value="">{{ __('forms.select_level') }}</option>
+                                            @foreach ($this->scienceDegreeOptions as $degreeValue => $degreeDescription)
+                                                <option value="{{ $degreeValue }}">{{ $degreeDescription }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
                                 </div>
                                 <div>
                                     <label for="scienceDegreeCountry" class="label-modal"
                                         >{{ __('forms.country') }} <span class="text-red-600"> *</span></label>
-                                    <select
-                                        x-model="modalScienceDegree.country"
-                                        id="scienceDegreeCountry"
-                                        class="input-modal"
-                                        required
-                                    >
-                                        @foreach ($this->dictionaries['COUNTRY'] as $countryValue => $countryDescription)
-                                            <option value="{{ $countryValue }}">{{ $countryDescription }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            x-model="modalScienceDegree.country"
+                                            id="scienceDegreeCountry"
+                                            class="input-modal"
+                                            required
+                                        >
+                                            @foreach ($this->dictionaries['COUNTRY'] as $countryValue => $countryDescription)
+                                                <option value="{{ $countryValue }}">{{ $countryDescription }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
                                 </div>
                                 <div>
                                     <label for="scienceCity" class="label-modal"

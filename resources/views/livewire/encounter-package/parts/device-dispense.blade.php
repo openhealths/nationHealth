@@ -634,20 +634,22 @@
             <fieldset @disabled($isReadonly ?? false) @class(['pointer-event-none' => $isReadonly ?? false])>
                 <div class="form-row-2">
                     <div class="form-group group">
-                        <select
-                            x-model="modalDeviceDispense.basedOnId"
-                            @change="syncDeviceRequest()"
-                            id="deviceDispenseBasedOn"
-                            class="input-select peer"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            <template x-for="deviceRequest in activeDeviceRequests()" :key="deviceRequest.uuid">
-                                <option
-                                    :value="deviceRequest.uuid"
-                                    x-text="deviceRequestOptionLabel(deviceRequest)"
-                                ></option>
-                            </template>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                x-model="modalDeviceDispense.basedOnId"
+                                @change="syncDeviceRequest()"
+                                id="deviceDispenseBasedOn"
+                                class="input-select peer"
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
+                                <template x-for="deviceRequest in activeDeviceRequests()" :key="deviceRequest.uuid">
+                                    <option
+                                        :value="deviceRequest.uuid"
+                                        x-text="deviceRequestOptionLabel(deviceRequest)"
+                                    ></option>
+                                </template>
+                            </select>
+                        </x-forms.listbox>
                         <label for="deviceDispenseBasedOn" class="label">
                             {{ __('device-dispenses.prescription_erequest') }}
                         </label>
@@ -677,16 +679,18 @@
                     </div>
 
                     <div class="form-group group">
-                        <select
-                            x-model="modalDeviceDispense.partOfId"
-                            id="deviceDispenseProcedure"
-                            class="input-select peer"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            <template x-for="procedure in procedures" :key="procedure.uuid">
-                                <option :value="procedure.uuid" x-text="procedureLabel(procedure)"></option>
-                            </template>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                x-model="modalDeviceDispense.partOfId"
+                                id="deviceDispenseProcedure"
+                                class="input-select peer"
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
+                                <template x-for="procedure in procedures" :key="procedure.uuid">
+                                    <option :value="procedure.uuid" x-text="procedureLabel(procedure)"></option>
+                                </template>
+                            </select>
+                        </x-forms.listbox>
                         <label for="deviceDispenseProcedure" class="label">{{ __('procedures.link') }}</label>
                         <p class="mt-1 text-sm text-gray-500">{{ __('device-dispenses.procedure_optional_hint') }}</p>
                     </div>
@@ -707,17 +711,19 @@
                     </div>
 
                     <div class="form-group group">
-                        <select
-                            x-model="modalDeviceDispense.locationId"
-                            id="deviceDispenseLocation"
-                            class="input-select peer"
-                            required
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            @foreach ($divisions as $division)
-                                <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                x-model="modalDeviceDispense.locationId"
+                                id="deviceDispenseLocation"
+                                class="input-select peer"
+                                required
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
+                                @foreach ($divisions as $division)
+                                    <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="deviceDispenseLocation" class="label">
                             {{ __('device-dispenses.division') }}
                         </label>
@@ -796,18 +802,20 @@
                     x-cloak
                 >
                     <div class="form-group group">
-                        <select
-                            x-model="modalDeviceDispense.reportOriginCode"
-                            id="deviceDispenseReportOrigin"
-                            class="input-select peer"
-                            :required="modalDeviceDispense.primarySource === false"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                x-model="modalDeviceDispense.reportOriginCode"
+                                id="deviceDispenseReportOrigin"
+                                class="input-select peer"
+                                :required="modalDeviceDispense.primarySource === false"
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
 
-                            @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $name)
-                                <option value="{{ $code }}">{{ $name }}</option>
-                            @endforeach
-                        </select>
+                                @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $name)
+                                    <option value="{{ $code }}">{{ $name }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <label for="deviceDispenseReportOrigin" class="label">
                             {{ __('device-dispenses.report_origin') }}
@@ -870,17 +878,19 @@
                         <div class="mb-6 space-y-4">
                             <div class="form-row-2">
                                 <div class="form-group group">
-                                    <select
-                                        x-model="detail.deviceSelectionType"
-                                        @change="onDeviceSelectionTypeChange(detail)"
-                                        :id="`deviceDispenseSelectionType${detailIndex}`"
-                                        class="input-select peer"
-                                        required
-                                    >
-                                        <option value="">{{ __('forms.select') }}</option>
-                                        <option value="type">{{ __('device-dispenses.type') }}</option>
-                                        <option value="model">{{ __('device-dispenses.model') }}</option>
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            x-model="detail.deviceSelectionType"
+                                            @change="onDeviceSelectionTypeChange(detail)"
+                                            :id="`deviceDispenseSelectionType${detailIndex}`"
+                                            class="input-select peer"
+                                            required
+                                        >
+                                            <option value="">{{ __('forms.select') }}</option>
+                                            <option value="type">{{ __('device-dispenses.type') }}</option>
+                                            <option value="model">{{ __('device-dispenses.model') }}</option>
+                                        </select>
+                                    </x-forms.listbox>
 
                                     <label
                                         :for="`deviceDispenseSelectionType${detailIndex}`"
@@ -893,25 +903,27 @@
                                 <div>
                                     <template x-if="detail.deviceSelectionType === 'type'">
                                         <div class="form-group group">
-                                            <select
-                                                x-model="detail.deviceCode"
-                                                :id="`deviceDispenseDeviceType${detailIndex}`"
-                                                class="input-select peer"
-                                                required
-                                            >
-                                                <option value="">{{ __('forms.select') }}</option>
-
-                                                <template
-                                                    x-for="option in deviceTypeOptions()"
-                                                    :key="option.value"
+                                            <x-forms.listbox :is-clearable="true">
+                                                <select
+                                                    x-model="detail.deviceCode"
+                                                    :id="`deviceDispenseDeviceType${detailIndex}`"
+                                                    class="input-select peer"
+                                                    required
                                                 >
-                                                    <option
-                                                        :value="option.value"
-                                                        :selected="option.value === detail.deviceCode"
-                                                        x-text="option.label"
-                                                    ></option>
-                                                </template>
-                                            </select>
+                                                    <option value="">{{ __('forms.select') }}</option>
+
+                                                    <template
+                                                        x-for="option in deviceTypeOptions()"
+                                                        :key="option.value"
+                                                    >
+                                                        <option
+                                                            :value="option.value"
+                                                            :selected="option.value === detail.deviceCode"
+                                                            x-text="option.label"
+                                                        ></option>
+                                                    </template>
+                                                </select>
+                                            </x-forms.listbox>
 
                                             <label
                                                 :for="`deviceDispenseDeviceType${detailIndex}`"
@@ -924,25 +936,27 @@
 
                                     <template x-if="detail.deviceSelectionType === 'model'">
                                         <div class="form-group group">
-                                            <select
-                                                x-model="detail.deviceDefinitionId"
-                                                :id="`deviceDispenseDeviceModel${detailIndex}`"
-                                                class="input-select peer"
-                                                required
-                                            >
-                                                <option value="">{{ __('forms.select') }}</option>
-
-                                                <template
-                                                    x-for="deviceDefinition in deviceDefinitionOptions()"
-                                                    :key="deviceDefinition.id"
+                                            <x-forms.listbox :is-clearable="true">
+                                                <select
+                                                    x-model="detail.deviceDefinitionId"
+                                                    :id="`deviceDispenseDeviceModel${detailIndex}`"
+                                                    class="input-select peer"
+                                                    required
                                                 >
-                                                    <option
-                                                        :value="deviceDefinition.id"
-                                                        :selected="deviceDefinition.id === detail.deviceDefinitionId"
-                                                        x-text="deviceDefinition.name"
-                                                    ></option>
-                                                </template>
-                                            </select>
+                                                    <option value="">{{ __('forms.select') }}</option>
+
+                                                    <template
+                                                        x-for="deviceDefinition in deviceDefinitionOptions()"
+                                                        :key="deviceDefinition.id"
+                                                    >
+                                                        <option
+                                                            :value="deviceDefinition.id"
+                                                            :selected="deviceDefinition.id === detail.deviceDefinitionId"
+                                                            x-text="deviceDefinition.name"
+                                                        ></option>
+                                                    </template>
+                                                </select>
+                                            </x-forms.listbox>
 
                                             <label
                                                 :for="`deviceDispenseDeviceModel${detailIndex}`"
@@ -958,15 +972,17 @@
                                         x-show="! detail.deviceSelectionType"
                                         x-cloak
                                     >
-                                        <select
-                                            :id="`deviceDispenseDevicePlaceholder${detailIndex}`"
-                                            class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
-                                            disabled
-                                        >
-                                            <option value="" selected>
-                                                {{ __('device-dispenses.select_device_type_or_model_first') }}
-                                            </option>
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                :id="`deviceDispenseDevicePlaceholder${detailIndex}`"
+                                                class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
+                                                disabled
+                                            >
+                                                <option value="" selected>
+                                                    {{ __('device-dispenses.select_device_type_or_model_first') }}
+                                                </option>
+                                            </select>
+                                        </x-forms.listbox>
 
                                         <label
                                             :for="`deviceDispenseDevicePlaceholder${detailIndex}`"

@@ -175,19 +175,21 @@
                                             >{{ __('forms.document_type') }}
                                             <span class="text-red-600"> *</span>
                                         </label>
-                                        <select
-                                            x-model="modalDocument.type"
-                                            id="confDocumentType"
-                                            name="confDocumentType"
-                                            class="input-modal"
-                                            type="text"
-                                            required
-                                        >
-                                            <option selected>{{ __('forms.select') }} *</option>
-                                            @foreach ($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE'] as $key => $documentRelationshipType)
-                                                <option value="{{ $key }}">{{ $documentRelationshipType }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalDocument.type"
+                                                id="confDocumentType"
+                                                name="confDocumentType"
+                                                class="input-modal"
+                                                type="text"
+                                                required
+                                            >
+                                                <option selected>{{ __('forms.select') }} *</option>
+                                                @foreach ($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE'] as $key => $documentRelationshipType)
+                                                    <option value="{{ $key }}">{{ $documentRelationshipType }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
 
                                     <div>

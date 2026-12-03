@@ -32,17 +32,21 @@
 
     <div class="mt-8 max-w-md">
         <div class="form-group group">
-            <select class="input-select peer w-full pointer-events-none">
-                <option value="diagnosis_groups" selected>{{ __('patients.diagnosis_group') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full pointer-events-none">
+                    <option value="diagnosis_groups" selected>{{ __('patients.diagnosis_group') }}</option>
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('patients.data_type') }}</label>
         </div>
 
         <div class="mt-8 form-group group">
-            <select class="input-select peer w-full" x-model="selectedDiagnosisGroup">
-                <option value="" disabled selected>{{ __('forms.select') }}</option>
-                <option value="B25-B34">B25-B34 - Інші вірусні хвороби</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full" x-model="selectedDiagnosisGroup">
+                    <option value="" disabled selected>{{ __('forms.select') }}</option>
+                    <option value="B25-B34">B25-B34 - Інші вірусні хвороби</option>
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('patients.diagnosis_group') }}</label>
         </div>
 

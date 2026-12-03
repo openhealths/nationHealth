@@ -260,15 +260,17 @@
                         <label for="emzType" class="mb-2 block text-sm font-medium text-gray-900 dark:text-white">
                             {{ __('care-plan.referral_complete_emz_type') }} *
                         </label>
-                        <select
-                            id="emzType"
-                            wire:model.live="selectedEmzType"
-                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                        >
-                            <option value="encounter">{{ __('care-plan.emz_type.encounter') }}</option>
-                            <option value="procedure">{{ __('care-plan.emz_type.procedure') }}</option>
-                            <option value="diagnostic_report">{{ __('care-plan.emz_type.diagnostic_report') }}</option>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="emzType"
+                                wire:model.live="selectedEmzType"
+                                class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                            >
+                                <option value="encounter">{{ __('care-plan.emz_type.encounter') }}</option>
+                                <option value="procedure">{{ __('care-plan.emz_type.procedure') }}</option>
+                                <option value="diagnostic_report">{{ __('care-plan.emz_type.diagnostic_report') }}</option>
+                            </select>
+                        </x-forms.listbox>
                     </div>
                     <div class="mb-5 text-left">
                         <label for="emzUuid" class="mb-2 block text-sm font-medium text-gray-900 dark:text-white">
@@ -279,16 +281,18 @@
                                 {{ __('care-plan.referral_complete_emz_empty') }}
                             </p>
                         @else
-                            <select
-                                id="emzUuid"
-                                wire:model.live.change="selectedEmzUuid"
-                                class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                            >
-                                <option value="">Оберіть запис…</option>
-                                @foreach ($availableEmzResources as $resource)
-                                    <option value="{{ $resource['uuid'] }}">{{ $resource['label'] }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    id="emzUuid"
+                                    wire:model.live.change="selectedEmzUuid"
+                                    class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                >
+                                    <option value="">Оберіть запис…</option>
+                                    @foreach ($availableEmzResources as $resource)
+                                        <option value="{{ $resource['uuid'] }}">{{ $resource['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                         @endif
                     </div>
                     <div class="flex justify-center gap-3">

@@ -154,17 +154,19 @@
                     <label for="filterDocumentType" class="label">
                         {{ __('forms.document_type') }}
                     </label>
-                    <select
-                        wire:model="form.documentType"
-                        name="filterDocumentType"
-                        id="filterDocumentType"
-                        class="input-select peer @error('form.documentType') input-error @enderror"
-                    >
-                        <option value="">{{ __('forms.select') }}</option>
-                        @foreach($this->dictionaries['DOCUMENT_TYPE'] as $key => $documentType)
-                            <option value="{{ $key }}">{{ $documentType }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model="form.documentType"
+                            name="filterDocumentType"
+                            id="filterDocumentType"
+                            class="input-select peer @error('form.documentType') input-error @enderror"
+                        >
+                            <option value="">{{ __('forms.select') }}</option>
+                            @foreach($this->dictionaries['DOCUMENT_TYPE'] as $key => $documentType)
+                                <option value="{{ $key }}">{{ $documentType }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     @error('form.documentType')
                     <p class="text-error">
@@ -225,7 +227,7 @@
                             <input
                                 type="text"
                                 id="filterDropdown"
-                                class="input peer w-full cursor-pointer text-gray-500 dark:text-gray-400"
+                                class="input peer w-full cursor-pointer pe-16! text-gray-500 dark:text-gray-400"
                                 placeholder="{{ __('forms.select_filter') }}"
                                 @click="open = !open"
                                 :value="
@@ -237,7 +239,9 @@
                                 "
                                 readonly
                             />
-                            <div
+                            <span aria-hidden="true" class="selection-chevron"></span>
+                            <x-forms.listbox
+                                panel="div"
                                 x-show="open"
                                 @click.away="open = false"
                                 x-transition:enter="transition ease-out duration-100"
@@ -246,8 +250,12 @@
                                 x-transition:leave="transition ease-in duration-75"
                                 x-transition:leave-start="transform opacity-100 scale-100"
                                 x-transition:leave-end="transform opacity-0 scale-95"
-                                class="absolute z-10 mt-2 w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg"
                             >
+                                <x-slot:clear
+                                    x-show="$wire.activeFilter !== 'all'"
+                                    @click="$wire.activeFilter = 'all'; open = false"
+                                ></x-slot:clear>
+
                                 @php
                                     $filters = [
                                         'all' => __('forms.all'),
@@ -256,11 +264,11 @@
                                         'request' => __('patients.applications')
                                     ];
                                 @endphp
-                                <ul class="py-2 px-3 space-y-2 text-sm text-gray-700 dark:text-gray-200">
+                                <ul class="text-sm">
                                     @foreach ($filters as $value => $label)
                                         <li>
                                             <label
-                                                class="flex items-center space-x-2 cursor-pointer"
+                                                class="selection-option flex! items-center gap-2"
                                                 @click="open = false"
                                             >
                                                 <input
@@ -277,7 +285,7 @@
                                         </li>
                                     @endforeach
                                 </ul>
-                            </div>
+                            </x-forms.listbox>
                         </div>
                     </div>
                 @endif

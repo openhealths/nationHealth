@@ -79,12 +79,14 @@
             {{-- Role select --}}
             <div x-show="showRoleSelect && !isLocalAuth" x-cloak>
                 <div class="form-group group">
-                    <select wire:model="role" class="input-select peer">
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach($rolesList as $role)
-                            <option value="{{ $role }}">{{ __("users.role.$role") }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select wire:model="role" class="input-select peer">
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach($rolesList as $role)
+                                <option value="{{ $role }}">{{ __("users.role.$role") }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     <p x-text="roleMsg" class="text-error"></p>
                 </div>

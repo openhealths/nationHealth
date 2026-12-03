@@ -150,24 +150,26 @@
         "
     >
         <div class="form-group group">
-            <select
-                wire:model="form.encounter.performerId"
-                @change="syncPerformerParticipant()"
-                id="encounterPerformer"
-                class="input-select peer @error('form.encounter.performerId') input-error @enderror"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($performerEmployees as $employee)
-                    <option
-                        value="{{ $employee['uuid'] }}"
-                        :hidden="! isPerformerAllowed({{ $loop->index }})"
-                        :disabled="! isPerformerAllowed({{ $loop->index }})"
-                    >
-                        {{ $employee['name'] }} ({{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }})
-                    </option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    wire:model="form.encounter.performerId"
+                    @change="syncPerformerParticipant()"
+                    id="encounterPerformer"
+                    class="input-select peer @error('form.encounter.performerId') input-error @enderror"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($performerEmployees as $employee)
+                        <option
+                            value="{{ $employee['uuid'] }}"
+                            :hidden="! isPerformerAllowed({{ $loop->index }})"
+                            :disabled="! isPerformerAllowed({{ $loop->index }})"
+                        >
+                            {{ $employee['name'] }} ({{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }})
+                        </option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="encounterPerformer" class="label required"> {{ __('medical-events.performer') }} </label>
 
             @error('form.encounter.performerId')
@@ -177,16 +179,18 @@
     </div>
 
     <div class="form-group group">
-        <select
-            wire:model="form.encounter.divisionId"
-            id="divisionNames"
-            class="input-select peer @error('form.encounter.divisionId') input-error @enderror"
-        >
-            <option value="" selected>{{ __('forms.select') }} {{ mb_strtolower(__('forms.division_name')) }}</option>
-            @foreach ($divisions as $key => $division)
-                <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-            @endforeach
-        </select>
+        <x-forms.listbox :is-clearable="true">
+            <select
+                wire:model="form.encounter.divisionId"
+                id="divisionNames"
+                class="input-select peer @error('form.encounter.divisionId') input-error @enderror"
+            >
+                <option value="" selected>{{ __('forms.select') }} {{ mb_strtolower(__('forms.division_name')) }}</option>
+                @foreach ($divisions as $key => $division)
+                    <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
+                @endforeach
+            </select>
+        </x-forms.listbox>
         <label for="divisionNames" class="label"> {{ __('forms.division_name') }} </label>
         @error('form.encounter.divisionId')
             <p class="text-error">{{ $message }}</p>
@@ -194,16 +198,18 @@
     </div>
 
     <div class="form-group group">
-        <select
-            wire:model="form.encounter.priorityCode"
-            id="priority"
-            class="input-select peer @error('form.encounter.priorityCode') input-error @enderror"
-        >
-            <option value="" selected>{{ __('forms.select') }} {{ mb_strtolower(__('encounters.priority')) }}</option>
-            @foreach ($this->dictionaries['eHealth/encounter_priority'] as $key => $encounterPriority)
-                <option value="{{ $key }}">{{ $encounterPriority }}</option>
-            @endforeach
-        </select>
+        <x-forms.listbox :is-clearable="true">
+            <select
+                wire:model="form.encounter.priorityCode"
+                id="priority"
+                class="input-select peer @error('form.encounter.priorityCode') input-error @enderror"
+            >
+                <option value="" selected>{{ __('forms.select') }} {{ mb_strtolower(__('encounters.priority')) }}</option>
+                @foreach ($this->dictionaries['eHealth/encounter_priority'] as $key => $encounterPriority)
+                    <option value="{{ $key }}">{{ $encounterPriority }}</option>
+                @endforeach
+            </select>
+        </x-forms.listbox>
         <label for="priority" class="label"> {{ __('encounters.priority') }} </label>
         @error('form.encounter.priorityCode')
             <p class="text-error">{{ $message }}</p>
@@ -402,7 +408,7 @@
                         <div class="form-group group relative flex-1" @click.away="serviceDropdowns[index] = false">
                             <input
                                 type="text"
-                                class="input peer @error('form.encounter.actionReferences.0') input-error @enderror"
+                                class="input peer pe-16! @error('form.encounter.actionReferences.0') input-error @enderror"
                                 :id="'service_' + index"
                                 x-model="serviceSearches[index]"
                                 @input.debounce.150ms="
@@ -413,13 +419,19 @@
                                 placeholder=" "
                                 autocomplete="off"
                             />
+                            <span aria-hidden="true" class="selection-chevron"></span>
                             <label :for="'service_' + index" class="label">{{ __('encounters.services') }}</label>
 
-                            <div
+                            <x-forms.listbox
+                                panel="div"
                                 x-show="serviceDropdowns[index]"
                                 x-cloak
-                                class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800"
                             >
+                                <x-slot:clear
+                                    x-show="services[index]?.uuid"
+                                    @click="clearService(index)"
+                                ></x-slot:clear>
+
                                 <template x-if="! serviceSearches[index]">
                                     <div class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
                                         {{ __('forms.type_to_search') }}
@@ -438,13 +450,13 @@
                                 >
                                     <button
                                         type="button"
-                                        class="block w-full cursor-pointer px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
+                                        class="selection-option"
                                         @click="selectService(index, serviceOption)"
                                     >
                                         <span x-text="serviceLabel(serviceOption)"></span>
                                     </button>
                                 </template>
-                            </div>
+                            </x-forms.listbox>
                         </div>
 
                         <button
@@ -535,26 +547,28 @@
 
                     <template x-if="! coAuthor.locked && ! {{ $isReadonly ? 'true' : 'false' }}">
                         <div class="form-group group">
-                            <select
-                                class="input-select peer @error('form.encounter.participant.0') input-error @enderror"
-                                :id="'coAuthor_' + index"
-                                x-model="coAuthors[index].uuid"
-                                @change="validateCoAuthorSelection(index)"
-                            >
-                                <option value="">{{ __('encounters.find_doctor') }}</option>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    class="input-select peer @error('form.encounter.participant.0') input-error @enderror"
+                                    :id="'coAuthor_' + index"
+                                    x-model="coAuthors[index].uuid"
+                                    @change="validateCoAuthorSelection(index)"
+                                >
+                                    <option value="">{{ __('encounters.find_doctor') }}</option>
 
-                                @foreach ($this->employees as $employee)
-                                    <option
-                                        value="{{ $employee['uuid'] }}"
-                                        :disabled="isCoAuthorAlreadySelected(
-                                            @js((string) $employee['uuid']),
-                                            index
-                                        )"
-                                    >
-                                        {{ $employee['name'] }}
-                                    </option>
-                                @endforeach
-                            </select>
+                                    @foreach ($this->employees as $employee)
+                                        <option
+                                            value="{{ $employee['uuid'] }}"
+                                            :disabled="isCoAuthorAlreadySelected(
+                                                @js((string) $employee['uuid']),
+                                                index
+                                            )"
+                                        >
+                                            {{ $employee['name'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             <label :for="'coAuthor_' + index" class="label"> {{ __('encounters.coauthor') }} </label>
                         </div>

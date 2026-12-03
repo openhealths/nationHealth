@@ -1,3 +1,5 @@
+@use('App\Enums\Person\AuthStep')
+
 <div
     x-show="showReferralsDrawer"
     x-transition:enter="transition ease-out duration-300"
@@ -32,17 +34,21 @@
 
     <div class="mt-8 max-w-md">
         <div class="form-group group">
-            <select class="input-select peer w-full pointer-events-none">
-                <option value="referrals" selected>{{ __('patients.data_access_types.referrals') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full pointer-events-none">
+                    <option value="referrals" selected>{{ __('patients.data_access_types.referrals') }}</option>
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('patients.data_type') }}</label>
         </div>
 
         <div class="mt-8 form-group group">
-            <select class="input-select peer w-full" x-model="selectedReferralOrganization">
-                <option value="" disabled selected>{{ __('forms.select') }}</option>
-                <option value="1">ТОВ "Комунальна лікарня швидкої допомоги №1"</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full" x-model="selectedReferralOrganization">
+                    <option value="" disabled selected>{{ __('forms.select') }}</option>
+                    <option value="1">ТОВ "Комунальна лікарня швидкої допомоги №1"</option>
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('patients.organization') }}</label>
         </div>
 
@@ -52,10 +58,12 @@
         </div>
 
         <div class="mt-8 form-group group">
-            <select class="input-select peer w-full" x-model="selectedReferral">
-                <option value="" disabled selected>{{ __('forms.select') }}</option>
-                <option value="1">ТОВ "Комунальна лікарня швидкої допомоги №1"</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full" x-model="selectedReferral">
+                    <option value="" disabled selected>{{ __('forms.select') }}</option>
+                    <option value="1">ТОВ "Комунальна лікарня швидкої допомоги №1"</option>
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('patients.referral') }}</label>
         </div>
 
@@ -73,7 +81,7 @@
             <button class="button-minor" type="button" @click="showReferralsDrawer = false; selectedDataType = ''; selectedReferralOrganization = ''; selectedReferral = '';">
                 {{ __('forms.cancel') }}
             </button>
-            <button class="button-primary" type="button" @click="showReferralsDrawer = false; selectedDataType = ''; selectedReferralOrganization = ''; selectedReferral = ''; showDataAccessDrawer = false; $wire.set('authStep', {{ \App\Enums\Person\AuthStep::INITIAL->value }}); $wire.set('showAuthMethodModal', true);">
+            <button class="button-primary" type="button" @click="showReferralsDrawer = false; selectedDataType = ''; selectedReferralOrganization = ''; selectedReferral = ''; showDataAccessDrawer = false; $wire.set('authStep', {{ AuthStep::INITIAL->value }}); $wire.set('showAuthMethodModal', true);">
                 {{ __('patients.get_access') }}
             </button>
         </div>

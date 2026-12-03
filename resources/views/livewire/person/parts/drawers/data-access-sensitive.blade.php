@@ -32,20 +32,24 @@
 
     <div class="mt-8 max-w-md">
         <div class="form-group group mb-6">
-            <select class="input-select peer w-full pointer-events-none">
-                <option value="sensitive" selected>{{ __('patients.data_access_types.sensitive') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full pointer-events-none">
+                    <option value="sensitive" selected>{{ __('patients.data_access_types.sensitive') }}</option>
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('patients.data_type') }}</label>
             <label class="label">{{ __('patients.data_type') }}</label>
         </div>
 
         <div class="form-group group mb-6">
-            <select class="input-select peer w-full" x-model="selectedSensitiveGroup">
-                <option value="" disabled selected>{{ __('forms.select') }}</option>
-                <template x-for="group in forbiddenGroups" :key="group.id">
-                    <option :value="group.id" x-text="group.name"></option>
-                </template>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full" x-model="selectedSensitiveGroup">
+                    <option value="" disabled selected>{{ __('forms.select') }}</option>
+                    <template x-for="group in forbiddenGroups" :key="group.id">
+                        <option :value="group.id" x-text="group.name"></option>
+                    </template>
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('dictionaries.forbidden_group.group_label') }}</label>
         </div>
 

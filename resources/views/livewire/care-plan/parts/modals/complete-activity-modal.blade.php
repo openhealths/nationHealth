@@ -11,12 +11,14 @@
 
     <div>
         <label for="statusReason" class="default-label">{{ __('care-plan.status_reason') }} *</label>
-        <select class="input-modal" wire:model="statusReason" name="statusReason" id="statusReason">
-            <option value="" selected>{{ __('forms.select') }}</option>
-            @foreach ($this->statusReasons as $code => $description)
-                <option value="{{ $code }}" wire:key="reason-{{ $code }}">{{ $description }}</option>
-            @endforeach
-        </select>
+        <x-forms.listbox :is-clearable="true">
+            <select class="input-modal" wire:model="statusReason" name="statusReason" id="statusReason">
+                <option value="" selected>{{ __('forms.select') }}</option>
+                @foreach ($this->statusReasons as $code => $description)
+                    <option value="{{ $code }}" wire:key="reason-{{ $code }}">{{ $description }}</option>
+                @endforeach
+            </select>
+        </x-forms.listbox>
         @error('statusReason')
             <p class="text-error">{{ $message }}</p>
         @enderror
@@ -24,12 +26,14 @@
 
     <div>
         <label for="outcomeCode" class="default-label">{{ __('care-plan.outcome_dictionary') }} *</label>
-        <select class="input-modal" wire:model="outcomeCode" name="outcomeCode" id="outcomeCode">
-            <option value="" selected>{{ __('forms.select') }}</option>
-            @foreach ($this->dictionaries['care_plan_activity_outcomes'] ?? [] as $code => $description)
-                <option value="{{ $code }}" wire:key="outcome-{{ $code }}">{{ $description }}</option>
-            @endforeach
-        </select>
+        <x-forms.listbox :is-clearable="true">
+            <select class="input-modal" wire:model="outcomeCode" name="outcomeCode" id="outcomeCode">
+                <option value="" selected>{{ __('forms.select') }}</option>
+                @foreach ($this->dictionaries['care_plan_activity_outcomes'] ?? [] as $code => $description)
+                    <option value="{{ $code }}" wire:key="outcome-{{ $code }}">{{ $description }}</option>
+                @endforeach
+            </select>
+        </x-forms.listbox>
         @error('outcomeCode')
             <p class="text-error">{{ $message }}</p>
         @enderror
@@ -39,36 +43,38 @@
         <label class="default-label">{{ __('care-plan.referral_outcome') }}</label>
         <div class="flex gap-2">
             <div class="flex-1">
-                <select class="input-modal" wire:model="selectedOutcomeReference" id="selectedOutcomeReference">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @if (!empty($this->availableConditions))
-                        <optgroup label="Діагнози/Стани">
-                            @foreach ($this->availableConditions as $item)
-                                <option value="{{ $item['uuid'] }}" wire:key="ref-condition-{{ $item['uuid'] }}">
-                                    {{ $item['name'] }} ({{ $item['date'] }})
-                                </option>
-                            @endforeach
-                        </optgroup>
-                    @endif
-                    @if (!empty($this->availableObservations))
-                        <optgroup label="Спостереження">
-                            @foreach ($this->availableObservations as $item)
-                                <option value="{{ $item['uuid'] }}" wire:key="ref-observation-{{ $item['uuid'] }}">
-                                    {{ $item['name'] }} ({{ $item['date'] }})
-                                </option>
-                            @endforeach
-                        </optgroup>
-                    @endif
-                    @if (!empty($this->availableReports))
-                        <optgroup label="Діагностичні звіти">
-                            @foreach ($this->availableReports as $item)
-                                <option value="{{ $item['uuid'] }}" wire:key="ref-report-{{ $item['uuid'] }}">
-                                    {{ $item['name'] }} ({{ $item['date'] }})
-                                </option>
-                            @endforeach
-                        </optgroup>
-                    @endif
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select class="input-modal" wire:model="selectedOutcomeReference" id="selectedOutcomeReference">
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @if (!empty($this->availableConditions))
+                            <optgroup label="Діагнози/Стани">
+                                @foreach ($this->availableConditions as $item)
+                                    <option value="{{ $item['uuid'] }}" wire:key="ref-condition-{{ $item['uuid'] }}">
+                                        {{ $item['name'] }} ({{ $item['date'] }})
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                        @if (!empty($this->availableObservations))
+                            <optgroup label="Спостереження">
+                                @foreach ($this->availableObservations as $item)
+                                    <option value="{{ $item['uuid'] }}" wire:key="ref-observation-{{ $item['uuid'] }}">
+                                        {{ $item['name'] }} ({{ $item['date'] }})
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                        @if (!empty($this->availableReports))
+                            <optgroup label="Діагностичні звіти">
+                                @foreach ($this->availableReports as $item)
+                                    <option value="{{ $item['uuid'] }}" wire:key="ref-report-{{ $item['uuid'] }}">
+                                        {{ $item['name'] }} ({{ $item['date'] }})
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                    </select>
+                </x-forms.listbox>
             </div>
             <button type="button" class="button-primary shrink-0" wire:click="addOutcomeReference">Додати</button>
         </div>

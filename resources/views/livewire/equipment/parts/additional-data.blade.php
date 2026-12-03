@@ -5,18 +5,20 @@
 
     <div class="form-row-2">
         <div class="form-group group">
-            <select
-                wire:model="form.divisionId"
-                name="divisionId"
-                id="divisionId"
-                class="peer input-select"
-                @disabled($context === 'view')
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($divisions as $key => $division)
-                    <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    wire:model="form.divisionId"
+                    name="divisionId"
+                    id="divisionId"
+                    class="peer input-select"
+                    @disabled($context === 'view')
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($divisions as $key => $division)
+                        <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="divisionId" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
                 {{ __('forms.division_name') }}
             </label>
@@ -156,20 +158,22 @@
 
     <div class="form-row-2">
         <div class="form-group group">
-            <select
-                wire:model="form.parentId"
-                name="parentId"
-                id="parentId"
-                class="peer input-select"
-                @disabled($context === 'view')
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($equipments as $key => $equipment)
-                    <option value="{{ $equipment['uuid'] }}">
-                        {{ $equipment['name'] }} - {{ $equipment['type']->label() }} - {{ $equipment['status']->label() }} - {{ $equipment['availabilityStatus']->label() }}
-                    </option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    wire:model="form.parentId"
+                    name="parentId"
+                    id="parentId"
+                    class="peer input-select"
+                    @disabled($context === 'view')
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($equipments as $key => $equipment)
+                        <option value="{{ $equipment['uuid'] }}">
+                            {{ $equipment['name'] }} - {{ $equipment['type']->label() }} - {{ $equipment['status']->label() }} - {{ $equipment['availabilityStatus']->label() }}
+                        </option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="parentId" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
                 {{ __('equipments.parent_id') }}
             </label>

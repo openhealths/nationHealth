@@ -260,30 +260,32 @@
                                             <label :for="'vaccinationTargetDisease-' + index" class="label-modal">
                                                 {{ __('immunizations.target_diseases') }}
                                             </label>
-                                            <select
-                                                x-model="modalVaccinationProtocol.targetDiseaseCodes[index]"
-                                                :id="'vaccinationTargetDisease-' + index"
-                                                class="input-modal"
-                                                required
-                                            >
-                                                <option value="">{{ __('forms.select') }}</option>
-
-                                                <template
-                                                    x-for="targetDisease in allowedTargetDiseases()"
-                                                    :key="targetDisease.code"
+                                            <x-forms.listbox :is-clearable="true">
+                                                <select
+                                                    x-model="modalVaccinationProtocol.targetDiseaseCodes[index]"
+                                                    :id="'vaccinationTargetDisease-' + index"
+                                                    class="input-modal"
+                                                    required
                                                 >
-                                                    <option
-                                                        :value="targetDisease.code"
-                                                        :selected="targetDisease.code ===
-                                                        modalVaccinationProtocol.targetDiseaseCodes[index]"
-                                                        :disabled="isTargetDiseaseAlreadySelected(
-                                                            targetDisease.code,
-                                                            index,
-                                                        )"
-                                                        x-text="targetDisease.name"
-                                                    ></option>
-                                                </template>
-                                            </select>
+                                                    <option value="">{{ __('forms.select') }}</option>
+
+                                                    <template
+                                                        x-for="targetDisease in allowedTargetDiseases()"
+                                                        :key="targetDisease.code"
+                                                    >
+                                                        <option
+                                                            :value="targetDisease.code"
+                                                            :selected="targetDisease.code ===
+                                                            modalVaccinationProtocol.targetDiseaseCodes[index]"
+                                                            :disabled="isTargetDiseaseAlreadySelected(
+                                                                targetDisease.code,
+                                                                index,
+                                                            )"
+                                                            x-text="targetDisease.name"
+                                                        ></option>
+                                                    </template>
+                                                </select>
+                                            </x-forms.listbox>
 
                                             <p
                                                 class="text-error text-xs"
@@ -359,18 +361,20 @@
                                         <label for="authority" class="label-modal">
                                             {{ __('immunizations.protocol_author') }}
                                         </label>
-                                        <select
-                                            x-model="modalVaccinationProtocol.authorityCode"
-                                            id="authority"
-                                            class="input-modal"
-                                            type="text"
-                                            required
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach ($this->dictionaries['eHealth/vaccination_authorities'] as $key => $vaccinationAuthority)
-                                                <option value="{{ $key }}">{{ $vaccinationAuthority }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalVaccinationProtocol.authorityCode"
+                                                id="authority"
+                                                class="input-modal"
+                                                type="text"
+                                                required
+                                            >
+                                                <option value="" selected>{{ __('forms.select') }}</option>
+                                                @foreach ($this->dictionaries['eHealth/vaccination_authorities'] as $key => $vaccinationAuthority)
+                                                    <option value="{{ $key }}">{{ $vaccinationAuthority }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
 
                                         {{-- Check if the picked value is the one from the dictionary --}}
                                         <p

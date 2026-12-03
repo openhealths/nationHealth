@@ -297,35 +297,37 @@
 
         {{-- Owner Position --}}
         <div class="form-group group">
-            <select
-                required
-                id="ownerPosition"
-                x-model="owner.position"
-                aria-describedby="@error('legalEntityForm.owner.position') ownerPositionErrorHelp @enderror"
-                class="input-select @error('legalEntityForm.owner.position') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-                :class="isDisabled
-                    ? 'text-gray-400 border-gray-200 dark:text-gray-500'
-                    : 'text-gray-900 border-gray-300'"
-                :disabled="isDisabled && ! isOwnerChange"
-                x-effect="
-                    $el.value = isOwnerChange
-                        ? tempOwnerData.position || '_placeholder_'
-                        : owner.position || '_placeholder_'
-                "
-                @blur="
-                    if (isOwnerChange) {
-                        tempOwnerData.position = $event.target.value;
-                    } else {
-                        owner.position = $event.target.value;
-                    }
-                "
-            >
-                <option value="_placeholder_" selected hidden>-- {{ __('forms.select_position') }} --</option>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    required
+                    id="ownerPosition"
+                    x-model="owner.position"
+                    aria-describedby="@error('legalEntityForm.owner.position') ownerPositionErrorHelp @enderror"
+                    class="input-select @error('legalEntityForm.owner.position') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
+                    :class="isDisabled
+                        ? 'text-gray-400 border-gray-200 dark:text-gray-500'
+                        : 'text-gray-900 border-gray-300'"
+                    :disabled="isDisabled && ! isOwnerChange"
+                    x-effect="
+                        $el.value = isOwnerChange
+                            ? tempOwnerData.position || '_placeholder_'
+                            : owner.position || '_placeholder_'
+                    "
+                    @blur="
+                        if (isOwnerChange) {
+                            tempOwnerData.position = $event.target.value;
+                        } else {
+                            owner.position = $event.target.value;
+                        }
+                    "
+                >
+                    <option value="_placeholder_" selected hidden>-- {{ __('forms.select_position') }} --</option>
 
-                @foreach ($dictionaries['POSITION'] as $k => $position)
-                    <option value="{{ $k }}">{{ $position }}</option>
-                @endforeach
-            </select>
+                    @foreach ($dictionaries['POSITION'] as $k => $position)
+                        <option value="{{ $k }}">{{ $position }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             @error('legalEntityForm.owner.position')
                 <p id="ownerPositionErrorHelp" class="text-error">{{ $message }}</p>
@@ -468,23 +470,25 @@
             >
                 {{-- Phone Type Select --}}
                 <div class="form-group">
-                    <select
-                        required
-                        x-model="phone.type"
-                        class="input-select"
-                        :class="{ 'input-error scroll-to-error': errors[`legalEntityForm.owner.phones.${index}.type`] }"
-                        :id="$id('phone', '_type_' + index)"
-                    >
-                        <option value="_placeholder_" selected hidden>-- {{ __('forms.type_mobile') }} --</option>
-                        <template x-for="(phoneType, key) in $wire.dictionaries.PHONE_TYPE" :key="key">
-                            <option
-                                x-text="phoneType"
-                                :value="key"
-                                :disabled="owner.phones.some((p) => p.type === key)"
-                                :selected="phone.type === key"
-                            ></option>
-                        </template>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            required
+                            x-model="phone.type"
+                            class="input-select"
+                            :class="{ 'input-error scroll-to-error': errors[`legalEntityForm.owner.phones.${index}.type`] }"
+                            :id="$id('phone', '_type_' + index)"
+                        >
+                            <option value="_placeholder_" selected hidden>-- {{ __('forms.type_mobile') }} --</option>
+                            <template x-for="(phoneType, key) in $wire.dictionaries.PHONE_TYPE" :key="key">
+                                <option
+                                    x-text="phoneType"
+                                    :value="key"
+                                    :disabled="owner.phones.some((p) => p.type === key)"
+                                    :selected="phone.type === key"
+                                ></option>
+                            </template>
+                        </select>
+                    </x-forms.listbox>
 
                     <template x-if="errors[`legalEntityForm.owner.phones.${index}.type`]">
                         <p class="text-error" x-text="errors[`legalEntityForm.owner.phones.${index}.type`]"></p>
@@ -562,26 +566,28 @@
                 <div class="form-row-3">
                     {{-- Owner Document Type --}}
                     <div class="form-group group relative z-0">
-                        <select
-                            required
-                            x-model="doc.type"
-                            class="input-select peer"
-                            :class="{
-                                'input-error scroll-to-error': errors[`legalEntityForm.owner.documents.${index}.type`],
-                            }"
-                            :id="$id('doc', '_type_' + index)"
-                        >
-                            <option value="_placeholder_" selected hidden>-- {{ __('Обрати тип') }} --</option>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                required
+                                x-model="doc.type"
+                                class="input-select peer"
+                                :class="{
+                                    'input-error scroll-to-error': errors[`legalEntityForm.owner.documents.${index}.type`],
+                                }"
+                                :id="$id('doc', '_type_' + index)"
+                            >
+                                <option value="_placeholder_" selected hidden>-- {{ __('Обрати тип') }} --</option>
 
-                            <template x-for="(docType, key) in $wire.dictionaries.DOCUMENT_TYPE" :key="key">
-                                <option
-                                    x-text="docType"
-                                    :value="key"
-                                    :disabled="owner.documents.some((d, i) => i !== index && d.type === key)"
-                                    :selected="doc.type === key"
-                                ></option>
-                            </template>
-                        </select>
+                                <template x-for="(docType, key) in $wire.dictionaries.DOCUMENT_TYPE" :key="key">
+                                    <option
+                                        x-text="docType"
+                                        :value="key"
+                                        :disabled="owner.documents.some((d, i) => i !== index && d.type === key)"
+                                        :selected="doc.type === key"
+                                    ></option>
+                                </template>
+                            </select>
+                        </x-forms.listbox>
 
                         <template x-if="errors[`legalEntityForm.owner.documents.${index}.type`]">
                             <p class="text-error" x-text="errors[`legalEntityForm.owner.documents.${index}.type`]"></p>

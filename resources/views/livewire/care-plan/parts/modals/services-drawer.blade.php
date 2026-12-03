@@ -62,12 +62,14 @@
                 </div>
                 <div class="form-group group">
                     <label for="serviceProgram" class="label">{{ __('care-plan.program') }}</label>
-                    <select id="serviceProgram" class="input-select peer" wire:model.live="selectedProgram">
-                        <option value="">{{ __('forms.select') }}</option>
-                        @foreach ($dictionaries['medical_programs_service'] ?? [] as $programId => $programName)
-                            <option value="{{ $programId }}">{{ $programName }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="serviceProgram" class="input-select peer" wire:model.live="selectedProgram">
+                            <option value="">{{ __('forms.select') }}</option>
+                            @foreach ($dictionaries['medical_programs_service'] ?? [] as $programId => $programName)
+                                <option value="{{ $programId }}">{{ $programName }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     @error('activityForm.program') <p class="text-error">{{ $message }}</p> @enderror
                 </div>
             </div>
@@ -76,10 +78,12 @@
                     <label for="serviceQuantity" class="label">{{ __('care-plan.quantity') }}</label>
                     <div class="flex gap-2">
                         <input type="number" id="serviceQuantity" min="0" step="any" class="input peer w-full" wire:model="activityForm.quantity" />
-                        <select aria-label="{{ __('care-plan.quantity') }}" class="input-select peer w-24" wire:model="activityForm.quantity_code">
-                            <option value="PIECE">{{ __('care-plan.units') }}</option>
-                            <option value="MINUTE">{{ __('care-plan.minutes') }}</option>
-                        </select>
+                        <x-forms.listbox :is-clearable="true" class="w-24">
+                            <select aria-label="{{ __('care-plan.quantity') }}" class="input-select peer w-24" wire:model="activityForm.quantity_code">
+                                <option value="PIECE">{{ __('care-plan.units') }}</option>
+                                <option value="MINUTE">{{ __('care-plan.minutes') }}</option>
+                            </select>
+                        </x-forms.listbox>
                     </div>
                     @error('activityForm.quantity') <p class="text-error">{{ $message }}</p> @enderror
                     @error('activityForm.quantity_code') <p class="text-error">{{ $message }}</p> @enderror
@@ -104,46 +108,48 @@
             <div class="mb-6 flex items-end gap-4">
                 <div class="flex-1">
                     <label class="label">{{ __('Оберіть клінічний запис пацієнта') }}</label>
-                    <select
-                        x-model="selectedGround"
-                        @change="
-                            if (selectedGround) {
-                                let parts = selectedGround.split('|');
-                                $wire.addLinkedGround(parts[0], parts[1]);
-                                selectedGround = '';
-                            }
-                        "
-                        class="input-select peer w-full"
-                    >
-                        <option value="">{{ __('-- Оберіть запис --') }}</option>
-                        @if (!empty($availableConditions))
-                            <optgroup label="{{ __('Діагнози (Стани)') }}">
-                                @foreach ($availableConditions as $cond)
-                                    <option value="Condition|{{ $cond['uuid'] }}">
-                                        {{ __(':name (від :date)', ['name' => $cond['name'], 'date' => $cond['date']]) }}
-                                    </option>
-                                @endforeach
-                            </optgroup>
-                        @endif
-                        @if (!empty($availableReports))
-                            <optgroup label="{{ __('Діагностичні звіти') }}">
-                                @foreach ($availableReports as $report)
-                                    <option value="DiagnosticReport|{{ $report['uuid'] }}">
-                                        {{ __(':name (від :date)', ['name' => $report['name'], 'date' => $report['date']]) }}
-                                    </option>
-                                @endforeach
-                            </optgroup>
-                        @endif
-                        @if (!empty($availableObservations))
-                            <optgroup label="{{ __('Спостереження') }}">
-                                @foreach ($availableObservations as $obs)
-                                    <option value="Observation|{{ $obs['uuid'] }}">
-                                        {{ __(':name (від :date)', ['name' => $obs['name'], 'date' => $obs['date']]) }}
-                                    </option>
-                                @endforeach
-                            </optgroup>
-                        @endif
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="selectedGround"
+                            @change="
+                                if (selectedGround) {
+                                    let parts = selectedGround.split('|');
+                                    $wire.addLinkedGround(parts[0], parts[1]);
+                                    selectedGround = '';
+                                }
+                            "
+                            class="input-select peer w-full"
+                        >
+                            <option value="">{{ __('-- Оберіть запис --') }}</option>
+                            @if (!empty($availableConditions))
+                                <optgroup label="{{ __('Діагнози (Стани)') }}">
+                                    @foreach ($availableConditions as $cond)
+                                        <option value="Condition|{{ $cond['uuid'] }}">
+                                            {{ __(':name (від :date)', ['name' => $cond['name'], 'date' => $cond['date']]) }}
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                            @if (!empty($availableReports))
+                                <optgroup label="{{ __('Діагностичні звіти') }}">
+                                    @foreach ($availableReports as $report)
+                                        <option value="DiagnosticReport|{{ $report['uuid'] }}">
+                                            {{ __(':name (від :date)', ['name' => $report['name'], 'date' => $report['date']]) }}
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                            @if (!empty($availableObservations))
+                                <optgroup label="{{ __('Спостереження') }}">
+                                    @foreach ($availableObservations as $obs)
+                                        <option value="Observation|{{ $obs['uuid'] }}">
+                                            {{ __(':name (від :date)', ['name' => $obs['name'], 'date' => $obs['date']]) }}
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                        </select>
+                    </x-forms.listbox>
                 </div>
             </div>
 
@@ -202,12 +208,14 @@
 
             <div class="form-row-3">
                 <label for="expected_result" class="label"> {{ __('care-plan.expected_result') }} </label>
-                <select id="expected_result" class="input-select peer w-full" wire:model="activityForm.goal">
-                    <option value="">{{ __('care-plan.select_result') }}</option>
-                    @foreach ($this->dictionaries['care_plan_activity_goals'] ?? [] as $code => $label)
-                        <option value="{{ $code }}">{{ $label }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select id="expected_result" class="input-select peer w-full" wire:model="activityForm.goal">
+                        <option value="">{{ __('care-plan.select_result') }}</option>
+                        @foreach ($this->dictionaries['care_plan_activity_goals'] ?? [] as $code => $label)
+                            <option value="{{ $code }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 @if (empty($this->dictionaries['care_plan_activity_goals']))
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ __('care-plan.expected_result_dictionary_empty') }}

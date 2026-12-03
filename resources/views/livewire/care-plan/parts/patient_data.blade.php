@@ -166,17 +166,19 @@
     @if ($personId > 0)
         <div class="form-row-2 mt-5">
             <div class="form-group group">
-                <select
-                    id="encounter_select"
-                    name="encounter_select"
-                    class="input-select peer"
-                    wire:model.live="form.encounter"
-                >
-                    <option value="">{{ __('forms.select') }} ...</option>
-                    @foreach ($availableEncounters as $enc)
-                        <option value="{{ $enc['uuid'] }}">{{ $enc['label'] }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        id="encounter_select"
+                        name="encounter_select"
+                        class="input-select peer"
+                        wire:model.live="form.encounter"
+                    >
+                        <option value="">{{ __('forms.select') }} ...</option>
+                        @foreach ($availableEncounters as $enc)
+                            <option value="{{ $enc['uuid'] }}">{{ $enc['label'] }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label for="encounter_select" class="label"> {{ __('care-plan.encounter') ?? 'Взаємодія' }} </label>
                 @if (empty($availableEncounters))
                     <p class="mt-1 text-sm text-amber-600">

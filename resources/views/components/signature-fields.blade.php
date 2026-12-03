@@ -96,14 +96,16 @@
     <div>
         <label :for="$id('signature-knedp')" class="default-label">{{ __('forms.knedp') }} *</label>
         {{-- Deferred: avoid a Livewire round-trip on every KNEDP change before sign --}}
-        <select class="input-modal" wire:model="{{ $model }}.knedp" name="knedp" :id="$id('signature-knedp')">
-            <option value="" selected>{{ __('forms.select') }}</option>
-            @foreach (signatureService()->getCertificateAuthorities() as $certificateType)
-                <option value="{{ $certificateType['id'] }}" wire:key="{{ $certificateType['id'] }}">
-                    {{ $certificateType['name'] }}
-                </option>
-            @endforeach
-        </select>
+        <x-forms.listbox :is-clearable="true">
+            <select class="input-modal" wire:model="{{ $model }}.knedp" name="knedp" :id="$id('signature-knedp')">
+                <option value="" selected>{{ __('forms.select') }}</option>
+                @foreach (signatureService()->getCertificateAuthorities() as $certificateType)
+                    <option value="{{ $certificateType['id'] }}" wire:key="{{ $certificateType['id'] }}">
+                        {{ $certificateType['name'] }}
+                    </option>
+                @endforeach
+            </select>
+        </x-forms.listbox>
 
         @error($model . '.knedp')
             <p class="text-error">{{ $message }}</p>

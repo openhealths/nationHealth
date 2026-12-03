@@ -190,16 +190,18 @@
                                     {{ __('care-plan.no_employees_found') }}
                                 </p>
                             @else
-                                <select
-                                    class="input-select peer"
-                                    id="employee_uuid"
-                                    wire:model.live="newApproval.employee_uuid"
-                                >
-                                    <option value="">{{ __('care-plan.select_employee') }}</option>
-                                    @foreach ($employees as $employee)
-                                        <option value="{{ $employee['uuid'] }}">{{ $employee['label'] }}</option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        class="input-select peer"
+                                        id="employee_uuid"
+                                        wire:model.live="newApproval.employee_uuid"
+                                    >
+                                        <option value="">{{ __('care-plan.select_employee') }}</option>
+                                        @foreach ($employees as $employee)
+                                            <option value="{{ $employee['uuid'] }}">{{ $employee['label'] }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                                 <label for="employee_uuid" class="label"> {{ __('care-plan.employee') }} * </label>
                                 @error('newApproval.employee_uuid')
                                     <p class="text-error mt-1 text-xs">{{ $message }}</p>
@@ -216,32 +218,34 @@
                             </div>
                         @elseif (!empty($authMethods))
                             <div class="form-group group">
-                                <select
-                                    class="input-select peer"
-                                    wire:model.live="selectedAuthMethodUuid"
-                                    id="selectedAuthMethodUuid"
-                                    x-effect="if ($wire.selectedAuthMethodUuid && $el.value !== $wire.selectedAuthMethodUuid) $nextTick(() => $el.value = $wire.selectedAuthMethodUuid)"
-                                >
-                                    <option value="">{{ __('care-plan.choose_auth_method') }}</option>
-                                    @foreach ($authMethods as $method)
-                                        @continue(!in_array($method['type'] ?? '', ['OTP', 'OFFLINE', 'THIRD_PERSON'], true))
-                                        @php
-                                            $methodUuid = $method['id'] ?? $method['uuid'];
-                                            $methodDetails = array_filter([
-                                                $method['alias'] ?? null,
-                                                data_get($method, 'confidantPerson.name', data_get($method, 'confidant_person.name')),
-                                                AuthenticationMethod::confirmationPhone($method),
-                                            ]);
-                                        @endphp
-                                        <option
-                                            value="{{ $methodUuid }}"
-                                            wire:key="care-plan-auth-method-{{ $methodUuid }}"
-                                            @selected($methodUuid === $selectedAuthMethodUuid)
-                                        >
-                                            {{ __('care-plan.approval_method_' . strtolower($method['type'])) }}{{ $methodDetails !== [] ? ' — ' . implode(' · ', $methodDetails) : '' }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        class="input-select peer"
+                                        wire:model.live="selectedAuthMethodUuid"
+                                        id="selectedAuthMethodUuid"
+                                        x-effect="if ($wire.selectedAuthMethodUuid && $el.value !== $wire.selectedAuthMethodUuid) $nextTick(() => $el.value = $wire.selectedAuthMethodUuid)"
+                                    >
+                                        <option value="">{{ __('care-plan.choose_auth_method') }}</option>
+                                        @foreach ($authMethods as $method)
+                                            @continue(!in_array($method['type'] ?? '', ['OTP', 'OFFLINE', 'THIRD_PERSON'], true))
+                                            @php
+                                                $methodUuid = $method['id'] ?? $method['uuid'];
+                                                $methodDetails = array_filter([
+                                                    $method['alias'] ?? null,
+                                                    data_get($method, 'confidantPerson.name', data_get($method, 'confidant_person.name')),
+                                                    AuthenticationMethod::confirmationPhone($method),
+                                                ]);
+                                            @endphp
+                                            <option
+                                                value="{{ $methodUuid }}"
+                                                wire:key="care-plan-auth-method-{{ $methodUuid }}"
+                                                @selected($methodUuid === $selectedAuthMethodUuid)
+                                            >
+                                                {{ __('care-plan.approval_method_' . strtolower($method['type'])) }}{{ $methodDetails !== [] ? ' — ' . implode(' · ', $methodDetails) : '' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                                 @error('selectedAuthMethodUuid')
                                     <p class="text-error">{{ $message }}</p>
                                 @enderror

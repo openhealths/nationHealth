@@ -69,26 +69,28 @@
                                 {{ __('episodes.close_reason_label') }} *
                             </label>
 
-                            <select
-                                class="input-modal"
-                                wire:model="closingForm.closingReason"
-                                name="closingReason"
-                                id="closingReason"
-                            >
-                                <option value="" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
-                                    {{ __('episodes.close_reason_placeholder') }}
-                                </option>
-
-                                @foreach (data_get($this->dictionaries, 'eHealth/episode_closing_reasons', []) as $code => $label)
-                                    <option
-                                        value="{{ $code }}"
-                                        class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
-                                        wire:key="episode-close-reason-{{ $code }}"
-                                    >
-                                        {{ $label }}
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    class="input-modal"
+                                    wire:model="closingForm.closingReason"
+                                    name="closingReason"
+                                    id="closingReason"
+                                >
+                                    <option value="" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
+                                        {{ __('episodes.close_reason_placeholder') }}
                                     </option>
-                                @endforeach
-                            </select>
+
+                                    @foreach (data_get($this->dictionaries, 'eHealth/episode_closing_reasons', []) as $code => $label)
+                                        <option
+                                            value="{{ $code }}"
+                                            class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
+                                            wire:key="episode-close-reason-{{ $code }}"
+                                        >
+                                            {{ $label }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             @error('closingForm.closingReason')
                                 <p class="text-error mt-1 text-xs">{{ $message }}</p>

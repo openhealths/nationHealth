@@ -180,22 +180,24 @@
                                 class="form-group group"
                             >
                                 <label class="label-modal">{{ __('care-plan.episode') }} <span class="text-red-600">*</span></label>
-                                <select
-                                    x-model="modalForm.uuid"
-                                    class="input-select peer w-full"
-                                    @change="
-                                        let ep = availableEpisodes.find((e) => e.uuid === modalForm.uuid);
-                                        if (ep) {
-                                            modalForm.name = ep.name;
-                                            modalForm.date = ep.date;
-                                        }
-                                    "
-                                >
-                                    <option value="">{{ __('forms.select') }}</option>
-                                    <template x-for="ep in availableEpisodes" :key="ep.uuid">
-                                        <option :value="ep.uuid" x-text="ep.name + ' (' + ep.date + ')'"></option>
-                                    </template>
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        x-model="modalForm.uuid"
+                                        class="input-select peer w-full"
+                                        @change="
+                                            let ep = availableEpisodes.find((e) => e.uuid === modalForm.uuid);
+                                            if (ep) {
+                                                modalForm.name = ep.name;
+                                                modalForm.date = ep.date;
+                                            }
+                                        "
+                                    >
+                                        <option value="">{{ __('forms.select') }}</option>
+                                        <template x-for="ep in availableEpisodes" :key="ep.uuid">
+                                            <option :value="ep.uuid" x-text="ep.name + ' (' + ep.date + ')'"></option>
+                                        </template>
+                                    </select>
+                                </x-forms.listbox>
                             </div>
                             <div
                                 x-show="modalTarget !== 'episode' || availableEpisodes.length === 0"
@@ -329,7 +331,8 @@
                                                 <path d="M19 9l-7 7-7-7"></path>
                                             </svg>
 
-                                            <div
+                                            <x-forms.listbox
+                                                panel="div"
                                                 x-show="open"
                                                 x-on:click.away="open = false"
                                                 x-transition:enter="transition ease-out duration-100"
@@ -338,12 +341,11 @@
                                                 x-transition:leave="transition ease-in duration-75"
                                                 x-transition:leave-start="transform opacity-100 scale-100"
                                                 x-transition:leave-end="transform opacity-0 scale-95"
-                                                class="absolute z-10 mt-2 w-full rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
                                                 x-cloak
                                             >
                                                 <ul class="py-2 text-sm text-gray-700 dark:text-gray-200">
                                                     <li
-                                                        class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600"
+                                                        class="selection-option"
                                                         @click="
                                                             selectedType = 'CONDITION';
                                                             open = false;
@@ -353,7 +355,7 @@
                                                     </li>
 
                                                     <li
-                                                        class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600"
+                                                        class="selection-option"
                                                         @click="
                                                             selectedType = 'OBSERVATION';
                                                             open = false;
@@ -362,12 +364,14 @@
                                                         {{ __('care-plan.observations') }}
                                                     </li>
                                                 </ul>
-                                            </div>
+                                            </x-forms.listbox>
                                         </div>
                                         <div class="form-group group">
-                                            <select id="episode" name="episode" class="input-select peer">
-                                                <option selected value="">{{ __('forms.select') }}</option>
-                                            </select>
+                                            <x-forms.listbox :is-clearable="true">
+                                                <select id="episode" name="episode" class="input-select peer">
+                                                    <option selected value="">{{ __('forms.select') }}</option>
+                                                </select>
+                                            </x-forms.listbox>
                                             <label for="episode" class="label"> {{ __('care-plan.episode') }} </label>
 
                                             @error('care-plan.episode')

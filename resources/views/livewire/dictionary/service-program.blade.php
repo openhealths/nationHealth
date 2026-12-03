@@ -19,12 +19,14 @@
 
                 <div class="form-row-3">
                     <div class="form-group group w-full">
-                        <select id="program" name="program" class="peer input-select" x-model="selectedProgramId">
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            <template x-for="program in programs" :key="program.id">
-                                <option :value="program.id" x-text="program.name"></option>
-                            </template>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select id="program" name="program" class="peer input-select" x-model="selectedProgramId">
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                <template x-for="program in programs" :key="program.id">
+                                    <option :value="program.id" x-text="program.name"></option>
+                                </template>
+                            </select>
+                        </x-forms.listbox>
 
                         <label for="program" class="label"> {{ __('dictionaries.program_label') }} </label>
                     </div>

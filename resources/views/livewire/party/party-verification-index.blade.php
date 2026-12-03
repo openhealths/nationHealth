@@ -28,21 +28,23 @@
             <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div class="flex items-center gap-4">
                     <div class="form-group group w-72">
-                        <select
-                            wire:model.live="dracsDeathStatus"
-                            id="dracsDeathStatus"
-                            class="input-select peer px-4 py-2"
-                        >
-                            <option value="">{{ __('forms.all') }}</option>
-                            <option value="VERIFIED">{{ __('party_verification.statuses.VERIFIED') }}</option>
-                            <option value="NOT_VERIFIED">{{ __('party_verification.statuses.NOT_VERIFIED') }}</option>
-                            <option value="VERIFICATION_NEEDED">
-                                {{ __('party_verification.statuses.VERIFICATION_NEEDED') }}
-                            </option>
-                            <option value="VERIFICATION_NOT_NEEDED">
-                                {{ __('party_verification.statuses.VERIFICATION_NOT_NEEDED') }}
-                            </option>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model.live="dracsDeathStatus"
+                                id="dracsDeathStatus"
+                                class="input-select peer px-4 py-2"
+                            >
+                                <option value="">{{ __('forms.all') }}</option>
+                                <option value="VERIFIED">{{ __('party_verification.statuses.VERIFIED') }}</option>
+                                <option value="NOT_VERIFIED">{{ __('party_verification.statuses.NOT_VERIFIED') }}</option>
+                                <option value="VERIFICATION_NEEDED">
+                                    {{ __('party_verification.statuses.VERIFICATION_NEEDED') }}
+                                </option>
+                                <option value="VERIFICATION_NOT_NEEDED">
+                                    {{ __('party_verification.statuses.VERIFICATION_NOT_NEEDED') }}
+                                </option>
+                            </select>
+                        </x-forms.listbox>
                         <label
                             for="dracsDeathStatus"
                             class="label"

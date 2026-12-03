@@ -20,20 +20,24 @@
 
             <div class="form-group mb-4">
                 <label for="referralCompletionType" class="label">{{ __('care-plan.referral_complete_emz_type') }}</label>
-                <select id="referralCompletionType" wire:model.live="referralCompletionType" class="input">
-                    @foreach ($referralCompletionTypes as $type)
-                        <option value="{{ $type }}">{{ __('care-plan.emz_type.'.$type) }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select id="referralCompletionType" wire:model.live="referralCompletionType" class="input">
+                        @foreach ($referralCompletionTypes as $type)
+                            <option value="{{ $type }}">{{ __('care-plan.emz_type.'.$type) }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
             </div>
             <div class="form-group mb-4">
                 <label for="referralCompletionUuid" class="label">{{ __('care-plan.referral_complete_emz_select') }}</label>
-                <select id="referralCompletionUuid" wire:model="referralCompletionUuid" class="input">
-                    <option value="">{{ __('forms.select') }}</option>
-                    @foreach ($this->referralCompletionResources as $resource)
-                        <option value="{{ $resource['uuid'] }}">{{ $resource['label'] }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select id="referralCompletionUuid" wire:model="referralCompletionUuid" class="input">
+                        <option value="">{{ __('forms.select') }}</option>
+                        @foreach ($this->referralCompletionResources as $resource)
+                            <option value="{{ $resource['uuid'] }}">{{ $resource['label'] }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 @if ($this->referralCompletionResources === [])
                     <p class="text-sm text-amber-700 dark:text-amber-300">{{ __('referrals.messages.completion_record_empty', ['type' => __('care-plan.emz_type.'.$referralCompletionType)]) }}</p>
                 @endif

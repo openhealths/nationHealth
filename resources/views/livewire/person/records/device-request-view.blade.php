@@ -1,3 +1,5 @@
+@use('App\Enums\Person\DeviceRequestStatus')
+
 <x-layouts.patient
     :personId="$personId"
     :patientFullName="$person->fullName"
@@ -21,7 +23,7 @@
                 <div class="form-row-2">
                     <x-device-request-field
                         :label="__('forms.status.label')"
-                        :value="\App\Enums\Person\DeviceRequestStatus::tryFrom($selected['status'])?->label() ?? $selected['status']"
+                        :value="DeviceRequestStatus::tryFrom($selected['status'])?->label() ?? $selected['status']"
                     />
                     <x-device-request-field :label="__('device-requests.patient.status_reason')">
                         <x-device-request-value :value="$selected['status_reason'] ?? '-'" />
@@ -191,12 +193,14 @@
                     </x-slot>
                     <x-slot name="content">
                         <div class="form-group group mt-4">
-                            <select id="deviceRequestReason" class="input-select peer" wire:model="reason">
-                                <option value="">{{ __('device-requests.labels.choose_reason') }}</option>
-                                @foreach ($reasons as $code => $label)
-                                    <option value="{{ $code }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select id="deviceRequestReason" class="input-select peer" wire:model="reason">
+                                    <option value="">{{ __('device-requests.labels.choose_reason') }}</option>
+                                    @foreach ($reasons as $code => $label)
+                                        <option value="{{ $code }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label
                                 for="deviceRequestReason"
                                 class="label"

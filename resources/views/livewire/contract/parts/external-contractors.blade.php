@@ -211,21 +211,23 @@
                                     <label for="legalEntityData" class="label-modal">
                                         {{ __('contracts.legal_entity_data') }}
                                     </label>
-                                    <select x-model="externalContractor.legalEntityId"
-                                            @change="updateLegalEntityName()"
-                                            type="text"
-                                            name="legalEntityData"
-                                            id="legalEntityData"
-                                            class="input-modal"
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach($legalEntities as $legalEntity)
-                                            <option value="{{ $legalEntity['id'] }}">
-                                                {{ $legalEntity['edr']['public_name'] }}
-                                                - {{ $legalEntity['edr']['edrpou'] }}
-                                            </option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select x-model="externalContractor.legalEntityId"
+                                                @change="updateLegalEntityName()"
+                                                type="text"
+                                                name="legalEntityData"
+                                                id="legalEntityData"
+                                                class="input-modal"
+                                        >
+                                            <option value="" selected>{{ __('forms.select') }}</option>
+                                            @foreach($legalEntities as $legalEntity)
+                                                <option value="{{ $legalEntity['id'] }}">
+                                                    {{ $legalEntity['edr']['public_name'] }}
+                                                    - {{ $legalEntity['edr']['edrpou'] }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
 
                                     @error('form.externalContractors.legalEntityId')
                                     <p class="text-error">{{ $message }}</p>
@@ -287,18 +289,20 @@
                                     <label for="divisionName" class="label-modal">
                                         {{ __('forms.division_name') }}<span class="text-red-600"> *</span>
                                     </label>
-                                    <select x-model="externalContractor.divisionId"
-                                            @change="updateDivisionName()"
-                                            type="text"
-                                            name="divisionName"
-                                            id="divisionName"
-                                            class="input-modal"
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach($divisions as $division)
-                                            <option value="{{ $division['id'] }}"> {{ $division['name'] }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select x-model="externalContractor.divisionId"
+                                                @change="updateDivisionName()"
+                                                type="text"
+                                                name="divisionName"
+                                                id="divisionName"
+                                                class="input-modal"
+                                        >
+                                            <option value="" selected>{{ __('forms.select') }}</option>
+                                            @foreach($divisions as $division)
+                                                <option value="{{ $division['id'] }}"> {{ $division['name'] }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
 
                                     @error('form.externalContractors.divisions.id')
                                     <p class="text-error">{{ $message }}</p>
@@ -309,17 +313,19 @@
                                     <label for="medicalService" class="label-modal">
                                         {{ __('forms.service') }}<span class="text-red-600"> *</span>
                                     </label>
-                                    <select x-model="externalContractor.medicalService"
-                                            type="text"
-                                            name="medicalService"
-                                            id="medicalService"
-                                            class="input-modal"
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach($this->dictionaries['MEDICAL_SERVICE'] as $key => $medicalService)
-                                            <option value="{{ $key }}"> {{ $medicalService }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select x-model="externalContractor.medicalService"
+                                                type="text"
+                                                name="medicalService"
+                                                id="medicalService"
+                                                class="input-modal"
+                                        >
+                                            <option value="" selected>{{ __('forms.select') }}</option>
+                                            @foreach($this->dictionaries['MEDICAL_SERVICE'] as $key => $medicalService)
+                                                <option value="{{ $key }}"> {{ $medicalService }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
 
                                     @error('form.externalContractors.divisions.medicalService')
                                     <p class="text-error">{{ $message }}</p>

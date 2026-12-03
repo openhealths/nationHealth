@@ -7,23 +7,25 @@
     <div class="form-row-2">
         <div class="form-group group">
             <label class="label" for="authorizeWith">{{ __('forms.auth_method') }}</label>
-            <select
-                wire:model="form.authorizeWith"
-                id="authorizeWith"
-                name="authorizeWith"
-                class="input-select peer"
-                type="text"
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($authMethods as $key => $authMethod)
-                    <option value="{{ $authMethod['uuid'] }}">
-                        {{ AuthenticationMethod::tryFrom($authMethod['type'])->label() }}
-                        @if (!empty($authMethod['phone_number']))
-                            ({{ $authMethod['phone_number'] }})
-                        @endif
-                    </option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    wire:model="form.authorizeWith"
+                    id="authorizeWith"
+                    name="authorizeWith"
+                    class="input-select peer"
+                    type="text"
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($authMethods as $key => $authMethod)
+                        <option value="{{ $authMethod['uuid'] }}">
+                            {{ AuthenticationMethod::tryFrom($authMethod['type'])->label() }}
+                            @if (!empty($authMethod['phone_number']))
+                                ({{ $authMethod['phone_number'] }})
+                            @endif
+                        </option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             @error('form.authorizeWith')
                 <p class="text-error">{{ $message }}</p>

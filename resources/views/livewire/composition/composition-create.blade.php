@@ -1,3 +1,6 @@
+@use('Carbon\CarbonImmutable')
+@use('App\Models\MedicalEvents\Sql\Composition')
+@use('App\Enums\Composition\CompositionStatus')
 @use('App\Livewire\Composition\CompositionCreate', 'Wizard')
 @use('App\Enums\Composition\CompositionJobStatus')
 
@@ -202,7 +205,7 @@
                                             <div class="record-inner-value text-[15px] font-semibold">
                                                 {{
                                                     data_get($encounter, 'period.start')
-                                                    ? \Carbon\CarbonImmutable::parse(data_get($encounter, 'period.start'))->format(config('app.date_format'))
+                                                    ? CarbonImmutable::parse(data_get($encounter, 'period.start'))->format(config('app.date_format'))
                                                     : '-'
                                                 }}
                                             </div>
@@ -418,16 +421,18 @@
                         </div>
 
                         <div class="form-group group">
-                            <select
-                                wire:model="form.newbornSex"
-                                name="form.newbornSex"
-                                id="form.newbornSex"
-                                class="input-select peer w-full"
-                            >
-                                @foreach ($this->sexOptions as $code => $description)
-                                    <option value="{{ $code }}">{{ $description }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    wire:model="form.newbornSex"
+                                    name="form.newbornSex"
+                                    id="form.newbornSex"
+                                    class="input-select peer w-full"
+                                >
+                                    @foreach ($this->sexOptions as $code => $description)
+                                        <option value="{{ $code }}">{{ $description }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label for="form.newbornSex" class="label">
                                 {{ __('compositions.fields.newborn_sex') }} *
                             </label>
@@ -482,7 +487,7 @@
             @if ($step === Wizard::STEP_AWAITING_JOB)
                 <div @if ($asyncJobStatus === CompositionJobStatus::PENDING->value) wire:poll.3s="pollAsyncJob" @endif>
                     <livewire:components.submission-status
-                        :record-type="\App\Models\MedicalEvents\Sql\Composition::class"
+                        :record-type="Composition::class"
                         :record-id="0"
                         :record-status-label="$asyncJobStatus"
                         :composition-operation-id="$this->compositionOperationId"
@@ -491,7 +496,7 @@
                     @if ($asyncJobErrors)
                         <p class="mt-3 text-sm text-red-600" role="alert">{{ implode(' ', $asyncJobErrors) }}</p>
                     @endif
-                    @if ($asyncJobStatus === \App\Enums\Composition\CompositionJobStatus::FAILED->value && $compositionUuid === null)
+                    @if ($asyncJobStatus === CompositionJobStatus::FAILED->value && $compositionUuid === null)
                         <button type="button" wire:click="restart" class="button-primary mt-4">
                             {{ __('forms.update') }}
                         </button>
@@ -504,7 +509,7 @@
                     <legend class="legend">{{ __('compositions.create_newborn.steps.review') }}</legend>
                     <div class="mt-6">
                         @php
-                            $reviewStatus = \App\Enums\Composition\CompositionStatus::fromEHealth(data_get($compositionDetail, 'status'));
+                            $reviewStatus = CompositionStatus::fromEHealth(data_get($compositionDetail, 'status'));
                         @endphp
 
                         @include('livewire.composition.parts.details-summary', ['detail' => $compositionDetail])

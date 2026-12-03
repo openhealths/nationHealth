@@ -26,19 +26,21 @@
                     </div>
 
                     <div class="form-group group">
-                        <select
-                            wire:model="form.names.{{ $key }}.type"
-                            name="typeName"
-                            id="typeName"
-                            required
-                            class="peer input-select"
-                            disabled
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            @foreach (Type::options() as $key => $nameType)
-                                <option value="{{ $key }}">{{ $nameType }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="form.names.{{ $key }}.type"
+                                name="typeName"
+                                id="typeName"
+                                required
+                                class="peer input-select"
+                                disabled
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
+                                @foreach (Type::options() as $key => $nameType)
+                                    <option value="{{ $key }}">{{ $nameType }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="typeName" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
                             {{ __('equipments.name_type') }}
                         </label>
@@ -48,19 +50,21 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <select
-                        wire:model="form.type"
-                        name="typeMedicalDevice"
-                        id="typeMedicalDevice"
-                        required
-                        class="peer input-select"
-                        disabled
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['device_definition_classification_type'] as $key => $type)
-                            <option value="{{ $key }}">{{ $type }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model="form.type"
+                            name="typeMedicalDevice"
+                            id="typeMedicalDevice"
+                            required
+                            class="peer input-select"
+                            disabled
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['device_definition_classification_type'] as $key => $type)
+                                <option value="{{ $key }}">{{ $type }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="typeMedicalDevice" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
                         {{ __('equipments.type_medical_device') }}
                     </label>

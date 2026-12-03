@@ -30,21 +30,23 @@
                 <label for="referral-priority" class="label">
                     {{ __('referrals.table.priority') }} *
                 </label>
-                <select
-                    id="referral-priority"
-                    name="priority"
-                    wire:model="form.priority"
-                    class="input-select min-h-12 text-base"
-                    required
-                    aria-invalid="{{ $errors->has('form.priority') ? 'true' : 'false' }}"
-                    @if ($errors->has('form.priority')) aria-describedby="referral-priority-error" @endif
-                >
-                    @foreach ($form->priorityOptions() as $code => $label)
-                        <option value="{{ $code }}">
-                            {{ $label }}
-                        </option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        id="referral-priority"
+                        name="priority"
+                        wire:model="form.priority"
+                        class="input-select min-h-12 text-base"
+                        required
+                        aria-invalid="{{ $errors->has('form.priority') ? 'true' : 'false' }}"
+                        @if ($errors->has('form.priority')) aria-describedby="referral-priority-error" @endif
+                    >
+                        @foreach ($form->priorityOptions() as $code => $label)
+                            <option value="{{ $code }}">
+                                {{ $label }}
+                            </option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 @error('form.priority')
                     <p id="referral-priority-error" class="text-error">
                         {{ $message }}

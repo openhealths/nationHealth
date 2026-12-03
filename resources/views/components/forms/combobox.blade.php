@@ -114,7 +114,7 @@
      })"
      @reset-comboboxes.window="reset()"
 >
-    <input :id="$id('input')"
+    <input x-ref="comboInput" :id="$id('input')"
            :required="{{ $isRequired ?: 'false' }}"
            :name="{{ $isRequired ? "'$bind'" : 'null' }}"
            type="text"
@@ -122,7 +122,7 @@
            x-model="search"
            autocomplete="off"
            aria-describedby="{{ $hasSearchError ? 'hasSearchErrorHelp' : '' }}"
-           class="input {{ $hasSearchError  ? 'input-error border-red-500 focus:border-red-500' : ''}} peer"
+           class="input pe-16! {{ $hasSearchError  ? 'input-error border-red-500 focus:border-red-500' : ''}} peer"
            @focus="open = true"
            @input="typing = true; value = ''"
            @if ($allowCustom)
@@ -135,14 +135,24 @@
            x-effect="$el.classList.toggle('not-empty', !!search)"
     />
 
+    <span aria-hidden="true" class="selection-chevron selection-input-chevron"></span>
+
     {{-- wire:ignore keeps Livewire from morphing the Alpine x-for items; otherwise a parent re-render
          (e.g. resetFilters) re-evaluates "option" after its loop scope is gone → "option is not defined". --}}
-    <ul x-show="open"
+    <x-forms.listbox
+        panel="ul"
+        x-show="open"
         x-cloak
         wire:ignore
-        :id="$id('listbox')"
-        class="py-2 text-sm text-gray-700 dark:text-gray-200 absolute z-50 mt-1 w-full bg-white dark:bg-gray-700 border border-gray-400 dark:border-gray-600 rounded shadow max-h-60 overflow-auto"
+        ::id="$id('listbox')"
+        class="selection-input-menu"
     >
+        <x-slot:clear
+            class="selection-input-clear"
+            x-show="value != null && value !== ''"
+            @click="reset(); $refs.comboInput.focus()"
+        ></x-slot:clear>
+
         @if ($allowCustom)
             <li class="px-4 py-2">
                 <button
@@ -163,7 +173,7 @@
                     x-text="option.label"
                     tabindex=0
                     :id="`option-${option.index}`"
-                    class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
+                    class="selection-option"
                 ></li>
             </template>
         </template>
@@ -173,7 +183,7 @@
                 {{ __('Співпадінь не знайдено') }}
             </li>
         </template>
-    </ul>
+    </x-forms.listbox>
 
     @if($hasSearchError)
         <p id="hasSearchErrorHelp" class="text-error">

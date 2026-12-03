@@ -46,23 +46,25 @@
             x-effect="if (category === 'NO_ACCREDITATION') clearFields()"
         >
             <div class="form-group group">
-                <select
-                    required
-                    id="accreditationСategory"
-                    x-model="category"
-                    aria-describedby="@error('legalEntityForm.accreditation.category') accreditationCategoryErrorHelp @enderror"
-                    class="input-select @error('legalEntityForm.accreditation.category') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-                >
-                    <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        required
+                        id="accreditationСategory"
+                        x-model="category"
+                        aria-describedby="@error('legalEntityForm.accreditation.category') accreditationCategoryErrorHelp @enderror"
+                        class="input-select @error('legalEntityForm.accreditation.category') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
+                    >
+                        <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
 
-                    @isset($dictionaries['ACCREDITATION_CATEGORY'])
-                            @foreach($dictionaries['ACCREDITATION_CATEGORY'] as $k => $category)
-                                <option {{ $legalEntityForm->accreditation['category'] === $k ? 'selected' : '' }} value="{{ $k }}">
-                                    {{ $category }}
-                                </option>
-                            @endforeach
-                        @endisset
-                </select>
+                        @isset($dictionaries['ACCREDITATION_CATEGORY'])
+                                @foreach($dictionaries['ACCREDITATION_CATEGORY'] as $k => $category)
+                                    <option {{ $legalEntityForm->accreditation['category'] === $k ? 'selected' : '' }} value="{{ $k }}">
+                                        {{ $category }}
+                                    </option>
+                                @endforeach
+                            @endisset
+                    </select>
+                </x-forms.listbox>
 
                 @error('legalEntityForm.accreditation.category')
                     <p id="accreditationCategoryErrorHelp" class="text-error">

@@ -172,15 +172,17 @@
                                 {{ __('forms.status.label') }}
                             </label>
                             <div class="border-b border-gray-300 focus-within:border-blue-600 dark:border-gray-600">
-                                <select
-                                    id="modal-status"
-                                    wire:model="form.verificationStatus"
-                                    class="w-full cursor-pointer border-0 bg-transparent p-0 py-1.5 text-sm font-normal text-gray-900 focus:outline-none dark:text-white"
-                                >
-                                    <option value="VERIFIED" class="dark:bg-gray-800">
-                                        {{ __('patient-verifications.statuses.verified') }}
-                                    </option>
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        id="modal-status"
+                                        wire:model="form.verificationStatus"
+                                        class="w-full cursor-pointer border-0 bg-transparent p-0 py-1.5 text-sm font-normal text-gray-900 focus:outline-none dark:text-white"
+                                    >
+                                        <option value="VERIFIED" class="dark:bg-gray-800">
+                                            {{ __('patient-verifications.statuses.verified') }}
+                                        </option>
+                                    </select>
+                                </x-forms.listbox>
                             </div>
 
                             @error('form.verificationStatus')
@@ -197,24 +199,26 @@
                                 {{ __('patient-verifications.reason_field') }}
                             </label>
                             <div class="border-b border-gray-300 focus-within:border-blue-600 dark:border-gray-600">
-                                <select
-                                    id="modal-reason"
-                                    wire:model="form.verificationReason"
-                                    @change="
-                                        reason = $event.target.value;
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        id="modal-reason"
+                                        wire:model="form.verificationReason"
+                                        @change="
+                                            reason = $event.target.value;
 
-                                        if (reason !== '{{ PersonVerificationForm::REASON_MANUAL_DECEASED }}') {
-                                            $wire.set('form.deathDate', '', false);
-                                        }
-                                    "
-                                    class="w-full cursor-pointer border-0 bg-transparent p-0 py-1.5 text-sm font-normal text-gray-900 focus:outline-none dark:text-white"
-                                >
-                                    @foreach (PersonVerificationForm::DRACS_DEATH_REASONS as $reason)
-                                        <option value="{{ $reason }}" class="dark:bg-gray-800">
-                                            {{ $this->dictionaries['PERSON_VERIFICATION_STATUS_REASONS'][$reason] }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                            if (reason !== '{{ PersonVerificationForm::REASON_MANUAL_DECEASED }}') {
+                                                $wire.set('form.deathDate', '', false);
+                                            }
+                                        "
+                                        class="w-full cursor-pointer border-0 bg-transparent p-0 py-1.5 text-sm font-normal text-gray-900 focus:outline-none dark:text-white"
+                                    >
+                                        @foreach (PersonVerificationForm::DRACS_DEATH_REASONS as $reason)
+                                            <option value="{{ $reason }}" class="dark:bg-gray-800">
+                                                {{ $this->dictionaries['PERSON_VERIFICATION_STATUS_REASONS'][$reason] }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                             </div>
 
                             @error('form.verificationReason')

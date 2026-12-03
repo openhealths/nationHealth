@@ -274,19 +274,21 @@
 
                     <div class="form-row-2">
                         <div class="form-group group">
-                            <select
-                                x-model="modalDevice.typeCode"
-                                {{-- A definition belongs to its own types, so the chosen one no longer fits a new type --}}
-                                @change="modalDevice.definitionId = ''"
-                                id="deviceTypeCode"
-                                class="input-select peer"
-                                required
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['device_definition_classification_type'] as $code => $classificationType)
-                                    <option value="{{ $code }}">{{ $classificationType }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalDevice.typeCode"
+                                    {{-- A definition belongs to its own types, so the chosen one no longer fits a new type --}}
+                                    @change="modalDevice.definitionId = ''"
+                                    id="deviceTypeCode"
+                                    class="input-select peer"
+                                    required
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach ($this->dictionaries['device_definition_classification_type'] as $code => $classificationType)
+                                        <option value="{{ $code }}">{{ $classificationType }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label for="deviceTypeCode" class="label">{{ __('devices.type') }}</label>
                         </div>
                     </div>
@@ -295,17 +297,19 @@
                         <div class="relative pr-10">
                             <div class="form-row-2">
                                 <div class="form-group group">
-                                    <select
-                                        x-model="name.type"
-                                        :id="`deviceNameType-${nameIndex}`"
-                                        class="input-select peer"
-                                        required
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['device_name_type'] as $code => $nameType)
-                                            <option value="{{ $code }}">{{ $nameType }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            x-model="name.type"
+                                            :id="`deviceNameType-${nameIndex}`"
+                                            class="input-select peer"
+                                            required
+                                        >
+                                            <option value="" selected>{{ __('forms.select') }}</option>
+                                            @foreach ($this->dictionaries['device_name_type'] as $code => $nameType)
+                                                <option value="{{ $code }}">{{ $nameType }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
                                     <label :for="`deviceNameType-${nameIndex}`" class="label">
                                         {{ __('devices.name_type') }}
                                     </label>
@@ -347,11 +351,13 @@
 
                     <div class="form-row-2">
                         <div class="form-group group">
-                            <select x-model="modalDevice.status" id="deviceStatus" class="input-select peer" required>
-                                <option value="{{ DeviceStatus::ACTIVE->value }}" selected>
-                                    {{ __('devices.status.active') }}
-                                </option>
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select x-model="modalDevice.status" id="deviceStatus" class="input-select peer" required>
+                                    <option value="{{ DeviceStatus::ACTIVE->value }}" selected>
+                                        {{ __('devices.status.active') }}
+                                    </option>
+                                </select>
+                            </x-forms.listbox>
                             <label for="deviceStatus" class="label">{{ __('forms.status.label') }}</label>
                         </div>
                     </div>
@@ -373,20 +379,22 @@
                                 <label for="deviceModelNumber" class="label"> {{ __('devices.model_number') }} </label>
                             </div>
                             <div class="form-group group">
-                                <select
-                                    x-model="modalDevice.definitionId"
-                                    :disabled="! modalDevice.typeCode"
-                                    id="deviceDefinition"
-                                    class="input-select peer"
-                                >
-                                    <option value="" selected>{{ __('forms.select') }}</option>
-                                    <template
-                                        x-for="deviceDefinition in definitionsForSelectedType()"
-                                        :key="deviceDefinition.id"
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        x-model="modalDevice.definitionId"
+                                        :disabled="! modalDevice.typeCode"
+                                        id="deviceDefinition"
+                                        class="input-select peer"
                                     >
-                                        <option :value="deviceDefinition.id" x-text="deviceDefinition.name"></option>
-                                    </template>
-                                </select>
+                                        <option value="" selected>{{ __('forms.select') }}</option>
+                                        <template
+                                            x-for="deviceDefinition in definitionsForSelectedType()"
+                                            :key="deviceDefinition.id"
+                                        >
+                                            <option :value="deviceDefinition.id" x-text="deviceDefinition.name"></option>
+                                        </template>
+                                    </select>
+                                </x-forms.listbox>
                                 <label for="deviceDefinition" class="label"> {{ __('devices.definition') }} </label>
                             </div>
                         </div>
@@ -451,14 +459,16 @@
 
                         <div class="form-row-2">
                             <div class="form-group group">
-                                <select x-model="modalDevice.parentId" id="deviceParent" class="input-select peer">
-                                    <option value="" selected>{{ __('forms.select') }}</option>
-                                    {{-- A device cannot be its own parent, the rest of the package and the
-                                         devices the patient already carries are fair game --}}
-                                    <template x-for="parentDevice in parentOptions()" :key="parentDevice.uuid">
-                                        <option :value="parentDevice.uuid" x-text="parentDevice.name"></option>
-                                    </template>
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select x-model="modalDevice.parentId" id="deviceParent" class="input-select peer">
+                                        <option value="" selected>{{ __('forms.select') }}</option>
+                                        {{-- A device cannot be its own parent, the rest of the package and the
+                                             devices the patient already carries are fair game --}}
+                                        <template x-for="parentDevice in parentOptions()" :key="parentDevice.uuid">
+                                            <option :value="parentDevice.uuid" x-text="parentDevice.name"></option>
+                                        </template>
+                                    </select>
+                                </x-forms.listbox>
                                 <label for="deviceParent" class="label"> {{ __('devices.parent') }} </label>
                             </div>
                         </div>
@@ -470,16 +480,18 @@
                             <div class="relative pr-10">
                                 <div class="form-row-2">
                                     <div class="form-group group">
-                                        <select
-                                            x-model="identifier.code"
-                                            :id="`deviceIdentifierCode-${identifierIndex}`"
-                                            class="input-select peer"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach ($this->dictionaries['external_system'] as $code => $externalSystem)
-                                                <option value="{{ $code }}">{{ $externalSystem }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="identifier.code"
+                                                :id="`deviceIdentifierCode-${identifierIndex}`"
+                                                class="input-select peer"
+                                            >
+                                                <option value="" selected>{{ __('forms.select') }}</option>
+                                                @foreach ($this->dictionaries['external_system'] as $code => $externalSystem)
+                                                    <option value="{{ $code }}">{{ $externalSystem }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                         <label :for="`deviceIdentifierCode-${identifierIndex}`" class="label">
                                             {{ __('devices.external_system') }}
                                         </label>
@@ -524,32 +536,36 @@
                             <div class="relative pr-10">
                                 <div class="form-row-2">
                                     <div class="form-group group">
-                                        <select
-                                            x-model="property.code"
-                                            :id="`devicePropertyCode-${propertyIndex}`"
-                                            class="input-select peer"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach ($this->dictionaries['device_properties'] as $code => $deviceProperty)
-                                                <option value="{{ $code }}">{{ $deviceProperty }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="property.code"
+                                                :id="`devicePropertyCode-${propertyIndex}`"
+                                                class="input-select peer"
+                                            >
+                                                <option value="" selected>{{ __('forms.select') }}</option>
+                                                @foreach ($this->dictionaries['device_properties'] as $code => $deviceProperty)
+                                                    <option value="{{ $code }}">{{ $deviceProperty }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                         <label :for="`devicePropertyCode-${propertyIndex}`" class="label">
                                             {{ __('devices.property') }}
                                         </label>
                                     </div>
                                     <div class="form-group group">
-                                        <select
-                                            :value="property.valueType"
-                                            @change="setPropertyValueType(property, $event.target.value)"
-                                            :id="`devicePropertyValueType-${propertyIndex}`"
-                                            class="input-select peer"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach (__('devices.value_types') as $valueType => $valueTypeLabel)
-                                                <option value="{{ $valueType }}">{{ $valueTypeLabel }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                :value="property.valueType"
+                                                @change="setPropertyValueType(property, $event.target.value)"
+                                                :id="`devicePropertyValueType-${propertyIndex}`"
+                                                class="input-select peer"
+                                            >
+                                                <option value="" selected>{{ __('forms.select') }}</option>
+                                                @foreach (__('devices.value_types') as $valueType => $valueTypeLabel)
+                                                    <option value="{{ $valueType }}">{{ $valueTypeLabel }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                         <label :for="`devicePropertyValueType-${propertyIndex}`" class="label">
                                             {{ __('devices.property_value_type') }}
                                         </label>
@@ -597,31 +613,35 @@
                                         </label>
                                     </div>
                                     <div class="form-group group">
-                                        <select
-                                            x-model="property.valueQuantityComparator"
-                                            :id="`devicePropertyQuantityComparator-${propertyIndex}`"
-                                            class="input-select peer"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach (['>', '>=', '=', '<=', '<'] as $comparator)
-                                                <option value="{{ $comparator }}">{{ $comparator }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="property.valueQuantityComparator"
+                                                :id="`devicePropertyQuantityComparator-${propertyIndex}`"
+                                                class="input-select peer"
+                                            >
+                                                <option value="" selected>{{ __('forms.select') }}</option>
+                                                @foreach (['>', '>=', '=', '<=', '<'] as $comparator)
+                                                    <option value="{{ $comparator }}">{{ $comparator }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                         <label :for="`devicePropertyQuantityComparator-${propertyIndex}`" class="label">
                                             {{ __('devices.value_comparator') }}
                                         </label>
                                     </div>
                                     <div class="form-group group">
-                                        <select
-                                            x-model="property.valueQuantityUnit"
-                                            :id="`devicePropertyQuantityUnit-${propertyIndex}`"
-                                            class="input-select peer"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                                                <option value="{{ $code }}">{{ $unit }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="property.valueQuantityUnit"
+                                                :id="`devicePropertyQuantityUnit-${propertyIndex}`"
+                                                class="input-select peer"
+                                            >
+                                                <option value="" selected>{{ __('forms.select') }}</option>
+                                                @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
+                                                    <option value="{{ $code }}">{{ $unit }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                         <label :for="`devicePropertyQuantityUnit-${propertyIndex}`" class="label">
                                             {{ __('devices.value_unit') }}
                                         </label>
@@ -643,16 +663,18 @@
                                             </label>
                                         </div>
                                         <div class="form-group group">
-                                            <select
-                                                x-model="property.valueRangeLowUnit"
-                                                :id="`devicePropertyRangeLowUnit-${propertyIndex}`"
-                                                class="input-select peer"
-                                            >
-                                                <option value="" selected>{{ __('forms.select') }}</option>
-                                                @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                                                    <option value="{{ $code }}">{{ $unit }}</option>
-                                                @endforeach
-                                            </select>
+                                            <x-forms.listbox :is-clearable="true">
+                                                <select
+                                                    x-model="property.valueRangeLowUnit"
+                                                    :id="`devicePropertyRangeLowUnit-${propertyIndex}`"
+                                                    class="input-select peer"
+                                                >
+                                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                                    @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
+                                                        <option value="{{ $code }}">{{ $unit }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </x-forms.listbox>
                                             <label :for="`devicePropertyRangeLowUnit-${propertyIndex}`" class="label">
                                                 {{ __('devices.value_unit') }}
                                             </label>
@@ -672,16 +694,18 @@
                                             </label>
                                         </div>
                                         <div class="form-group group">
-                                            <select
-                                                x-model="property.valueRangeHighUnit"
-                                                :id="`devicePropertyRangeHighUnit-${propertyIndex}`"
-                                                class="input-select peer"
-                                            >
-                                                <option value="" selected>{{ __('forms.select') }}</option>
-                                                @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                                                    <option value="{{ $code }}">{{ $unit }}</option>
-                                                @endforeach
-                                            </select>
+                                            <x-forms.listbox :is-clearable="true">
+                                                <select
+                                                    x-model="property.valueRangeHighUnit"
+                                                    :id="`devicePropertyRangeHighUnit-${propertyIndex}`"
+                                                    class="input-select peer"
+                                                >
+                                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                                    @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
+                                                        <option value="{{ $code }}">{{ $unit }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </x-forms.listbox>
                                             <label :for="`devicePropertyRangeHighUnit-${propertyIndex}`" class="label">
                                                 {{ __('devices.value_unit') }}
                                             </label>
@@ -691,14 +715,16 @@
 
                                 <div class="form-row-2" x-show="property.valueType === 'boolean'" x-cloak>
                                     <div class="form-group group">
-                                        <select
-                                            x-model.boolean="property.valueBoolean"
-                                            :id="`devicePropertyBoolean-${propertyIndex}`"
-                                            class="input-select peer"
-                                        >
-                                            <option value="false" selected>{{ __('forms.no') }}</option>
-                                            <option value="true">{{ __('forms.yes') }}</option>
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model.boolean="property.valueBoolean"
+                                                :id="`devicePropertyBoolean-${propertyIndex}`"
+                                                class="input-select peer"
+                                            >
+                                                <option value="false" selected>{{ __('forms.no') }}</option>
+                                                <option value="true">{{ __('forms.yes') }}</option>
+                                            </select>
+                                        </x-forms.listbox>
                                         <label :for="`devicePropertyBoolean-${propertyIndex}`" class="label">
                                             {{ __('devices.value') }}
                                         </label>
@@ -795,17 +821,19 @@
 
                         <div class="form-row-2" x-show="modalDevice.primarySource === false" x-cloak>
                             <div class="form-group group">
-                                <select
-                                    x-model="modalDevice.reportOriginCode"
-                                    id="deviceReportOrigin"
-                                    class="input-select peer"
-                                    required
-                                >
-                                    <option value="" selected>{{ __('forms.select') }}</option>
-                                    @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $reportOrigin)
-                                        <option value="{{ $code }}">{{ $reportOrigin }}</option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        x-model="modalDevice.reportOriginCode"
+                                        id="deviceReportOrigin"
+                                        class="input-select peer"
+                                        required
+                                    >
+                                        <option value="" selected>{{ __('forms.select') }}</option>
+                                        @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $reportOrigin)
+                                            <option value="{{ $code }}">{{ $reportOrigin }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                                 <label
                                     for="deviceReportOrigin"
                                     class="label"

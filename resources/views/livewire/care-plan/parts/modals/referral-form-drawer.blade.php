@@ -1,3 +1,5 @@
+@use('Illuminate\Support\Facades\Lang')
+
 {{-- Outgoing Referral Form Drawer Overlay --}}
 <div
     x-show="showReferralDrawer"
@@ -159,12 +161,14 @@
                         <div class="form-group group">
                             <label class="label">Категорія направлення*</label>
                             @if ($referralServiceType === 'service_group')
-                                <select class="input-select peer" wire:model="referralForm.category">
-                                    <option value="">{{ __('forms.select') }}</option>
-                                    @foreach ($referralCategoryOptions as $categoryCode => $categoryLabel)
-                                        <option value="{{ $categoryCode }}">{{ $categoryLabel }}</option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select class="input-select peer" wire:model="referralForm.category">
+                                        <option value="">{{ __('forms.select') }}</option>
+                                        @foreach ($referralCategoryOptions as $categoryCode => $categoryLabel)
+                                            <option value="{{ $categoryCode }}">{{ $categoryLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                                 @error('referralForm.category') <p class="text-error">{{ $message }}</p> @enderror
                             @else
                             <input
@@ -178,11 +182,13 @@
 
                         <div class="form-group group">
                             <label class="label">{{ __('care-plan.priority') }}*</label>
-                            <select class="input-select peer w-full" wire:model="referralForm.priority">
-                                @foreach ($this->referralPriorityOptions as $code => $description)
-                                    <option value="{{ $code }}">{{ $description }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select class="input-select peer w-full" wire:model="referralForm.priority">
+                                    @foreach ($this->referralPriorityOptions as $code => $description)
+                                        <option value="{{ $code }}">{{ $description }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <x-input-error for="referralForm.priority" />
                         </div>
                     </div>
@@ -202,11 +208,13 @@
                     <div class="mb-4 grid grid-cols-1 gap-6">
                         <div class="form-group group">
                             <label class="label">{{ __('care-plan.priority') }}*</label>
-                            <select class="input-select peer w-full" wire:model="referralForm.priority">
-                                @foreach ($this->referralPriorityOptions as $code => $description)
-                                    <option value="{{ $code }}">{{ $description }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select class="input-select peer w-full" wire:model="referralForm.priority">
+                                    @foreach ($this->referralPriorityOptions as $code => $description)
+                                        <option value="{{ $code }}">{{ $description }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <x-input-error for="referralForm.priority" />
                         </div>
                     </div>
@@ -269,12 +277,14 @@
                 @if (!empty($referralAuthMethods))
                     <div class="form-group group mb-4">
                         <label class="label">{{ __('care-plan.referral_inform_with') }}</label>
-                        <select class="input-select peer w-full" wire:model="referralForm.inform_with">
-                            <option value="">{{ __('forms.select') }}</option>
-                            @foreach ($referralAuthMethods as $method)
-                                <option value="{{ $method['raw'] }}">{{ $method['label'] }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select class="input-select peer w-full" wire:model="referralForm.inform_with">
+                                <option value="">{{ __('forms.select') }}</option>
+                                @foreach ($referralAuthMethods as $method)
+                                    <option value="{{ $method['raw'] }}">{{ $method['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                     </div>
                 @endif
 
@@ -285,7 +295,7 @@
                             @foreach ($referralForm['reason_reference'] as $info)
                                 @php
                                     $reasonTypeKey = 'care-plan.reason_reference_types.' . strtolower((string) ($info['type'] ?? ''));
-                                    $reasonTypeLabel = \Illuminate\Support\Facades\Lang::has($reasonTypeKey)
+                                    $reasonTypeLabel = Lang::has($reasonTypeKey)
                                         ? __($reasonTypeKey)
                                         : ($info['type'] ?? '');
                                 @endphp
@@ -305,7 +315,7 @@
                             @foreach ($referralForm['supporting_info'] as $info)
                                 @php
                                     $supportTypeKey = 'care-plan.reason_reference_types.' . strtolower((string) ($info['type'] ?? ''));
-                                    $supportTypeLabel = \Illuminate\Support\Facades\Lang::has($supportTypeKey)
+                                    $supportTypeLabel = Lang::has($supportTypeKey)
                                         ? __($supportTypeKey)
                                         : ($info['type'] ?? '');
                                 @endphp

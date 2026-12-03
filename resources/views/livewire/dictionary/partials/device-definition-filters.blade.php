@@ -4,12 +4,14 @@
         <div class="form-group group">
             <label for="programSelect" class="default-label mb-2"> {{ __('dictionaries.program_label') }}* </label>
 
-            <select id="programSelect" class="input-select" wire:model="filterMedicalProgramId">
-                <option value="" selected>{{ __('forms.select') }}</option>
-                <template x-for="program in allPrograms" :key="program.id">
-                    <option :value="program.id" x-text="program.name"></option>
-                </template>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select id="programSelect" class="input-select" wire:model="filterMedicalProgramId">
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    <template x-for="program in allPrograms" :key="program.id">
+                        <option :value="program.id" x-text="program.name"></option>
+                    </template>
+                </select>
+            </x-forms.listbox>
 
             @error('filterMedicalProgramId')
                 <p class="text-error">{{ $message }}</p>
@@ -58,12 +60,14 @@
     {{-- Additional filters --}}
     <div x-cloak x-show="showFilter" x-transition class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div class="form-group group">
-            <select id="deviceType" class="input-select" wire:model="filterClassificationTypeCode">
-                <option value="">{{ __('forms.select') }}</option>
-                @foreach ($classificationTypes as $classificationType)
-                    <option value="{{ $classificationType['code'] }}">{{ $classificationType['name'] }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select id="deviceType" class="input-select" wire:model="filterClassificationTypeCode">
+                    <option value="">{{ __('forms.select') }}</option>
+                    @foreach ($classificationTypes as $classificationType)
+                        <option value="{{ $classificationType['code'] }}">{{ $classificationType['name'] }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="deviceType" class="label"> {{ __('dictionaries.medical_device.device_type') }} </label>
         </div>
 

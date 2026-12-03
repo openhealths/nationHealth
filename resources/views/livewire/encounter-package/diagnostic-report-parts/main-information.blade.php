@@ -13,29 +13,31 @@
         <div class="form-row-2">
             <div class="form-group group">
                 <label for="diagnosticCategory" class="sr-only">{{ __('diagnostic-reports.category') }}</label>
-                <select
-                    x-model="modalDiagnosticReport.categoryCode"
-                    @unless ($isReadonly ?? false)
-                        :disabled="modalDiagnosticReport.referralType === 'electronic'"
-                        :class="modalDiagnosticReport.referralType === 'electronic'
-                            ? 'cursor-not-allowed pointer-events-none'
-                            : ''"
-                        :style="modalDiagnosticReport.referralType === 'electronic'
-                            ? 'color: rgb(107 114 128) !important; -webkit-text-fill-color: rgb(107 114 128) !important;'
-                            : ''"
-                    @endunless
-                    id="diagnosticCategory"
-                    class="input-select peer"
-                    type="text"
-                    required
-                >
-                    <option value="" selected>
-                        {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.category')) }} *
-                    </option>
-                    @foreach ($this->dictionaries['eHealth/diagnostic_report_categories'] as $key => $category)
-                        <option value="{{ $key }}">{{ $category }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="modalDiagnosticReport.categoryCode"
+                        @unless ($isReadonly ?? false)
+                            :disabled="modalDiagnosticReport.referralType === 'electronic'"
+                            :class="modalDiagnosticReport.referralType === 'electronic'
+                                ? 'cursor-not-allowed pointer-events-none'
+                                : ''"
+                            :style="modalDiagnosticReport.referralType === 'electronic'
+                                ? 'color: rgb(107 114 128) !important; -webkit-text-fill-color: rgb(107 114 128) !important;'
+                                : ''"
+                        @endunless
+                        id="diagnosticCategory"
+                        class="input-select peer"
+                        type="text"
+                        required
+                    >
+                        <option value="" selected>
+                            {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.category')) }} *
+                        </option>
+                        @foreach ($this->dictionaries['eHealth/diagnostic_report_categories'] as $key => $category)
+                            <option value="{{ $key }}">{{ $category }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
 
                 @error($diagnosticReportErrorPath . '.categoryCode')
                     <p class="text-error">{{ $message }}</p>
@@ -150,33 +152,35 @@
                             <label for="diagnosticReportReferralType" class="sr-only">
                                 {{ __('medical-events.referral.requisition_type') }}
                             </label>
-                            <select
-                                id="diagnosticReportReferralType"
-                                class="input-select peer"
-                                type="text"
-                                x-model="modalDiagnosticReport.referralType"
-                                @change="
-                                    if (modalDiagnosticReport.referralType === 'electronic') {
-                                        modalDiagnosticReport.paperReferralRequisition = '';
-                                        modalDiagnosticReport.paperReferralRequesterEmployeeName = '';
-                                        modalDiagnosticReport.paperReferralRequesterLegalEntityEdrpou = '';
-                                        modalDiagnosticReport.paperReferralRequesterLegalEntityName = '';
-                                        modalDiagnosticReport.paperReferralServiceRequestDate = '';
-                                        modalDiagnosticReport.paperReferralNote = '';
-                                    }
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    id="diagnosticReportReferralType"
+                                    class="input-select peer"
+                                    type="text"
+                                    x-model="modalDiagnosticReport.referralType"
+                                    @change="
+                                        if (modalDiagnosticReport.referralType === 'electronic') {
+                                            modalDiagnosticReport.paperReferralRequisition = '';
+                                            modalDiagnosticReport.paperReferralRequesterEmployeeName = '';
+                                            modalDiagnosticReport.paperReferralRequesterLegalEntityEdrpou = '';
+                                            modalDiagnosticReport.paperReferralRequesterLegalEntityName = '';
+                                            modalDiagnosticReport.paperReferralServiceRequestDate = '';
+                                            modalDiagnosticReport.paperReferralNote = '';
+                                        }
 
-                                    if (modalDiagnosticReport.referralType === 'paper') {
-                                        modalDiagnosticReport.basedOnIdentifier = '';
-                                    }
-                                "
-                                required
-                            >
-                                <option value="" selected>
-                                    {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.referral.requisition_type')) }}
-                                </option>
-                                <option value="electronic">{{ __('medical-events.referral.electronic') }}</option>
-                                <option value="paper">{{ __('medical-events.referral.paper') }}</option>
-                            </select>
+                                        if (modalDiagnosticReport.referralType === 'paper') {
+                                            modalDiagnosticReport.basedOnIdentifier = '';
+                                        }
+                                    "
+                                    required
+                                >
+                                    <option value="" selected>
+                                        {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.referral.requisition_type')) }}
+                                    </option>
+                                    <option value="electronic">{{ __('medical-events.referral.electronic') }}</option>
+                                    <option value="paper">{{ __('medical-events.referral.paper') }}</option>
+                                </select>
+                            </x-forms.listbox>
                         </div>
 
                         {{-- Electronic referral --}}
@@ -322,10 +326,10 @@
                                         </button>
                                     </div>
 
-                                    <div
+                                    <x-forms.listbox
+                                        panel="div"
                                         x-show="showReferrals && {{ ($isReadonly ?? false) ? 'false' : 'true' }}"
                                         x-cloak
-                                        class="absolute top-full left-0 z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
                                     >
                                         <template x-for="referral in filteredReferrals" :key="referral.id">
                                             <button
@@ -369,7 +373,7 @@
                                         >
                                             {{ __('encounters.messages.referral_not_found') }}
                                         </div>
-                                    </div>
+                                    </x-forms.listbox>
                                 </div>
 
                                 @error($diagnosticReportErrorPath . '.basedOnIdentifier')
@@ -524,24 +528,32 @@
                     x-model="conclusionCodeLabel"
                     id="conclusionCode"
                     name="conclusionCode"
-                    class="input-select peer"
+                    class="pe-16! input-select peer"
                     placeholder=""
                     autocomplete="off"
                 />
+                <span aria-hidden="true" class="selection-chevron selection-input-chevron"></span>
                 <label for="conclusionCode" class="label"> {{ __('diagnostic-reports.conclusion_code') }} * </label>
 
                 @error($diagnosticReportErrorPath . '.conclusionCode')
                     <p class="text-error">{{ $message }}</p>
                 @enderror
 
-                <div
+                <x-forms.listbox
+                    panel="div"
                     x-show="showResults && results.length > 0"
-                    class="absolute top-full left-0 z-10 max-h-80 w-full overflow-auto overscroll-contain rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg dark:bg-gray-800"
+                    class="overscroll-contain"
                 >
+                    <x-slot:clear
+                        class="selection-input-clear"
+                        x-show="modalDiagnosticReport.conclusionCode || conclusionCodeLabel"
+                        @click="conclusionCodeLabel = ''; modalDiagnosticReport.conclusionCode = ''; modalDiagnosticReport.conclusionCodeLabel = ''; search(''); showResults = false"
+                    ></x-slot:clear>
+
                     <ul>
                         <template x-for="(result, index) in results" :key="index">
                             <li
-                                class="group flex w-full cursor-pointer items-center rounded-md px-2 py-1.5 transition-colors dark:bg-gray-800 dark:text-white"
+                                class="selection-option group flex! items-center"
                                 @click="
                                     conclusionCodeLabel = result.code + ' - ' + result.description;
                                     modalDiagnosticReport.conclusionCode = result.code;
@@ -553,7 +565,7 @@
                             </li>
                         </template>
                     </ul>
-                </div>
+                </x-forms.listbox>
 
                 <p x-show="showResults && results.length == 0" class="px-2 py-1.5 text-gray-600">
                     {{ __('forms.nothing_found') }}

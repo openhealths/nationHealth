@@ -17,17 +17,19 @@
             <div class="form-row-3">
                 <div class="form-group group">
                     <label for="medication_program" class="label"> {{ __('care-plan.program') }}* </label>
-                    <select
-                        id="medication_program"
-                        name="medication_program"
-                        class="input-select peer"
-                        wire:model.live="selectedProgram"
-                    >
-                        <option value="">{{ __('care-plan.prescription_medication') }}</option>
-                        @foreach (($dictionaries['medical_programs_medication'] ?? $dictionaries['medical_programs'] ?? []) as $id => $name)
-                            <option value="{{ $id }}">{{ $name }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="medication_program"
+                            name="medication_program"
+                            class="input-select peer"
+                            wire:model.live="selectedProgram"
+                        >
+                            <option value="">{{ __('care-plan.prescription_medication') }}</option>
+                            @foreach (($dictionaries['medical_programs_medication'] ?? $dictionaries['medical_programs'] ?? []) as $id => $name)
+                                <option value="{{ $id }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                 </div>
             </div>
         </fieldset>

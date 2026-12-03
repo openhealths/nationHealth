@@ -4,36 +4,40 @@
     <div class="form-row-modal">
         <div>
             <label for="observationMethod" class="label-modal"> {{ __('observations.method') }} </label>
-            <select
-                x-model="modalObservation.methodCode"
-                id="observationMethod"
-                class="input-modal"
-                type="text"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/observation_methods'] as $key => $observationMethod)
-                    <option value="{{ $key }}">{{ $observationMethod }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalObservation.methodCode"
+                    id="observationMethod"
+                    class="input-modal"
+                    type="text"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['eHealth/observation_methods'] as $key => $observationMethod)
+                        <option value="{{ $key }}">{{ $observationMethod }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
         </div>
 
         <div>
             <label for="observationInterpretation" class="label-modal">
                 {{ __('observations.interpretation_of_observation') }}
             </label>
-            <select
-                x-model="modalObservation.interpretationCode"
-                id="observationInterpretation"
-                class="input-modal"
-                type="text"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $observationInterpretation)
-                    <option value="{{ $key }}">{{ $observationInterpretation }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalObservation.interpretationCode"
+                    id="observationInterpretation"
+                    class="input-modal"
+                    type="text"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $observationInterpretation)
+                        <option value="{{ $key }}">{{ $observationInterpretation }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
         </div>
     </div>
 
@@ -52,22 +56,26 @@
             <label for="observationDevice" class="label-modal"> {{ __('equipments.label') }} </label>
 
             <template x-if="! divisionId">
-                <select x-model="modalObservation.deviceId" id="observationDevice" class="input-modal">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($equipmentOptions as $equipment)
-                        <option value="{{ $equipment['uuid'] }}">{{ $equipment['name'] }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select x-model="modalObservation.deviceId" id="observationDevice" class="input-modal">
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($equipmentOptions as $equipment)
+                            <option value="{{ $equipment['uuid'] }}">{{ $equipment['name'] }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
             </template>
 
             @foreach ($divisions as $division)
                 <template x-if="divisionId === @js($division['uuid'])">
-                    <select x-model="modalObservation.deviceId" id="observationDevice" class="input-modal">
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($equipmentOptionsByDivision[$division['uuid']] ?? [] as $equipment)
-                            <option value="{{ $equipment['uuid'] }}">{{ $equipment['name'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select x-model="modalObservation.deviceId" id="observationDevice" class="input-modal">
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($equipmentOptionsByDivision[$division['uuid']] ?? [] as $equipment)
+                                <option value="{{ $equipment['uuid'] }}">{{ $equipment['name'] }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                 </template>
             @endforeach
         </div>
@@ -77,12 +85,14 @@
         <div class="form-row-modal">
             <div>
                 <label for="observationSpecimen" class="label-modal">{{ __('specimens.label') }}</label>
-                <select x-model="modalObservation.specimenId" id="observationSpecimen" class="input-modal">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    <template x-for="specimen in specimenOptions()" :key="specimen.uuid">
-                        <option :value="specimen.uuid" x-text="specimen.name"></option>
-                    </template>
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select x-model="modalObservation.specimenId" id="observationSpecimen" class="input-modal">
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        <template x-for="specimen in specimenOptions()" :key="specimen.uuid">
+                            <option :value="specimen.uuid" x-text="specimen.name"></option>
+                        </template>
+                    </select>
+                </x-forms.listbox>
             </div>
         </div>
     @endif

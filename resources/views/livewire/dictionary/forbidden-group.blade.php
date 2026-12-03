@@ -14,17 +14,19 @@
                         {{ __('dictionaries.forbidden_group.group_label') }}
                     </label>
 
-                    <select
-                        id="forbiddenGroup"
-                        name="forbiddenGroup"
-                        class="peer input-select w-full"
-                        wire:model="selectedForbiddenGroup"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($forbiddenGroups as $forbiddenGroup)
-                            <option value="{{ $forbiddenGroup['id'] }}">{{ $forbiddenGroup['name'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="forbiddenGroup"
+                            name="forbiddenGroup"
+                            class="peer input-select w-full"
+                            wire:model="selectedForbiddenGroup"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($forbiddenGroups as $forbiddenGroup)
+                                <option value="{{ $forbiddenGroup['id'] }}">{{ $forbiddenGroup['name'] }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     @error('selectedForbiddenGroup')
                         <p class="text-error">{{ $message }}</p>

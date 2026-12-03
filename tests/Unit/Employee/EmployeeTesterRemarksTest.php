@@ -19,11 +19,12 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use ReflectionProperty;
+use Tests\Concerns\FakesEmployeeDictionaries;
 use Tests\TestCase;
 
 class EmployeeTesterRemarksTest extends TestCase
 {
-    use \Tests\Concerns\FakesEmployeeDictionaries;
+    use FakesEmployeeDictionaries;
 
     #[Test]
     public function position_label_uses_dictionary_and_falls_back_to_free_text(): void
@@ -52,7 +53,7 @@ class EmployeeTesterRemarksTest extends TestCase
 
         $this->assertNotFalse($blade);
         $this->assertNotFalse($show);
-        $this->assertStringNotContainsString('x-for', $blade);
+        $this->assertDoesNotMatchRegularExpression('/(?:^|\s)x-for\s*=/m', $blade);
         $this->assertStringContainsString('positionDisplayLabel()', $blade);
         $this->assertStringContainsString('positionIsCustom', $blade);
         $this->assertStringContainsString('forms.employee_request_identifier', $show);

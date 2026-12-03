@@ -323,11 +323,6 @@ input:-webkit-autofill ~ .label {
     @apply absolute left-0 rounded-lg shadow-sm mt-2 z-10 origin-top-left bg-white dark:bg-gray-700 outline-none border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-200
 }
 
-.multiselect-dropdown,
-.multiselect-dropdown :is(ul, li, label) {
-    @apply bg-white! dark:bg-gray-800!;
-}
-
 /* Open multiselect must stack above following .form-group siblings (they use z-0). */
 .form-group:has(.multiselect-dropdown:not([style*="display: none"])) {
     z-index: 50;
@@ -1034,4 +1029,101 @@ body .flatpickr-day.nextMonthDay {
 
 body .flatpickr-day.disabled {
     @apply text-gray-200 dark:text-gray-700 cursor-not-allowed;
+}
+/* Form pickers share the approved listbox panel, rows and clear action. */
+.selection-menu {
+    @apply absolute inset-s-0 top-full z-50 mt-2 max-h-80 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 text-sm text-gray-700 shadow-sm outline-none dark:border-gray-700 dark:bg-gray-700 dark:text-gray-200;
+}
+
+.selection-option {
+    @apply block w-full cursor-pointer px-3 py-2 text-start text-sm whitespace-normal wrap-break-word;
+}
+
+.selection-option:hover,
+.selection-option:focus-visible,
+.selection-active {
+    @apply bg-gray-100 dark:bg-gray-600;
+}
+
+.selection-option[disabled],
+.selection-option[aria-disabled="true"] {
+    @apply cursor-not-allowed opacity-50;
+}
+
+.selection-clear {
+    @apply absolute end-7 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-gray-500 hover:bg-gray-100 disabled:hidden dark:text-gray-400 dark:hover:bg-gray-700;
+}
+
+.selection-chevron {
+    @apply pointer-events-none absolute end-3 top-1/2 size-2 -translate-y-1/2 rotate-45 border-e-2 border-b-2 border-gray-500 dark:border-gray-400;
+}
+
+.native-listbox {
+    @apply relative min-w-0;
+}
+
+.native-listbox select {
+    @apply w-full appearance-none bg-none! pe-9;
+}
+
+.native-listbox .native-selection-clear {
+    @apply hidden;
+}
+
+.native-listbox:has(.native-selection-clear):has(select:enabled:not([readonly]) option[value=""]:not(optgroup:disabled *, optgroup[hidden] *)):has(option:checked:not([value=""])) {
+    .native-selection-clear {
+        @apply grid;
+    }
+
+    select {
+        @apply pe-14;
+    }
+}
+
+.native-listbox:has(select[required]) ~ .label::after {
+    content: " *";
+}
+
+.native-listbox:has(select.peer:focus) ~ .label {
+    @apply font-medium text-blue-600 dark:text-blue-500;
+}
+
+.native-listbox:has(select.peer:disabled) ~ .label {
+    @apply text-gray-300;
+}
+
+.form-group:has(.native-listbox [aria-expanded="true"]),
+.native-listbox:not(.form-group *):has([aria-expanded="true"]) {
+    @apply z-50!;
+}
+
+.selection-input-clear,
+.selection-input-chevron {
+    @apply top-5;
+}
+
+.selection-input-menu {
+    @apply top-10;
+}
+
+input:disabled ~ .selection-clear,
+.selection-search[readonly] ~ .selection-clear,
+fieldset:disabled .selection-clear {
+    @apply hidden!;
+}
+
+.free-text-picker:not(:has(input:enabled:not([readonly]):not(:placeholder-shown))) .free-text-clear {
+    @apply hidden;
+}
+
+.free-text-picker:has(input[required]) ~ .label::after {
+    content: " *";
+}
+
+.free-text-picker:has(input:focus) ~ .label {
+    @apply font-medium text-blue-600 dark:text-blue-500;
+}
+
+.free-text-picker:not(:has(li:not([style*="display: none"]))) .selection-menu {
+    @apply hidden;
 }

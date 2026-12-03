@@ -52,17 +52,19 @@
             <div class="form-row-2 form-row-aligned">
                 <div class="form-group group">
                     <div class="relative">
-                        <select
-                            wire:model="form.divisionId"
-                            type="text"
-                            name="divisionName"
-                            id="divisionName"
-                            required
-                            class="input-select"
-                            disabled
-                        >
-                            <option value="{{ $this->form->divisionId }}" selected>{{ $divisionName }}</option>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="form.divisionId"
+                                type="text"
+                                name="divisionName"
+                                id="divisionName"
+                                required
+                                class="input-select"
+                                disabled
+                            >
+                                <option value="{{ $this->form->divisionId }}" selected>{{ $divisionName }}</option>
+                            </select>
+                        </x-forms.listbox>
 
                         <label for="divisionName" class="label">{{ __('forms.division_name') }}</label>
                     </div>
@@ -73,6 +75,7 @@
                 </div>
 
                 <x-forms.listbox
+                    :is-clearable="true"
                     :options="$dictionaries['HEALTHCARE_SERVICE_CATEGORIES']"
                     bind="form.category.coding.0.code"
                     :label="__('healthcare-services.category')"
@@ -103,20 +106,22 @@
                 @endif
 
                 <div class="form-group group" x-show="isRequired('providingCondition')" x-cloak>
-                    <select
-                        wire:model="form.providingCondition"
-                        type="text"
-                        name="providingCondition"
-                        id="providingCondition"
-                        class="input-select @error('form.providingCondition') input-error @enderror"
-                        x-bind:required="isRequired('providingCondition')"
-                        x-bind:disabled="isDisabled"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($dictionaries['PROVIDING_CONDITION'] as $key => $providingCondition)
-                            <option value="{{ $key }}">{{ $providingCondition }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model="form.providingCondition"
+                            type="text"
+                            name="providingCondition"
+                            id="providingCondition"
+                            class="input-select @error('form.providingCondition') input-error @enderror"
+                            x-bind:required="isRequired('providingCondition')"
+                            x-bind:disabled="isDisabled"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($dictionaries['PROVIDING_CONDITION'] as $key => $providingCondition)
+                                <option value="{{ $key }}">{{ $providingCondition }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     <label for="providingCondition" class="label">
                         {{ __('healthcare-services.providing_condition') }}
@@ -132,19 +137,21 @@
                 <div class="form-row-2 form-row-aligned">
                     <div class="form-group group" x-show="isRequired('type')" x-cloak>
                         <div class="relative">
-                            <select
-                                wire:model="form.type.coding.0.code"
-                                type="text"
-                                name="type"
-                                id="type"
-                                class="input-select @error('form.type.coding.0.code') input-error @enderror"
-                                x-bind:disabled="isDisabled"
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'] as $key => $pharmacyDrugsType)
-                                    <option value="{{ $key }}">{{ $pharmacyDrugsType }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    wire:model="form.type.coding.0.code"
+                                    type="text"
+                                    name="type"
+                                    id="type"
+                                    class="input-select @error('form.type.coding.0.code') input-error @enderror"
+                                    x-bind:disabled="isDisabled"
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach ($dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'] as $key => $pharmacyDrugsType)
+                                        <option value="{{ $key }}">{{ $pharmacyDrugsType }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             <label for="type" class="label">{{ __('healthcare-services.type') }}</label>
                         </div>
@@ -155,6 +162,7 @@
                     </div>
 
                     <x-forms.listbox
+                        :is-clearable="true"
                         :options="$licenses->mapWithKeys(static fn($license) => [$license->uuid => $license->type->label()])->all()"
                         bind="form.licenseId"
                         :label="__('healthcare-services.license')"

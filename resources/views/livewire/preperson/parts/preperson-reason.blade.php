@@ -15,18 +15,20 @@
 
     <div class="form-row-2">
         <div class="form-group">
-            <select
-                x-model="reason"
-                name="reason"
-                id="reason"
-                class="input-select peer @error('form.reasonContext.reason') input-error @enderror"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach (Reason::options() as $value => $label)
-                    <option value="{{ $value }}">{{ $label }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="reason"
+                    name="reason"
+                    id="reason"
+                    class="input-select peer @error('form.reasonContext.reason') input-error @enderror"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach (Reason::options() as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="reason" class="label"> {{ __('preperson.reason') }} </label>
 
             @error('form.reasonContext.reason')

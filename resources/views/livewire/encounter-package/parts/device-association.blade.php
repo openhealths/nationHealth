@@ -244,34 +244,38 @@
 
                     <div class="form-row-2">
                         <div class="form-group group">
-                            <select
-                                x-model="modalAssociation.deviceId"
-                                id="deviceAssociationDevice"
-                                class="input-select peer"
-                                required
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                <template x-for="device in deviceOptions()" :key="device.uuid">
-                                    <option :value="device.uuid" x-text="device.name"></option>
-                                </template>
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalAssociation.deviceId"
+                                    id="deviceAssociationDevice"
+                                    class="input-select peer"
+                                    required
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    <template x-for="device in deviceOptions()" :key="device.uuid">
+                                        <option :value="device.uuid" x-text="device.name"></option>
+                                    </template>
+                                </select>
+                            </x-forms.listbox>
                             <label for="deviceAssociationDevice" class="label">
                                 {{ __('device-associations.device') }}
                             </label>
                         </div>
                         <div class="form-group group">
-                            <select
-                                x-model="modalAssociation.status"
-                                id="deviceAssociationStatus"
-                                class="input-select peer"
-                                required
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['device_association_statuses'] as $code => $status)
-                                    @continue($code === DeviceAssociationStatus::ENTERED_IN_ERROR->value)
-                                    <option value="{{ $code }}">{{ $status }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalAssociation.status"
+                                    id="deviceAssociationStatus"
+                                    class="input-select peer"
+                                    required
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach ($this->dictionaries['device_association_statuses'] as $code => $status)
+                                        @continue($code === DeviceAssociationStatus::ENTERED_IN_ERROR->value)
+                                        <option value="{{ $code }}">{{ $status }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label for="deviceAssociationStatus" class="label">
                                 {{ __('device-associations.association_status') }}
                             </label>
@@ -293,16 +297,18 @@
                             />
                         </div>
                         <div class="form-group group">
-                            <select
-                                x-model="modalAssociation.bodySiteCode"
-                                id="deviceAssociationBodySite"
-                                class="input-select peer"
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['eHealth/body_structures'] as $code => $bodySite)
-                                    <option value="{{ $code }}">{{ $bodySite }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalAssociation.bodySiteCode"
+                                    id="deviceAssociationBodySite"
+                                    class="input-select peer"
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach ($this->dictionaries['eHealth/body_structures'] as $code => $bodySite)
+                                        <option value="{{ $code }}">{{ $bodySite }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label for="deviceAssociationBodySite" class="label">
                                 {{ __('device-associations.body_site') }}
                             </label>
@@ -364,17 +370,19 @@
 
                         <div class="form-row-2" x-show="modalAssociation.primarySource === false" x-cloak>
                             <div class="form-group group">
-                                <select
-                                    x-model="modalAssociation.reportOriginCode"
-                                    id="deviceAssociationReportOrigin"
-                                    class="input-select peer"
-                                    required
-                                >
-                                    <option value="" selected>{{ __('forms.select') }}</option>
-                                    @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $reportOrigin)
-                                        <option value="{{ $code }}">{{ $reportOrigin }}</option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        x-model="modalAssociation.reportOriginCode"
+                                        id="deviceAssociationReportOrigin"
+                                        class="input-select peer"
+                                        required
+                                    >
+                                        <option value="" selected>{{ __('forms.select') }}</option>
+                                        @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $reportOrigin)
+                                            <option value="{{ $code }}">{{ $reportOrigin }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                                 <label for="deviceAssociationReportOrigin" class="label">
                                     {{ __('medical-events.source_link') }}
                                 </label>

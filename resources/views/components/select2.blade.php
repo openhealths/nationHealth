@@ -1,6 +1,7 @@
 @props(['modelPath', 'dictionaryName', 'options' => null])
 
 <div
+    class="relative"
     x-data="selectComponent('{{ $dictionaryName }}', '{{ $modelPath }}', {{ $options ? '() => ('.$options.')' : 'null' }})"
     x-modelable="selected"
     x-model="{{ $modelPath }}"
@@ -15,7 +16,8 @@
     x-cloak
 >
     <input
-        class="{{ $attributes->get('class', 'input-modal') }}"
+        x-ref="searchControl"
+        class="{{ $attributes->get('class', 'input-modal') }} selection-search pe-16! appearance-none [&::-webkit-search-cancel-button]:hidden"
         {{ $attributes->except('class') }}
         type="search"
         placeholder="{{ __('forms.type_to_search') }}"
@@ -29,8 +31,21 @@
         role="combobox"
     />
 
+    <button
+        type="button"
+        x-cloak
+        @mousedown.prevent
+        aria-label="{{ __('forms.clear_selection') }}"
+        x-show="selected != null && selected !== ''"
+        @click="selected = ''; search = ''; hideOptions(); $refs.searchControl.focus()"
+        class="selection-clear"
+    >
+        @icon('close', 'size-4')
+    </button>
+    <span aria-hidden="true" class="selection-chevron"></span>
     <div class="relative w-full">
-        <div
+        <x-forms.listbox
+            panel="div"
             x-show="optionsVisible"
             x-transition:enter="transition ease-out duration-100"
             x-transition:enter-start="opacity-0 scale-95"
@@ -38,13 +53,12 @@
             x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-50 grid max-h-60 w-full overflow-y-auto rounded-md border bg-white p-2 shadow-lg dark:bg-gray-800 dark:text-white"
         >
             <template x-for="(option, index) in paginatedOptions" :key="`${option.value}-${index}`">
                 <a
                     @click="selectOption(option)"
                     x-html="highlightedText(option)"
-                    class="cursor-pointer rounded px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    class="selection-option"
                 ></a>
             </template>
 
@@ -63,7 +77,7 @@
                     {{ __('general.show_more') }} (<span x-text="remainingCount()"></span> {{ __('general.remain') }})
                 </button>
             </div>
-        </div>
+        </x-forms.listbox>
     </div>
 </div>
 

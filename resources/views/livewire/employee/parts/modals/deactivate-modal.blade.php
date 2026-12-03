@@ -1,3 +1,5 @@
+@use('App\Enums\Status')
+
 <div x-data="{
         show: @entangle('showDeactivateModal')
     }"
@@ -44,20 +46,22 @@
                                     <label for="deactivation-status" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                         {{ __('forms.status.label') }}
                                     </label>
-                                    <select id="deactivation-status"
-                                            wire:model.live="deactivationStatus"
-                                            class="input w-full px-3 py-2 text-sm"
-                                    >
-                                        <option value="{{ \App\Enums\Status::STOPPED->value }}">
-                                            {{ __('forms.status.stopped') }}
-                                        </option>
-                                        <option value="{{ \App\Enums\Status::ENTERED_IN_ERROR->value }}">
-                                            {{ __('forms.status.entered_in_error') }}
-                                        </option>
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select id="deactivation-status"
+                                                wire:model.live="deactivationStatus"
+                                                class="input w-full px-3 py-2 text-sm"
+                                        >
+                                            <option value="{{ Status::STOPPED->value }}">
+                                                {{ __('forms.status.stopped') }}
+                                            </option>
+                                            <option value="{{ Status::ENTERED_IN_ERROR->value }}">
+                                                {{ __('forms.status.entered_in_error') }}
+                                            </option>
+                                        </select>
+                                    </x-forms.listbox>
                                 </div>
 
-                                @if($deactivationStatus === \App\Enums\Status::STOPPED->value)
+                                @if($deactivationStatus === Status::STOPPED->value)
                                     <div class="mt-4 text-left">
                                         <label for="deactivation-end-date" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                             {{ __('forms.end_date') }}

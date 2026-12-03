@@ -40,14 +40,16 @@
 
                 <div class="form-row-4 mb-4">
                     <div class="form-group">
-                        <select wire:model="filterEmployeeId" id="filterEmployeeId" class="input-select peer">
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($employees as $employee)
-                                <option value="{{ $employee['uuid'] }}">
-                                    {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select wire:model="filterEmployeeId" id="filterEmployeeId" class="input-select peer">
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($employees as $employee)
+                                    <option value="{{ $employee['uuid'] }}">
+                                        {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="filterEmployeeId" class="label"> {{ __('forms.employee_id') }} </label>
                         @error('filterEmployeeId')
                             <p class="text-error">{{ $message }}</p>
@@ -55,16 +57,18 @@
                     </div>
 
                     <div class="form-group">
-                        <select
-                            wire:model="filterVerificationStatus"
-                            id="filterVerificationStatus"
-                            class="input-select peer"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['PERSON_VERIFICATION_STATUSES'] as $code => $label)
-                                <option value="{{ $code }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="filterVerificationStatus"
+                                id="filterVerificationStatus"
+                                class="input-select peer"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['PERSON_VERIFICATION_STATUSES'] as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="filterVerificationStatus" class="label">
                             {{ __('patients.verification_status') }}
                         </label>
@@ -74,12 +78,14 @@
                     </div>
 
                     <div class="form-group">
-                        <select wire:model="filterStatus" id="filterStatus" class="input-select peer">
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['PERSON_STATUSES'] as $code => $label)
-                                <option value="{{ $code }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select wire:model="filterStatus" id="filterStatus" class="input-select peer">
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['PERSON_STATUSES'] as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
                         @error('filterStatus')
                             <p class="text-error">{{ $message }}</p>
@@ -87,16 +93,18 @@
                     </div>
 
                     <div class="form-group">
-                        <select
-                            wire:model="filterDracsDeathStatus"
-                            id="filterDracsDeathStatus"
-                            class="input-select peer"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['PERSON_VERIFICATION_STATUSES'] as $code => $label)
-                                <option value="{{ $code }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="filterDracsDeathStatus"
+                                id="filterDracsDeathStatus"
+                                class="input-select peer"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['PERSON_VERIFICATION_STATUSES'] as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="filterDracsDeathStatus" class="label">
                             {{ __('patient-verifications.dracs_death_status') }}
                         </label>

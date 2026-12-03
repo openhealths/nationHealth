@@ -170,13 +170,15 @@
                 <div class="space-y-6 p-6">
                     {{-- 1. Subject of verification --}}
                     <div class="form-group group">
-                        <select
-                            wire:model.live="verificationStream"
-                            id="verificationStream"
-                            class="input-select peer px-4 py-2"
-                        >
-                            <option value="dracs_death">{{ __('party_verification.types.dracs_death') }}</option>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model.live="verificationStream"
+                                id="verificationStream"
+                                class="input-select peer px-4 py-2"
+                            >
+                                <option value="dracs_death">{{ __('party_verification.types.dracs_death') }}</option>
+                            </select>
+                        </x-forms.listbox>
                         <label
                             for="verificationStream"
                             class="label"
@@ -198,15 +200,17 @@
 
                     {{-- 3. Reason (live IL enum: MANUAL_DECEASED / MANUAL_NO_DEATH_RECORD) --}}
                     <div class="form-group group">
-                        <select wire:model="reason" id="reason" class="input-select peer px-4 py-2">
-                            <option value="">{{ __('forms.choose_reason') }}</option>
-                            <option value="{{ DracsDeathVerificationReason::MANUAL_DECEASED->value }}">
-                                {{ __('party_verification.reasons.MANUAL_DECEASED') }}
-                            </option>
-                            <option value="{{ DracsDeathVerificationReason::MANUAL_NO_DEATH_RECORD->value }}">
-                                {{ __('party_verification.reasons.MANUAL_NO_DEATH_RECORD') }}
-                            </option>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select wire:model="reason" id="reason" class="input-select peer px-4 py-2">
+                                <option value="">{{ __('forms.choose_reason') }}</option>
+                                <option value="{{ DracsDeathVerificationReason::MANUAL_DECEASED->value }}">
+                                    {{ __('party_verification.reasons.MANUAL_DECEASED') }}
+                                </option>
+                                <option value="{{ DracsDeathVerificationReason::MANUAL_NO_DEATH_RECORD->value }}">
+                                    {{ __('party_verification.reasons.MANUAL_NO_DEATH_RECORD') }}
+                                </option>
+                            </select>
+                        </x-forms.listbox>
                         <label for="reason" class="label">{{ __('forms.reason_code') }}</label>
                         @error('reason')
                             <span class="mt-1 text-sm text-red-500">{{ $message }}</span>

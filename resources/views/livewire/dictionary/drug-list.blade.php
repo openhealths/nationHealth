@@ -9,16 +9,18 @@
                         <label for="programSelect" class="default-label mb-2">
                             {{ __('dictionaries.program_label') }}
                         </label>
-                        <select
-                            wire:model="filterMedicalProgramId"
-                            id="programSelect"
-                            class="input-select @error('filterMedicalProgramId') input-error @enderror"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($programs as $program)
-                                <option value="{{ $program['id'] }}">{{ $program['name'] }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="filterMedicalProgramId"
+                                id="programSelect"
+                                class="input-select @error('filterMedicalProgramId') input-error @enderror"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($programs as $program)
+                                    <option value="{{ $program['id'] }}">{{ $program['name'] }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         @error('filterMedicalProgramId')
                             <p class="text-error">{{ $message }}</p>
@@ -81,40 +83,46 @@
                     </div>
 
                     <div class="form-group group">
-                        <select wire:model="filterInnmDosageForm" id="innmDosageForm" class="peer input-select w-full">
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['MEDICATION_FORM'] as $key => $value)
-                                <option value="{{ $key }}">{{ $value }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select wire:model="filterInnmDosageForm" id="innmDosageForm" class="peer input-select w-full">
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['MEDICATION_FORM'] as $key => $value)
+                                    <option value="{{ $key }}">{{ $value }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="innmDosageForm" class="label">
                             {{ __('dictionaries.drug_list.dosage_form') }}
                         </label>
                     </div>
 
                     <div class="form-group group">
-                        <select
-                            wire:model="filterMedicationCodeAtc"
-                            id="medicationCodeAtc"
-                            class="peer input-select w-full"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach (config('ehealth.medications_atc_code') as $code)
-                                <option value="{{ $code }}">{{ $code }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="filterMedicationCodeAtc"
+                                id="medicationCodeAtc"
+                                class="peer input-select w-full"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach (config('ehealth.medications_atc_code') as $code)
+                                    <option value="{{ $code }}">{{ $code }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="medicationCodeAtc" class="label">
                             {{ __('dictionaries.drug_list.medication_code_atc') }}
                         </label>
                     </div>
 
                     <div class="form-group group">
-                        <select wire:model="filterMrBlankType" id="mrBlankType" class="peer input-select w-full">
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['MR_BLANK_TYPES'] as $key => $value)
-                                <option value="{{ $key }}">{{ $value }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select wire:model="filterMrBlankType" id="mrBlankType" class="peer input-select w-full">
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['MR_BLANK_TYPES'] as $key => $value)
+                                    <option value="{{ $key }}">{{ $value }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="mrBlankType" class="label"> {{ __('dictionaries.mr_blank_type') }} </label>
                     </div>
                 </div>

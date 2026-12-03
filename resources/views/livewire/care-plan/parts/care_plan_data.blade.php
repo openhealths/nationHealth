@@ -3,15 +3,17 @@
 
     <div class="form-row-2">
         <div class="form-group group">
-            <select id="context" name="context" class="input-select peer" wire:model="form.context">
-                <option value="">{{ __('forms.select') }} ...</option>
-                @php
-                    $encounterClasses = $dictionaries['encounter_classes'] ?? $dictionaries['eHealth/encounter_classes'] ?? [];
-                @endphp
-                @foreach ($encounterClasses as $key => $encounterClass)
-                    <option value="{{ $key }}">{{ $encounterClass }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select id="context" name="context" class="input-select peer" wire:model="form.context">
+                    <option value="">{{ __('forms.select') }} ...</option>
+                    @php
+                        $encounterClasses = $dictionaries['encounter_classes'] ?? $dictionaries['eHealth/encounter_classes'] ?? [];
+                    @endphp
+                    @foreach ($encounterClasses as $key => $encounterClass)
+                        <option value="{{ $key }}">{{ $encounterClass }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="context" class="label"> {{ __('care-plan.context') }} </label>
             @error('form.context')
                 <p class="text-error" id="error-form-context">{{ $message }}</p>
@@ -21,20 +23,22 @@
 
     <div class="form-row-2 mt-5">
         <div class="form-group group">
-            <select
-                id="category"
-                name="category"
-                class="input-select peer @error('form.category') select-error input-error border-red-500 @enderror"
-                wire:model="form.category"
-                required
-            >
-                <option value="">{{ __('forms.select') }} ...</option>
-                @foreach ($categories as $categoryCode => $categoryName)
-                    @if (in_array($categoryCode, $allowedCategoryCodes, true))
-                        <option value="{{ $categoryCode }}">{{ $categoryName }}</option>
-                    @endif
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    id="category"
+                    name="category"
+                    class="input-select peer @error('form.category') select-error input-error border-red-500 @enderror"
+                    wire:model="form.category"
+                    required
+                >
+                    <option value="">{{ __('forms.select') }} ...</option>
+                    @foreach ($categories as $categoryCode => $categoryName)
+                        @if (in_array($categoryCode, $allowedCategoryCodes, true))
+                            <option value="{{ $categoryCode }}">{{ $categoryName }}</option>
+                        @endif
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="category" class="label"> {{ __('care-plan.category') }} </label>
             @if (count($allowedCategoryCodes) === 1)
                 <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">

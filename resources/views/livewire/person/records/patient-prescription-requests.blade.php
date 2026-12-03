@@ -21,24 +21,30 @@
 
             <div class="form-row-3 mb-6">
                 <div class="form-group group">
-                    <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
-                        <option value="">{{ __('medication-requests.usi') }}</option>
-                        <option value="NEW">{{ __('preperson.statuses.NEW') }}</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
+                            <option value="">{{ __('medication-requests.usi') }}</option>
+                            <option value="NEW">{{ __('preperson.statuses.NEW') }}</option>
+                        </select>
+                    </x-forms.listbox>
                     <label class="label" for="filterStatus">{{ __('validation.attributes.status') }}</label>
                 </div>
                 <div class="form-group group">
-                    <select id="filterDoctor" wire:model="filterDoctor" class="input-select peer w-full">
-                        <option value="">{{ __('medication-requests.usi') }}</option>
-                        <option value="Shevchenko">{{ __('medication-requests.shevchenko_tg') }}</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="filterDoctor" wire:model="filterDoctor" class="input-select peer w-full">
+                            <option value="">{{ __('medication-requests.usi') }}</option>
+                            <option value="Shevchenko">{{ __('medication-requests.shevchenko_tg') }}</option>
+                        </select>
+                    </x-forms.listbox>
                     <label class="label" for="filterDoctor">{{ __('users.role.DOCTOR') }}</label>
                 </div>
                 <div class="form-group group">
-                    <select id="filterLegalEntity" wire:model="filterLegalEntity" class="input-select peer w-full">
-                        <option value="">{{ __('medication-requests.usi') }}</option>
-                        <option value="hospital4">{{ __('medication-requests.likarnia') }} №4</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="filterLegalEntity" wire:model="filterLegalEntity" class="input-select peer w-full">
+                            <option value="">{{ __('medication-requests.usi') }}</option>
+                            <option value="hospital4">{{ __('medication-requests.likarnia') }} №4</option>
+                        </select>
+                    </x-forms.listbox>
                     <label class="label" for="filterLegalEntity">{{ __('devices.legal_entity') }}</label>
                 </div>
             </div>

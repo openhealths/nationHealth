@@ -63,17 +63,19 @@
                     <label :for="'emergencyContactPhoneType-' + index" class="sr-only">
                         {{ __('forms.type_mobile') }}
                     </label>
-                    <select
-                        x-model="phone.type"
-                        :id="'emergencyContactPhoneType-' + index"
-                        class="input-select peer"
-                        required
-                    >
-                        <option selected>{{ __('forms.type_mobile') }} *</option>
-                        @foreach ($this->dictionaries['PHONE_TYPE'] as $key => $phoneType)
-                            <option value="{{ $key }}">{{ $phoneType }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="phone.type"
+                            :id="'emergencyContactPhoneType-' + index"
+                            class="input-select peer"
+                            required
+                        >
+                            <option selected>{{ __('forms.type_mobile') }} *</option>
+                            @foreach ($this->dictionaries['PHONE_TYPE'] as $key => $phoneType)
+                                <option value="{{ $key }}">{{ $phoneType }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     @error('form.person.emergencyContact.phones.*.type')
                         <p class="text-error">{{ $message }}</p>

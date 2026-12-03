@@ -88,12 +88,14 @@
                         <label for="searchRequestNumber" class="label">{{ __('Номер рецепту / запиту') }}</label>
                     </div>
                     <div class="form-group group">
-                        <select id="filterStatus" wire:model="filterStatus" class="input-select peer">
-                            <option value="">{{ __('Будь-який статус') }}</option>
-                            @foreach (MedicationRequestStatus::cases() as $status)
-                                <option value="{{ $status->value }}">{{ $status->label() }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select id="filterStatus" wire:model="filterStatus" class="input-select peer">
+                                <option value="">{{ __('Будь-який статус') }}</option>
+                                @foreach (MedicationRequestStatus::cases() as $status)
+                                    <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="filterStatus" class="label">{{ __('forms.status.label') }}</label>
                     </div>
                 </div>

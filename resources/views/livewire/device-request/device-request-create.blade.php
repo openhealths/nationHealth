@@ -57,18 +57,20 @@
             </label>
             <template x-if="requestForm.createCarePlan">
                 <div class="form-group mt-6 max-w-md">
-                    <select
-                        id="deviceRequestCarePlan"
-                        x-model="requestForm.carePlanUuid"
-                        class="input-select peer"
-                    >
-                        <option value="">
-                            {{ __('device-requests.choose_care_plan') }}
-                        </option>
-                        @foreach ($carePlans as $uuid => $title)
-                            <option value="{{ $uuid }}">{{ $title }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="deviceRequestCarePlan"
+                            x-model="requestForm.carePlanUuid"
+                            class="input-select peer"
+                        >
+                            <option value="">
+                                {{ __('device-requests.choose_care_plan') }}
+                            </option>
+                            @foreach ($carePlans as $uuid => $title)
+                                <option value="{{ $uuid }}">{{ $title }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label
                         for="deviceRequestCarePlan"
                         class="label"
@@ -83,16 +85,18 @@
                 {{ __('device-requests.encounter') }}
             </legend>
             <div class="form-group max-w-md">
-                <select
-                    id="deviceRequestEncounter"
-                    x-model="requestForm.encounterId"
-                    class="input-select peer"
-                >
-                    <option value="">{{ __('forms.select') }}</option>
-                    @foreach ($encounters as $id => $label)
-                        <option value="{{ $id }}">{{ $label }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        id="deviceRequestEncounter"
+                        x-model="requestForm.encounterId"
+                        class="input-select peer"
+                    >
+                        <option value="">{{ __('forms.select') }}</option>
+                        @foreach ($encounters as $id => $label)
+                            <option value="{{ $id }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label
                     for="deviceRequestEncounter"
                     class="label"
@@ -104,18 +108,20 @@
         <fieldset class="fieldset-card p-6 sm:p-8">
             <legend class="legend">{{ __('device-requests.program') }}</legend>
             <div class="form-group max-w-md">
-                <select
-                    id="deviceRequestProgram"
-                    x-model="requestForm.programId"
-                    class="input-select peer"
-                >
-                    <option value="">
-                        {{ __('device-requests.without_program') }}
-                    </option>
-                    @foreach ($programs as $id => $name)
-                        <option value="{{ $id }}">{{ $name }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        id="deviceRequestProgram"
+                        x-model="requestForm.programId"
+                        class="input-select peer"
+                    >
+                        <option value="">
+                            {{ __('device-requests.without_program') }}
+                        </option>
+                        @foreach ($programs as $id => $name)
+                            <option value="{{ $id }}">{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label
                     for="deviceRequestProgram"
                     class="label"
@@ -146,18 +152,20 @@
             >
                 <div class="form-group mb-0 max-w-md">
                     <template x-if="requestForm.deviceMode === 'type'">
-                        <select
-                            id="deviceRequestDevice"
-                            x-model="requestForm.deviceId"
-                            class="input-select peer"
-                        >
-                            <option value="">
-                                {{ __('device-requests.choose_device') }}
-                            </option>
-                            @foreach ($deviceTypes as $code => $name)
-                                <option value="{{ $code }}">{{ $name }}</option>
-                            @endforeach
-                        </select> </template
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="deviceRequestDevice"
+                                x-model="requestForm.deviceId"
+                                class="input-select peer"
+                            >
+                                <option value="">
+                                    {{ __('device-requests.choose_device') }}
+                                </option>
+                                @foreach ($deviceTypes as $code => $name)
+                                    <option value="{{ $code }}">{{ $name }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox> </template
                     ><template x-if="requestForm.deviceMode === 'model'">
                         <button
                             id="deviceRequestDevice"
@@ -198,15 +206,17 @@
             </legend>
             <div class="max-w-md space-y-6">
                 <div class="form-group">
-                    <select
-                        id="deviceRequestCanFix"
-                        x-model="requestForm.canFix"
-                        class="input-select peer"
-                    >
-                        <option value="">{{ __('forms.select') }}</option>
-                        <option value="true">{{ __('forms.yes') }}</option>
-                        <option value="false">{{ __('forms.no') }}</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="deviceRequestCanFix"
+                            x-model="requestForm.canFix"
+                            class="input-select peer"
+                        >
+                            <option value="">{{ __('forms.select') }}</option>
+                            <option value="true">{{ __('forms.yes') }}</option>
+                            <option value="false">{{ __('forms.no') }}</option>
+                        </select>
+                    </x-forms.listbox>
                     <label
                         for="deviceRequestCanFix"
                         class="label"
@@ -214,16 +224,18 @@
                     >
                 </div>
                 <div class="form-group">
-                    <select
-                        id="deviceRequestHeight"
-                        x-model="requestForm.patientHeight"
-                        class="input-select peer"
-                    >
-                        <option value="">{{ __('forms.select') }}</option>
-                        @foreach (['under180' => __('device-requests.height_under180'), 'over180' => __('device-requests.height_over180')] as $value => $label)
-                            <option value="{{ $value }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="deviceRequestHeight"
+                            x-model="requestForm.patientHeight"
+                            class="input-select peer"
+                        >
+                            <option value="">{{ __('forms.select') }}</option>
+                            @foreach (['under180' => __('device-requests.height_under180'), 'over180' => __('device-requests.height_over180')] as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label
                         for="deviceRequestHeight"
                         class="label"
@@ -254,16 +266,18 @@
                         >
                     </div>
                     <div class="form-group w-28">
-                        <select
-                            id="deviceRequestUnit"
-                            x-model="requestForm.unit"
-                            class="input-select peer"
-                            aria-label="{{ __('device-requests.quantity') }}"
-                        >
-                            @foreach ($units as $code => $name)
-                                <option value="{{ $code }}">{{ $name }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="deviceRequestUnit"
+                                x-model="requestForm.unit"
+                                class="input-select peer"
+                                aria-label="{{ __('device-requests.quantity') }}"
+                            >
+                                @foreach ($units as $code => $name)
+                                    <option value="{{ $code }}">{{ $name }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                     </div>
                 </div>
                 @foreach (['start' => 'start_date', 'end' => 'end_date'] as $period => $label)
@@ -301,17 +315,19 @@
                     </div>
                 @endforeach
                 <div class="form-group">
-                    <select
-                        id="deviceRequestPriority"
-                        x-model="requestForm.priority"
-                        class="input-select peer"
-                    >
-                        @foreach (['routine', 'urgent'] as $priority)
-                            <option value="{{ $priority }}">
-                                {{ __('device-requests.'.$priority) }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="deviceRequestPriority"
+                            x-model="requestForm.priority"
+                            class="input-select peer"
+                        >
+                            @foreach (['routine', 'urgent'] as $priority)
+                                <option value="{{ $priority }}">
+                                    {{ __('device-requests.'.$priority) }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label
                         for="deviceRequestPriority"
                         class="label"
@@ -394,17 +410,19 @@
                 {{ __('device-requests.authentication') }}
             </legend>
             <div class="form-group max-w-md">
-                <select
-                    id="deviceRequestAuthentication"
-                    x-model="requestForm.authenticationMethod"
-                    class="input-select peer"
-                    aria-label="{{ __('device-requests.authentication') }}"
-                >
-                    <option value="">{{ __('forms.select') }}</option>
-                    @foreach ($authenticationMethods as $uuid => $label)
-                        <option value="{{ $uuid }}">{{ $label }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        id="deviceRequestAuthentication"
+                        x-model="requestForm.authenticationMethod"
+                        class="input-select peer"
+                        aria-label="{{ __('device-requests.authentication') }}"
+                    >
+                        <option value="">{{ __('forms.select') }}</option>
+                        @foreach ($authenticationMethods as $uuid => $label)
+                            <option value="{{ $uuid }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
             </div>
         </fieldset>
 

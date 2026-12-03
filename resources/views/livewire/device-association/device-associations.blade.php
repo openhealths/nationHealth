@@ -54,17 +54,19 @@
                 />
 
                 <div class="form-group group">
-                    <select
-                        name="filterStatus"
-                        id="filterStatus"
-                        class="input-select peer w-full"
-                        wire:model="filterStatus"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($dictionaries['device_association_statuses'] as $statusCode => $statusName)
-                            <option value="{{ $statusCode }}">{{ $statusName }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            name="filterStatus"
+                            id="filterStatus"
+                            class="input-select peer w-full"
+                            wire:model="filterStatus"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($dictionaries['device_association_statuses'] as $statusCode => $statusName)
+                                <option value="{{ $statusCode }}">{{ $statusName }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="filterStatus" class="label">{{ __('device-associations.association_status') }}</label>
                 </div>
             </div>
@@ -150,17 +152,19 @@
                     />
 
                     <div class="form-group group">
-                        <select
-                            name="filterBodySite"
-                            id="filterBodySite"
-                            class="input-select peer w-full"
-                            wire:model="filterBodySite"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($dictionaries['eHealth/body_structures'] as $bodySiteCode => $bodySiteName)
-                                <option value="{{ $bodySiteCode }}">{{ $bodySiteName }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                name="filterBodySite"
+                                id="filterBodySite"
+                                class="input-select peer w-full"
+                                wire:model="filterBodySite"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($dictionaries['eHealth/body_structures'] as $bodySiteCode => $bodySiteName)
+                                    <option value="{{ $bodySiteCode }}">{{ $bodySiteName }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="filterBodySite" class="label">{{ __('device-associations.body_site') }}</label>
                     </div>
                 </div>

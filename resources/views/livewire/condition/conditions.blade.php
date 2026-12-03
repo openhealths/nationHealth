@@ -50,17 +50,19 @@
                 }"
             >
                 <div class="form-group group">
-                    <select
-                        x-model="dictionary"
-                        @change="filterCode = ''"
-                        name="codeSystem"
-                        id="codeSystem"
-                        class="input-select peer mb-1 w-full text-sm"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        <option value="icd10">{{ __('medical-events.icd_10') }}</option>
-                        <option value="icpc2">{{ __('medical-events.icpc_2') }}</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="dictionary"
+                            @change="filterCode = ''"
+                            name="codeSystem"
+                            id="codeSystem"
+                            class="input-select peer mb-1 w-full text-sm"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            <option value="icd10">{{ __('medical-events.icd_10') }}</option>
+                            <option value="icpc2">{{ __('medical-events.icpc_2') }}</option>
+                        </select>
+                    </x-forms.listbox>
                     <label for="codeSystem" class="label">{{ __('conditions.code_system') }}</label>
                 </div>
 
@@ -82,14 +84,20 @@
                             "
                             @click.away="showResults = false"
                             id="filterCodeIcd10"
-                            class="input-select peer w-full"
+                            class="pe-16! input-select peer w-full"
                             placeholder="{{ __('forms.type_to_search') }}"
                             autocomplete="off"
                         />
-                        <div
+                        <span aria-hidden="true" class="selection-chevron"></span>
+                        <x-forms.listbox
+                            panel="div"
                             x-show="showResults && results.length > 0"
-                            class="absolute top-full left-0 z-10 max-h-60 w-full overflow-auto rounded-lg border bg-white p-1.5 shadow-lg dark:bg-gray-800"
                         >
+                            <x-slot:clear
+                                x-show="filterCode"
+                                @click="selectedIcd10 = null; filterCode = ''; search(''); showResults = false"
+                            ></x-slot:clear>
+
                             <template x-for="result in results" :key="result.code">
                                 <div
                                     @click="
@@ -97,11 +105,11 @@
                                         filterCode = result.code;
                                         showResults = false;
                                     "
-                                    class="cursor-pointer rounded-md px-2 py-1.5 text-sm hover:bg-gray-100 dark:text-white dark:hover:bg-gray-700"
+                                    class="selection-option"
                                     x-text="result.code + ' - ' + result.description"
                                 ></div>
                             </template>
-                        </div>
+                        </x-forms.listbox>
                     </div>
                     <div x-show="dictionary === 'icpc2'">
                         <x-select2

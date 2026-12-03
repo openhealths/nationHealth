@@ -1,3 +1,5 @@
+@use('Illuminate\Support\Facades\Lang')
+@use('App\Services\MedicalEvents\InformWith')
 @use('App\Enums\JobStatus')
 
 @php
@@ -8,7 +10,7 @@
     if ($referralPrototypeEnabled && !$hasQuantityUnits) {
         try {
             $quantityUnits = dictionary()->basics()->byName('SERVICE_UNIT')->asCodeDescription()->all() + $quantityUnits;
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // The local preview remains usable while dictionary data is unavailable.
         }
     }
@@ -240,12 +242,13 @@
                         >{{ __('encounters.service') }}</label
                     >
                     <x-input-error for="encounterReferralForm.service_id" />
-                    <div
+                    <x-forms.listbox
+                        panel="div"
                         id="encounterReferralServiceOptions"
                         x-show="openServicePicker"
                         x-cloak
                         @click.outside="openServicePicker = false"
-                        class="absolute top-full left-0 z-40 mt-2 w-full rounded-lg border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-600 dark:bg-gray-800"
+                        class="p-3"
                     >
                         <div class="flex items-center gap-2">
                             <input
@@ -330,7 +333,7 @@
                                     $serviceCategoryKey = 'encounters.referral_category.'.strtolower((string) ($service['category'] ?? ''));
                                 @endphp
 
-                                                @if (\Illuminate\Support\Facades\Lang::has($serviceCategoryKey))
+                                                @if (Lang::has($serviceCategoryKey))
                                                     <div
                                                         class="text-xs text-gray-500 dark:text-gray-400"
                                                     >
@@ -353,7 +356,7 @@
                                 @endif
                             @endif
                         </div>
-                    </div>
+                    </x-forms.listbox>
                 </div>
                 <div class="flex items-center">
                     <button
@@ -389,24 +392,26 @@
                                 >{{ __('care-plan.quantity') }}</label
                             >
                         </div>
-                        <select
-                            id="encounterReferralQuantityUnit"
-                            @if ($referralPrototypeEnabled)
-                                wire:model="encounterReferralForm.quantity_code"
-                            @elseif ($hasQuantityUnits)
-                                wire:model.live="encounterReferralForm.quantity_code"
-                            @else
-                                disabled
-                            @endif
-                            class="input-select w-28! shrink-0"
-                            aria-label="{{ __('encounters.referral_layout.quantity_unit') }}"
-                        >
-                            @foreach ($quantityUnits as $code => $label)
-                                <option value="{{ $code }}">
-                                    {{ $label }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true" class="w-28!">
+                            <select
+                                id="encounterReferralQuantityUnit"
+                                @if ($referralPrototypeEnabled)
+                                    wire:model="encounterReferralForm.quantity_code"
+                                @elseif ($hasQuantityUnits)
+                                    wire:model.live="encounterReferralForm.quantity_code"
+                                @else
+                                    disabled
+                                @endif
+                                class="input-select w-28! shrink-0"
+                                aria-label="{{ __('encounters.referral_layout.quantity_unit') }}"
+                            >
+                                @foreach ($quantityUnits as $code => $label)
+                                    <option value="{{ $code }}">
+                                        {{ $label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                     </div>
                     <x-input-error
                         for="encounterReferralForm.quantity"
@@ -416,23 +421,25 @@
                 </div>
                 <div class="hidden md:block" aria-hidden="true"></div>
                 <div class="form-group group">
-                    <select
-                        id="encounterReferralCategory"
-                        class="input-select peer w-full"
-                        wire:model="encounterReferralForm.category"
-                        @disabled ($encounterReferralIsTransfer)
-                    >
-                        @if ($encounterReferralServiceType === 'service_group')
-                            <option value="">{{ __('forms.select') }}</option>
-                        @endif
-                        @foreach (__('encounters.referral_category') as $code => $label)
-                            <option
-                                value="{{ match ($code) { 'transfer' => 'transfer_of_care', 'counseling' => 'counselling', default => $code } }}"
-                            >
-                                {{ $label }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="encounterReferralCategory"
+                            class="input-select peer w-full"
+                            wire:model="encounterReferralForm.category"
+                            @disabled ($encounterReferralIsTransfer)
+                        >
+                            @if ($encounterReferralServiceType === 'service_group')
+                                <option value="">{{ __('forms.select') }}</option>
+                            @endif
+                            @foreach (__('encounters.referral_category') as $code => $label)
+                                <option
+                                    value="{{ match ($code) { 'transfer' => 'transfer_of_care', 'counseling' => 'counselling', default => $code } }}"
+                                >
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label
                         for="encounterReferralCategory"
                         class="label border-0! required"
@@ -440,17 +447,19 @@
                     >
                 </div>
                 <div class="form-group group">
-                    <select
-                        id="encounterReferralPriority"
-                        class="input-select peer w-full"
-                        wire:model="encounterReferralForm.priority"
-                    >
-                        @foreach ($this->encounterReferralPriorityOptions as $code => $description)
-                            <option value="{{ $code }}">
-                                {{ $description }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="encounterReferralPriority"
+                            class="input-select peer w-full"
+                            wire:model="encounterReferralForm.priority"
+                        >
+                            @foreach ($this->encounterReferralPriorityOptions as $code => $description)
+                                <option value="{{ $code }}">
+                                    {{ $description }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label
                         for="encounterReferralPriority"
                         class="label border-0! required"
@@ -467,14 +476,16 @@
             </legend>
             <div class="form-row-2 mt-4 mb-0! [&>.form-group]:mb-0!">
                 <div class="form-group group">
-                    <select
-                        id="encounterReferralPeriodMode"
-                        class="input-select peer w-full"
-                    >
-                        <option>
-                            {{ __('encounters.referral_layout.period') }}
-                        </option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            id="encounterReferralPeriodMode"
+                            class="input-select peer w-full"
+                        >
+                            <option>
+                                {{ __('encounters.referral_layout.period') }}
+                            </option>
+                        </select>
+                    </x-forms.listbox>
                     <label
                         for="encounterReferralPeriodMode"
                         class="label border-0! whitespace-nowrap"
@@ -528,96 +539,100 @@
                         :error="'encounterReferralForm.end_time'"
                     />
                 </div>
-                <div class="form-group group">
-                    <x-dropdown
-                        align="left"
-                        width="w-full"
-                        contentClasses="py-1 bg-white dark:bg-gray-800 ring-0!"
-                        dropdownClasses="border border-gray-200 dark:border-gray-600 shadow-none!"
+                <div
+                    class="form-group group relative"
+                    x-data="{ open: false }"
+                    @click.outside="open = false"
+                    @close.stop="open = false"
+                >
+                    <button
+                        type="button"
+                        id="encounterReferralProgram"
+                        class="input-select peer relative w-full pe-16! text-left"
+                        @click="open = !open"
+                        aria-haspopup="menu"
+                        :aria-expanded="open"
+                        aria-controls="encounterReferralProgramOptions"
+                        @keydown.escape.prevent.stop="open = false"
                     >
-                        <x-slot name="trigger">
+                        <span
+                            class="block truncate"
+                            x-text="selectedProgram?.name ?? @js(__('encounters.referral_drawer.not_selected'))"
+                        ></span>
+                        <span
+                            class="pointer-events-none absolute right-2 top-3 h-4 w-4"
+                            aria-hidden="true"
+                        >
+                            @icon ('chevron-down', 'h-4 w-4 text-gray-500')
+                        </span>
+                    </button>
+                    <label
+                        for="encounterReferralProgram"
+                        class="label border-0!"
+                        >{{ __('care-plan.program') }}</label
+                    >
+                    <x-forms.listbox
+                        panel="ul"
+                        x-show="open"
+                        x-cloak
+                        @click="open = false"
+                        id="encounterReferralProgramOptions"
+                        x-effect="
+                            $el.closest('.form-group').style.zIndex =
+                                open ? '30' : ''
+                        "
+                        role="menu"
+                        aria-label="{{ __('care-plan.program') }}"
+                        @keydown.escape.prevent.stop="open = false"
+                    >
+                        <x-slot:clear
+                            x-show="selectedProgram"
+                            @click.stop="selectProgram(''); open = false"
+                        ></x-slot:clear>
+
+                        <li role="none">
                             <button
                                 type="button"
-                                id="encounterReferralProgram"
-                                class="input-select peer relative w-full text-left"
-                                aria-haspopup="menu"
-                                :aria-expanded="open"
-                                aria-controls="encounterReferralProgramOptions"
-                                @keydown.escape.prevent.stop="open = false"
+                                role="menuitemradio"
+                                data-program-option=""
+                                :aria-checked="!$wire
+                                    .encounterReferralForm.program_id"
+                                @click="selectProgram('')"
+                                class="selection-option"
                             >
-                                <span
-                                    class="block truncate"
-                                    x-text="selectedProgram?.name ?? @js(__('encounters.referral_drawer.not_selected'))"
-                                ></span>
-                                <span
-                                    class="pointer-events-none absolute right-2 top-3 h-4 w-4"
-                                    aria-hidden="true"
-                                >
-                                    @icon ('chevron-down', 'h-4 w-4 text-gray-500')
-                                </span>
+                                {{ __('encounters.referral_drawer.not_selected') }}
                             </button>
-                            <label
-                                for="encounterReferralProgram"
-                                class="label border-0!"
-                                >{{ __('care-plan.program') }}</label
+                        </li>
+                        @foreach ($referralPrograms as $program)
+                            <li
+                                role="none"
+                                class="flex items-start gap-1 px-1 hover:bg-gray-50 dark:hover:bg-gray-700"
                             >
-                        </x-slot>
-                        <x-slot name="content">
-                            <ul
-                                id="encounterReferralProgramOptions"
-                                x-effect="
-                                    $el.closest('.form-group').style.zIndex =
-                                        open ? '30' : ''
-                                "
-                                role="menu"
-                                aria-label="{{ __('care-plan.program') }}"
-                                @keydown.escape.prevent.stop="open = false"
-                            >
-                                <li role="none">
-                                    <button
-                                        type="button"
-                                        role="menuitemradio"
-                                        data-program-option=""
-                                        :aria-checked="!$wire
-                                            .encounterReferralForm.program_id"
-                                        @click="selectProgram('')"
-                                        class="w-full cursor-pointer px-2 py-1 text-left text-sm text-gray-500 dark:text-gray-300"
-                                    >
-                                        {{ __('encounters.referral_drawer.not_selected') }}
-                                    </button>
-                                </li>
-                                @foreach ($referralPrograms as $program)
-                                    <li
-                                        role="none"
-                                        class="flex items-start gap-1 px-1 hover:bg-gray-50 dark:hover:bg-gray-700"
-                                    >
-                                        <button
-                                            type="button"
-                                            role="menuitem"
-                                            data-program-help="{{ $program['id'] }}"
-                                            @click="toggleProgramInfo(@js($program['id']))"
-                                            :aria-expanded="showProgramInfo && programInfoId === @js($program['id'])"
-                                            aria-controls="encounterReferralProgramInfo"
-                                            aria-label="{{ __('encounters.referral_layout.program_help') }}: {{ $program['name'] }}"
-                                            class="mt-0.5 shrink-0 cursor-pointer rounded p-1 text-gray-500 hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-300 dark:hover:text-blue-400"
-                                        >
-                                            @icon ('question-mark-circle', 'h-4 w-4')
-                                        </button>
-                                        <button
-                                            type="button"
-                                            role="menuitemradio"
-                                            data-program-option="{{ $program['id'] }}"
-                                            :aria-checked="$wire.encounterReferralForm.program_id === @js($program['id'])"
-                                            @click="selectProgram(@js($program['id']))"
-                                            class="min-w-0 flex-1 cursor-pointer py-1 pr-2 text-left text-sm text-gray-500 dark:text-gray-300"
-                                        >
-                                            {{ $program['name'] }}
-                                        </button>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </x-slot>
-                    </x-dropdown>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    data-program-help="{{ $program['id'] }}"
+                                    @click="toggleProgramInfo(@js($program['id']))"
+                                    :aria-expanded="showProgramInfo && programInfoId === @js($program['id'])"
+                                    aria-controls="encounterReferralProgramInfo"
+                                    aria-label="{{ __('encounters.referral_layout.program_help') }}: {{ $program['name'] }}"
+                                    class="mt-0.5 shrink-0 cursor-pointer rounded p-1 text-gray-500 hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-300 dark:hover:text-blue-400"
+                                >
+                                    @icon ('question-mark-circle', 'h-4 w-4')
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitemradio"
+                                    data-program-option="{{ $program['id'] }}"
+                                    :aria-checked="$wire.encounterReferralForm.program_id === @js($program['id'])"
+                                    @click="selectProgram(@js($program['id']))"
+                                    class="min-w-0 flex-1 cursor-pointer py-1 pr-2 text-left text-sm text-gray-500 dark:text-gray-300"
+                                >
+                                    {{ $program['name'] }}
+                                </button>
+                            </li>
+                        @endforeach
+                    </x-forms.listbox>
                     <x-input-error for="encounterReferralForm.program_id" />
                 </div>
                 <div class="hidden md:block" aria-hidden="true"></div>
@@ -688,22 +703,24 @@
                         </p>
                     </div>
                     <div class="form-group group">
-                        <select
-                            id="encounterReferralLocation"
-                            class="input-select peer w-full"
-                            wire:model="encounterReferralForm.location_reference"
-                        >
-                            <option value="">
-                                {{ __('encounters.referral_select_division') }}
-                            </option>
-
-                            @foreach ($encounterReferralDivisions as $division)
-                                <option value="{{ $division['id'] }}">
-                                    {{ $division['name'] }}
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="encounterReferralLocation"
+                                class="input-select peer w-full"
+                                wire:model="encounterReferralForm.location_reference"
+                            >
+                                <option value="">
+                                    {{ __('encounters.referral_select_division') }}
                                 </option>
 
-                            @endforeach
-                        </select>
+                                @foreach ($encounterReferralDivisions as $division)
+                                    <option value="{{ $division['id'] }}">
+                                        {{ $division['name'] }}
+                                    </option>
+
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label
                             for="encounterReferralLocation"
                             class="label border-0! required"
@@ -711,24 +728,26 @@
                         >
                     </div>
                     <div class="form-group group">
-                        <select
-                            id="encounterReferralPerformerType"
-                            class="input-select peer w-full"
-                            wire:model="encounterReferralForm.performer_type"
-                        >
-                            <option value="">
-                                {{ __('encounters.referral_not_selected') }}
-                            </option>
-
-                            @foreach ($encounterReferralSpecialities as $code => $label)
-                                <option
-                                    value="{{ match ($code) { 'transfer' => 'transfer_of_care', 'counseling' => 'counselling', default => $code } }}"
-                                >
-                                    {{ $label }}
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="encounterReferralPerformerType"
+                                class="input-select peer w-full"
+                                wire:model="encounterReferralForm.performer_type"
+                            >
+                                <option value="">
+                                    {{ __('encounters.referral_not_selected') }}
                                 </option>
 
-                            @endforeach
-                        </select>
+                                @foreach ($encounterReferralSpecialities as $code => $label)
+                                    <option
+                                        value="{{ match ($code) { 'transfer' => 'transfer_of_care', 'counseling' => 'counselling', default => $code } }}"
+                                    >
+                                        {{ $label }}
+                                    </option>
+
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label
                             for="encounterReferralPerformerType"
                             class="label border-0!"
@@ -743,22 +762,24 @@
 
                 @unless ($referralPrototypeEnabled)
                     <div class="form-group group md:col-span-2">
-                        <select
-                            id="encounterReferralInformWith"
-                            class="input-select peer w-full"
-                            wire:model="encounterReferralForm.inform_with"
-                        >
-                            <option value="">
-                                {{ __('encounters.referral_layout.without_notification') }}
-                            </option>
-                            @foreach ($encounterReferralAuthMethods as $method)
-                                <option
-                                    value="{{ \App\Services\MedicalEvents\InformWith::formValue($method) }}"
-                                >
-                                    {{ $method['label'] ?? $method['type'] ?? $method['uuid'] ?? '' }}
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="encounterReferralInformWith"
+                                class="input-select peer w-full"
+                                wire:model="encounterReferralForm.inform_with"
+                            >
+                                <option value="">
+                                    {{ __('encounters.referral_layout.without_notification') }}
                                 </option>
-                            @endforeach
-                        </select>
+                                @foreach ($encounterReferralAuthMethods as $method)
+                                    <option
+                                        value="{{ InformWith::formValue($method) }}"
+                                    >
+                                        {{ $method['label'] ?? $method['type'] ?? $method['uuid'] ?? '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label
                             for="encounterReferralInformWith"
                             class="label border-0!"

@@ -17,22 +17,24 @@
 
     <div class='form-row-3'>
         <div class="form-group group">
-            <select
-                required
-                id="licenseType"
-                wire:model.defer="legalEntityForm.license.type"
-                aria-describedby="@error('legalEntityForm.license.type') licenseTypeErrorHelp @enderror"
-                class="input-select !cursor-default text-gray-400 border-gray-200 dark:text-gray-500 @error('legalEntityForm.license.type') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-                disabled
-            >
-                <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    required
+                    id="licenseType"
+                    wire:model.defer="legalEntityForm.license.type"
+                    aria-describedby="@error('legalEntityForm.license.type') licenseTypeErrorHelp @enderror"
+                    class="input-select !cursor-default text-gray-400 border-gray-200 dark:text-gray-500 @error('legalEntityForm.license.type') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
+                    disabled
+                >
+                    <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
 
-                @foreach($dictionaries['LICENSE_TYPE'] as $k => $license_type)
-                    <option value="{{ $k }}" @selected($k == $this->getLicenseTypesByLegalEntityType($legalEntityForm->type))>
-                        {{ $license_type }}
-                    </option>
-                @endforeach
-            </select>
+                    @foreach($dictionaries['LICENSE_TYPE'] as $k => $license_type)
+                        <option value="{{ $k }}" @selected($k == $this->getLicenseTypesByLegalEntityType($legalEntityForm->type))>
+                            {{ $license_type }}
+                        </option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             @error('legalEntityForm.license.type')
                 <p id="licenseTypeErrorHelp" class="text-error">

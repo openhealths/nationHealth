@@ -54,6 +54,7 @@
     @else
         <div class="form-row">
             <x-forms.listbox
+                :is-clearable="true"
                 :options="$licenseTypes"
                 bind="form.type"
                 :label="__('licenses.type.label')"

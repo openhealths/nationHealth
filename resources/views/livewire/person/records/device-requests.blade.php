@@ -1,3 +1,5 @@
+@use('App\Enums\Person\DeviceRequestStatus')
+
 <x-layouts.patient
     :personId="$personId"
     :patientFullName="$person->fullName"
@@ -14,39 +16,45 @@
         <form wire:submit="search">
             <div class="form-row-3">
                 <div class="form-group group">
-                    <select id="deviceRequestStatus" wire:model="filters.parameters.status" class="input-select peer">
-                        <option value="">{{ __('device-requests.labels.all') }}</option>
-                        <option value="draft">{{ __('forms.draft') }}</option>
-                        @foreach (['active', 'completed', 'revoked', 'entered-in-error'] as $status)
-                            <option value="{{ $status }}">
-                                {{ \App\Enums\Person\DeviceRequestStatus::from($status)->label() }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="deviceRequestStatus" wire:model="filters.parameters.status" class="input-select peer">
+                            <option value="">{{ __('device-requests.labels.all') }}</option>
+                            <option value="draft">{{ __('forms.draft') }}</option>
+                            @foreach (['active', 'completed', 'revoked', 'entered-in-error'] as $status)
+                                <option value="{{ $status }}">
+                                    {{ DeviceRequestStatus::from($status)->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="deviceRequestStatus" class="label">{{ __('forms.status.label') }}</label>
                     @error('filters.parameters.status')
                         <p class="text-error">{{ $message }}</p>
                     @enderror
                 </div>
                 <div class="form-group group">
-                    <select id="deviceRequestCode" wire:model="filters.parameters.code" class="input-select peer">
-                        <option value="">{{ __('device-requests.labels.all') }}</option>
-                        @foreach ($deviceTypes as $code => $name)
-                            <option value="{{ $code }}">{{ $name }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="deviceRequestCode" wire:model="filters.parameters.code" class="input-select peer">
+                            <option value="">{{ __('device-requests.labels.all') }}</option>
+                            @foreach ($deviceTypes as $code => $name)
+                                <option value="{{ $code }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="deviceRequestCode" class="label">{{ __('device-requests.labels.device_type') }}</label>
                     @error('filters.parameters.code')
                         <p class="text-error">{{ $message }}</p>
                     @enderror
                 </div>
                 <div class="form-group group">
-                    <select id="deviceRequestProgram" wire:model="filters.parameters.program" class="input-select peer">
-                        <option value="">{{ __('device-requests.labels.all') }}</option>
-                        @foreach ($programs as $program)
-                            <option value="{{ $program['id'] }}">{{ $program['name'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="deviceRequestProgram" wire:model="filters.parameters.program" class="input-select peer">
+                            <option value="">{{ __('device-requests.labels.all') }}</option>
+                            @foreach ($programs as $program)
+                                <option value="{{ $program['id'] }}">{{ $program['name'] }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label
                         for="deviceRequestProgram"
                         class="label"
@@ -125,7 +133,7 @@
                 @php
                     $requestId = $record['uuid'] ?? $record['id'];
                     $deviceName = data_get($record, 'code_reference.display_value') ?? data_get($record, 'code.text') ?? data_get($record, 'code.coding.0.display') ?? ($deviceTypes[data_get($record, 'code.coding.0.code')] ?? data_get($record, 'code.coding.0.code', '-'));
-                    $status = \App\Enums\Person\DeviceRequestStatus::tryFrom($record['status']);
+                    $status = DeviceRequestStatus::tryFrom($record['status']);
                     $programName = data_get($record, 'program.display_value') ?? collect($programs)->firstWhere('id', data_get($record, 'program.identifier.value'))['name'] ?? '-';
                 @endphp
                 <article class="record-inner-card" wire:key="device-request-{{ $requestId }}">

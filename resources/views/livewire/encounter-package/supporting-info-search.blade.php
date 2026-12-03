@@ -30,29 +30,33 @@
 
     <div class="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2">
         <div class="form-group group">
-            <select wire:model.live="recordType" id="{{ $this->getId() }}-record-type" class="input-select peer w-full">
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($recordTypes as $recordTypeValue)
-                    <option value="{{ $recordTypeValue }}">{{ RecordType::from($recordTypeValue)->label() }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select wire:model.live="recordType" id="{{ $this->getId() }}-record-type" class="input-select peer w-full">
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($recordTypes as $recordTypeValue)
+                        <option value="{{ $recordTypeValue }}">{{ RecordType::from($recordTypeValue)->label() }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="{{ $this->getId() }}-record-type" class="label"> {{ __('forms.type') }} </label>
         </div>
 
         @if ($withEpisodeFilter)
             <div class="form-group group">
-                <select
-                    wire:model.live="filterEpisodeId"
-                    id="{{ $this->getId() }}-episode"
-                    class="input-select peer w-full"
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($episodes as $episode)
-                        <option value="{{ data_get($episode, 'uuid') }}">
-                            {{ data_get($episode, 'name') }} ({{ mb_strtolower(__('episodes.status.active')) }}) від {{ convertToAppDateFormat(data_get($episode, 'period.start')) }}
-                        </option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        wire:model.live="filterEpisodeId"
+                        id="{{ $this->getId() }}-episode"
+                        class="input-select peer w-full"
+                    >
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($episodes as $episode)
+                            <option value="{{ data_get($episode, 'uuid') }}">
+                                {{ data_get($episode, 'name') }} ({{ mb_strtolower(__('episodes.status.active')) }}) від {{ convertToAppDateFormat(data_get($episode, 'period.start')) }}
+                            </option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label for="{{ $this->getId() }}-episode" class="label"> {{ __('episodes.label') }} </label>
             </div>
         @endif

@@ -29,7 +29,7 @@
                                 type="button"
                                 :id="`procedureFocalDevice${index}`"
                                 @click="open = ! open"
-                                class="input-select peer w-full appearance-none bg-none text-left"
+                                class="input-select peer w-full appearance-none bg-none pe-16! text-left"
                             >
                                 <span
                                     class="block truncate"
@@ -37,17 +37,22 @@
                                 ></span>
                             </button>
 
-                            @icon('chevron-down', 'pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500')
+                            <span aria-hidden="true" class="selection-chevron"></span>
 
                             <label :for="`procedureFocalDevice${index}`" class="label">
                                 {{ __('procedures.medical_device') }} *
                             </label>
 
-                            <div
+                            <x-forms.listbox
+                                panel="div"
                                 x-show="open"
                                 x-cloak
-                                class="absolute top-full left-0 z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg dark:border-gray-600 dark:bg-gray-700"
                             >
+                                <x-slot:clear
+                                    x-show="focalDevice.manipulatedId"
+                                    @click="focalDevice.manipulatedId = ''; open = false"
+                                ></x-slot:clear>
+
                                 <template x-if="focalDeviceOptions().length === 0">
                                     <div class="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">
                                         {{ __('procedures.medical_devices_not_found') }}
@@ -61,7 +66,7 @@
                                             focalDevice.manipulatedId = device.uuid;
                                             open = false;
                                         "
-                                        class="w-full cursor-pointer rounded-md px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-600"
+                                        class="selection-option"
                                         :class="{
                                             'bg-gray-100 dark:bg-gray-600': focalDevice.manipulatedId === device.uuid,
                                         }"
@@ -82,7 +87,7 @@
                                         </span>
                                     </button>
                                 </template>
-                            </div>
+                            </x-forms.listbox>
 
                             @error($procedureErrorPath . '.focalDevice.*.manipulatedId')
                                 <p class="text-error">{{ $message }}</p>
@@ -90,16 +95,18 @@
                         </div>
 
                         <div class="form-group group">
-                            <select
-                                x-model="focalDevice.actionCode"
-                                :id="`procedureFocalDeviceAction${index}`"
-                                class="input-select peer"
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['procedure_focal_device_actions'] as $code => $action)
-                                    <option value="{{ $code }}">{{ $action }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="focalDevice.actionCode"
+                                    :id="`procedureFocalDeviceAction${index}`"
+                                    class="input-select peer"
+                                >
+                                    <option value="">{{ __('forms.select') }}</option>
+                                    @foreach ($this->dictionaries['procedure_focal_device_actions'] as $code => $action)
+                                        <option value="{{ $code }}">{{ $action }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label :for="`procedureFocalDeviceAction${index}`" class="label">
                                 {{ __('procedures.medical_device_action') }}
                             </label>

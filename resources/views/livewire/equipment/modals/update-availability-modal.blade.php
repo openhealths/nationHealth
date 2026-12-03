@@ -66,18 +66,20 @@
                                 {{ __('equipments.availability_status.label') }}
                             </label>
 
-                            <select
-                                id="availabilityStatus"
-                                x-model="equipmentStatus"
-                                wire:model="availabilityStatus"
-                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
-                                required
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach(AvailabilityStatus::options() as $key => $status)
-                                    <option value="{{ $key }}">{{ $status }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    id="availabilityStatus"
+                                    x-model="equipmentStatus"
+                                    wire:model="availabilityStatus"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                                    required
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach(AvailabilityStatus::options() as $key => $status)
+                                        <option value="{{ $key }}">{{ $status }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             @error('availabilityStatus') <p class="text-error">{{ $message }}</p> @enderror
                         </div>

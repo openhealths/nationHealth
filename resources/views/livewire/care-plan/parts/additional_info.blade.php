@@ -3,16 +3,20 @@
 
     <div class="form-row-2">
         <div class="form-group group">
-            <select id="based_on" name="based_on" class="input-select peer" wire:model="form.based_on">
-                <option value="">{{ __('care-plan.choose_care_plan') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select id="based_on" name="based_on" class="input-select peer" wire:model="form.based_on">
+                    <option value="">{{ __('care-plan.choose_care_plan') }}</option>
+                </select>
+            </x-forms.listbox>
             <label for="based_on" class="label"> {{ __('care-plan.based_care_plan') }} </label>
         </div>
 
         <div class="form-group group">
-            <select id="part_of" name="part_of" class="input-select peer" wire:model="form.part_of">
-                <option value="">{{ __('care-plan.choose_care_plan') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select id="part_of" name="part_of" class="input-select peer" wire:model="form.part_of">
+                    <option value="">{{ __('care-plan.choose_care_plan') }}</option>
+                </select>
+            </x-forms.listbox>
             <label for="part_of" class="label"> {{ __('care-plan.part_care_plan') }} </label>
         </div>
     </div>
