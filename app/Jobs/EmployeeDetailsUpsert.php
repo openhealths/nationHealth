@@ -95,7 +95,11 @@ class EmployeeDetailsUpsert extends EHealthJob
 
         $userId = $employeeRequest?->email ? User::whereEmail($employeeRequest->email)->toBase()->value('id') : null;
 
-        $employeeRequest?->update(['employee_id' => $this->employee->id]);
+        // An imported request of another MIS has no party yet; MisLogin provisions the user with this one.
+        $employeeRequest?->update([
+            'employee_id' => $this->employee->id,
+            'party_id' => $employeeRequest->partyId ?? $this->employee->partyId,
+        ]);
 
         $this->employee->update([
             'division_uuid' => $divisionUuid,
