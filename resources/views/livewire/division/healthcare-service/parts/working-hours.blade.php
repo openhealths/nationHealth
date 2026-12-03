@@ -100,7 +100,7 @@
 
     <div class="form">
         @if ($isDisabled && !$hasSchedule)
-            <p class="rounded-lg bg-blue-100 p-4 text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+            <p class="rounded-lg bg-blue-100 p-4 font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">
                 {{ __('healthcare-services.no_schedule') }}
             </p>
         @endif

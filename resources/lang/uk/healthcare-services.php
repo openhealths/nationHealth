@@ -17,6 +17,8 @@ return [
     'add' => 'Нова послуга',
     'for_division' => 'Для «:name»',
     'create_service' => 'Створити послугу',
+    'activate_service' => 'Активувати послугу',
+    'select_division_required' => 'Оберіть хоча б одне місце надання послуг.',
     'edit_draft' => 'Редагування чернетки послуги',
     'license_status' => 'Статус за ліцензією',
     'no_schedule' => 'Графік відсутній',
