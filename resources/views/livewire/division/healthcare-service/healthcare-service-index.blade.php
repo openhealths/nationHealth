@@ -38,10 +38,12 @@
     {{-- Filters --}}
     <div class="shift-content mt-10 flex flex-wrap items-end justify-between pl-2.5">
         <div class="ml-3.5 flex max-w-7xl grow flex-col gap-4">
-            <div class="form-row-3">
+            <div class="form-row-3 items-end">
                 <x-forms.combobox
                     :options="$specialityTypes"
                     bind="filterSpecialityType"
+                    :show-chevron="true"
+                    :placeholder="__('forms.select')"
                     bindValue="code"
                     bindParam="name"
                     :label="__('healthcare-services.speciality_type')"
@@ -50,6 +52,8 @@
                 <x-forms.combobox
                     :options="$divisions"
                     bind="divisionFilter"
+                    :show-chevron="true"
+                    :placeholder="__('forms.select')"
                     bindValue="id"
                     bindParam="name"
                     :label="__('forms.division_name')"
@@ -63,6 +67,7 @@
                 />
 
                 <x-forms.multiselect
+                    class="mb-3"
                     @reset-comboboxes.window="selected = []"
                     bind="status"
                     :options="[
@@ -176,13 +181,7 @@
                                 </span>
                             </td>
                             <td class="index-table-td-actions">
-                                @if (!auth()->user()->canAny(['update', 'activate', 'deactivate', 'edit', 'delete'], $service))
-                                    @can('view', $service)
-                                        <a href="{{ route('healthcare-services.show', [legalEntity(), $division, $service->getKey()]) }}" aria-label="{{ __('forms.view') }}" class="inline-flex">
-                                            @icon('eye', 'svg-hover-action size-6')
-                                        </a>
-                                    @endcan
-                                @else
+                                @canany(['view', 'update', 'activate', 'deactivate', 'edit', 'delete'], $service)
                                     <div
                                         x-data="{ open: false }"
                                         x-id="['service-actions']"
@@ -197,7 +196,7 @@
                                             :aria-expanded="open"
                                             :aria-controls="$id('service-actions')"
                                             aria-label="{{ __('forms.action') }}"
-                                            class="cursor-pointer"
+                                            class="hover:text-primary cursor-pointer"
                                         >
                                             @icon('edit-user-outline', 'svg-hover-action size-6')
                                         </button>
@@ -209,9 +208,9 @@
                                             :id="$id('service-actions')"
                                             @click.outside="if (!$refs.trigger.contains($event.target)) open = false"
                                             @click="open = false"
-                                            class="dropdown-menu mt-0! w-60 max-w-full"
+                                            class="dropdown-menu mt-0! w-max min-w-40 max-w-[calc(100vw-2rem)] rounded-md! py-0! shadow-md!"
                                         >
-                                            @if ($service->status !== Status::DRAFT)
+                                            @if ($service->status !== Status::DRAFT || !auth()->user()->canAny(['edit', 'delete'], $service))
                                                 @can('view', $service)
                                                     <a href="{{ route('healthcare-services.show', [legalEntity(), $division, $service->getKey()]) }}" class="dropdown-item">
                                                         @icon('eye', 'size-5')
@@ -219,12 +218,20 @@
                                                     </a>
                                                 @endcan
                                             @endif
-                                            @can('update', $service)
-                                                <a href="{{ route('healthcare-services.update', [legalEntity(), $division, $service->getKey()]) }}" class="dropdown-item">
+                                            @if ($service->status === Status::ACTIVE)
+                                                <a
+                                                    @can('update', $service)
+                                                        href="{{ route('healthcare-services.update', [legalEntity(), $division, $service->getKey()]) }}"
+                                                    @else
+                                                        aria-disabled="true"
+                                                        role="link"
+                                                    @endcan
+                                                    class="dropdown-item aria-disabled:cursor-not-allowed! aria-disabled:opacity-60"
+                                                >
                                                     @icon('edit', 'size-5')
                                                     {{ __('forms.edit') }}
                                                 </a>
-                                            @endcan
+                                            @endif
                                             @can('edit', $service)
                                                 <a href="{{ route('healthcare-services.edit', [legalEntity(), $division, $service->getKey()]) }}" class="dropdown-item">
                                                     @icon('edit', 'size-5')
@@ -232,15 +239,16 @@
                                                 </a>
                                             @endcan
                                             @can('delete', $service)
-                                                <button type="button" @click="$wire.delete({{ $service->getKey() }})" class="dropdown-item dropdown-delete">
+                                                <button type="button" @click="$wire.delete({{ $service->getKey() }})" class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!">
                                                     @icon('delete', 'size-5')
                                                     {{ __('healthcare-services.delete') }}
                                                 </button>
                                             @endcan
 
-                                            @can('activate', $service)
+                                            @if ($service->status === Status::INACTIVE && $division->status === CommonStatus::ACTIVE)
                                                 <button
                                                     type="button"
+                                                    @disabled(auth()->user()->cannot('activate', $service))
                                                     @click="
                                                         serviceId = {{ $service->getKey() }};
                                                         actionType = 'activate';
@@ -248,16 +256,17 @@
                                                         actionButtonText = @js(__('forms.activate'));
                                                         textConfirmation = @js(__('healthcare-services.modals.activate.confirmation_text'));
                                                     "
-                                                    class="dropdown-item text-green-700! dark:text-green-400!"
+                                                    class="dropdown-item disabled:cursor-not-allowed! border-t border-gray-200 text-green-600! hover:bg-green-50 dark:border-gray-600 dark:text-green-400! dark:hover:bg-gray-600"
                                                 >
-                                                    @icon('check-circle', 'size-5')
-                                                    {{ __('forms.activate') }}
+                                                    @icon('check-circle', 'size-5 [&_path]:stroke-current')
+                                                    {{ __('healthcare-services.activate_service') }}
                                                 </button>
-                                            @endcan
+                                            @endif
 
-                                            @can('deactivate', $service)
+                                            @if ($service->status === Status::ACTIVE)
                                                 <button
                                                     type="button"
+                                                    @disabled(auth()->user()->cannot('deactivate', $service))
                                                     @click="
                                                         serviceId = {{ $service->getKey() }};
                                                         actionType = 'deactivate';
@@ -265,15 +274,15 @@
                                                         actionButtonText = @js(__('forms.deactivate'));
                                                         textConfirmation = @js(__('healthcare-services.modals.deactivate.confirmation_text'));
                                                     "
-                                                    class="dropdown-item dropdown-delete"
+                                                    class="dropdown-item disabled:cursor-not-allowed! dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!"
                                                 >
                                                     @icon('delete', 'size-5')
                                                     {{ __('forms.deactivate') }}
                                                 </button>
-                                            @endcan
+                                            @endif
                                         </div>
                                     </div>
-                                @endif
+                                @endcanany
                             </td>
                         </tr>
                     @endforeach
