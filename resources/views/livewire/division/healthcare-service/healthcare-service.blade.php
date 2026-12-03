@@ -1,13 +1,12 @@
 @use('App\Models\LegalEntity')
 
 <section class="section-form">
-    <x-header-navigation class="breadcrumb-form" title="{{ __('forms.medical_service') }}">
-        <x-slot name="title">{{ __('forms.medical_service') }}</x-slot>
+    <x-header-navigation class="breadcrumb-form" :title="$title ?? ($healthcareServiceId ? __('healthcare-services.edit_draft') : __('healthcare-services.add'))">
 
         @yield('healthcare-service-header-actions')
     </x-header-navigation>
 
-    <div class="form shift-content" wire:key="{{ time() }}">
+    <div class="form shift-content">
         <fieldset
             class="fieldset"
             x-data="{
@@ -22,6 +21,8 @@
                           return this.requiredCategories[field].includes(this.categoryCode);
                       },
                       init() {
+                          if (this.isDisabled) return;
+
                           this.$watch('categoryCode', () => {
                               if (! this.isRequired('speciality')) {
                                   this.specialityType = '';
@@ -42,7 +43,11 @@
                       }
                   }"
         >
-            <legend class="legend">{{ __('forms.main_information') }}</legend>
+            <legend class="legend">
+                {{ __('forms.main_information') }}
+            </legend>
+
+            @yield('healthcare-service-registration')
 
             <div class="form-row-2 form-row-aligned">
                 <div class="form-group group">
@@ -68,7 +73,7 @@
                 </div>
 
                 <x-forms.listbox
-                    :options="$this->dictionaries['HEALTHCARE_SERVICE_CATEGORIES']"
+                    :options="$dictionaries['HEALTHCARE_SERVICE_CATEGORIES']"
                     bind="form.category.coding.0.code"
                     :label="__('healthcare-services.category')"
                     is-disabled="isDisabled"
@@ -77,17 +82,25 @@
             </div>
 
             <div class="form-row-2">
-                <x-forms.combobox
-                    :options="$this->specialityTypes"
-                    bind="form.specialityType"
-                    bindValue="code"
-                    bindParam="name"
-                    is-required="isRequired('speciality')"
-                    :label="__('healthcare-services.speciality_type')"
-                    x-show="isRequired('speciality')"
-                    x-cloak
-                    x-bind:inert="isDisabled"
-                />
+                @if ($isDisabled)
+                    <div class="form-group group">
+                        <input id="specialityType" class="input" value="{{ $dictionaries['SPECIALITY_TYPE'][$form->specialityType] ?? ($form->specialityType ?? '—') }}" disabled />
+                        <label for="specialityType" class="label">
+                            {{ __('healthcare-services.speciality_type') }}
+                        </label>
+                    </div>
+                @else
+                    <x-forms.combobox
+                        :options="$this->specialityTypes"
+                        bind="form.specialityType"
+                        bindValue="code"
+                        bindParam="name"
+                        is-required="isRequired('speciality')"
+                        :label="__('healthcare-services.speciality_type')"
+                        x-show="isRequired('speciality')"
+                        x-cloak
+                    />
+                @endif
 
                 <div class="form-group group" x-show="isRequired('providingCondition')" x-cloak>
                     <select
@@ -100,7 +113,7 @@
                         x-bind:disabled="isDisabled"
                     >
                         <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['PROVIDING_CONDITION'] as $key => $providingCondition)
+                        @foreach ($dictionaries['PROVIDING_CONDITION'] as $key => $providingCondition)
                             <option value="{{ $key }}">{{ $providingCondition }}</option>
                         @endforeach
                     </select>
@@ -128,7 +141,7 @@
                                 x-bind:disabled="isDisabled"
                             >
                                 <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'] as $key => $pharmacyDrugsType)
+                                @foreach ($dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'] as $key => $pharmacyDrugsType)
                                     <option value="{{ $key }}">{{ $pharmacyDrugsType }}</option>
                                 @endforeach
                             </select>

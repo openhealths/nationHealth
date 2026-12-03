@@ -122,10 +122,11 @@
     </x-header-navigation>
 
     <div class="flow-root mt-8 shift-content pl-3.5">
-        <div class="w-full">
+        <div class="max-w-7xl contain-layout">
             @if($this->paginatedApprovals->isNotEmpty())
                 <x-tables.index
                     :paginator="$this->paginatedApprovals"
+                    class="overflow-x-auto"
                     :columns="[
                         ['label' => __('forms.patient'), 'class' => 'w-[13%]'],
                         ['label' => __('approval.granted_to'), 'class' => 'w-[15%]'],
@@ -214,28 +215,45 @@
                             </td>
                             <td class="index-table-td-actions relative">
                                 <div class="flex justify-center relative">
-                                    <div x-data="{
+                                    <div
+                                        x-data="{
                                             open: false,
+
                                             toggle() {
                                                 if (this.open) { return this.close(); }
-                                                this.$refs.button.focus();
                                                 this.open = true;
+                                                this.$nextTick(() => this.$refs.panel.querySelector('a, button')?.focus());
                                             },
+
                                             close(focusAfter) {
                                                 if (!this.open) return;
                                                 this.open = false;
                                                 focusAfter && focusAfter.focus();
                                             }
                                         }"
-                                        @keydown.escape.prevent.stop="close($refs.button)"
-                                        @focusin.window="!$refs.panel.contains($event.target) && close()"
+                                        @keydown.escape.window="if (open) close($refs.button)"
+                                        @focusin.window="if (open && !$refs.button.contains($event.target) && !$refs.panel.contains($event.target)) close()"
                                         class="relative"
                                     >
-                                        <button @click="toggle()" x-ref="button" type="button" class="hover:text-primary cursor-pointer outline-none">
+                                        <button
+                                            type="button"
+                                            x-ref="button"
+                                            @click="toggle()"
+                                            :aria-expanded="open"
+                                            aria-label="{{ __('forms.action') }}"
+                                            class="hover:text-primary cursor-pointer"
+                                        >
                                             @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
                                         </button>
 
-                                        <div x-show="open" x-cloak x-ref="panel" x-transition.origin.top.left @click.outside="close($refs.button)" class="absolute right-0 mt-2 rounded-md bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 shadow-md z-50">
+                                        <div
+                                            :hidden="!open"
+                                            x-cloak
+                                            x-ref="panel"
+                                            x-anchor.fixed.bottom-end.offset.4="$refs.button"
+                                            @click.outside="if (!$refs.button.contains($event.target)) close()"
+                                            class="dropdown-menu mt-0! w-max"
+                                        >
                                             @if ($local)
                                                 <a href="{{ route('data-access.view', [legalEntity(), $local->id]) }}" class="flex whitespace-nowrap items-center gap-2 w-full first-of-type:rounded-t-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600">
                                                     @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')

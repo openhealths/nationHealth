@@ -35,9 +35,17 @@ $linkedIds = requirementPrIds(['number' => 964, 'title' => 'Feature', 'body' => 
 requirementsCheck($linkedIds === ['3.20'] && $linkedCalls === 2, 'Sidebar linkage or overlapping scopes not handled');
 $corpus = requirementCorpus();
 $clause = requirementClause($corpus, '3.5.1.3');
-requirementsCheck($corpus['edition'] === '39' && $corpus['pdfPages'] === 218, 'Unexpected edition/pages');
+requirementsCheck($corpus['edition'] === '40' && $corpus['pdfPages'] === 232, 'Unexpected edition/pages');
 requirementsCheck(str_contains($clause['text'], '3.5.1.3.1.1.5') && str_contains($clause['text'], 'skip_medication_dispense_sign'), 'Child requirements omitted');
 requirementsCheck(!str_contains($clause['text'], '3.5.1.4 Вимоги'), 'Sibling requirements leaked');
+requirementsCheck(requirementClause($corpus, '3.6.1.4.4')['pageStart'] === 57, 'Wrapped reference on page 30 treated as a heading');
+$serviceIds = ['3.33.3.1.1', '3.33.3.1.2', '3.33.3.2', '3.33.3.2.1'];
+foreach ($serviceIds as $serviceId) {
+    requirementsCheck(requirementPlan($corpus, [$serviceId])[0]['id'] === $serviceId, 'Missing service requirement '.$serviceId);
+}
+$serviceList = requirementClause($corpus, '3.33.3.1.2');
+requirementsCheck($serviceList['pageStart'] === 215 && $serviceList['pageEnd'] === 216
+    && str_contains($serviceList['text'], 'licensed_healthcare_service.status'), 'Incomplete service list across the page break');
 $plan = requirementPlan($corpus, ['3.5']);
 requirementsCheck(count($plan) > 1, 'Broad group was not divided');
 $plannedIds = [];
@@ -58,7 +66,7 @@ try {
 } catch (RuntimeException $error) {
     requirementsCheck(str_contains($error->getMessage(), 'not found'), 'Wrong missing-clause failure');
 }
-foreach (['.env', 'app/../.env', 'vendor/Example.php', 'app/private.pem', 'docs/technical-requirements/edition-39.json'] as $path) {
+foreach (['.env', 'app/../.env', 'vendor/Example.php', 'app/private.pem', 'docs/technical-requirements/edition-40.json'] as $path) {
     requirementsCheck(!requirementCodePath($path), 'Secret/non-source path accepted');
 }
 requirementsCheck(requirementCodePath('app/Livewire/Example.php'), 'Source path rejected');
@@ -171,7 +179,7 @@ function simulateRequirements(array $options = []): array
 }
 $simulation = simulateRequirements();
 requirementsCheck($simulation['error'] === null && $simulation['models'] === 2 && count($simulation['comments']) === 1, 'Full requirements flow failed');
-requirementsCheck(str_contains($simulation['comments'][0], 'PDF стор. 48–50') && str_contains($simulation['comments'][0], '/blob/'.str_repeat('a', 40)), 'Missing verified source pages/code links');
+requirementsCheck(str_contains($simulation['comments'][0], 'PDF стор. 49–50') && str_contains($simulation['comments'][0], '/blob/'.str_repeat('a', 40)), 'Missing verified source pages/code links');
 $repeat = simulateRequirements(['comments' => [['id' => 1, 'user' => ['login' => 'github-actions[bot]'], 'body' => $simulation['comments'][0]]]]);
 requirementsCheck($repeat['models'] === 0 && $repeat['comments'] === [], 'Repeated review spent tokens');
 $group = simulateRequirements(['body' => 'ТВ: 3.5, 3.5.1.3']);

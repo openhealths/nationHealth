@@ -8,9 +8,10 @@ from pathlib import Path
 from pypdf import PdfReader
 
 
-def extract_sections(pages, start_page):
+def extract_sections(pages, start_page, text_mode="layout"):
     sections = []
     current = None
+    previous_line = ""
     seen = set()
     for page_number, page in enumerate(pages, 1):
         if page_number < start_page:
@@ -19,9 +20,13 @@ def extract_sections(pages, start_page):
             line = re.sub(r'\s+', ' ', raw_line).strip()
             if not line or re.fullmatch(r'\d+', line):
                 continue
-            # In this layout, paragraph headings are indented; unindented wrapped
-            # references such as "п.\n3.6.1.4.4 ..." are body text, not new clauses.
-            match = re.match(r'^ {3,12}([123](?:\.\d+){1,7})\.?\s+(.+)', raw_line)
+            # Layout distinguishes headings by indent. In plain reading order a
+            # clause reference can wrap after "п."; it belongs to the previous text.
+            if text_mode == 'plain':
+                match = None if re.search(r'\bп\.$', previous_line) else re.match(r'^([123](?:\.\d+){1,7})\.?\s+(.+)', line)
+            else:
+                match = re.match(r'^ {3,12}([123](?:\.\d+){1,7})\.?\s+(.+)', raw_line)
+            previous_line = line
             if match:
                 clause = match.group(1)
                 if clause in seen:
@@ -44,12 +49,15 @@ def main():
     parser.add_argument('--edition', required=True)
     parser.add_argument('--order', required=True)
     parser.add_argument('--start-page', type=int, required=True, help='First body PDF page, excluding contents/definitions')
+    parser.add_argument('--text-mode', choices=('layout', 'plain'), default='layout',
+                        help='Use plain reading order for edition 40; layout reproduces edition 39')
     args = parser.parse_args()
     reader = PdfReader(args.pdf)
-    sections = extract_sections([p.extract_text(extraction_mode='layout') for p in reader.pages], args.start_page)
+    pages = (p.extract_text(extraction_mode=args.text_mode) for p in reader.pages)
+    sections = extract_sections(pages, args.start_page, args.text_mode)
     result = {'schemaVersion': 1, 'edition': args.edition, 'order': args.order,
               'sourceFile': args.pdf.name, 'sourceSha256': hashlib.sha256(args.pdf.read_bytes()).hexdigest(),
-              'pdfPages': len(reader.pages), 'extraction': 'pypdf layout; whitespace normalized; physical PDF pages',
+              'pdfPages': len(reader.pages), 'extraction': f'pypdf {args.text_mode}; whitespace normalized; physical PDF pages',
               'sections': sections}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
