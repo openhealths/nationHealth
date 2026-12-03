@@ -114,7 +114,7 @@ abstract class BaseEpisodeComponent extends BasePatientComponent
             $response = EHealth::episode()->create($this->uuid, $requestData);
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while creating episode');
-            RemoteEHealthLinksProcessing::markSubmissionFailed($submission);
+            $submission->markAsFailed();
             $this->redirectToEpisode($episode->id);
 
             return;
@@ -129,7 +129,7 @@ abstract class BaseEpisodeComponent extends BasePatientComponent
             Log::channel('e_health_errors')->error('Submitted episode is not tracked', [
                 'episodeId' => $episode->id,
                 'statusCode' => $response->getStatusCode(),
-                'exception' => $exception->getMessage()
+                'exception' => $exception->getMessage(),
             ]);
             Session::flash('error', __('errors.ehealth.messages.submission_not_tracked'));
         }
@@ -149,7 +149,7 @@ abstract class BaseEpisodeComponent extends BasePatientComponent
             $this->redirectRoute(
                 'prepersons.episodes.view',
                 [legalEntity(), 'preperson' => $this->prepersonId, 'episode' => $episodeId],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -158,7 +158,7 @@ abstract class BaseEpisodeComponent extends BasePatientComponent
         $this->redirectRoute(
             'persons.episodes.view',
             [legalEntity(), 'person' => $this->personId, 'episode' => $episodeId],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -173,7 +173,7 @@ abstract class BaseEpisodeComponent extends BasePatientComponent
             $this->redirectRoute(
                 'prepersons.episodes',
                 [legalEntity(), 'preperson' => $this->prepersonId],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -192,17 +192,17 @@ abstract class BaseEpisodeComponent extends BasePatientComponent
     {
         $this->episodeTypes = Arr::only(
             $this->dictionaries['eHealth/episode_types'],
-            config('ehealth.episode.legal_entity_episode_types.' . legalEntity()->type->name, [])
+            config('ehealth.episode.legal_entity_episode_types.' . legalEntity()->type->name, []),
         );
 
         $legalEntityTypes = array_keys($this->episodeTypes);
 
         $this->employeeEpisodeTypes = collect($this->employees)
-            ->mapWithKeys(static fn (array $employee): array => [
+            ->mapWithKeys(static fn(array $employee): array => [
                 $employee['uuid'] => array_values(array_intersect(
                     $legalEntityTypes,
-                    config('ehealth.episode.employee_episode_types.' . $employee['employeeType'], [])
-                ))
+                    config('ehealth.episode.employee_episode_types.' . $employee['employeeType'], []),
+                )),
             ])
             ->toArray();
     }
@@ -223,11 +223,11 @@ abstract class BaseEpisodeComponent extends BasePatientComponent
             ->select(['uuid', 'position', 'party_id', 'employee_type'])
             ->with('party:id,last_name,first_name,second_name')
             ->get()
-            ->map(static fn (Employee $employee): array => [
+            ->map(static fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName,
                 'position' => $employee->position,
-                'employeeType' => $employee->employeeType
+                'employeeType' => $employee->employeeType,
             ])
             ->toArray();
     }

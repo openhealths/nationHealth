@@ -6,6 +6,8 @@ namespace App\Repositories\MedicalEvents;
 
 use App\Core\Arr;
 use App\Dto\Episode\Model as EpisodeData;
+use App\Dto\Episode\ModelCancel as EpisodeCancelData;
+use App\Dto\Episode\ModelClose as EpisodeCloseData;
 use App\Dto\Episode\ModelUpdate as EpisodeUpdateData;
 use App\Enums\Episode\Status;
 use App\Enums\JobStatus;
@@ -44,8 +46,8 @@ class EpisodeRepository extends BaseRepository
                 $episode = objectMapper()->map($data, new Episode([$ownerColumn => $ownerId, 'encounter_id' => $encounterId]));
 
                 $episode->type()->associate(Repository::coding()->store($data->type));
-                $episode->managingOrganization()->associate(Repository::identifier()->store($data->managingOrganization));
-                $episode->careManager()->associate(Repository::identifier()->store($data->careManager));
+                $episode->managingOrganization()->associate(Repository::identifier()->store($data->managingOrganization->identifier));
+                $episode->careManager()->associate(Repository::identifier()->store($data->careManager->identifier));
                 $episode->saveOrFail();
 
                 $episode->period()->create(['start' => $data->periodStart]);
@@ -72,7 +74,7 @@ class EpisodeRepository extends BaseRepository
                 'status' => $data['status'],
                 'name' => $data['name'],
                 'managing_organization_id' => $managingOrganization->id,
-                'care_manager_id' => $careManager->id
+                'care_manager_id' => $careManager->id,
             ]);
 
             $episode->period()->create(['start' => $data['period']['start']]);
@@ -92,7 +94,7 @@ class EpisodeRepository extends BaseRepository
     public function update(Episode $episode, EpisodeUpdateData $data): void
     {
         DB::transaction(static function () use ($episode, $data): void {
-            Repository::identifier()->update($episode->careManager, $data->careManager);
+            Repository::identifier()->update($episode->careManager, $data->careManager->identifier);
 
             $episode->update(['name' => $data->name]);
         });
@@ -115,7 +117,7 @@ class EpisodeRepository extends BaseRepository
                 objectMapper()->map($data, $episode);
 
                 $episode->type->update($data->type->toArray());
-                Repository::identifier()->update($episode->careManager, $data->careManager);
+                Repository::identifier()->update($episode->careManager, $data->careManager->identifier);
                 $episode->period->update(['start' => $data->periodStart]);
                 $episode->saveOrFail();
             });
@@ -128,54 +130,61 @@ class EpisodeRepository extends BaseRepository
 
             $episode->type->update([
                 'system' => $data['type']['system'],
-                'code' => $data['type']['code']
+                'code' => $data['type']['code'],
             ]);
             $episode->period->update(['start' => $data['period']['start']]);
 
             $episode->update([
                 'name' => $data['name'],
-                'status' => $data['status']
+                'status' => $data['status'],
             ]);
         });
     }
 
     /**
-     * Mark the episode as entered in error, keeping the reason and the explanation behind it.
+     * Mark the episode as entered in error, keeping the reason and the explanation eHealth processed the cancellation with.
      *
      * @param  Episode  $episode
-     * @param  array  $data
+     * @param  EpisodeCancelData  $data
      * @return void
      * @throws Throwable
      */
-    public function markAsEnteredInError(Episode $episode, array $data): void
+    public function markAsEnteredInError(Episode $episode, EpisodeCancelData $data): void
     {
         DB::transaction(function () use ($episode, $data): void {
             $episode->update([
                 'status' => Status::ENTERED_IN_ERROR->value,
-                'status_reason_id' => $this->syncCodeableConcept($episode, $data['statusReason'], 'statusReason')->id,
-                'explanatory_letter' => $data['explanatoryLetter']
+                'status_reason_id' => $this->syncCodeableConcept($episode, $data->statusReason, 'statusReason')->id,
+                'explanatory_letter' => $data->explanatoryLetter,
             ]);
         });
     }
 
     /**
-     * Close the episode, keeping the reason, the summary and the moment it was closed at.
+     * Close the episode, keeping the reason, the summary and the moment eHealth processed the closing with.
+     * An episode already stored as entered in error is left as it is, since its cancellation is newer than the closing.
      *
      * @param  Episode  $episode
-     * @param  array  $data
+     * @param  EpisodeCloseData  $data
      * @return void
      * @throws Throwable
      */
-    public function markAsClosed(Episode $episode, array $data): void
+    public function markAsClosed(Episode $episode, EpisodeCloseData $data): void
     {
         DB::transaction(function () use ($episode, $data): void {
+            $episode = $episode->newQuery()->whereKey($episode->id)->lockForUpdate()->firstOrFail();
+
+            if ($episode->status === Status::ENTERED_IN_ERROR) {
+                return;
+            }
+
             $episode->update([
                 'status' => Status::CLOSED->value,
-                'status_reason_id' => $this->syncCodeableConcept($episode, $data['statusReason'], 'statusReason')->id,
-                'closing_summary' => $data['closingSummary']
+                'status_reason_id' => $this->syncCodeableConcept($episode, $data->statusReason, 'statusReason')->id,
+                'closing_summary' => $data->closingSummary,
             ]);
 
-            $episode->period()->update(['end' => $data['period']['end']]);
+            $episode->period()->update(['end' => $data->periodEnd]);
         });
     }
 
@@ -193,7 +202,7 @@ class EpisodeRepository extends BaseRepository
             Repository::encounter()->deleteWithLoadedRows(collect([
                 Episode::withRelationships()
                     ->with(['ehealthLinks.job', 'ehealthLinks.processingData'])
-                    ->findOrFail($episode->id)
+                    ->findOrFail($episode->id),
             ]));
         });
     }
@@ -210,13 +219,13 @@ class EpisodeRepository extends BaseRepository
             $this->model->whereIn('uuid', $uuids)
                 ->select(['uuid', 'name', 'ehealth_inserted_at'])
                 ->get()
-                ->toArray()
+                ->toArray(),
         )
-            ->mapWithKeys(fn (array $episode) => [
+            ->mapWithKeys(fn(array $episode) => [
                 $episode['uuid'] => [
                     'ehealthInsertedAt' => convertToAppDateFormat($episode['ehealthInsertedAt'] ?? null),
                     'codeCode' => $episode['name'] ?? null,
-                    'type' => 'episode_of_care'
+                    'type' => 'episode_of_care',
                 ],
             ])
             ->toArray();
@@ -274,7 +283,7 @@ class EpisodeRepository extends BaseRepository
 
                 $episodeData = array_merge(
                     [$ownerColumn => $ownerId],
-                    Arr::except($data, ['uuid', 'period'])
+                    Arr::except($data, ['uuid', 'period']),
                 );
 
                 if ($existing) {
@@ -282,14 +291,14 @@ class EpisodeRepository extends BaseRepository
                     $episode = $existing;
                 } else {
                     $episode = $this->model->create(
-                        array_merge(['uuid' => $data['uuid']], $episodeData)
+                        array_merge(['uuid' => $data['uuid']], $episodeData),
                     );
                 }
 
                 Repository::period()->sync($episode, $data['period']);
             }
 
-            $this->confirmPendingSubmissions($existingEpisodes->modelKeys());
+            $this->finishPendingSubmissions($existingEpisodes->modelKeys());
         });
     }
 
@@ -319,7 +328,7 @@ class EpisodeRepository extends BaseRepository
                 $managingOrganization = $this->syncIdentifier(
                     $existing,
                     $data['managing_organization'],
-                    'managingOrganization'
+                    'managingOrganization',
                 );
                 $careManager = $this->syncIdentifier($existing, $data['care_manager'], 'careManager');
                 $statusReason = $this->syncCodeableConcept($existing, $data['status_reason'], 'statusReason');
@@ -335,7 +344,7 @@ class EpisodeRepository extends BaseRepository
                     'care_manager_id' => $careManager->id,
                     'status_reason_id' => $statusReason?->id,
                     'ehealth_inserted_at' => $data['ehealth_inserted_at'],
-                    'ehealth_updated_at' => $data['ehealth_updated_at']
+                    'ehealth_updated_at' => $data['ehealth_updated_at'],
                 ];
 
                 if ($existing) {
@@ -351,31 +360,65 @@ class EpisodeRepository extends BaseRepository
                 $this->syncStatusHistory($episode, $data['status_history']);
             }
 
-            $this->confirmPendingSubmissions($existingEpisodes->modelKeys());
+            $this->finishPendingSubmissions($existingEpisodes->modelKeys());
         });
     }
 
     /**
-     * Mark the pending submissions of the synced episodes as processed, as the sync confirms the episodes exist.
-     * This also releases a submission whose job could not be followed.
+     * Finish the pending submissions of the synced episodes whose result the sync shows, so the episodes are no longer locked.
+     * Only submissions still pending are updated, so a result the job has stored since they were read is kept.
      *
      * @param  array  $episodeIds
      * @return void
      */
-    protected function confirmPendingSubmissions(array $episodeIds): void
+    protected function finishPendingSubmissions(array $episodeIds): void
     {
         if ($episodeIds === []) {
             return;
         }
 
-        $pendingSubmissions = EhealthLink::whereLinkableType(Episode::class)
+        $submissionsByStatus = EhealthLink::with(['job', 'linkable'])
+            ->whereLinkableType(Episode::class)
             ->whereIn('linkable_id', $episodeIds)
-            ->whereStatus(JobStatus::PENDING->value);
+            ->whereStatus(JobStatus::PENDING->value)
+            ->get()
+            ->groupBy(fn(EhealthLink $link): string => $this->syncedSubmissionStatus($link)?->value ?? '')
+            ->except('');
 
-        EhealthJob::whereIn('id', (clone $pendingSubmissions)->select('ehealth_job_id'))
-            ->update(['status' => JobStatus::PROCESSED->value]);
+        foreach ($submissionsByStatus as $status => $submissions) {
+            EhealthJob::whereIn('id', $submissions->pluck('ehealth_job_id'))
+                ->whereStatus(JobStatus::PENDING->value)
+                ->update(['status' => $status]);
 
-        $pendingSubmissions->update(['status' => JobStatus::PROCESSED->value]);
+            EhealthLink::whereIn('id', $submissions->modelKeys())
+                ->whereStatus(JobStatus::PENDING->value)
+                ->update(['status' => $status]);
+        }
+    }
+
+    /**
+     * Result of a pending submission as the synced episode shows it, null while only its job can tell.
+     * An existing episode confirms its creation, while a closing or a cancellation is processed once the episode has
+     * the status it was sent for. Without that status it has failed when it no longer applies, since the episode is
+     * cancelled, or when no job follows it, since the request was then rejected or never received.
+     *
+     * @param  EhealthLink  $link
+     * @return JobStatus|null
+     */
+    protected function syncedSubmissionStatus(EhealthLink $link): ?JobStatus
+    {
+        $sentStatus = $link->job->request_data['status'];
+        $episodeStatus = $link->linkable->status->value;
+
+        if ($episodeStatus === $sentStatus || !in_array($sentStatus, [Status::CLOSED->value, Status::ENTERED_IN_ERROR->value], true)) {
+            return JobStatus::PROCESSED;
+        }
+
+        if ($episodeStatus === Status::ENTERED_IN_ERROR->value || $link->href === null) {
+            return JobStatus::FAILED;
+        }
+
+        return null;
     }
 
     /**
@@ -390,7 +433,7 @@ class EpisodeRepository extends BaseRepository
         $existingDiagnoses = $episode->relationLoaded('currentDiagnoses') ? $episode->currentDiagnoses : collect();
 
         if (empty($currentDiagnoses)) {
-            $existingDiagnoses->each(fn (EpisodeCurrentDiagnosis $diagnose) => $diagnose->delete());
+            $existingDiagnoses->each(fn(EpisodeCurrentDiagnosis $diagnose) => $diagnose->delete());
 
             return;
         }
@@ -413,7 +456,7 @@ class EpisodeRepository extends BaseRepository
                     'code_id' => $code->id,
                     'condition_id' => $condition->id,
                     'role_id' => $role->id,
-                    'rank' => $currentDiagnose['rank'] ?? null
+                    'rank' => $currentDiagnose['rank'] ?? null,
                 ]);
             }
         }
@@ -435,7 +478,7 @@ class EpisodeRepository extends BaseRepository
         $existingHistory = $episode->relationLoaded('diagnosesHistory') ? $episode->diagnosesHistory : collect();
 
         if (empty($diagnosesHistory)) {
-            $existingHistory->each(fn (EpisodeDiagnosesHistory $entry) => $entry->delete());
+            $existingHistory->each(fn(EpisodeDiagnosesHistory $entry) => $entry->delete());
 
             return;
         }
@@ -454,7 +497,7 @@ class EpisodeRepository extends BaseRepository
 
                 $existingEntry->update([
                     'date' => $diagnoseHistory['date'],
-                    'is_active' => $diagnoseHistory['is_active']
+                    'is_active' => $diagnoseHistory['is_active'],
                 ]);
 
                 $this->syncDiagnosesHistoryItems($existingEntry, $diagnoseHistory['diagnoses']);
@@ -465,7 +508,7 @@ class EpisodeRepository extends BaseRepository
                 $historyEntry = $episode->diagnosesHistory()->create([
                     'evidence_id' => $evidence->id,
                     'date' => $diagnoseHistory['date'],
-                    'is_active' => $diagnoseHistory['is_active']
+                    'is_active' => $diagnoseHistory['is_active'],
                 ]);
 
                 $this->syncDiagnosesHistoryItems($historyEntry, $diagnoseHistory['diagnoses']);
@@ -489,7 +532,7 @@ class EpisodeRepository extends BaseRepository
         $existingItems = $historyEntry->relationLoaded('diagnoses') ? $historyEntry->diagnoses : collect();
 
         if (empty($items)) {
-            $existingItems->each(fn (EpisodeDiagnosesHistoryItem $item) => $item->delete());
+            $existingItems->each(fn(EpisodeDiagnosesHistoryItem $item) => $item->delete());
 
             return;
         }
@@ -512,7 +555,7 @@ class EpisodeRepository extends BaseRepository
                     'code_id' => $code->id,
                     'condition_id' => $condition->id,
                     'role_id' => $role->id,
-                    'rank' => $item['rank'] ?? null
+                    'rank' => $item['rank'] ?? null,
                 ]);
             }
         }
@@ -550,7 +593,7 @@ class EpisodeRepository extends BaseRepository
                     'status' => $item['status'],
                     'ehealth_inserted_by' => $item['ehealth_inserted_by'],
                     'ehealth_inserted_at' => $item['ehealth_inserted_at'],
-                    'status_reason_id' => $statusReasonId
+                    'status_reason_id' => $statusReasonId,
                 ]);
             } else {
                 $statusReasonId = null;
@@ -564,7 +607,7 @@ class EpisodeRepository extends BaseRepository
                     'status' => $item['status'],
                     'ehealth_inserted_by' => $item['ehealth_inserted_by'],
                     'ehealth_inserted_at' => $item['ehealth_inserted_at'],
-                    'status_reason_id' => $statusReasonId
+                    'status_reason_id' => $statusReasonId,
                 ]);
             }
         }

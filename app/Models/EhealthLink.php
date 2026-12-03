@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Enums\JobStatus;
 use Eloquence\Behaviours\HasCamelCasing;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EhealthLink extends Model
 {
@@ -22,11 +23,11 @@ class EhealthLink extends Model
         'href',
         'error',
         'error_code',
-        'status'
+        'status',
     ];
 
     protected $casts = [
-        'error' => 'array'
+        'error' => 'array',
     ];
 
     public function linkable(): MorphTo
@@ -42,5 +43,16 @@ class EhealthLink extends Model
     public function processingData(): HasMany
     {
         return $this->hasMany(EhealthRequestProcessing::class, 'ehealth_link_id');
+    }
+
+    /**
+     * Release a submission that could not be tracked; this does not confirm its remote outcome.
+     *
+     * @return void
+     */
+    public function markAsFailed(): void
+    {
+        $this->job()->update(['status' => JobStatus::FAILED->value]);
+        $this->update(['status' => JobStatus::FAILED->value]);
     }
 }

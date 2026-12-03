@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Dto\Episode;
 
 use App\Dto\Coding\Model as CodingModel;
-use App\Dto\Identifier\Model as IdentifierModel;
-use App\Dto\Transform\Model\Reference;
+use App\Dto\Reference\Model as ReferenceModel;
+use App\Dto\Transform\LocalDateTime;
 use App\Enums\Episode\Status;
-use App\Enums\ResourceType;
 use App\Livewire\Episode\Forms\EpisodeForm;
 use App\Models\MedicalEvents\Sql\Episode;
 use Symfony\Component\ObjectMapper\Attribute\Map;
@@ -19,7 +18,7 @@ use Symfony\Component\ObjectMapper\Condition\TargetClass;
  * Episode form mapped to database attributes, which are then mapped to the episode model.
  * Every property stored on the episode has its own #[Map], since Eloquent attributes are not declared properties
  * and the mapper copies a property without #[Map] only to a declared property of the same name.
- * The type, the identifiers and the period start are mapped from the form only, since they are stored as related records.
+ * The type, the references and the period start are mapped from the form only, since they are stored as related records.
  * The form has no status, so the episode keeps the draft status.
  */
 #[Map(target: Episode::class, source: EpisodeForm::class)]
@@ -37,11 +36,11 @@ class Model
     #[Map(source: 'typeCode', if: new SourceClass(EpisodeForm::class), transform: [self::class, 'type'])]
     public CodingModel $type;
 
-    #[Map(source: 'managingOrganizationId', if: new SourceClass(EpisodeForm::class), transform: new Reference(ResourceType::LEGAL_ENTITY))]
-    public IdentifierModel $managingOrganization;
+    #[Map(source: 'managingOrganizationId', if: new SourceClass(EpisodeForm::class), transform: [ReferenceModel::class, 'legalEntity'])]
+    public ReferenceModel $managingOrganization;
 
-    #[Map(source: 'careManagerId', if: new SourceClass(EpisodeForm::class), transform: new Reference(ResourceType::EMPLOYEE))]
-    public IdentifierModel $careManager;
+    #[Map(source: 'careManagerId', if: new SourceClass(EpisodeForm::class), transform: [ReferenceModel::class, 'employee'])]
+    public ReferenceModel $careManager;
 
     #[Map(source: 'startDate', if: new SourceClass(EpisodeForm::class), transform: [self::class, 'periodStart'])]
     public string $periodStart;
@@ -67,6 +66,6 @@ class Model
      */
     public static function periodStart(string $startDate, EpisodeForm $form): string
     {
-        return convertToEHealthISO8601("$startDate $form->startTime");
+        return LocalDateTime::toUtc($startDate, $form->startTime);
     }
 }

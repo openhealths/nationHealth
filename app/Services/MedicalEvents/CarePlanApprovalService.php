@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\MedicalEvents;
 
-use App\Enums\Person\AuthenticationMethod;
-
 use App\Classes\eHealth\EHealth;
+
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\CarePlanTermsOfService;
 use App\Enums\Person\ApprovalStatus;
+use App\Enums\Person\AuthenticationMethod;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Jobs\RemoteEHealthLinksProcessing;
 use App\Models\CarePlan;
@@ -144,7 +144,7 @@ class CarePlanApprovalService
         $repository = Repository::approval();
         app(\App\Repositories\CarePlanRepository::class)->assertApprovalRecipient($employeeUuid, $legalEntity->id);
         $confirmWithoutOtp = $this->skipsPatientOtp($carePlan, $legalEntity);
-        $lock = Cache::lock('care-plan-approval-create:'.$carePlan->id.':'.$employeeUuid.':'.$accessLevel, 120);
+        $lock = Cache::lock('care-plan-approval-create:' . $carePlan->id . ':' . $employeeUuid . ':' . $accessLevel, 120);
         if (!$lock->get()) {
             throw new RuntimeException(__('care-plan.approval_processing'));
         }
@@ -156,7 +156,7 @@ class CarePlanApprovalService
                 if ($existing->getAttribute('is_verified') && ApprovalStatus::resolve($existing->status)?->isGranted()) {
                     return new CarePlanApprovalCreateResult(CarePlanApprovalCreateOutcome::Granted, $existing->uuid);
                 }
-                $existingLink = $existing->ehealthLinks->filter(fn ($candidate): bool => data_get($candidate->job?->request_data, 'operation') !== 'resendSms')->sortByDesc('id')->first();
+                $existingLink = $existing->ehealthLinks->filter(fn($candidate): bool => data_get($candidate->job?->request_data, 'operation') !== 'resendSms')->sortByDesc('id')->first();
                 if ($existingLink !== null && !in_array($existingLink->status, ['PROCESSED', 'FAILED'], true)) {
                     return $this->resultForLink($existingLink->id);
                 }
@@ -191,7 +191,7 @@ class CarePlanApprovalService
             $response = $this->requireSuccessfulResponse(EHealth::approval()->withToken($bearerToken)->createApproval($patientUuid, $payload));
             $data = $response->validate();
             if ($response->getStatusCode() === 202) {
-                $href = collect($data['links'] ?? [])->first(fn (array $candidate): bool => str_contains((string) ($candidate['href'] ?? ''), '/jobs/'))['href'] ?? null;
+                $href = collect($data['links'] ?? [])->first(fn(array $candidate): bool => str_contains((string) ($candidate['href'] ?? ''), '/jobs/'))['href'] ?? null;
                 if (!$href) {
                     throw new RuntimeException(__('care-plan.submission_unconfirmed'));
                 }
@@ -216,7 +216,7 @@ class CarePlanApprovalService
         } catch (\Throwable $exception) {
             if ($link !== null && !$creationConfirmed && ($exception instanceof \App\Exceptions\EHealth\EHealthValidationException
                 || ($exception instanceof EHealthResponseException && $exception->getCode() >= 400 && $exception->getCode() < 500 && $exception->getCode() !== 408))) {
-                RemoteEHealthLinksProcessing::markSubmissionFailed($link);
+                $link->markAsFailed();
             }
             throw $exception;
         } finally {
@@ -341,7 +341,7 @@ class CarePlanApprovalService
 
     public function resendSms(string $patientUuid, string $approvalId, ?string $bearerToken = null): EHealthResponse
     {
-        $key = 'care-plan-otp-resend:'.$patientUuid.':'.$approvalId;
+        $key = 'care-plan-otp-resend:' . $patientUuid . ':' . $approvalId;
 
         if (!Cache::add($key, true, now()->addMinutes(10))) {
             throw new RuntimeException(__('validation.sms_already_resent'));
@@ -400,7 +400,7 @@ class CarePlanApprovalService
         $link = Repository::approval()->beginCarePlanSmsResend($plan, $approvalId);
         if ($response->getStatusCode() === 202) {
             $jobData = $response->validate();
-            $href = collect($jobData['links'] ?? [])->first(fn (array $candidate): bool => str_contains((string) ($candidate['href'] ?? ''), '/jobs/'))['href'] ?? null;
+            $href = collect($jobData['links'] ?? [])->first(fn(array $candidate): bool => str_contains((string) ($candidate['href'] ?? ''), '/jobs/'))['href'] ?? null;
             if (!$href) {
                 Repository::approval()->finishCarePlanSmsResend($link, ['status' => 'failed']);
                 throw new RuntimeException(__('care-plan.submission_unconfirmed'));
@@ -497,17 +497,17 @@ class CarePlanApprovalService
                 $rules = $invalid['rules'] ?? [];
 
                 foreach ($rules as $rule) {
-                    $errors[] = ($entry ? $entry.': ' : '').($rule['description'] ?? '');
+                    $errors[] = ($entry ? $entry . ': ' : '') . ($rule['description'] ?? '');
                 }
             }
 
             if ($errors !== []) {
-                return 'Помилка від ЕСОЗ: '.implode(', ', $errors);
+                return 'Помилка від ЕСОЗ: ' . implode(', ', $errors);
             }
         }
 
         if (isset($jobResult['error']['message'])) {
-            return 'Помилка від ЕСОЗ: '.$jobResult['error']['message'];
+            return 'Помилка від ЕСОЗ: ' . $jobResult['error']['message'];
         }
 
         return __('care-plan.approval_create_error');

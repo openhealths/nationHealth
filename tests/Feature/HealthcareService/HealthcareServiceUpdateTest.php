@@ -133,7 +133,7 @@ class HealthcareServiceUpdateTest extends TestCase
         $healthcareService->refresh();
         $this->assertSame($comment, $healthcareService->comment);
         $this->assertEquals($ehealthAvailableTime, $healthcareService->availableTime);
-        $this->assertEquals($notAvailable, $healthcareService->notAvailable);
+        $this->assertEquals($ehealthNotAvailable, $healthcareService->notAvailable);
     }
 
     /**
