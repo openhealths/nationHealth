@@ -920,7 +920,11 @@ input:-webkit-autofill {
 
 /* File upload input */
 .file-input-wrapper {
-    @apply flex items-center rounded-lg border border-gray-300 dark:border-gray-600;
+    @apply relative flex items-center rounded-lg border border-gray-300 dark:border-gray-600;
+}
+
+.file-input-wrapper:has(:focus-visible) {
+    @apply ring-2 ring-blue-500;
 }
 
 .file-input-button {

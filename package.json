@@ -12,22 +12,22 @@
         "build": "vite build"
     },
     "devDependencies": {
-        "autoprefixer": "^10.6.2",
+        "autoprefixer": "^10.7.1",
         "esbuild": "^0.28.2",
         "laravel-vite-plugin": "^3.2.1",
-        "playwright": "^1.65.1",
-        "prettier": "^3.10.1",
+        "playwright": "^1.65.2",
+        "prettier": "^3.10.2",
         "prettier-plugin-blade": "^3.3.3",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "tailwindcss": "^4.3.5",
-        "vite": "^8.3.8"
+        "vite": "^8.4.1"
     },
     "dependencies": {
-        "@alpinejs/focus": "^3.17.5",
-        "@alpinejs/ui": "^3.17.5",
+        "@alpinejs/focus": "^3.17.6",
+        "@alpinejs/ui": "^3.17.6",
         "@tailwindcss/postcss": "^4.3.5",
         "@tailwindcss/vite": "^4.3.5",
-        "alpinejs": "^3.17.5",
+        "alpinejs": "^3.17.6",
         "flatpickr": "^4.6.13",
         "flowbite": "^4.0.2",
         "flowbite-datepicker": "^2.0.0"
