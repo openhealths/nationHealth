@@ -16,18 +16,20 @@
                         {{ __('dictionaries.condition_diagnose.group_label') }}
                     </label>
 
-                    <select id="conditionDiagnoseGroup"
-                            name="conditionDiagnoseGroup"
-                            class="peer input-select w-full"
-                            wire:model="selectedDiagnoseGroup"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach($diagnoseGroups as $diagnoseGroup)
-                            <option value="{{ $diagnoseGroup['id'] }}">
-                                {{ $diagnoseGroup['code'] }} - {{ $diagnoseGroup['name'] }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="conditionDiagnoseGroup"
+                                name="conditionDiagnoseGroup"
+                                class="peer input-select w-full"
+                                wire:model="selectedDiagnoseGroup"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach($diagnoseGroups as $diagnoseGroup)
+                                <option value="{{ $diagnoseGroup['id'] }}">
+                                    {{ $diagnoseGroup['code'] }} - {{ $diagnoseGroup['name'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     @error('selectedDiagnoseGroup') <p class="text-error">{{ $message }}</p> @enderror
                 </div>

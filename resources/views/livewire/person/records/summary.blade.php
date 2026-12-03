@@ -32,17 +32,19 @@
         @if ($personId)
             <div class="form-row-3 mt-5 items-center">
                 <div class="form-group group relative">
-                    <select
-                        wire:model.live="selectedMergedPerson"
-                        name="selectedMergedPerson"
-                        id="selectedMergedPerson"
-                        class="input-select peer w-full"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($mergedPersons as $mergedPerson)
-                            <option value="{{ $mergedPerson['uuid'] }}">{{ $mergedPerson['name'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model.live="selectedMergedPerson"
+                            name="selectedMergedPerson"
+                            id="selectedMergedPerson"
+                            class="input-select peer w-full"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($mergedPersons as $mergedPerson)
+                                <option value="{{ $mergedPerson['uuid'] }}">{{ $mergedPerson['name'] }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     <label for="selectedMergedPerson" class="label">{{ __('preperson.merged_persons') }}</label>
                 </div>

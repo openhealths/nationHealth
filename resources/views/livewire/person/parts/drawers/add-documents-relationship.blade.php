@@ -42,19 +42,21 @@
         <div class="mt-4">
             <div class="form-row-3">
                 <div class="form-group group">
-                    <select
-                        name="documentRelationshipType"
-                        :id="$id('document-type')"
-                        class="input-select peer"
-                        x-model="newDocument.type"
-                        @change="newDocument.typeLabel = $event.target.options[$event.target.selectedIndex].text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE'] as $key => $document)
-                            <option value="{{ $key }}">{{ $document }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            name="documentRelationshipType"
+                            :id="$id('document-type')"
+                            class="input-select peer"
+                            x-model="newDocument.type"
+                            @change="newDocument.typeLabel = $event.target.options[$event.target.selectedIndex].text"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE'] as $key => $document)
+                                <option value="{{ $key }}">{{ $document }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label :for="$id('document-type')" class="label"> {{ __('forms.document_type') }} </label>
                 </div>
 

@@ -46,27 +46,35 @@
     <div x-show="showFilter" x-cloak x-transition class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         <div class="form-group group">
             <label class="label"> {{ __('care-plan.inn_name') }} </label>
-            <select class="input-select peer w-full">
-                <option selected value="">{{ __('care-plan.medication_search_placeholder') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full">
+                    <option selected value="">{{ __('care-plan.medication_search_placeholder') }}</option>
+                </select>
+            </x-forms.listbox>
         </div>
         <div class="form-group group">
             <label class="label"> {{ __('care-plan.atc_code') }} </label>
-            <select class="input-select peer w-full">
-                <option selected value="">{{ __('care-plan.code') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full">
+                    <option selected value="">{{ __('care-plan.code') }}</option>
+                </select>
+            </x-forms.listbox>
         </div>
         <div class="form-group group">
             <label class="label"> {{ __('care-plan.dosage_form') }} </label>
-            <select class="input-select peer w-full">
-                <option selected value="">{{ __('care-plan.tablets') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full">
+                    <option selected value="">{{ __('care-plan.tablets') }}</option>
+                </select>
+            </x-forms.listbox>
         </div>
         <div class="form-group group">
             <label class="label"> {{ __('care-plan.prescription_form_type') }} </label>
-            <select class="input-select peer w-full">
-                <option selected value="">{{ __('care-plan.type') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full">
+                    <option selected value="">{{ __('care-plan.type') }}</option>
+                </select>
+            </x-forms.listbox>
         </div>
     </div>
 

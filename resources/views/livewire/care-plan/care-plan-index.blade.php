@@ -1,3 +1,4 @@
+@use('App\Models\CarePlan')
 @use('App\Enums\CarePlanStatusFilter')
 @use('App\Enums\CarePlanCompletenessFilter')
 @use('App\Livewire\CarePlan\CarePlanIndex')
@@ -72,18 +73,20 @@
                     </div>
 
                     <div class="form-group group">
-                        <select
-                            wire:model="filterStatus"
-                            name="filterStatus"
-                            id="filterStatus"
-                            class="input-select peer w-full"
-                        >
-                            <option value="{{ CarePlanStatusFilter::CURRENT->value }}">{{ __('care-plan.current_and_drafts') }}</option>
-                            <option value="{{ CarePlanStatusFilter::ALL->value }}">{{ __('care-plan.all_statuses') }}</option>
-                            @foreach (CarePlanStatus::filterOptions() as $status)
-                                <option value="{{ $status->value }}">{{ $status->label() }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="filterStatus"
+                                name="filterStatus"
+                                id="filterStatus"
+                                class="input-select peer w-full"
+                            >
+                                <option value="{{ CarePlanStatusFilter::CURRENT->value }}">{{ __('care-plan.current_and_drafts') }}</option>
+                                <option value="{{ CarePlanStatusFilter::ALL->value }}">{{ __('care-plan.all_statuses') }}</option>
+                                @foreach (CarePlanStatus::filterOptions() as $status)
+                                    <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
                     </div>
                 </div>
@@ -158,15 +161,17 @@
             </div>
 
             <div class="form-group group mb-6">
-                <select
-                    wire:model.live="filterCompleteness"
-                    id="filterCompleteness"
-                    class="input-select peer w-full"
-                >
-                    <option value="{{ CarePlanCompletenessFilter::COMPLETE->value }}">{{ __('care-plan.list_complete') }}</option>
-                    <option value="{{ CarePlanCompletenessFilter::ALL->value }}">{{ __('care-plan.list_all') }}</option>
-                    <option value="{{ CarePlanCompletenessFilter::INCOMPLETE->value }}">{{ __('care-plan.list_incomplete') }}</option>
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        wire:model.live="filterCompleteness"
+                        id="filterCompleteness"
+                        class="input-select peer w-full"
+                    >
+                        <option value="{{ CarePlanCompletenessFilter::COMPLETE->value }}">{{ __('care-plan.list_complete') }}</option>
+                        <option value="{{ CarePlanCompletenessFilter::ALL->value }}">{{ __('care-plan.list_all') }}</option>
+                        <option value="{{ CarePlanCompletenessFilter::INCOMPLETE->value }}">{{ __('care-plan.list_incomplete') }}</option>
+                    </select>
+                </x-forms.listbox>
                 <label for="filterCompleteness" class="label">
                     {{ __('care-plan.list_completeness') }}
                 </label>
@@ -175,7 +180,7 @@
             <div class="space-y-4">
                 @forelse ($this->carePlans as $plan)
                     @php
-                        /** @var \App\Models\CarePlan $plan */
+                        /** @var CarePlan $plan */
                         $statusEnum = CarePlanStatus::fromStored($plan->status);
                         $displayTitle = $plan->displayTitle();
 

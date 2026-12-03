@@ -60,20 +60,22 @@
     <div class="form-row-3">
         <div class="form-group group">
             <label for="relationType" class="sr-only"> {{ __('forms.authentication') }} </label>
-            <select
-                x-model="authenticationMethods[0].type"
-                x-init="$nextTick(() => (authenticationMethods = JSON.parse(JSON.stringify(authenticationMethods))))"
-                id="relationType"
-                class="input-select peer @error('form.person.authenticationMethods.*.type') input-error @enderror"
-                required
-            >
-                <option selected value="">
-                    {{ __('forms.select') }} {{ mb_strtolower(__('forms.authentication')) }} *
-                </option>
-                <template x-for="method in availableAuthMethods" :key="method.value">
-                    <option :value="method.value" x-text="method.label"></option>
-                </template>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="authenticationMethods[0].type"
+                    x-init="$nextTick(() => (authenticationMethods = JSON.parse(JSON.stringify(authenticationMethods))))"
+                    id="relationType"
+                    class="input-select peer @error('form.person.authenticationMethods.*.type') input-error @enderror"
+                    required
+                >
+                    <option selected value="">
+                        {{ __('forms.select') }} {{ mb_strtolower(__('forms.authentication')) }} *
+                    </option>
+                    <template x-for="method in availableAuthMethods" :key="method.value">
+                        <option :value="method.value" x-text="method.label"></option>
+                    </template>
+                </select>
+            </x-forms.listbox>
 
             @error('form.person.authenticationMethods.*.type')
                 <p class="text-error">{{ $message }}</p>

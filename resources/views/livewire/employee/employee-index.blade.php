@@ -1,3 +1,4 @@
+@use('App\Enums\Party\VerificationStatus')
 @use('App\Enums\Status')
 @use('App\Enums\User\Role')
 @use('App\Enums\JobStatus')
@@ -122,6 +123,7 @@
                                     <input
                                         wire:model.defer="filter.phone"
                                         wire:keydown.enter="applyFilters"
+                                        @keydown.enter.stop.prevent
                                         type="tel"
                                         placeholder=" "
                                         class="peer input with-leading-icon pl-10 text-gray-500"
@@ -134,6 +136,7 @@
                                     <input
                                         wire:model.defer="filter.email"
                                         wire:keydown.enter="applyFilters"
+                                        @keydown.enter.stop.prevent
                                         name="filter_email"
                                         id="filter_email"
                                         class="input peer"
@@ -145,48 +148,57 @@
                             </div>
                             <div class="form-row-4">
                                 <div class="form-group group">
-                                    <select
-                                        wire:model.defer="filter.role"
-                                        wire:keydown.enter="applyFilters"
-                                        id="filter_role"
-                                        class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                                    >
-                                        <option value="">Всі ролі</option>
-                                        @foreach ($dictionaries['EMPLOYEE_TYPE'] ?? [] as $key => $value)
-                                            <option value="{{ $key }}">{{ $value }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            wire:model.defer="filter.role"
+                                            wire:keydown.enter="applyFilters"
+                                            @keydown.enter.stop.prevent
+                                            id="filter_role"
+                                            class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                                        >
+                                            <option value="">Всі ролі</option>
+                                            @foreach ($dictionaries['EMPLOYEE_TYPE'] ?? [] as $key => $value)
+                                                <option value="{{ $key }}">{{ $value }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
                                     <label for="filter_role" class="label">Роль працівника</label>
                                 </div>
                                 <div class="form-group group">
-                                    <select
-                                        wire:model.defer="filter.position"
-                                        wire:keydown.enter="applyFilters"
-                                        id="filter_position"
-                                        class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                                    >
-                                        <option value="">Всі посади</option>
-                                        @foreach ($dictionaries['POSITION'] ?? [] as $key => $value)
-                                            <option value="{{ $key }}">{{ $value }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            wire:model.defer="filter.position"
+                                            wire:keydown.enter="applyFilters"
+                                            @keydown.enter.stop.prevent
+                                            id="filter_position"
+                                            class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                                        >
+                                            <option value="">Всі посади</option>
+                                            @foreach ($dictionaries['POSITION'] ?? [] as $key => $value)
+                                                <option value="{{ $key }}">{{ $value }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
                                     <label for="filter_position" class="label">{{ __('forms.position') }}</label>
                                 </div>
                             </div>
                             <div class="form-row-4">
                                 <div class="form-group group">
-                                    <select
-                                        wire:model.defer="filter.division_id"
-                                        wire:keydown.enter="applyFilters"
-                                        name="filter_division"
-                                        id="filter_division"
-                                        class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                                    >
-                                        <option value="">Всі підрозділи</option>
-                                        @foreach ($divisions ?? [] as $division)
-                                            <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            wire:model.defer="filter.division_id"
+                                            wire:keydown.enter="applyFilters"
+                                            @keydown.enter.stop.prevent
+                                            name="filter_division"
+                                            id="filter_division"
+                                            class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                                        >
+                                            <option value="">Всі підрозділи</option>
+                                            @foreach ($divisions ?? [] as $division)
+                                                <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
                                     <label for="filter_division" class="label">Медичний заклад</label>
                                 </div>
                                 <div class="form-group group">
@@ -206,6 +218,7 @@
                                         <input
                                             wire:model.defer="filter.tax_id"
                                             wire:keydown.enter="applyFilters"
+                                            @keydown.enter.stop.prevent
                                             name="filter_tax_id"
                                             id="filter_tax_id"
                                             class="input peer"
@@ -215,19 +228,22 @@
                                         <label for="filter_tax_id" class="label">{{ __('forms.tax_id') }}</label>
                                     </div>
                                     <div class="form-group group">
-                                        <select
-                                            wire:model.defer="filter.verification_status"
-                                            wire:keydown.enter="applyFilters"
-                                            id="filter_verification_status"
-                                            class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                                        >
-                                            <option value="">{{ __('forms.all_verification_statuses') }}</option>
-                                            @foreach (\App\Enums\Party\VerificationStatus::cases() as $verificationStatus)
-                                                <option value="{{ $verificationStatus->value }}">
-                                                    {{ $verificationStatus->label() }}
-                                                </option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                wire:model.defer="filter.verification_status"
+                                                wire:keydown.enter="applyFilters"
+                                                @keydown.enter.stop.prevent
+                                                id="filter_verification_status"
+                                                class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                                            >
+                                                <option value="">{{ __('forms.all_verification_statuses') }}</option>
+                                                @foreach (VerificationStatus::cases() as $verificationStatus)
+                                                    <option value="{{ $verificationStatus->value }}">
+                                                        {{ $verificationStatus->label() }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                         <label
                                             for="filter_verification_status"
                                             class="label"
@@ -261,7 +277,7 @@
                         $positions = $this->positionsForParty($party);
 
                         $hasAnyActionInTable = $positions->contains(function ($pos) use ($permissions) {
-                            $status = $pos->status instanceof \UnitEnum ? $pos->status->value : $pos->status;
+                            $status = $pos->status instanceof UnitEnum ? $pos->status->value : $pos->status;
 
                             return $permissions['employee_view'] ||
                                    $permissions['employee_write'] ||
@@ -287,7 +303,7 @@
                                 @endif
                                 @if ($party->verification_status)
                                     @php
-                                        $partyVerification = \App\Enums\Party\VerificationStatus::tryFrom($party->verification_status);
+                                        $partyVerification = VerificationStatus::tryFrom($party->verification_status);
                                         $verificationDetails = $this->partyVerificationDetails($party);
                                     @endphp
                                     <span class="flex items-center gap-1"

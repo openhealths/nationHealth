@@ -40,33 +40,35 @@
                             for="procedureReferralType"
                             class="sr-only"
                         >{{ __('medical-events.referral.requisition_type') }}</label>
-                        <select
-                            x-model="modalProcedure.referralType"
-                            @change="
-                                if (modalProcedure.referralType === 'electronic') {
-                                    modalProcedure.paperReferralRequisition = '';
-                                    modalProcedure.paperReferralRequesterEmployeeName = '';
-                                    modalProcedure.paperReferralRequesterLegalEntityEdrpou = '';
-                                    modalProcedure.paperReferralRequesterLegalEntityName = '';
-                                    modalProcedure.paperReferralServiceRequestDate = '';
-                                    modalProcedure.paperReferralNote = '';
-                                }
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                x-model="modalProcedure.referralType"
+                                @change="
+                                    if (modalProcedure.referralType === 'electronic') {
+                                        modalProcedure.paperReferralRequisition = '';
+                                        modalProcedure.paperReferralRequesterEmployeeName = '';
+                                        modalProcedure.paperReferralRequesterLegalEntityEdrpou = '';
+                                        modalProcedure.paperReferralRequesterLegalEntityName = '';
+                                        modalProcedure.paperReferralServiceRequestDate = '';
+                                        modalProcedure.paperReferralNote = '';
+                                    }
 
-                                if (modalProcedure.referralType === 'paper') {
-                                    modalProcedure.basedOnIdentifier = '';
-                                }
-                            "
-                            id="procedureReferralType"
-                            class="input-select peer"
-                            type="text"
-                            required
-                        >
-                            <option selected value="">
-                                {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.referral.requisition_type')) }} *
-                            </option>
-                            <option value="electronic">{{ __('medical-events.referral.electronic') }}</option>
-                            <option value="paper">{{ __('medical-events.referral.paper') }}</option>
-                        </select>
+                                    if (modalProcedure.referralType === 'paper') {
+                                        modalProcedure.basedOnIdentifier = '';
+                                    }
+                                "
+                                id="procedureReferralType"
+                                class="input-select peer"
+                                type="text"
+                                required
+                            >
+                                <option selected value="">
+                                    {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.referral.requisition_type')) }} *
+                                </option>
+                                <option value="electronic">{{ __('medical-events.referral.electronic') }}</option>
+                                <option value="paper">{{ __('medical-events.referral.paper') }}</option>
+                            </select>
+                        </x-forms.listbox>
 
                         @error($procedureErrorPath . '.referralType')
                             <p class="text-error">{{ $message }}</p>
@@ -216,10 +218,10 @@
                                     </button>
                                 </div>
 
-                                <div
+                                <x-forms.listbox
+                                    panel="div"
                                     x-show="showReferrals && {{ ($isReadonly ?? false) ? 'false' : 'true' }}"
                                     x-cloak
-                                    class="absolute top-full left-0 z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
                                 >
                                     <template x-for="referral in filteredReferrals" :key="referral.id">
                                         <button
@@ -261,7 +263,7 @@
                                     >
                                         {{ __('encounters.messages.referral_not_found') }}
                                     </div>
-                                </div>
+                                </x-forms.listbox>
                             </div>
 
                             @error($procedureErrorPath . '.basedOnIdentifier')
@@ -395,35 +397,37 @@
         <div class="form-row-2">
             <div class="form-group group">
                 <label for="category" class="sr-only">{{ __('procedures.category') }}</label>
-                <select
-                    x-model="modalProcedure.categoryCode"
-                    @unless ($isReadonly ?? false)
-                        :disabled="modalProcedure.referralType === 'electronic' && modalProcedure.basedOnIdentifier"
-                        :class="modalProcedure.referralType === 'electronic' && modalProcedure.basedOnIdentifier
-                            ? 'cursor-not-allowed pointer-events-none'
-                            : ''"
-                        :style="modalProcedure.referralType === 'electronic' && modalProcedure.basedOnIdentifier
-                            ? 'color: rgb(107 114 128) !important; -webkit-text-fill-color: rgb(107 114 128) !important;'
-                            : ''"
-                    @endunless
-                    @change="
-                        if (selectedServiceFromCatalog) {
-                            selectedServiceFromCatalog = null;
-                            modalProcedure.codeValue = '';
-                        }
-                    "
-                    id="category"
-                    class="input-select peer"
-                    type="text"
-                    required
-                >
-                    <option selected value="">
-                        {{ __('forms.select') }} {{ mb_strtolower(__('procedures.category')) }} *
-                    </option>
-                    @foreach ($this->dictionaries['eHealth/procedure_categories'] as $key => $category)
-                        <option value="{{ $key }}">{{ $category }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="modalProcedure.categoryCode"
+                        @unless ($isReadonly ?? false)
+                            :disabled="modalProcedure.referralType === 'electronic' && modalProcedure.basedOnIdentifier"
+                            :class="modalProcedure.referralType === 'electronic' && modalProcedure.basedOnIdentifier
+                                ? 'cursor-not-allowed pointer-events-none'
+                                : ''"
+                            :style="modalProcedure.referralType === 'electronic' && modalProcedure.basedOnIdentifier
+                                ? 'color: rgb(107 114 128) !important; -webkit-text-fill-color: rgb(107 114 128) !important;'
+                                : ''"
+                        @endunless
+                        @change="
+                            if (selectedServiceFromCatalog) {
+                                selectedServiceFromCatalog = null;
+                                modalProcedure.codeValue = '';
+                            }
+                        "
+                        id="category"
+                        class="input-select peer"
+                        type="text"
+                        required
+                    >
+                        <option selected value="">
+                            {{ __('forms.select') }} {{ mb_strtolower(__('procedures.category')) }} *
+                        </option>
+                        @foreach ($this->dictionaries['eHealth/procedure_categories'] as $key => $category)
+                            <option value="{{ $key }}">{{ $category }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
 
                 @error($procedureErrorPath . '.categoryCode')
                     <p class="text-error">{{ $message }}</p>
@@ -432,32 +436,34 @@
 
             <div class="form-group group">
                 <label for="procedureStatus" class="sr-only">{{ __('forms.status.label') }}</label>
-                <select
-                    x-model="modalProcedure.status"
-                    @change="
-                        modalProcedure.status === 'completed'
-                            ? setPerformedType(modalProcedure.performedType || 'period')
-                            : setPerformedType('')
-                    "
-                    id="procedureStatus"
-                    class="input-select peer"
-                    required
-                >
-                    <option value="">{{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }} *</option>
-                    <option value="completed">{{ __('procedures.status.completed') }}</option>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="modalProcedure.status"
+                        @change="
+                            modalProcedure.status === 'completed'
+                                ? setPerformedType(modalProcedure.performedType || 'period')
+                                : setPerformedType('')
+                        "
+                        id="procedureStatus"
+                        class="input-select peer"
+                        required
+                    >
+                        <option value="">{{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }} *</option>
+                        <option value="completed">{{ __('procedures.status.completed') }}</option>
 
-                    @if (in_array(($context ?? null), ['encounter', 'procedure'], true))
-                        <option value="{{ ProcedureStatus::NOT_DONE->value }}">
-                            {{ __('procedures.status.not_done') }}
-                        </option>
-                    @endif
+                        @if (in_array(($context ?? null), ['encounter', 'procedure'], true))
+                            <option value="{{ ProcedureStatus::NOT_DONE->value }}">
+                                {{ __('procedures.status.not_done') }}
+                            </option>
+                        @endif
 
-                    @if (data_get($this->form, 'procedure.status') === ProcedureStatus::ENTERED_IN_ERROR->value)
-                        <option value="{{ ProcedureStatus::ENTERED_IN_ERROR->value }}">
-                            {{ __('procedures.status.entered_in_error') }}
-                        </option>
-                    @endif
-                </select>
+                        @if (data_get($this->form, 'procedure.status') === ProcedureStatus::ENTERED_IN_ERROR->value)
+                            <option value="{{ ProcedureStatus::ENTERED_IN_ERROR->value }}">
+                                {{ __('procedures.status.entered_in_error') }}
+                            </option>
+                        @endif
+                    </select>
+                </x-forms.listbox>
 
                 @error($procedureErrorPath . '.status')
                     <p class="text-error">{{ $message }}</p>
@@ -545,22 +551,24 @@
         <div class="form-row-2">
             <div class="form-group group">
                 <label for="procedureDivision" class="sr-only">{{ __('procedures.division') }}</label>
-                <select
-                    x-model="modalProcedure.divisionId"
-                    @change="modalProcedure.usedReferences = []"
-                    @if (count($divisions) === 1)
-                        x-init="if (! modalProcedure.divisionId) modalProcedure.divisionId = '{{ $divisions[0]['uuid'] }}';"
-                    @endif
-                    id="procedureDivision"
-                    class="input-select peer"
-                >
-                    <option selected value="">
-                        {{ __('forms.select') }} {{ mb_strtolower(__('procedures.division')) }}
-                    </option>
-                    @foreach ($divisions as $key => $division)
-                        <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="modalProcedure.divisionId"
+                        @change="modalProcedure.usedReferences = []"
+                        @if (count($divisions) === 1)
+                            x-init="if (! modalProcedure.divisionId) modalProcedure.divisionId = '{{ $divisions[0]['uuid'] }}';"
+                        @endif
+                        id="procedureDivision"
+                        class="input-select peer"
+                    >
+                        <option selected value="">
+                            {{ __('forms.select') }} {{ mb_strtolower(__('procedures.division')) }}
+                        </option>
+                        @foreach ($divisions as $key => $division)
+                            <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
 
                 @error($procedureErrorPath . '.divisionId')
                     <p class="text-error">{{ $message }}</p>
@@ -572,14 +580,16 @@
         <div class="form-row-modal">
             <div class="form-group group">
                 <label for="outcome" class="sr-only">{{ __('procedures.outcome_result') }}</label>
-                <select x-model="modalProcedure.outcomeCode" id="outcome" class="input-select peer" type="text">
-                    <option selected value="">
-                        {{ __('forms.select') }} {{ mb_strtolower(__('procedures.outcome_result')) }}
-                    </option>
-                    @foreach ($this->dictionaries['eHealth/procedure_outcomes'] as $key => $outcome)
-                        <option value="{{ $key }}">{{ $outcome }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select x-model="modalProcedure.outcomeCode" id="outcome" class="input-select peer" type="text">
+                        <option selected value="">
+                            {{ __('forms.select') }} {{ mb_strtolower(__('procedures.outcome_result')) }}
+                        </option>
+                        @foreach ($this->dictionaries['eHealth/procedure_outcomes'] as $key => $outcome)
+                            <option value="{{ $key }}">{{ $outcome }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
 
                 @error($procedureErrorPath . '.outcomeCode')
                     <p class="text-error">{{ $message }}</p>

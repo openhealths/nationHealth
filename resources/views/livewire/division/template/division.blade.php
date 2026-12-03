@@ -177,20 +177,22 @@
                                 <!-- Division Type & External ID -->
                                 <div class="form-row-3">
                                     <div class="form-group">
-                                        <select
-                                            id="type"
-                                            class='peer input @error("divisionForm.division.type") select-error border-red-500 @enderror'
-                                            wire:model.defer="divisionForm.division.type"
-                                            x-bind:disabled="isDisabled"
-                                        >
-                                            <option value="_placeholder_" selected hidden>
-                                                -- {{ __('forms.type') }}--
-                                            </option>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                id="type"
+                                                class='peer input @error("divisionForm.division.type") select-error border-red-500 @enderror'
+                                                wire:model.defer="divisionForm.division.type"
+                                                x-bind:disabled="isDisabled"
+                                            >
+                                                <option value="_placeholder_" selected hidden>
+                                                    -- {{ __('forms.type') }}--
+                                                </option>
 
-                                            @foreach ($dictionaries['DIVISION_TYPE'] as $k => $type)
-                                                <option value="{{ $k }}">{{ $type }}</option>
-                                            @endforeach
-                                        </select>
+                                                @foreach ($dictionaries['DIVISION_TYPE'] as $k => $type)
+                                                    <option value="{{ $k }}">{{ $type }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
 
                                         <label for="type" class="label"> {{ __('forms.type') }} * </label>
 
@@ -245,31 +247,33 @@
                                         <div class="grid grid-cols-1 items-center gap-6 md:grid-cols-3">
                                             {{-- Phone Type Select --}}
                                             <div class="form-group">
-                                                <select
-                                                    required
-                                                    x-model="phones[index].type"
-                                                    class="input-select"
-                                                    :class="{ 'input-error': phoneError(index, 'type') }"
-                                                    :aria-invalid="!!phoneError(index, 'type')"
-                                                    :aria-describedby="phoneError(index, 'type') ? $id('phone', '_type_error_' + index) : null"
-                                                    :disabled="isDisabled"
-                                                    :id="$id('phone', '_type_' + index)"
-                                                >
-                                                    <option value="_placeholder_" selected hidden>
-                                                        -- {{ __('forms.type_mobile') }} --
-                                                    </option>
-                                                    <template
-                                                        x-for="(phoneType, key) in $wire.dictionaries.PHONE_TYPE"
-                                                        :key="key"
+                                                <x-forms.listbox :is-clearable="true">
+                                                    <select
+                                                        required
+                                                        x-model="phones[index].type"
+                                                        class="input-select"
+                                                        :class="{ 'input-error': phoneError(index, 'type') }"
+                                                        :aria-invalid="!!phoneError(index, 'type')"
+                                                        :aria-describedby="phoneError(index, 'type') ? $id('phone', '_type_error_' + index) : null"
+                                                        :disabled="isDisabled"
+                                                        :id="$id('phone', '_type_' + index)"
                                                     >
-                                                        <option
-                                                            x-text="phoneType"
-                                                            :value="key"
-                                                            :disabled="phones.some((p) => p.type === key)"
-                                                            :selected="phone.type === key"
-                                                        ></option>
-                                                    </template>
-                                                </select>
+                                                        <option value="_placeholder_" selected hidden>
+                                                            -- {{ __('forms.type_mobile') }} --
+                                                        </option>
+                                                        <template
+                                                            x-for="(phoneType, key) in $wire.dictionaries.PHONE_TYPE"
+                                                            :key="key"
+                                                        >
+                                                            <option
+                                                                x-text="phoneType"
+                                                                :value="key"
+                                                                :disabled="phones.some((p) => p.type === key)"
+                                                                :selected="phone.type === key"
+                                                            ></option>
+                                                        </template>
+                                                    </select>
+                                                </x-forms.listbox>
 
                                                 <template x-if="phoneError(index, 'type')">
                                                     <p

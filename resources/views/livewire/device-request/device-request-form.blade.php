@@ -18,60 +18,68 @@
         <div class="grid gap-6 rounded-xl border border-gray-200 p-6 md:grid-cols-2 dark:border-gray-700">
             <label
                 >{{ __('device-requests.form.encounter') }}
-                <select
-                    wire:model="request.encounter_uuid"
-                    class="input-select w-full @error('request.encounter_uuid') input-error @enderror"
-                >
-                    <option value="">{{ __('device-requests.form.choose_encounter') }}</option>
-                    @foreach ($encounters as $encounter)
-                        <option value="{{ $encounter['uuid'] }}">{{ $encounter['label'] }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        wire:model="request.encounter_uuid"
+                        class="input-select w-full @error('request.encounter_uuid') input-error @enderror"
+                    >
+                        <option value="">{{ __('device-requests.form.choose_encounter') }}</option>
+                        @foreach ($encounters as $encounter)
+                            <option value="{{ $encounter['uuid'] }}">{{ $encounter['label'] }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <x-input-error for="request.encounter_uuid" />
             </label>
             <label
                 >{{ __('device-requests.form.program') }}
-                <select
-                    wire:model.live="request.program_id"
-                    class="input-select w-full @error('request.program_id') input-error @enderror"
-                    @disabled($activityUuid)
-                >
-                    <option value="">{{ __('device-requests.form.without_program') }}</option>
-                    @foreach ($programs as $program)
-                        <option value="{{ $program['id'] }}">{{ $program['name'] }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        wire:model.live="request.program_id"
+                        class="input-select w-full @error('request.program_id') input-error @enderror"
+                        @disabled($activityUuid)
+                    >
+                        <option value="">{{ __('device-requests.form.without_program') }}</option>
+                        @foreach ($programs as $program)
+                            <option value="{{ $program['id'] }}">{{ $program['name'] }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <x-input-error for="request.program_id" />
             </label>
             <label
                 >{{ __('device-requests.form.device_selection') }}
-                <select
-                    wire:model.live="request.device_code_type"
-                    class="input-select w-full @error('request.device_code_type') input-error @enderror"
-                    @disabled($activityUuid)
-                >
-                    <option value="CLASSIFICATION_TYPE">{{ __('device-requests.form.by_type') }}</option>
-                    <option value="DEVICE_DEFINITION">{{ __('device-requests.form.by_model') }}</option>
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        wire:model.live="request.device_code_type"
+                        class="input-select w-full @error('request.device_code_type') input-error @enderror"
+                        @disabled($activityUuid)
+                    >
+                        <option value="CLASSIFICATION_TYPE">{{ __('device-requests.form.by_type') }}</option>
+                        <option value="DEVICE_DEFINITION">{{ __('device-requests.form.by_model') }}</option>
+                    </select>
+                </x-forms.listbox>
                 <x-input-error for="request.device_code_type" />
             </label>
             @if (!$activityUuid && $request['device_code_type'] === 'CLASSIFICATION_TYPE')
                 <label
                     >{{ __('device-requests.form.device_type') }}
-                    <select
-                        class="input-select w-full @error('request.device_id') input-error @enderror"
-                        wire:change="selectType($event.target.value)"
-                    >
-                        <option value="">{{ __('device-requests.form.choose_type') }}</option>
-                        @foreach ($types as $key => $type)
-                            <option
-                                value="{{ $key }}"
-                                @selected($request['device_code_system'].'|'.$request['device_id'] === $key)
-                            >
-                                {{ $type['label'] }} · {{ $type['code'] }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            class="input-select w-full @error('request.device_id') input-error @enderror"
+                            wire:change="selectType($event.target.value)"
+                        >
+                            <option value="">{{ __('device-requests.form.choose_type') }}</option>
+                            @foreach ($types as $key => $type)
+                                <option
+                                    value="{{ $key }}"
+                                    @selected($request['device_code_system'].'|'.$request['device_id'] === $key)
+                                >
+                                    {{ $type['label'] }} · {{ $type['code'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                 </label>
                 <x-input-error for="request.device_id" />
             @elseif (!$activityUuid)
@@ -84,14 +92,16 @@
                         {{ __('device-requests.form.search_models') }}
                     </button>
                     <x-input-error for="modelSearch" />
-                    <select class="input-select w-full" wire:change="selectModel($event.target.value)">
-                        <option value="">{{ __('device-requests.form.choose_model') }}</option>
-                        @foreach ($models as $model)
-                            <option value="{{ $model['id'] }}" @selected($request['device_id'] === $model['id'])>
-                                {{ data_get($model, 'device_names.0.name', $model['model_number'] ?? $model['id']) }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select class="input-select w-full" wire:change="selectModel($event.target.value)">
+                            <option value="">{{ __('device-requests.form.choose_model') }}</option>
+                            @foreach ($models as $model)
+                                <option value="{{ $model['id'] }}" @selected($request['device_id'] === $model['id'])>
+                                    {{ data_get($model, 'device_names.0.name', $model['model_number'] ?? $model['id']) }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                 </div>
                 <x-input-error for="request.device_id" />
             @else
@@ -129,17 +139,19 @@
                 <div>
                     <label
                         >{{ __('device-requests.form.package_quantity') }}
-                        <select class="input-select w-full" wire:change="selectQuantity($event.target.value)">
-                            <option value="">{{ __('device-requests.form.choose_quantity') }}</option>
-                            @foreach ($quantityOptions as $key => $quantity)
-                                <option
-                                    value="{{ $key }}"
-                                    @selected($request['quantity_code'].'|'.$request['quantity'] === $key)
-                                >
-                                    {{ $quantity['quantity'] }} {{ $units[$quantity['unit']] ?? $quantity['unit'] }}
-                                </option>
-                            @endforeach</select
-                    ></label>
+                        <x-forms.listbox :is-clearable="true">
+                            <select class="input-select w-full" wire:change="selectQuantity($event.target.value)">
+                                <option value="">{{ __('device-requests.form.choose_quantity') }}</option>
+                                @foreach ($quantityOptions as $key => $quantity)
+                                    <option
+                                        value="{{ $key }}"
+                                        @selected($request['quantity_code'].'|'.$request['quantity'] === $key)
+                                    >
+                                        {{ $quantity['quantity'] }} {{ $units[$quantity['unit']] ?? $quantity['unit'] }}
+                                    </option>
+                                @endforeach</select
+                        >
+                        </x-forms.listbox></label>
                     <button type="button" class="button-minor" wire:click="moreQuantities">
                         {{ __('device-requests.form.more_quantities') }}
                     </button>
@@ -156,32 +168,36 @@
                 /></label>
                 <label
                     >{{ __('device-requests.form.unit') }}
-                    <select
-                        wire:model="request.quantity_code"
-                        class="input-select w-full @error('request.quantity_code') input-error @enderror"
-                    >
-                        <option value="">{{ __('device-requests.form.choose_unit') }}</option>
-                        @foreach ($units as $code => $label)
-                            <option value="{{ $code }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model="request.quantity_code"
+                            class="input-select w-full @error('request.quantity_code') input-error @enderror"
+                        >
+                            <option value="">{{ __('device-requests.form.choose_unit') }}</option>
+                            @foreach ($units as $code => $label)
+                                <option value="{{ $code }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <x-input-error for="request.quantity_code" />
                 </label>
             @endif
             <x-input-error for="request.quantity" />
             <label
                 >{{ __('device-requests.form.auth_method') }}
-                <select
-                    wire:model.live="request.inform_with"
-                    class="input-select w-full @error('request.inform_with') input-error @enderror"
-                >
-                    <option value="">{{ __('device-requests.form.default_auth_method') }}</option>
-                    @foreach ($authMethods as $method)
-                        <option value="{{ $method['id'] }}">
-                            {{ __('device-requests.auth_types.'.($method['type'] ?? 'NA')) }} {{ $method['phone_number'] ?? '' }}
-                        </option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        wire:model.live="request.inform_with"
+                        class="input-select w-full @error('request.inform_with') input-error @enderror"
+                    >
+                        <option value="">{{ __('device-requests.form.default_auth_method') }}</option>
+                        @foreach ($authMethods as $method)
+                            <option value="{{ $method['id'] }}">
+                                {{ __('device-requests.auth_types.'.($method['type'] ?? 'NA')) }} {{ $method['phone_number'] ?? '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <x-input-error for="request.inform_with" />
             </label>
             <div>
@@ -215,15 +231,17 @@
                     class="grid items-start gap-3 md:grid-cols-[1fr_2fr_auto]"
                 >
                     <div class="form-group group">
-                        <select
-                            id="reason-type-{{ $index }}"
-                            wire:model.live="request.reason_reference.{{ $index }}.type"
-                            class="input-select peer @error('request.reason_reference.'.$index.'.type') input-error @enderror"
-                        >
-                            @foreach (__('device-requests.reason_types') as $type => $label)
-                                <option value="{{ $type }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="reason-type-{{ $index }}"
+                                wire:model.live="request.reason_reference.{{ $index }}.type"
+                                class="input-select peer @error('request.reason_reference.'.$index.'.type') input-error @enderror"
+                            >
+                                @foreach (__('device-requests.reason_types') as $type => $label)
+                                    <option value="{{ $type }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label
                             for="reason-type-{{ $index }}"
                             class="label"
@@ -231,16 +249,18 @@
                         <x-input-error for="request.reason_reference.{{ $index }}.type" />
                     </div>
                     <div class="form-group group">
-                        <select
-                            id="reason-record-{{ $index }}"
-                            wire:model="request.reason_reference.{{ $index }}.uuid"
-                            class="input-select peer @error('request.reason_reference.'.$index.'.uuid') input-error @enderror"
-                        >
-                            <option value="">{{ __('device-requests.form.choose_reason') }}</option>
-                            @foreach ($reasonOptions[$reason['type']] ?? [] as $uuid => $label)
-                                <option value="{{ $uuid }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="reason-record-{{ $index }}"
+                                wire:model="request.reason_reference.{{ $index }}.uuid"
+                                class="input-select peer @error('request.reason_reference.'.$index.'.uuid') input-error @enderror"
+                            >
+                                <option value="">{{ __('device-requests.form.choose_reason') }}</option>
+                                @foreach ($reasonOptions[$reason['type']] ?? [] as $uuid => $label)
+                                    <option value="{{ $uuid }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label
                             for="reason-record-{{ $index }}"
                             class="label"
@@ -265,18 +285,22 @@
                 <label wire:key="parameter-{{ $key }}"
                     >{{ $parameter['label'] ?? $parameter['code'] }} {{ $parameter['required'] ? '*' : '' }}
                     @if ($parameter['type'] === 'boolean')
-                        <select wire:model="request.parameter_values.{{ $key }}" class="input-select w-full">
-                            <option value="">{{ __('device-requests.form.unset') }}</option>
-                            <option value="1">{{ __('device-requests.form.yes') }}</option>
-                            <option value="0">{{ __('device-requests.form.no') }}</option>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select wire:model="request.parameter_values.{{ $key }}" class="input-select w-full">
+                                <option value="">{{ __('device-requests.form.unset') }}</option>
+                                <option value="1">{{ __('device-requests.form.yes') }}</option>
+                                <option value="0">{{ __('device-requests.form.no') }}</option>
+                            </select>
+                        </x-forms.listbox>
                     @elseif ($parameter['type'] === 'codeable_concept')
-                        <select wire:model="request.parameter_values.{{ $key }}" class="input-select w-full">
-                            <option value="">{{ __('device-requests.form.choose_value') }}</option>
-                            @foreach ($parameter['values'] as $code => $label)
-                                <option value="{{ $code }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select wire:model="request.parameter_values.{{ $key }}" class="input-select w-full">
+                                <option value="">{{ __('device-requests.form.choose_value') }}</option>
+                                @foreach ($parameter['values'] as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                     @elseif ($parameter['type'] === 'quantity')
                         <input
                             type="number"
@@ -286,16 +310,18 @@
                             aria-label="{{ $parameter['label'] ?? $parameter['code'] }}: {{ __('device-requests.form.value') }}"
                         />
                         @if ($measurementUnits)
-                            <select
-                                wire:model="request.parameter_values.{{ $key }}.code"
-                                class="input-select w-full"
-                                aria-label="{{ __('device-requests.form.unit') }}"
-                            >
-                                <option value="">{{ __('device-requests.form.choose_unit') }}</option>
-                                @foreach ($measurementUnits as $code => $label)
-                                    <option value="{{ $code }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    wire:model="request.parameter_values.{{ $key }}.code"
+                                    class="input-select w-full"
+                                    aria-label="{{ __('device-requests.form.unit') }}"
+                                >
+                                    <option value="">{{ __('device-requests.form.choose_unit') }}</option>
+                                    @foreach ($measurementUnits as $code => $label)
+                                        <option value="{{ $code }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                         @else
                             <input
                                 wire:model="request.parameter_values.{{ $key }}.code"
@@ -314,16 +340,18 @@
                                 aria-label="{{ $parameter['label'] ?? $parameter['code'] }}: {{ $label }}"
                             />
                             @if ($measurementUnits)
-                                <select
-                                    wire:model="request.parameter_values.{{ $key }}.{{ $bound }}.code"
-                                    class="input-select w-full"
-                                    aria-label="{{ $label }}: {{ __('device-requests.form.unit') }}"
-                                >
-                                    <option value="">{{ __('device-requests.form.choose_unit') }}</option>
-                                    @foreach ($measurementUnits as $code => $unitLabel)
-                                        <option value="{{ $code }}">{{ $unitLabel }}</option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        wire:model="request.parameter_values.{{ $key }}.{{ $bound }}.code"
+                                        class="input-select w-full"
+                                        aria-label="{{ $label }}: {{ __('device-requests.form.unit') }}"
+                                    >
+                                        <option value="">{{ __('device-requests.form.choose_unit') }}</option>
+                                        @foreach ($measurementUnits as $code => $unitLabel)
+                                            <option value="{{ $code }}">{{ $unitLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                             @else
                                 <input
                                     wire:model="request.parameter_values.{{ $key }}.{{ $bound }}.code"

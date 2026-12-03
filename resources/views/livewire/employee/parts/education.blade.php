@@ -203,16 +203,18 @@
                                     <div>
                                         <label for="educationCountry" class="label-modal"
                                             >{{ __('forms.country') }}<span class="text-red-600"> *</span></label>
-                                        <select
-                                            x-model="modalEducation.country"
-                                            id="educationCountry"
-                                            class="input-modal"
-                                            required
-                                        >
-                                            @foreach ($this->dictionaries['COUNTRY'] as $countryValue => $countryDescription)
-                                                <option value="{{ $countryValue }}">{{ $countryDescription }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalEducation.country"
+                                                id="educationCountry"
+                                                class="input-modal"
+                                                required
+                                            >
+                                                @foreach ($this->dictionaries['COUNTRY'] as $countryValue => $countryDescription)
+                                                    <option value="{{ $countryValue }}">{{ $countryDescription }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
                                     <div>
                                         <label for="educationCity" class="label-modal"
@@ -245,22 +247,24 @@
                                     <div>
                                         <label for="educationDegree" class="label-modal"
                                             >{{ __('forms.degree') }} <span class="text-red-600"> *</span></label>
-                                        <select
-                                            x-model="modalEducation.degree"
-                                            id="educationDegree"
-                                            class="input-modal"
-                                            required
-                                        >
-                                            <option value="">{{ __('forms.select_level') }}</option>
-                                            <template x-if="employeeType && employeeTypeDegrees[employeeType]">
-                                                <template
-                                                    x-for="(degreeName, degreeKey) in employeeTypeDegrees[employeeType]"
-                                                    :key="degreeKey"
-                                                >
-                                                    <option :value="degreeKey" x-text="degreeName"></option>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalEducation.degree"
+                                                id="educationDegree"
+                                                class="input-modal"
+                                                required
+                                            >
+                                                <option value="">{{ __('forms.select_level') }}</option>
+                                                <template x-if="employeeType && employeeTypeDegrees[employeeType]">
+                                                    <template
+                                                        x-for="(degreeName, degreeKey) in employeeTypeDegrees[employeeType]"
+                                                        :key="degreeKey"
+                                                    >
+                                                        <option :value="degreeKey" x-text="degreeName"></option>
+                                                    </template>
                                                 </template>
-                                            </template>
-                                        </select>
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
                                     <div class="relative">
                                         <svg class="svg-input pointer-events-none absolute !top-2/3 left-1 -translate-y-1/2 transform" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 20 20">

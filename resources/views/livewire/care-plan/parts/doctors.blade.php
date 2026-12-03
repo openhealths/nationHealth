@@ -33,12 +33,14 @@
             <template x-for="(coAuthor, index) in coAuthors" :key="index">
                 <div class="form-row-2 flex items-center gap-4">
                     <div class="form-group group relative flex-1">
-                        <select x-model="coAuthors[index]" class="input-select peer" :id="'coAuthor_' + index">
-                            <option value="">{{ __('care-plan.find_doctor') ?? 'Оберіть лікаря' }}</option>
-                            @foreach ($doctors as $doctor)
-                                <option value="{{ $doctor['uuid'] }}">{{ $doctor['name'] }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select x-model="coAuthors[index]" class="input-select peer" :id="'coAuthor_' + index">
+                                <option value="">{{ __('care-plan.find_doctor') ?? 'Оберіть лікаря' }}</option>
+                                @foreach ($doctors as $doctor)
+                                    <option value="{{ $doctor['uuid'] }}">{{ $doctor['name'] }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label :for="'coAuthor_' + index" class="label">
                             {{ __('care-plan.co-author') ?? 'Співавтор' }}
                         </label>

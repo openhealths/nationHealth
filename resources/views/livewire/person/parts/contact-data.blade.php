@@ -7,12 +7,14 @@
             <div class="form-row-3 md:mb-0">
                 <div class="form-group group">
                     <label :for="'phoneType-' + index" class="sr-only">{{ __('forms.type_mobile') }}</label>
-                    <select x-model="phone.type" :id="'phoneType-' + index" class="input-select peer">
-                        <option value="" selected>{{ __('forms.type_mobile') }}</option>
-                        @foreach ($this->dictionaries['PHONE_TYPE'] as $key => $phoneType)
-                            <option value="{{ $key }}">{{ $phoneType }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select x-model="phone.type" :id="'phoneType-' + index" class="input-select peer">
+                            <option value="" selected>{{ __('forms.type_mobile') }}</option>
+                            @foreach ($this->dictionaries['PHONE_TYPE'] as $key => $phoneType)
+                                <option value="{{ $key }}">{{ $phoneType }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     @error('form.person.phones.*.type')
                         <p class="text-error">{{ $message }}</p>
@@ -96,18 +98,20 @@
         </div>
 
         <div class="form-group">
-            <select
-                wire:model="form.person.preferredWayCommunication"
-                name="preferredWayCommunication"
-                id="preferredWayCommunication"
-                class="input-select peer @error('form.person.preferredWayCommunication') input-error @enderror"
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                {{-- The dictionary keys are uppercase, while the eHealth enum accepts only the lowercase form --}}
-                @foreach ($this->dictionaries['PREFERRED_WAY_COMMUNICATION'] as $key => $wayCommunication)
-                    <option value="{{ strtolower($key) }}">{{ $wayCommunication }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    wire:model="form.person.preferredWayCommunication"
+                    name="preferredWayCommunication"
+                    id="preferredWayCommunication"
+                    class="input-select peer @error('form.person.preferredWayCommunication') input-error @enderror"
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    {{-- The dictionary keys are uppercase, while the eHealth enum accepts only the lowercase form --}}
+                    @foreach ($this->dictionaries['PREFERRED_WAY_COMMUNICATION'] as $key => $wayCommunication)
+                        <option value="{{ strtolower($key) }}">{{ $wayCommunication }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="preferredWayCommunication" class="label">
                 {{ __('patients.preferred_way_communication') }}
             </label>

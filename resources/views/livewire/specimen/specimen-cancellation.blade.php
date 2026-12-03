@@ -43,26 +43,28 @@
                                 {{ __('medical-events.cancel_modal.reason_label') }} *
                             </label>
 
-                            <select
-                                class="input-modal"
-                                wire:model="form.cancellationReason"
-                                name="cancellationReason"
-                                id="cancellationReason"
-                            >
-                                <option value="" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
-                                    {{ __('medical-events.cancel_modal.reason_placeholder') }}
-                                </option>
-
-                                @foreach ($dictionaries['specimen_cancel_reasons'] ?? [] as $code => $label)
-                                    <option
-                                        value="{{ $code }}"
-                                        class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
-                                        wire:key="specimen-cancel-reason-{{ $code }}"
-                                    >
-                                        {{ $label }}
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    class="input-modal"
+                                    wire:model="form.cancellationReason"
+                                    name="cancellationReason"
+                                    id="cancellationReason"
+                                >
+                                    <option value="" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
+                                        {{ __('medical-events.cancel_modal.reason_placeholder') }}
                                     </option>
-                                @endforeach
-                            </select>
+
+                                    @foreach ($dictionaries['specimen_cancel_reasons'] ?? [] as $code => $label)
+                                        <option
+                                            value="{{ $code }}"
+                                            class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
+                                            wire:key="specimen-cancel-reason-{{ $code }}"
+                                        >
+                                            {{ $label }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             @error('form.cancellationReason')
                                 <p class="text-error mt-1 text-xs">{{ $message }}</p>

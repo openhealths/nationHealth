@@ -103,18 +103,20 @@
 
             <div class="form-row-3">
                 <div class="form-group">
-                    <select
-                        wire:model="form.person.emergencyContact.phones.0.type"
-                        name="emergencyContactPhoneType"
-                        id="emergencyContactPhoneType"
-                        class="input-select peer @error('form.person.emergencyContact.phones.0.type') input-error @enderror"
-                        :required="showContactPerson"
-                    >
-                        <option value="" selected>{{ __('forms.select') }} *</option>
-                        @foreach($this->dictionaries['PHONE_TYPE'] as $key => $phoneType)
-                            <option value="{{ $key }}">{{ $phoneType }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model="form.person.emergencyContact.phones.0.type"
+                            name="emergencyContactPhoneType"
+                            id="emergencyContactPhoneType"
+                            class="input-select peer @error('form.person.emergencyContact.phones.0.type') input-error @enderror"
+                            :required="showContactPerson"
+                        >
+                            <option value="" selected>{{ __('forms.select') }} *</option>
+                            @foreach($this->dictionaries['PHONE_TYPE'] as $key => $phoneType)
+                                <option value="{{ $key }}">{{ $phoneType }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="emergencyContactPhoneType" class="label">
                         {{ __('forms.phone_type') }}
                     </label>

@@ -55,28 +55,30 @@
                 <label for="{{ $idPrefix }}Knedp" class="default-label"
                     >{{ __('forms.knedp') }} *</label
                 >
-                <select
-                    class="{{ $preview ? 'input-select w-full' : 'input-modal w-full' }}"
-                    @if ($preview)
-                        x-model="provider"
-                        :aria-invalid="attempted && !provider"
-                        aria-describedby="{{ $idPrefix }}KnedpError"
-                    @else
-                        wire:model="form.knedp"
-                    @endif
-                    name="{{ $idPrefix }}Knedp"
-                    id="{{ $idPrefix }}Knedp"
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($certificateAuthorities as $certificateType)
-                        <option
-                            value="{{ $certificateType['id'] }}"
-                            wire:key="merge-{{ $certificateType['id'] }}"
-                        >
-                            {{ $certificateType['name'] }}
-                        </option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        class="{{ $preview ? 'input-select w-full' : 'input-modal w-full' }}"
+                        @if ($preview)
+                            x-model="provider"
+                            :aria-invalid="attempted && !provider"
+                            aria-describedby="{{ $idPrefix }}KnedpError"
+                        @else
+                            wire:model="form.knedp"
+                        @endif
+                        name="{{ $idPrefix }}Knedp"
+                        id="{{ $idPrefix }}Knedp"
+                    >
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($certificateAuthorities as $certificateType)
+                            <option
+                                value="{{ $certificateType['id'] }}"
+                                wire:key="merge-{{ $certificateType['id'] }}"
+                            >
+                                {{ $certificateType['name'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 @if ($preview)
                     <p id="{{ $idPrefix }}KnedpError" x-show="attempted && !provider" x-cloak role="alert" class="text-error">
                         {{ __('validation.required', ['attribute' => __('forms.knedp')]) }}

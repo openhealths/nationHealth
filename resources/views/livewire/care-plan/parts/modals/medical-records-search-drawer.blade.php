@@ -72,21 +72,25 @@
                 {{-- Type select --}}
                 <div class="form-group group">
                     <label class="label">{{ __('care-plan.medical_record_type') }}</label>
-                    <select x-model="selectedType" class="input-select peer w-full">
-                        <option value="">{{ __('care-plan.all_types') }}</option>
-                        <option value="Condition">{{ __('care-plan.diagnoses_conditions') }}</option>
-                        <option value="Observation">{{ __('care-plan.observations') }}</option>
-                        <option value="DiagnosticReport">{{ __('care-plan.diagnostic_reports') }}</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select x-model="selectedType" class="input-select peer w-full">
+                            <option value="">{{ __('care-plan.all_types') }}</option>
+                            <option value="Condition">{{ __('care-plan.diagnoses_conditions') }}</option>
+                            <option value="Observation">{{ __('care-plan.observations') }}</option>
+                            <option value="DiagnosticReport">{{ __('care-plan.diagnostic_reports') }}</option>
+                        </select>
+                    </x-forms.listbox>
                 </div>
 
                 {{-- Episode placeholder --}}
                 <div class="form-group group">
                     <label class="label">{{ __('care-plan.episode') }}</label>
-                    <select class="input-select peer w-full">
-                        <option value="">{{ __('care-plan.select_episode_placeholder') }}</option>
-                        <option value="1">{{ __('care-plan.health_maintenance_prevention_active_from') }} 8.05.2025</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select class="input-select peer w-full">
+                            <option value="">{{ __('care-plan.select_episode_placeholder') }}</option>
+                            <option value="1">{{ __('care-plan.health_maintenance_prevention_active_from') }} 8.05.2025</option>
+                        </select>
+                    </x-forms.listbox>
                 </div>
             </div>
         </div>

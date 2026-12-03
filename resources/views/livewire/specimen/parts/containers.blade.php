@@ -45,17 +45,19 @@
 
         <div class="form-row-2 mt-6">
             <div class="form-group group">
-                <select
-                    x-model="container.typeCode"
-                    @change="if (! container.typeCode) container.typeText = '';"
-                    :id="`containerType${containerIndex}`"
-                    class="input-select peer"
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($this->dictionaries['specimen_container_types'] as $code => $containerType)
-                        <option value="{{ $code }}">{{ $containerType }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="container.typeCode"
+                        @change="if (! container.typeCode) container.typeText = '';"
+                        :id="`containerType${containerIndex}`"
+                        class="input-select peer"
+                    >
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($this->dictionaries['specimen_container_types'] as $code => $containerType)
+                            <option value="{{ $code }}">{{ $containerType }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label
                     :for="`containerType${containerIndex}`"
                     class="label"
@@ -63,17 +65,19 @@
             </div>
 
             <div class="form-group group">
-                <select
-                    x-model="container.additiveCode"
-                    @change="if (! container.additiveCode) container.additiveText = '';"
-                    :id="`containerAdditive${containerIndex}`"
-                    class="input-select peer"
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($this->dictionaries['specimen_container_additives'] as $code => $containerAdditive)
-                        <option value="{{ $code }}">{{ $containerAdditive }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="container.additiveCode"
+                        @change="if (! container.additiveCode) container.additiveText = '';"
+                        :id="`containerAdditive${containerIndex}`"
+                        class="input-select peer"
+                    >
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($this->dictionaries['specimen_container_additives'] as $code => $containerAdditive)
+                            <option value="{{ $code }}">{{ $containerAdditive }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label :for="`containerAdditive${containerIndex}`" class="label">{{ __('specimens.additive') }}</label>
             </div>
         </div>
@@ -133,16 +137,18 @@
                     <label :for="`containerCapacityCode${containerIndex}`" class="sr-only">
                         {{ __('specimens.unit') }}
                     </label>
-                    <select
-                        x-model="container.capacityCode"
-                        :id="`containerCapacityCode${containerIndex}`"
-                        class="input-select peer"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                            <option value="{{ $code }}">{{ $unit }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="container.capacityCode"
+                            :id="`containerCapacityCode${containerIndex}`"
+                            class="input-select peer"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
+                                <option value="{{ $code }}">{{ $unit }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                 </div>
             </div>
 
@@ -166,16 +172,18 @@
                     <label :for="`containerSpecimenQuantityCode${containerIndex}`" class="sr-only">
                         {{ __('specimens.unit') }}
                     </label>
-                    <select
-                        x-model="container.specimenQuantityCode"
-                        :id="`containerSpecimenQuantityCode${containerIndex}`"
-                        class="input-select peer"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                            <option value="{{ $code }}">{{ $unit }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="container.specimenQuantityCode"
+                            :id="`containerSpecimenQuantityCode${containerIndex}`"
+                            class="input-select peer"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
+                                <option value="{{ $code }}">{{ $unit }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                 </div>
             </div>
         </div>

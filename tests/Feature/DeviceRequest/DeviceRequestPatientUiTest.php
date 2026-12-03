@@ -8,16 +8,21 @@ use App\Classes\eHealth\Api\Patient\DeviceRequest as DeviceRequestApi;
 use App\Classes\eHealth\EHealthResponse;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
+use App\Livewire\Components\Sidebar;
 use App\Livewire\DeviceRequest\DeviceRequestIndex;
 use App\Livewire\Person\Records\PatientPrescriptionRequests;
 use App\Models\LegalEntity;
+use App\Models\LegalEntityType;
+use App\Models\MedicalEvents\Sql\DeviceRequestRequest;
 use App\Models\Person\Person;
 use App\Models\User;
 use App\Contracts\SignatureProvider;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Client\Response as ClientResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -57,7 +62,7 @@ class DeviceRequestPatientUiTest extends TestCase
             if ($ability === 'device_dispense:read' || ($ability === 'perform' && end($arguments) === 'device_dispense:read')) {
                 return $this->canReadDispenses;
             }
-            if ($ability === 'viewAny' && ($arguments[0] ?? null) === \App\Models\MedicalEvents\Sql\DeviceRequestRequest::class) {
+            if ($ability === 'viewAny' && ($arguments[0] ?? null) === DeviceRequestRequest::class) {
                 return $this->canReadRequests;
             }
 
@@ -185,11 +190,11 @@ class DeviceRequestPatientUiTest extends TestCase
 
     public function testSidebarOffersGeneralSearchOnlyWithDeviceRequestReadPermission(): void
     {
-        $this->legalEntity->setRelation('type', new \App\Models\LegalEntityType(['name' => 'PRIMARY_CARE']));
+        $this->legalEntity->setRelation('type', new LegalEntityType(['name' => 'PRIMARY_CARE']));
         $url = route('device-requests.index', [$this->legalEntity]);
-        Livewire::test(\App\Livewire\Components\Sidebar::class)->assertSeeHtml('href="'.$url.'"');
+        Livewire::test(Sidebar::class)->assertSeeHtml('href="'.$url.'"');
         $this->canReadRequests = false;
-        Livewire::test(\App\Livewire\Components\Sidebar::class)->assertDontSeeHtml('href="'.$url.'"');
+        Livewire::test(Sidebar::class)->assertDontSeeHtml('href="'.$url.'"');
     }
 
     public function testEveryDocumentedSearchFilterIsForwardedOnlyForTheLockedPatient(): void
@@ -221,7 +226,8 @@ class DeviceRequestPatientUiTest extends TestCase
             ->with($this->person->uuid, ['requester_legal_entity' => $otherClinic->uuid, 'page' => 1])
             ->andReturn($this->response([]));
 
-        $component->assertSeeHtml('list="device-request-entities"')
+        $component->assertSeeHtml('id="device-request-entity"')
+            ->assertSeeHtml('data-value="Інший заклад"')
             ->set('requesterEntitySearch', 'інший ЗАКЛАД')->call('search')->assertHasNoErrors()
             ->assertSet('filters.parameters.requester_legal_entity', $otherClinic->uuid)
             ->assertSet('personId', $this->person->id);
@@ -283,7 +289,7 @@ class DeviceRequestPatientUiTest extends TestCase
         $this->assertStringEndsWith('/device-requests', route('device-requests.index', [$this->legalEntity]));
         $this->assertNull(app('router')->getRoutes()->getByName('device-requests.create'));
         $middleware = app('router')->getRoutes()->getByName('persons.device-requests')->gatherMiddleware();
-        $this->assertContains('can:viewAny,'.\App\Models\MedicalEvents\Sql\DeviceRequestRequest::class, $middleware);
+        $this->assertContains('can:viewAny,'.DeviceRequestRequest::class, $middleware);
     }
 
     public function testPatientSurnameSearchIsCaseInsensitive(): void
@@ -342,7 +348,7 @@ class DeviceRequestPatientUiTest extends TestCase
     public function testRemoteAccessDeniedIsDifferentFromLocalRouteAuthorization(): void
     {
         $this->api->shouldReceive('getBySearchParams')->once()
-            ->andThrow(new EHealthResponseException(new \Illuminate\Http\Client\Response(
+            ->andThrow(new EHealthResponseException(new ClientResponse(
                 new Response(403, ['Content-Type' => 'application/json'], json_encode([
                     'error' => ['message' => 'Access denied'],
                 ], JSON_THROW_ON_ERROR))
@@ -364,7 +370,7 @@ class DeviceRequestPatientUiTest extends TestCase
             ->assertSee(__('device-requests.policy.perform'));
     }
 
-    private function patientComponent(): \Livewire\Features\SupportTesting\Testable
+    private function patientComponent(): Testable
     {
         return Livewire::test(DeviceRequestIndex::class, ['legalEntity' => $this->legalEntity, 'person' => $this->person]);
     }

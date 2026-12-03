@@ -98,21 +98,23 @@
                     >
                         <div class="flex items-end gap-3">
                             <div class="form-group group flex-1">
-                                <select
-                                    x-model="modalDiagnosticReport.specimenIds[specimenIndex]"
-                                    :id="`diagnosticReportSpecimen${specimenIndex}`"
-                                    class="input-select peer"
-                                >
-                                    <option value="">{{ __('forms.select') }}</option>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        x-model="modalDiagnosticReport.specimenIds[specimenIndex]"
+                                        :id="`diagnosticReportSpecimen${specimenIndex}`"
+                                        class="input-select peer"
+                                    >
+                                        <option value="">{{ __('forms.select') }}</option>
 
-                                    <template x-for="specimen in specimenOptions()" :key="specimen.uuid">
-                                        <option
-                                            :value="specimen.uuid"
-                                            :selected="String(specimen.uuid) === String(specimenId)"
-                                            x-text="specimen.name"
-                                        ></option>
-                                    </template>
-                                </select>
+                                        <template x-for="specimen in specimenOptions()" :key="specimen.uuid">
+                                            <option
+                                                :value="specimen.uuid"
+                                                :selected="String(specimen.uuid) === String(specimenId)"
+                                                x-text="specimen.name"
+                                            ></option>
+                                        </template>
+                                    </select>
+                                </x-forms.listbox>
                                 <label :for="`diagnosticReportSpecimen${specimenIndex}`" class="label">
                                     {{ __('diagnostic-reports.select_specimen') }}
                                 </label>
@@ -192,18 +194,20 @@
                     <label for="diagnosticReportOrigin" class="label-modal">
                         {{ __('medical-events.source_link') }}
                     </label>
-                    <select
-                        x-model="modalDiagnosticReport.reportOriginCode"
-                        class="input-select peer"
-                        id="diagnosticReportOrigin"
-                        type="text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
-                            <option value="{{ $key }}">{{ $reportOrigin }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="modalDiagnosticReport.reportOriginCode"
+                            class="input-select peer"
+                            id="diagnosticReportOrigin"
+                            type="text"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
+                                <option value="{{ $key }}">{{ $reportOrigin }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     <p
                         class="text-error text-xs"
@@ -224,38 +228,40 @@
         <div class="form-row-2">
             <div class="form-group group">
                 <label for="diagnosticReportDivision" class="sr-only">{{ __('diagnostic-reports.division') }}</label>
-                <select
-                    x-model="modalDiagnosticReport.divisionId"
-                    @change="modalDiagnosticReport.usedReferences = []"
-                    @if ($isEncounterContext ?? false)
-                        x-effect="
-                            const encounterDivisionId = $wire.form.encounter.divisionId || '';
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="modalDiagnosticReport.divisionId"
+                        @change="modalDiagnosticReport.usedReferences = []"
+                        @if ($isEncounterContext ?? false)
+                            x-effect="
+                                const encounterDivisionId = $wire.form.encounter.divisionId || '';
 
-                            if (modalDiagnosticReport.divisionId !== encounterDivisionId) {
-                                modalDiagnosticReport.divisionId = encounterDivisionId;
+                                if (modalDiagnosticReport.divisionId !== encounterDivisionId) {
+                                    modalDiagnosticReport.divisionId = encounterDivisionId;
 
-                                modalDiagnosticReport.usedReferences = [];
-                            }
-                        "
-                        disabled
-                    @elseif (count($divisions) === 1)
-                        {{-- Set division by default if only one exists --}}
-                        x-init="
-                            modalDiagnosticReport.divisionId =
-                                '{{ $divisions[0]['uuid'] }}';
-                        "
-                    @endif
-                    id="diagnosticReportDivision"
-                    class="input-select peer"
-                    type="text"
-                >
-                    <option value="" selected>
-                        {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.division')) }}
-                    </option>
-                    @foreach ($divisions as $key => $division)
-                        <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-                    @endforeach
-                </select>
+                                    modalDiagnosticReport.usedReferences = [];
+                                }
+                            "
+                            disabled
+                        @elseif (count($divisions) === 1)
+                            {{-- Set division by default if only one exists --}}
+                            x-init="
+                                modalDiagnosticReport.divisionId =
+                                    '{{ $divisions[0]['uuid'] }}';
+                            "
+                        @endif
+                        id="diagnosticReportDivision"
+                        class="input-select peer"
+                        type="text"
+                    >
+                        <option value="" selected>
+                            {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.division')) }}
+                        </option>
+                        @foreach ($divisions as $key => $division)
+                            <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
 
                 @error($diagnosticReportErrorPath . '.divisionId')
                     <p class="text-error">{{ $message }}</p>
@@ -279,29 +285,31 @@
                     >*</span>
             </label>
 
-            <select
-                x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
-                @change="
-                    modalDiagnosticReport.performerEmployeeIds = modalDiagnosticReport.performerEmployeeIds.filter(
-                        (employeeId) =>
-                            String(employeeId) === String(defaultDiagnosticReportPerformerEmployeeId) ||
-                            String(employeeId) !== String(modalDiagnosticReport.resultsInterpreterEmployeeId),
-                    )
-                "
-                id="resultsInterpreter"
-                class="input-select peer"
-                :required="['diagnostic_procedure', 'imaging'].includes(modalDiagnosticReport.categoryCode)"
-            >
-                <option value="">{{ __('forms.select') }}</option>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
+                    @change="
+                        modalDiagnosticReport.performerEmployeeIds = modalDiagnosticReport.performerEmployeeIds.filter(
+                            (employeeId) =>
+                                String(employeeId) === String(defaultDiagnosticReportPerformerEmployeeId) ||
+                                String(employeeId) !== String(modalDiagnosticReport.resultsInterpreterEmployeeId),
+                        )
+                    "
+                    id="resultsInterpreter"
+                    class="input-select peer"
+                    :required="['diagnostic_procedure', 'imaging'].includes(modalDiagnosticReport.categoryCode)"
+                >
+                    <option value="">{{ __('forms.select') }}</option>
 
-                @foreach ($diagnosticReportEmployeeOptions as $employee)
-                    @if (in_array($employee['employeeType'], ['DOCTOR', 'SPECIALIST'], true))
-                        <option value="{{ $employee['uuid'] }}">
-                            {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                        </option>
-                    @endif
-                @endforeach
-            </select>
+                    @foreach ($diagnosticReportEmployeeOptions as $employee)
+                        @if (in_array($employee['employeeType'], ['DOCTOR', 'SPECIALIST'], true))
+                            <option value="{{ $employee['uuid'] }}">
+                                {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                            </option>
+                        @endif
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             @error($diagnosticReportErrorPath . '.resultsInterpreterEmployeeId')
                 <p class="text-error">{{ $message }}</p>
@@ -320,20 +328,22 @@
                     {{ ucfirst(__('diagnostic-reports.performer')) }}
                 </label>
 
-                <select
-                    x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
-                    id="resultsInterpreterPerformer"
-                    class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
-                    disabled
-                >
-                    @foreach ($diagnosticReportEmployeeOptions as $employee)
-                        @if (in_array($employee['employeeType'], ['DOCTOR', 'SPECIALIST'], true))
-                            <option value="{{ $employee['uuid'] }}">
-                                {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                            </option>
-                        @endif
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
+                        id="resultsInterpreterPerformer"
+                        class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
+                        disabled
+                    >
+                        @foreach ($diagnosticReportEmployeeOptions as $employee)
+                            @if (in_array($employee['employeeType'], ['DOCTOR', 'SPECIALIST'], true))
+                                <option value="{{ $employee['uuid'] }}">
+                                    {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                                </option>
+                            @endif
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
             </div>
 
             <template x-for="(performerEmployeeId, index) in modalDiagnosticReport.performerEmployeeIds" :key="index">
@@ -346,35 +356,37 @@
                     </label>
 
                     <div class="flex items-center gap-4">
-                        <select
-                            x-model="modalDiagnosticReport.performerEmployeeIds[index]"
-                            :id="`diagnosticReportPerformer${index}`"
-                            :disabled="String(performerEmployeeId) ===
-                            String(defaultDiagnosticReportPerformerEmployeeId)"
-                            :class="String(performerEmployeeId) === String(defaultDiagnosticReportPerformerEmployeeId)
-                                ? 'cursor-not-allowed! text-gray-500! dark:text-gray-400!'
-                                : ''"
-                            class="input-select peer min-w-0 flex-1"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
+                        <x-forms.listbox :is-clearable="true" class="flex-1">
+                            <select
+                                x-model="modalDiagnosticReport.performerEmployeeIds[index]"
+                                :id="`diagnosticReportPerformer${index}`"
+                                :disabled="String(performerEmployeeId) ===
+                                String(defaultDiagnosticReportPerformerEmployeeId)"
+                                :class="String(performerEmployeeId) === String(defaultDiagnosticReportPerformerEmployeeId)
+                                    ? 'cursor-not-allowed! text-gray-500! dark:text-gray-400!'
+                                    : ''"
+                                class="input-select peer min-w-0 flex-1"
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
 
-                            @foreach ($diagnosticReportEmployeeOptions as $employee)
-                                <option
-                                    value="{{ $employee['uuid'] }}"
-                                    :disabled="
-                                        String('{{ $employee['uuid'] }}')
-                                            === String(modalDiagnosticReport.resultsInterpreterEmployeeId)
-                                        || modalDiagnosticReport.performerEmployeeIds.some(
-                                            (employeeId, performerIndex) =>
-                                                performerIndex !== index
-                                                && String(employeeId) === String('{{ $employee['uuid'] }}')
-                                        )
-                                    "
-                                >
-                                    {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                                </option>
-                            @endforeach
-                        </select>
+                                @foreach ($diagnosticReportEmployeeOptions as $employee)
+                                    <option
+                                        value="{{ $employee['uuid'] }}"
+                                        :disabled="
+                                            String('{{ $employee['uuid'] }}')
+                                                === String(modalDiagnosticReport.resultsInterpreterEmployeeId)
+                                            || modalDiagnosticReport.performerEmployeeIds.some(
+                                                (employeeId, performerIndex) =>
+                                                    performerIndex !== index
+                                                    && String(employeeId) === String('{{ $employee['uuid'] }}')
+                                            )
+                                        "
+                                    >
+                                        {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <button
                             x-show="String(performerEmployeeId) !== String(defaultDiagnosticReportPerformerEmployeeId)"
@@ -447,18 +459,20 @@
             <label for="diagnosticReportEffectiveType" class="sr-only">
                 {{ __('diagnostic-reports.effective_type') }}
             </label>
-            <select
-                x-model="modalDiagnosticReport.effectiveType"
-                id="diagnosticReportEffectiveType"
-                class="input-select peer"
-                @change="setEffectiveType($event.target.value)"
-            >
-                <option value="">{{ __('diagnostic-reports.do_not_specify') }}</option>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalDiagnosticReport.effectiveType"
+                    id="diagnosticReportEffectiveType"
+                    class="input-select peer"
+                    @change="setEffectiveType($event.target.value)"
+                >
+                    <option value="">{{ __('diagnostic-reports.do_not_specify') }}</option>
 
-                <option value="date_time">{{ __('diagnostic-reports.effective_date_time') }}</option>
+                    <option value="date_time">{{ __('diagnostic-reports.effective_date_time') }}</option>
 
-                <option value="period">{{ __('diagnostic-reports.effective_period') }}</option>
-            </select>
+                    <option value="period">{{ __('diagnostic-reports.effective_period') }}</option>
+                </select>
+            </x-forms.listbox>
 
             @error($diagnosticReportErrorPath . '.effectiveType')
                 <p class="text-error">{{ $message }}</p>

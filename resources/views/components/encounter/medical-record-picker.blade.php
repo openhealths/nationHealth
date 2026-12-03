@@ -67,20 +67,22 @@
             </div>
         @endif
         <div class="form-group">
-            <select
-                x-model="recordType"
-                @change="search()"
-                class="input-select peer"
-                :id="$id('local-record-type')"
-                data-record-type
-            >
-                <option value="">
-                    {{ $withEpisodeFilter ? __('referrals.registry.all') : __('forms.select') }}
-                </option>
-                @foreach ($typeOptions as $type => $label)
-                    <option value="{{ $type }}">{{ $label }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="recordType"
+                    @change="search()"
+                    class="input-select peer"
+                    :id="$id('local-record-type')"
+                    data-record-type
+                >
+                    <option value="">
+                        {{ $withEpisodeFilter ? __('referrals.registry.all') : __('forms.select') }}
+                    </option>
+                    @foreach ($typeOptions as $type => $label)
+                        <option value="{{ $type }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label
                 :for="$id('local-record-type')"
                 class="label border-0!"
@@ -89,22 +91,24 @@
         </div>
         @if ($withEpisodeFilter)
             <div class="form-group">
-                <select
-                    x-model="episodeId"
-                    @change="search()"
-                    class="input-select peer"
-                    :id="$id('local-record-episode')"
-                    data-record-episode
-                >
-                    <option value="">
-                        {{ $withEpisodeFilter ? __('referrals.registry.all') : __('forms.select') }}
-                    </option>
-                    @foreach ($episodes as $episode)
-                        <option value="{{ $episode['uuid'] }}">
-                            {{ $episode['display'] ?? $episode['label'] ?? $episode['name'] }}
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="episodeId"
+                        @change="search()"
+                        class="input-select peer"
+                        :id="$id('local-record-episode')"
+                        data-record-episode
+                    >
+                        <option value="">
+                            {{ $withEpisodeFilter ? __('referrals.registry.all') : __('forms.select') }}
                         </option>
-                    @endforeach
-                </select>
+                        @foreach ($episodes as $episode)
+                            <option value="{{ $episode['uuid'] }}">
+                                {{ $episode['display'] ?? $episode['label'] ?? $episode['name'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label
                     :for="$id('local-record-episode')"
                     class="label border-0!"

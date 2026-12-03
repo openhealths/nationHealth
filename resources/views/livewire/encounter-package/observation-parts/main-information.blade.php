@@ -60,18 +60,20 @@
                         <label for="observationPerformerEmployee" class="label-modal">
                             {{ __('medical-events.performer_employee') }}
                         </label>
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.performerEmployeeId"
-                            id="observationPerformerEmployee"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($employees as $employee)
-                                <option value="{{ $employee['uuid'] }}">
-                                    {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.performerEmployeeId"
+                                id="observationPerformerEmployee"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($employees as $employee)
+                                    <option value="{{ $employee['uuid'] }}">
+                                        {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p class="text-error text-xs" x-show="! modalObservation.performerEmployeeId">
                             {{ __('forms.field_empty') }}
@@ -87,18 +89,20 @@
                     <label for="observationReportOrigin" class="label-modal">
                         {{ __('medical-events.source_link') }}
                     </label>
-                    <select
-                        class="input-modal"
-                        x-model="modalObservation.reportOriginCode"
-                        id="observationReportOrigin"
-                        type="text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
-                            <option value="{{ $key }}">{{ $reportOrigin }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            class="input-modal"
+                            x-model="modalObservation.reportOriginCode"
+                            id="observationReportOrigin"
+                            type="text"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
+                                <option value="{{ $key }}">{{ $reportOrigin }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     <p
                         class="text-error text-xs"
@@ -117,25 +121,27 @@
         <div class="form-row-modal">
             <div>
                 <label for="performerCategories" class="label-modal"> {{ __('observations.category') }} </label>
-                <select
-                    class="input-modal"
-                    x-model="modalObservation.categoryCode"
-                    id="performerCategories"
-                    type="text"
-                    required
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    <template
-                        x-for="
-                            (label, key) in modalObservation.codingSystem === 'icf'
-                                ? $wire.dictionaries['eHealth/ICF/observation_categories']
-                                : $wire.dictionaries['eHealth/observation_categories']
-                        "
-                        :key="key"
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        class="input-modal"
+                        x-model="modalObservation.categoryCode"
+                        id="performerCategories"
+                        type="text"
+                        required
                     >
-                        <option :value="key" :selected="key === modalObservation.categoryCode" x-text="label"></option>
-                    </template>
-                </select>
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        <template
+                            x-for="
+                                (label, key) in modalObservation.codingSystem === 'icf'
+                                    ? $wire.dictionaries['eHealth/ICF/observation_categories']
+                                    : $wire.dictionaries['eHealth/observation_categories']
+                            "
+                            :key="key"
+                        >
+                            <option :value="key" :selected="key === modalObservation.categoryCode" x-text="label"></option>
+                        </template>
+                    </select>
+                </x-forms.listbox>
 
                 <p
                     class="text-error text-xs"
@@ -180,41 +186,45 @@
 
                 {{-- Show filtered select for custom dictionary --}}
                 <template x-if="modalObservation.codingSystem === 'custom'">
-                    <select
-                        class="input-modal"
-                        x-model="modalObservation.codeCode"
-                        id="performerCode"
-                        type="text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/custom/observation_codes'] as $key => $code)
-                            <template x-if="(customCodeMap[modalObservation.categoryCode] ?? []).includes('{{ $key }}')">
-                                <option value="{{ $key }}" :selected="modalObservation.codeCode === '{{ $key }}'">
-                                    {{ $code }}
-                                </option>
-                            </template>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            class="input-modal"
+                            x-model="modalObservation.codeCode"
+                            id="performerCode"
+                            type="text"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['eHealth/custom/observation_codes'] as $key => $code)
+                                <template x-if="(customCodeMap[modalObservation.categoryCode] ?? []).includes('{{ $key }}')">
+                                    <option value="{{ $key }}" :selected="modalObservation.codeCode === '{{ $key }}'">
+                                        {{ $code }}
+                                    </option>
+                                </template>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                 </template>
 
                 <template x-if="modalObservation.categoryCode !== 'laboratory' && modalObservation.codingSystem === 'loinc'">
-                    <select
-                        class="input-modal"
-                        x-model="modalObservation.codeCode"
-                        id="performerCode"
-                        type="text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        <template x-for="code in (loincCodeMap[modalObservation.categoryCode] ?? [])" :key="code">
-                            <option
-                                :value="code"
-                                :selected="code === modalObservation.codeCode"
-                                x-text="$wire.dictionaries['eHealth/LOINC/observation_codes'][code]"
-                            ></option>
-                        </template>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            class="input-modal"
+                            x-model="modalObservation.codeCode"
+                            id="performerCode"
+                            type="text"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            <template x-for="code in (loincCodeMap[modalObservation.categoryCode] ?? [])" :key="code">
+                                <option
+                                    :value="code"
+                                    :selected="code === modalObservation.codeCode"
+                                    x-text="$wire.dictionaries['eHealth/LOINC/observation_codes'][code]"
+                                ></option>
+                            </template>
+                        </select>
+                    </x-forms.listbox>
                 </template>
 
                 <p
@@ -242,26 +252,28 @@
                 <div>
                     <label for="valueCodeableConcept" class="label-modal"> {{ __('observations.value') }} </label>
 
-                    <select
-                        class="input-modal"
-                        x-model="modalObservation.valueCodeableConcept"
-                        x-effect="
-                            codeableConceptValues[valueMap[modalObservation.codeCode]?.[0]] &&
-                            modalObservation.valueCodeableConcept &&
-                            $nextTick(() => ($el.value = modalObservation.valueCodeableConcept))
-                        "
-                        id="valueCodeableConcept"
-                        type="text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        <template
-                            :key="key"
-                            x-for="(label, key) in codeableConceptValues[valueMap[modalObservation.codeCode]?.[0]]"
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            class="input-modal"
+                            x-model="modalObservation.valueCodeableConcept"
+                            x-effect="
+                                codeableConceptValues[valueMap[modalObservation.codeCode]?.[0]] &&
+                                modalObservation.valueCodeableConcept &&
+                                $nextTick(() => ($el.value = modalObservation.valueCodeableConcept))
+                            "
+                            id="valueCodeableConcept"
+                            type="text"
+                            required
                         >
-                            <option :value="key" x-text="label"></option>
-                        </template>
-                    </select>
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            <template
+                                :key="key"
+                                x-for="(label, key) in codeableConceptValues[valueMap[modalObservation.codeCode]?.[0]]"
+                            >
+                                <option :value="key" x-text="label"></option>
+                            </template>
+                        </select>
+                    </x-forms.listbox>
                 </div>
             </div>
         </template>
@@ -581,23 +593,25 @@
                                 ></label>
 
                                 <template x-if="configured.valueType === 'valueCodeableConcept'">
-                                    <select
-                                        class="input-modal"
-                                        :id="`observationComponent${index}`"
-                                        x-model="modalObservation.components[index].valueCode"
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        <template
-                                            x-for="(label, key) in $wire.dictionaries[configured.binding]"
-                                            :key="key"
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            class="input-modal"
+                                            :id="`observationComponent${index}`"
+                                            x-model="modalObservation.components[index].valueCode"
                                         >
-                                            <option
-                                                :value="key"
-                                                :selected="key === modalObservation.components[index].valueCode"
-                                                x-text="label"
-                                            ></option>
-                                        </template>
-                                    </select>
+                                            <option value="" selected>{{ __('forms.select') }}</option>
+                                            <template
+                                                x-for="(label, key) in $wire.dictionaries[configured.binding]"
+                                                :key="key"
+                                            >
+                                                <option
+                                                    :value="key"
+                                                    :selected="key === modalObservation.components[index].valueCode"
+                                                    x-text="label"
+                                                ></option>
+                                            </template>
+                                        </select>
+                                    </x-forms.listbox>
                                 </template>
 
                                 <template x-if="configured.valueType === 'valueQuantity'">
@@ -649,31 +663,33 @@
                             {{ __('observations.extent_or_magnitude_of_impairment') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-init="
-                                modalObservation.components[0].codeCode = 'extent_or_magnitude_of_impairment';
-                                modalObservation.components[0].codeSystem = 'eHealth/ICF/qualifiers';
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-init="
+                                    modalObservation.components[0].codeCode = 'extent_or_magnitude_of_impairment';
+                                    modalObservation.components[0].codeSystem = 'eHealth/ICF/qualifiers';
 
-                                if (! modalObservation.components[0].valueSystem) {
-                                    modalObservation.components[0].valueSystem =
-                                        'eHealth/ICF/qualifiers/extent_or_magnitude_of_impairment';
-                                }
+                                    if (! modalObservation.components[0].valueSystem) {
+                                        modalObservation.components[0].valueSystem =
+                                            'eHealth/ICF/qualifiers/extent_or_magnitude_of_impairment';
+                                    }
 
-                                if (! modalObservation.components[0].valueCode) {
-                                    modalObservation.components[0].valueCode = '';
-                                }
-                            "
-                            x-model="modalObservation.components[0].valueCode"
-                            id="extentCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/ICF/qualifiers/extent_or_magnitude_of_impairment'] as $key => $extentOrMagnitudeOfImpairment)
-                                <option value="{{ $key }}">{{ $extentOrMagnitudeOfImpairment }}</option>
-                            @endforeach
-                        </select>
+                                    if (! modalObservation.components[0].valueCode) {
+                                        modalObservation.components[0].valueCode = '';
+                                    }
+                                "
+                                x-model="modalObservation.components[0].valueCode"
+                                id="extentCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/ICF/qualifiers/extent_or_magnitude_of_impairment'] as $key => $extentOrMagnitudeOfImpairment)
+                                    <option value="{{ $key }}">{{ $extentOrMagnitudeOfImpairment }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -692,18 +708,20 @@
                             {{ __('observations.interpretation') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[0].interpretationCode"
-                            id="extentInterpretationCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $interpretation)
-                                <option value="{{ $key }}">{{ $interpretation }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[0].interpretationCode"
+                                id="extentInterpretationCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $interpretation)
+                                    <option value="{{ $key }}">{{ $interpretation }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -731,31 +749,33 @@
                             {{ __('observations.extent_or_magnitude_of_impairment') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-init="
-                                modalObservation.components[0].codeCode = 'extent_or_magnitude_of_impairment';
-                                modalObservation.components[0].codeSystem = 'eHealth/ICF/qualifiers';
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-init="
+                                    modalObservation.components[0].codeCode = 'extent_or_magnitude_of_impairment';
+                                    modalObservation.components[0].codeSystem = 'eHealth/ICF/qualifiers';
 
-                                if (! modalObservation.components[0].valueSystem) {
-                                    modalObservation.components[0].valueSystem =
-                                        'eHealth/ICF/qualifiers/extent_or_magnitude_of_impairment';
-                                }
+                                    if (! modalObservation.components[0].valueSystem) {
+                                        modalObservation.components[0].valueSystem =
+                                            'eHealth/ICF/qualifiers/extent_or_magnitude_of_impairment';
+                                    }
 
-                                if (! modalObservation.components[0].valueCode) {
-                                    modalObservation.components[0].valueCode = '';
-                                }
-                            "
-                            x-model="modalObservation.components[0].valueCode"
-                            id="extentCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/ICF/qualifiers/extent_or_magnitude_of_impairment'] as $key => $extentOrMagnitudeOfImpairment)
-                                <option value="{{ $key }}">{{ $extentOrMagnitudeOfImpairment }}</option>
-                            @endforeach
-                        </select>
+                                    if (! modalObservation.components[0].valueCode) {
+                                        modalObservation.components[0].valueCode = '';
+                                    }
+                                "
+                                x-model="modalObservation.components[0].valueCode"
+                                id="extentCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/ICF/qualifiers/extent_or_magnitude_of_impairment'] as $key => $extentOrMagnitudeOfImpairment)
+                                    <option value="{{ $key }}">{{ $extentOrMagnitudeOfImpairment }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -774,18 +794,20 @@
                             {{ __('observations.interpretation') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[0].interpretationCode"
-                            id="extentInterpretationCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
-                                <option value="{{ $key }}">{{ $code }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[0].interpretationCode"
+                                id="extentInterpretationCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
+                                    <option value="{{ $key }}">{{ $code }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -818,18 +840,20 @@
                             {{ __('observations.nature_of_change_in_body_structure') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[1].valueCode"
-                            id="natureCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/ICF/qualifiers/nature_of_change_in_body_structure'] as $key => $natureOfChangeInBodyStructure)
-                                <option value="{{ $key }}">{{ $natureOfChangeInBodyStructure }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[1].valueCode"
+                                id="natureCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/ICF/qualifiers/nature_of_change_in_body_structure'] as $key => $natureOfChangeInBodyStructure)
+                                    <option value="{{ $key }}">{{ $natureOfChangeInBodyStructure }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -848,18 +872,20 @@
                             {{ __('observations.interpretation') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[1].interpretationCode"
-                            id="natureInterpretationCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
-                                <option value="{{ $key }}">{{ $code }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[1].interpretationCode"
+                                id="natureInterpretationCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
+                                    <option value="{{ $key }}">{{ $code }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -892,18 +918,20 @@
                             {{ __('observations.anatomical_localization') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[2].valueCode"
-                            id="anatomicalCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/ICF/qualifiers/anatomical_localization'] as $key => $code)
-                                <option value="{{ $key }}">{{ $code }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[2].valueCode"
+                                id="anatomicalCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/ICF/qualifiers/anatomical_localization'] as $key => $code)
+                                    <option value="{{ $key }}">{{ $code }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -922,18 +950,20 @@
                             {{ __('observations.interpretation') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[2].interpretationCode"
-                            id="anatomicalInterpretationCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
-                                <option value="{{ $key }}">{{ $code }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[2].interpretationCode"
+                                id="anatomicalInterpretationCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
+                                    <option value="{{ $key }}">{{ $code }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -959,30 +989,32 @@
                     <div>
                         <label for="performanceCode" class="label-modal"> {{ __('observations.performance') }} </label>
 
-                        <select
-                            class="input-modal"
-                            x-init="
-                                modalObservation.components[0].codeCode = 'performance';
-                                modalObservation.components[0].codeSystem = 'eHealth/ICF/qualifiers';
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-init="
+                                    modalObservation.components[0].codeCode = 'performance';
+                                    modalObservation.components[0].codeSystem = 'eHealth/ICF/qualifiers';
 
-                                if (! modalObservation.components[0].valueSystem) {
-                                    modalObservation.components[0].valueSystem = 'eHealth/ICF/qualifiers/performance';
-                                }
+                                    if (! modalObservation.components[0].valueSystem) {
+                                        modalObservation.components[0].valueSystem = 'eHealth/ICF/qualifiers/performance';
+                                    }
 
-                                if (! modalObservation.components[0].valueCode) {
-                                    modalObservation.components[0].valueCode = '';
-                                }
-                            "
-                            x-model="modalObservation.components[0].valueCode"
-                            id="performanceCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/ICF/qualifiers/performance'] as $key => $performance)
-                                <option value="{{ $key }}">{{ $performance }}</option>
-                            @endforeach
-                        </select>
+                                    if (! modalObservation.components[0].valueCode) {
+                                        modalObservation.components[0].valueCode = '';
+                                    }
+                                "
+                                x-model="modalObservation.components[0].valueCode"
+                                id="performanceCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/ICF/qualifiers/performance'] as $key => $performance)
+                                    <option value="{{ $key }}">{{ $performance }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -1001,18 +1033,20 @@
                             {{ __('observations.interpretation') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[0].interpretationCode"
-                            id="performanceInterpretationCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
-                                <option value="{{ $key }}">{{ $code }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[0].interpretationCode"
+                                id="performanceInterpretationCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
+                                    <option value="{{ $key }}">{{ $code }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -1043,18 +1077,20 @@
                     >
                         <label for="capacityCode" class="label-modal"> {{ __('observations.capacity') }} </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[1].valueCode"
-                            id="capacityCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/ICF/qualifiers/capacity'] as $key => $capacity)
-                                <option value="{{ $key }}">{{ $capacity }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[1].valueCode"
+                                id="capacityCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/ICF/qualifiers/capacity'] as $key => $capacity)
+                                    <option value="{{ $key }}">{{ $capacity }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -1073,18 +1109,20 @@
                             {{ __('observations.interpretation') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[1].interpretationCode"
-                            id="capacityInterpretationCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
-                                <option value="{{ $key }}">{{ $code }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[1].interpretationCode"
+                                id="capacityInterpretationCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $code)
+                                    <option value="{{ $key }}">{{ $code }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -1112,31 +1150,33 @@
                             {{ __('observations.barrier_or_facilitator') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-init="
-                                modalObservation.components[0].codeCode = 'barrier_or_facilitator';
-                                modalObservation.components[0].codeSystem = 'eHealth/ICF/qualifiers';
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-init="
+                                    modalObservation.components[0].codeCode = 'barrier_or_facilitator';
+                                    modalObservation.components[0].codeSystem = 'eHealth/ICF/qualifiers';
 
-                                if (! modalObservation.components[0].valueSystem) {
-                                    modalObservation.components[0].valueSystem =
-                                        'eHealth/ICF/qualifiers/barrier_or_facilitator';
-                                }
+                                    if (! modalObservation.components[0].valueSystem) {
+                                        modalObservation.components[0].valueSystem =
+                                            'eHealth/ICF/qualifiers/barrier_or_facilitator';
+                                    }
 
-                                if (! modalObservation.components[0].valueCode) {
-                                    modalObservation.components[0].valueCode = '';
-                                }
-                            "
-                            x-model="modalObservation.components[0].valueCode"
-                            id="barrierCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/ICF/qualifiers/barrier_or_facilitator'] as $key => $barrierOrFacilitator)
-                                <option value="{{ $key }}">{{ $barrierOrFacilitator }}</option>
-                            @endforeach
-                        </select>
+                                    if (! modalObservation.components[0].valueCode) {
+                                        modalObservation.components[0].valueCode = '';
+                                    }
+                                "
+                                x-model="modalObservation.components[0].valueCode"
+                                id="barrierCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/ICF/qualifiers/barrier_or_facilitator'] as $key => $barrierOrFacilitator)
+                                    <option value="{{ $key }}">{{ $barrierOrFacilitator }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"
@@ -1155,18 +1195,20 @@
                             {{ __('observations.interpretation') }}
                         </label>
 
-                        <select
-                            class="input-modal"
-                            x-model="modalObservation.components[0].interpretationCode"
-                            id="barrierInterpretationCode"
-                            type="text"
-                            required
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $interpretation)
-                                <option value="{{ $key }}">{{ $interpretation }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                class="input-modal"
+                                x-model="modalObservation.components[0].interpretationCode"
+                                id="barrierInterpretationCode"
+                                type="text"
+                                required
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $interpretation)
+                                    <option value="{{ $key }}">{{ $interpretation }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <p
                             class="text-error text-xs"

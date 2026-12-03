@@ -56,17 +56,19 @@
                 </div>
 
                 <div class="form-group group">
-                    <select
-                        name="filterStatus"
-                        id="filterStatus"
-                        class="input-select peer w-full"
-                        wire:model="filterStatus"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach (Status::cases() as $case)
-                            <option value="{{ $case->value }}">{{ $case->label() }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            name="filterStatus"
+                            id="filterStatus"
+                            class="input-select peer w-full"
+                            wire:model="filterStatus"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach (Status::cases() as $case)
+                                <option value="{{ $case->value }}">{{ $case->label() }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="filterStatus" class="label">{{ __('forms.status.label') }}</label>
                 </div>
             </div>

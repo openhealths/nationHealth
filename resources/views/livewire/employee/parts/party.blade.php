@@ -53,19 +53,21 @@
                 @enderror
             </div>
             <div class="form-group">
-                <select
-                    wire:model="form.party.gender"
-                    name="employeeGender"
-                    id="employeeGender"
-                    class="input-select @error('form.party.gender') input-error @enderror"
-                    required
-                    @disabled($isPersonalDataLocked)
-                >
-                    <option value="" disabled selected hidden>{{ __('forms.select') }} {{ __('forms.gender') }}</option>
-                    @foreach ($this->dictionaries['GENDER'] as $k => $gender)
-                        <option value="{{ $k }}">{{ $gender }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        wire:model="form.party.gender"
+                        name="employeeGender"
+                        id="employeeGender"
+                        class="input-select @error('form.party.gender') input-error @enderror"
+                        required
+                        @disabled($isPersonalDataLocked)
+                    >
+                        <option value="" disabled selected hidden>{{ __('forms.select') }} {{ __('forms.gender') }}</option>
+                        @foreach ($this->dictionaries['GENDER'] as $k => $gender)
+                            <option value="{{ $k }}">{{ $gender }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label for="employeeGender" class="label">{{ __('forms.gender') }}</label>
                 @error('form.party.gender')
                     <p class="text-error">{{ $message }}</p>
@@ -190,16 +192,18 @@
                 <div class="grid grid-cols-1 items-center gap-6 md:grid-cols-3">
                     {{-- Phone Type Select --}}
                     <div class="form-group">
-                        <select
-                            x-model="phone.type"
-                            class="input-select @error('form.party.phones.*.type') input-error @enderror"
-                            required
-                        >
-                            <option value="" disabled>{{ __('forms.type_mobile') }} *</option>
-                            @foreach ($this->dictionaries['PHONE_TYPE'] as $key => $phoneType)
-                                <option value="{{ $key }}">{{ $phoneType }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                x-model="phone.type"
+                                class="input-select @error('form.party.phones.*.type') input-error @enderror"
+                                required
+                            >
+                                <option value="" disabled>{{ __('forms.type_mobile') }} *</option>
+                                @foreach ($this->dictionaries['PHONE_TYPE'] as $key => $phoneType)
+                                    <option value="{{ $key }}">{{ $phoneType }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label class="label">{{ __('forms.phone_type') }}</label>
                         @error('form.party.phones.*.type')
                             <p class="text-error">{{ $message }}</p>

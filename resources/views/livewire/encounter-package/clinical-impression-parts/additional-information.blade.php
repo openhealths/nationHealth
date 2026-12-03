@@ -22,17 +22,19 @@
     {{-- Effective type: a moment or a period --}}
     <div class="form-row-3">
         <div class="form-group group">
-            <select
-                x-model="modalClinicalImpression.effectiveType"
-                @change="setEffectiveType($event.target.value)"
-                id="clinicalImpressionEffectiveType"
-                class="input-select peer"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                <option value="period">{{ __('clinical-impressions.effective_period') }}</option>
-                <option value="date_time">{{ __('clinical-impressions.effective_date_time') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalClinicalImpression.effectiveType"
+                    @change="setEffectiveType($event.target.value)"
+                    id="clinicalImpressionEffectiveType"
+                    class="input-select peer"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    <option value="period">{{ __('clinical-impressions.effective_period') }}</option>
+                    <option value="date_time">{{ __('clinical-impressions.effective_date_time') }}</option>
+                </select>
+            </x-forms.listbox>
 
             <label for="clinicalImpressionEffectiveType" class="label">
                 {{ __('clinical-impressions.effective_type') }}

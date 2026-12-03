@@ -30,12 +30,14 @@
                     </div>
 
                     <div class="form-group group">
-                        <select wire:model.live="status" class="input-select peer">
-                            <option value="">Всі статуси</option>
-                            @foreach ($statuses as $value => $label)
-                                <option value="{{ $value }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select wire:model.live="status" class="input-select peer">
+                                <option value="">Всі статуси</option>
+                                @foreach ($statuses as $value => $label)
+                                    <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label class="label">Статус</label>
                     </div>
                 </div>

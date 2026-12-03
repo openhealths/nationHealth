@@ -75,25 +75,27 @@
 >
     {{-- COUNTRY --}}
     <div class="form-group group">
-        <select
-            x-model="address.country"
-            required
-            id="addressCountryReception"
-            @blur="selecting = false"
-            {{-- This need to properly set a Kyiv area --}}
-            aria-describedby="@error('receptionAddress.country') addressCountryErrorHelp{{ $uid }} @enderror"
-            class="input-select text-gray-800 @error('receptionAddress.country') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="readonly"
-        >
-            <option :value="address.country" hidden x-text="address.country"></option>
+        <x-forms.listbox :is-clearable="true">
+            <select
+                x-model="address.country"
+                required
+                id="addressCountryReception"
+                @blur="selecting = false"
+                {{-- This need to properly set a Kyiv area --}}
+                aria-describedby="@error('receptionAddress.country') addressCountryErrorHelp{{ $uid }} @enderror"
+                class="input-select text-gray-800 @error('receptionAddress.country') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
+                :disabled="readonly"
+            >
+                <option :value="address.country" hidden x-text="address.country"></option>
 
-            @forelse ($addressCountries as $country)
-                <option value="{{ $country['code'] }}" @disabled($country['code'] !== 'UA')>
-                    {{ $country['description'] }}
-                </option>
-            @empty
-            @endforelse
-        </select>
+                @forelse ($addressCountries as $country)
+                    <option value="{{ $country['code'] }}" @disabled($country['code'] !== 'UA')>
+                        {{ $country['description'] }}
+                    </option>
+                @empty
+                @endforelse
+            </select>
+        </x-forms.listbox>
 
         @error('receptionAddress.country')
             <p id="addressCountryErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
@@ -104,25 +106,27 @@
 
     {{-- ADDRESS TYPE --}}
     <div class="form-group group">
-        <select
-            x-model="address.type"
-            required
-            id="addressTypeReception"
-            @blur="selecting = false"
-            {{-- This need to properly set a Kyiv area --}}
-            aria-describedby="@error('receptionAddress.type') addressTypeErrorHelp{{ $uid }} @enderror"
-            class="input-select text-gray-800 @error('receptionAddress.type') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="readonly"
-        >
-            <option :value="address.type" hidden x-text="address.type"></option>
+        <x-forms.listbox :is-clearable="true">
+            <select
+                x-model="address.type"
+                required
+                id="addressTypeReception"
+                @blur="selecting = false"
+                {{-- This need to properly set a Kyiv area --}}
+                aria-describedby="@error('receptionAddress.type') addressTypeErrorHelp{{ $uid }} @enderror"
+                class="input-select text-gray-800 @error('receptionAddress.type') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
+                :disabled="readonly"
+            >
+                <option :value="address.type" hidden x-text="address.type"></option>
 
-            @forelse ($addressTypes as $type)
-                <option value="{{ $type['code'] }}" @disabled($type['code'] !== 'RECEPTION')>
-                    {{ $type['description'] }}
-                </option>
-            @empty
-            @endforelse
-        </select>
+                @forelse ($addressTypes as $type)
+                    <option value="{{ $type['code'] }}" @disabled($type['code'] !== 'RECEPTION')>
+                        {{ $type['description'] }}
+                    </option>
+                @empty
+                @endforelse
+            </select>
+        </x-forms.listbox>
 
         @error('receptionAddress.type')
             <p id="addressTypeErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
@@ -155,26 +159,28 @@
 
     {{-- AREA --}}
     <div class="form-group group !z-[18]">
-        <select
-            x-model.live="address.area"
-            required
-            id="addressRArea"
-            @blur="selecting=false"
-            @change="address.settlement=null" {{-- This need to properly set a Kyiv area --}}
-            aria-describedby="@error('receptionAddress.area') addressRAreaErrorHelp @enderror"
-            class="input-select text-gray-800 @error('receptionAddress.area') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="readonly"
-        >
-            <option value="_placeholder_" hidden>-- {{ __('forms.select') }} --</option>
+        <x-forms.listbox :is-clearable="true">
+            <select
+                x-model.live="address.area"
+                required
+                id="addressRArea"
+                @blur="selecting=false"
+                @change="address.settlement=null" {{-- This need to properly set a Kyiv area --}}
+                aria-describedby="@error('receptionAddress.area') addressRAreaErrorHelp @enderror"
+                class="input-select text-gray-800 @error('receptionAddress.area') input-error border-red-500 focus:border-red-500 @enderror peer"
+                :disabled="readonly"
+            >
+                <option value="_placeholder_" hidden>-- {{ __('forms.select') }} --</option>
 
-            @forelse ($regions as $regionItem)
-                <option value="{{ $regionItem['name'] }}">
-                    {{ $regionItem['name'] }}
-                </option>
-            @empty
-            @endforelse
+                @forelse ($regions as $regionItem)
+                    <option value="{{ $regionItem['name'] }}">
+                        {{ $regionItem['name'] }}
+                    </option>
+                @empty
+                @endforelse
 
-        </select>
+            </select>
+        </x-forms.listbox>
 
         @error('receptionAddress.area')
             <p id="addressRAreaErrorHelp" class="text-error">
@@ -239,17 +245,30 @@
             id="addressRRegion"
             autocomplete="off"
             aria-describedby="@error('receptionAddress.region') addressRRegionErrorHelp @enderror"
-            class="input @error('receptionAddress.region') input-error border-red-500 focus:border-red-500 @enderror peer"
+            x-ref="regionInput"
+            class="input pe-16! @error('receptionAddress.region') input-error border-red-500 focus:border-red-500 @enderror peer"
             :disabled="!address.area || address.area === 'М.КИЇВ' || readonly"
         />
+        <button
+            type="button"
+            x-cloak
+            @mousedown.prevent
+            aria-label="{{ __('forms.clear_selection') }}"
+            class="selection-clear selection-input-clear"
+            x-show="address.region && !readonly"
+            @click="address.region = ''; clearRegion(); showTo = false; $refs.regionInput.focus()"
+        >
+            @icon('close', 'size-4')
+        </button>
+        <span aria-hidden="true" class="selection-chevron selection-input-chevron"></span>
 
         <div x-show="showTo" x-cloak>
-            <div
+            <x-forms.listbox
+                panel="div"
                 x-on:click.away="showTo = false"
                 x-transition
-                class="absolute left-0 right-0 top-full bg-white border border-gray-300 rounded-bl-md rounded-br-md shadow-lg dark:bg-gray-800 dark:border-gray-500"
             >
-                <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
+                <ul class="text-sm" aria-labelledby="dropdownHoverButton">
                     <template x-for="district in districts" :key="district.id">
                         <li
                             x-on:mousedown.stop="
@@ -258,7 +277,7 @@
 
                                 address.region = district.name.replace(/'/g, '\'');
                             "
-                            class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
+                            class="selection-option"
                         >
                             <span x-text="district.name"></span>
                         </li>
@@ -270,7 +289,7 @@
                         </li>
                     </div>
                 </ul>
-            </div>
+            </x-forms.listbox>
         </div>
 
         @error('receptionAddress.region')
@@ -286,28 +305,30 @@
 
     {{-- TYPE --}}
     <div class="form-group group !z-[16]">
-        <select
-            x-model="address.settlementType"
-            required
-            @blur="selecting=false"
-            id="addressRSettlementType"
-            aria-describedby="@error('receptionAddress.settlementType') addressRSettlementTypeErrorHelp @enderror"
-            class="input-select text-gray-800 @error('receptionAddress.settlementType') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="!address.area || readonly"
-        >
-            <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+        <x-forms.listbox :is-clearable="true">
+            <select
+                x-model="address.settlementType"
+                required
+                @blur="selecting=false"
+                id="addressRSettlementType"
+                aria-describedby="@error('receptionAddress.settlementType') addressRSettlementTypeErrorHelp @enderror"
+                class="input-select text-gray-800 @error('receptionAddress.settlementType') input-error border-red-500 focus:border-red-500 @enderror peer"
+                :disabled="!address.area || readonly"
+            >
+                <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
 
-            @isset($dictionaries['SETTLEMENT_TYPE'])
-                @foreach($dictionaries['SETTLEMENT_TYPE'] as $key => $type)
-                    <option class="normal-case"
-                            {{ isset($address['settlementType']) && $address['settlementType'] === $key ? 'selected': ''}}
-                            value="{{ $key }}"
-                    >
-                        {{ $type }}
-                    </option>
-                @endforeach
-            @endisset
-        </select>
+                @isset($dictionaries['SETTLEMENT_TYPE'])
+                    @foreach($dictionaries['SETTLEMENT_TYPE'] as $key => $type)
+                        <option class="normal-case"
+                                {{ isset($address['settlementType']) && $address['settlementType'] === $key ? 'selected': ''}}
+                                value="{{ $key }}"
+                        >
+                            {{ $type }}
+                        </option>
+                    @endforeach
+                @endisset
+            </select>
+        </x-forms.listbox>
 
         @error('receptionAddress.settlementType')
             <p id="addressRSettlementTypeErrorHelp" class="text-error">
@@ -375,17 +396,30 @@
                 id="addressRSettlement"
                 autocomplete="off"
                 aria-describedby="@error('receptionAddress.settlement') addressRSettlementErrorHelp @enderror"
-                class="input @error('receptionAddress.settlement') input-error border-red-500 focus:border-red-500 @enderror peer"
+                x-ref="settlementInput"
+                class="input pe-16! @error('receptionAddress.settlement') input-error border-red-500 focus:border-red-500 @enderror peer"
                 :disabled="!address.settlementType || address.area === 'М.КИЇВ' || readonly"
             />
+            <button
+                type="button"
+                x-cloak
+                @mousedown.prevent
+                aria-label="{{ __('forms.clear_selection') }}"
+                class="selection-clear selection-input-clear"
+                x-show="address.settlement && !readonly"
+                @click="address.settlement = ''; address.settlementId = ''; clearSettlement(); showTo = false; $refs.settlementInput.focus()"
+            >
+                @icon('close', 'size-4')
+            </button>
+            <span aria-hidden="true" class="selection-chevron selection-input-chevron"></span>
 
             <div x-show="showTo && address.area !== 'М.КИЇВ'" x-cloak>
-                <div
+                <x-forms.listbox
+                    panel="div"
                     x-on:click.away="showTo = false"
                     x-transition
-                    class="absolute left-0 right-0 top-full origin-top bg-white border border-gray-300 rounded-bl-md rounded-br-md shadow-lg dark:bg-gray-800 dark:border-gray-500 !z-[25]"
                 >
-                    <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
+                    <ul class="text-sm" aria-labelledby="dropdownHoverButton">
                         <template x-for="settlement in settlements" :key="settlement.id">
                             <li
                                 x-on:mousedown.stop="
@@ -395,7 +429,7 @@
                                     address.settlement = settlement.name.replace(/'/g, '\'');
                                     address.settlementId = settlement.id;
                                 "
-                                class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
+                                class="selection-option"
                             >
                                 <span x-text="settlement.name"></span>
                             </li>
@@ -407,7 +441,7 @@
                             </li>
                         </div>
                     </ul>
-                </div>
+                </x-forms.listbox>
             </div>
 
             @error('receptionAddress.settlement')
@@ -436,27 +470,29 @@
 
     {{-- STREET_TYPE --}}
     <div class="form-group group !z-[14]">
-        <select
-            x-model="address.streetType"
-            id="addressRStreetType"
-            @blur="selecting=false"
-            aria-describedby="@error('receptionAddress.streetType') addressRStreetTypeErrorHelp @enderror"
-            class="input-select text-gray-800 @error('receptionAddress.streetType') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="!address.settlement || readonly"
-        >
-            <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+        <x-forms.listbox :is-clearable="true">
+            <select
+                x-model="address.streetType"
+                id="addressRStreetType"
+                @blur="selecting=false"
+                aria-describedby="@error('receptionAddress.streetType') addressRStreetTypeErrorHelp @enderror"
+                class="input-select text-gray-800 @error('receptionAddress.streetType') input-error border-red-500 focus:border-red-500 @enderror peer"
+                :disabled="!address.settlement || readonly"
+            >
+                <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
 
-            @if($dictionaries['STREET_TYPE'])
-                @foreach($dictionaries['STREET_TYPE'] as $key => $type)
-                    <option class="normal-case"
-                            {{ isset($address['streetType']) && $address['streetType'] === $key ? 'selected': ''}}
-                            value="{{ $key }}"
-                    >
-                        {{ $type }}
-                    </option>
-                @endforeach
-            @endif
-        </select>
+                @if($dictionaries['STREET_TYPE'])
+                    @foreach($dictionaries['STREET_TYPE'] as $key => $type)
+                        <option class="normal-case"
+                                {{ isset($address['streetType']) && $address['streetType'] === $key ? 'selected': ''}}
+                                value="{{ $key }}"
+                        >
+                            {{ $type }}
+                        </option>
+                    @endforeach
+                @endif
+            </select>
+        </x-forms.listbox>
 
         @error('receptionAddress.streetType')
             <p id="addressRStreetTypeErrorHelp" class="text-error">
@@ -524,18 +560,26 @@
             id="addressRStreet"
             autocomplete="off"
             aria-describedby="@error('receptionAddress.street') addressRStreetErrorHelp @enderror"
-            class="input @error('receptionAddress.street') input-error border-red-500 focus:border-red-500 @enderror peer"
+            x-ref="streetInput"
+            class="input pe-16! @error('receptionAddress.street') input-error border-red-500 focus:border-red-500 @enderror peer"
             :disabled="(!address.settlementType && !selecting) || readonly"
         />
+        <span aria-hidden="true" class="selection-chevron selection-input-chevron"></span>
 
-        <div x-cloak x-show="showTo"
+        <x-forms.listbox
+            panel="div"
+            x-cloak x-show="showTo"
             @click.away="showTo = false"
 
             x-transition
-
-            class="absolute left-0 right-0 top-full origin-top bg-white border border-gray-300 rounded-bl-md rounded-br-md shadow-lg dark:bg-gray-800 dark:border-gray-500"
         >
-            <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
+            <x-slot:clear
+                class="selection-input-clear"
+                x-show="address.street && !readonly"
+                @click="address.street = ''; clearStreet(); showTo = false; $refs.streetInput.focus()"
+            ></x-slot:clear>
+
+            <ul class="text-sm" aria-labelledby="dropdownHoverButton">
                 <template x-for="street in streets" :key="street.id">
                     <li
                         x-on:mousedown.stop="
@@ -544,7 +588,7 @@
 
                             address.street = street.name.replace(/'/g, '\'');
                         "
-                        class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
+                        class="selection-option"
                     >
                         <span x-text="street.name"></span>
                     </li>
@@ -556,7 +600,7 @@
                     </li>
                 </div>
             </ul>
-        </div>
+        </x-forms.listbox>
 
 
         @error('receptionAddress.street')

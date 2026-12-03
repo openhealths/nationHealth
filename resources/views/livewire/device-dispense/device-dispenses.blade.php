@@ -1,3 +1,4 @@
+@use('Carbon\Carbon')
 @use(App\Enums\JobStatus)
 @use(App\Enums\DeviceDispense\Status)
 
@@ -67,13 +68,15 @@
                 />
 
                 <div class="form-group group">
-                    <select class="input-select peer w-full" wire:model="filterStatus">
-                        <option value="">{{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}</option>
+                    <x-forms.listbox :is-clearable="true">
+                        <select class="input-select peer w-full" wire:model="filterStatus">
+                            <option value="">{{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}</option>
 
-                        @foreach (Status::cases() as $status)
-                            <option value="{{ $status->value }}">{{ $status->label() }}</option>
-                        @endforeach
-                    </select>
+                            @foreach (Status::cases() as $status)
+                                <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label class="label">{{ __('forms.status.label') }}</label>
                 </div>
             </div>
@@ -493,7 +496,7 @@
                                                 {{ __('devices.record_creation_date') }}
                                             </div>
                                             <div class="record-inner-value font-semibold">
-                                                {{ data_get($dispense, 'createdAt') ? optional(\Carbon\Carbon::make(data_get($dispense, 'createdAt')))->format(config('app.date_format')) : '-' }}
+                                                {{ data_get($dispense, 'createdAt') ? optional(Carbon::make(data_get($dispense, 'createdAt')))->format(config('app.date_format')) : '-' }}
                                             </div>
                                         </div>
                                     </div>

@@ -98,16 +98,18 @@
                     @endforeach
 
                     <div class="form-group group">
-                        <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
-                            <option value="">{{ __('referrals.registry.all') }}</option>
-                            <option value="draft">{{ __('forms.draft') }}</option>
-                            <option value="new">{{ __('referrals.registry.new_request') }}</option>
-                            <option value="active">{{ __('forms.status.active') }}</option>
-                            <option value="in_progress">{{ __('referrals.statuses.in_progress') }}</option>
-                            <option value="completed">{{ __('referrals.registry.completed') }}</option>
-                            <option value="recalled">{{ __('referrals.registry.recalled') }}</option>
-                            <option value="entered-in-error">{{ __('forms.status.entered_in_error') }}</option>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
+                                <option value="">{{ __('referrals.registry.all') }}</option>
+                                <option value="draft">{{ __('forms.draft') }}</option>
+                                <option value="new">{{ __('referrals.registry.new_request') }}</option>
+                                <option value="active">{{ __('forms.status.active') }}</option>
+                                <option value="in_progress">{{ __('referrals.statuses.in_progress') }}</option>
+                                <option value="completed">{{ __('referrals.registry.completed') }}</option>
+                                <option value="recalled">{{ __('referrals.registry.recalled') }}</option>
+                                <option value="entered-in-error">{{ __('forms.status.entered_in_error') }}</option>
+                            </select>
+                        </x-forms.listbox>
                         <label class="label" for="filterStatus">{{ __('forms.status.label') }}</label>
                     </div>
                 </div>

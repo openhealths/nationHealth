@@ -15,6 +15,8 @@ use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Models\User;
 use App\Rules\TaxId;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -107,11 +109,16 @@ class EmployeeLocalLoginTest extends TestCase
             'legalEntity' => $this->legalEntity,
             'party' => $this->party,
         ]);
+        $document = new DOMDocument();
+        $document->loadHTML($view->html(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $emailInputs = (new DOMXPath($document))->query('//input[@id="formEmail" and @type="email" and @role="combobox"]');
+        $this->assertCount($allowed ? 1 : 0, $emailInputs);
+
         if ($allowed) {
-            $view->assertSeeHtml('list="party-user-emails"')->assertSee(__('forms.position_add_email_hint'));
+            $view->assertSeeHtml('data-value="'.$this->user->email.'"')
+                ->assertSee(__('forms.position_add_email_hint'));
         } else {
-            $view->assertDontSeeHtml('list="party-user-emails"')
-                ->assertDontSee(__('forms.position_add_email_hint'))
+            $view->assertDontSee(__('forms.position_add_email_hint'))
                 ->assertSee(__('forms.select_user_email'));
         }
     }

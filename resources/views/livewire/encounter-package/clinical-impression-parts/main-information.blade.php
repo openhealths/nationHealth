@@ -6,21 +6,23 @@
             <label for="clinicalImpressionAssessorEmployee" class="sr-only">
                 {{ __('medical-events.performer_employee') }}
             </label>
-            <select
-                x-model="modalClinicalImpression.assessorEmployeeId"
-                id="clinicalImpressionAssessorEmployee"
-                class="input-select peer"
-                required
-            >
-                <option value="" selected>
-                    {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.performer_employee')) }} *
-                </option>
-                @foreach ($assessorEmployees as $employee)
-                    <option value="{{ $employee['uuid'] }}">
-                        {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalClinicalImpression.assessorEmployeeId"
+                    id="clinicalImpressionAssessorEmployee"
+                    class="input-select peer"
+                    required
+                >
+                    <option value="" selected>
+                        {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.performer_employee')) }} *
                     </option>
-                @endforeach
-            </select>
+                    @foreach ($assessorEmployees as $employee)
+                        <option value="{{ $employee['uuid'] }}">
+                            {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                        </option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
         </div>
     </div>
 
@@ -28,14 +30,16 @@
     <div class="form-row-modal" x-data="{ openModal: false }">
         <div class="form-group group">
             <label for="code" class="sr-only">{{ __('clinical-impressions.code') }}</label>
-            <select x-model="modalClinicalImpression.codeCode" id="code" class="input-select peer" type="text" required>
-                <option value="" selected>
-                    {{ __('forms.select') }} {{ mb_strtolower(__('clinical-impressions.code')) }} *
-                </option>
-                @foreach ($this->dictionaries['eHealth/clinical_impression_patient_categories'] as $key => $clinicalImpressionPatientCategory)
-                    <option value="{{ $key }}">{{ $clinicalImpressionPatientCategory }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select x-model="modalClinicalImpression.codeCode" id="code" class="input-select peer" type="text" required>
+                    <option value="" selected>
+                        {{ __('forms.select') }} {{ mb_strtolower(__('clinical-impressions.code')) }} *
+                    </option>
+                    @foreach ($this->dictionaries['eHealth/clinical_impression_patient_categories'] as $key => $clinicalImpressionPatientCategory)
+                        <option value="{{ $key }}">{{ $clinicalImpressionPatientCategory }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
         </div>
 
         {{-- Rule engine rules --}}

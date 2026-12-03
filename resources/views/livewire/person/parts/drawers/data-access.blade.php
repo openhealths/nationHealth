@@ -32,12 +32,14 @@
 
     <div class="mt-8 max-w-md">
         <div class="form-group group">
-            <select class="input-select peer w-full" x-model="selectedDataType">
-                <option value="" disabled selected>{{ __('forms.select') }}</option>
-                @foreach (__('patients.data_access_types') as $key => $type)
-                    <option value="{{ $key }}">{{ $type }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full" x-model="selectedDataType">
+                    <option value="" disabled selected>{{ __('forms.select') }}</option>
+                    @foreach (__('patients.data_access_types') as $key => $type)
+                        <option value="{{ $key }}">{{ $type }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('patients.data_type') }}</label>
         </div>
 

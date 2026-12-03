@@ -106,43 +106,45 @@
                         <div class="mt-8 max-w-md space-y-6">
                             @if(!$carePlansOnly)
                                 <div class="form-group group max-w-xl">
-                                    <select
-                                        wire:model.live="mode"
-                                        @change="groupSearch = ''; groupExpanded = false"
-                                        class="input-select peer w-full"
-                                    >
-                                        <option value="" disabled>
-                                            {{ __('forms.select') }}
-                                        </option>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            wire:model.live="mode"
+                                            @change="groupSearch = ''; groupExpanded = false"
+                                            class="input-select peer w-full"
+                                        >
+                                            <option value="" disabled>
+                                                {{ __('forms.select') }}
+                                            </option>
 
-                                        <option value="patient">
-                                            {{ __('approval.create.mode_patient') }}
-                                        </option>
-                                        <option value="person">
-                                            {{ __('approval.create.mode_person') }}
-                                        </option>
-                                        <option value="resource">
-                                            {{ __('approval.create.mode_resource') }}
-                                        </option>
-                                        <option value="child">
-                                            {{ __('approval.create.mode_child') }}
-                                        </option>
-                                        <option value="service_request">
-                                            {{ __('approval.create.service_request') }}
-                                        </option>
-                                        <option value="service_group">
-                                            {{ __('approval.resource_types.service_group') }}
-                                        </option>
-                                        <option value="diagnoses_group">
-                                            {{ __('approval.resource_types.diagnoses_group') }}
-                                        </option>
-                                        <option value="forbidden_group">
-                                            {{ __('approval.create.mode_forbidden_group') }}
-                                        </option>
-                                        <option value="resource_types">
-                                            {{ __('approval.create.mode_resource_types') }}
-                                        </option>
-                                    </select>
+                                            <option value="patient">
+                                                {{ __('approval.create.mode_patient') }}
+                                            </option>
+                                            <option value="person">
+                                                {{ __('approval.create.mode_person') }}
+                                            </option>
+                                            <option value="resource">
+                                                {{ __('approval.create.mode_resource') }}
+                                            </option>
+                                            <option value="child">
+                                                {{ __('approval.create.mode_child') }}
+                                            </option>
+                                            <option value="service_request">
+                                                {{ __('approval.create.service_request') }}
+                                            </option>
+                                            <option value="service_group">
+                                                {{ __('approval.resource_types.service_group') }}
+                                            </option>
+                                            <option value="diagnoses_group">
+                                                {{ __('approval.resource_types.diagnoses_group') }}
+                                            </option>
+                                            <option value="forbidden_group">
+                                                {{ __('approval.create.mode_forbidden_group') }}
+                                            </option>
+                                            <option value="resource_types">
+                                                {{ __('approval.create.mode_resource_types') }}
+                                            </option>
+                                        </select>
+                                    </x-forms.listbox>
 
                                     <label class="label">{{ __('approval.data_type') }}</label>
 
@@ -157,29 +159,31 @@
                             @if(in_array($mode, ['resource', 'child', 'service_request'], true))
                                 @if($mode === 'resource' && !$carePlansOnly)
                                     <div class="form-group group max-w-xl">
-                                        <select
-                                            wire:model.live="resourceType"
-                                            class="input-select peer w-full"
-                                        >
-                                            <option value="episode_of_care">
-                                                {{ __('approval.create.episode_of_care') }}
-                                            </option>
-                                            <option value="diagnostic_report">
-                                                {{ __('approval.create.diagnostic_report') }}
-                                            </option>
-                                            <option value="encounter">
-                                                {{ __('approval.create.encounter') }}
-                                            </option>
-                                            <option value="procedure">
-                                                {{ __('approval.create.procedure') }}
-                                            </option>
-                                            <option value="care_plan">
-                                                {{ __('approval.create.care_plan') }}
-                                            </option>
-                                            <option value="specimen">
-                                                {{ __('approval.create.specimen') }}
-                                            </option>
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                wire:model.live="resourceType"
+                                                class="input-select peer w-full"
+                                            >
+                                                <option value="episode_of_care">
+                                                    {{ __('approval.create.episode_of_care') }}
+                                                </option>
+                                                <option value="diagnostic_report">
+                                                    {{ __('approval.create.diagnostic_report') }}
+                                                </option>
+                                                <option value="encounter">
+                                                    {{ __('approval.create.encounter') }}
+                                                </option>
+                                                <option value="procedure">
+                                                    {{ __('approval.create.procedure') }}
+                                                </option>
+                                                <option value="care_plan">
+                                                    {{ __('approval.create.care_plan') }}
+                                                </option>
+                                                <option value="specimen">
+                                                    {{ __('approval.create.specimen') }}
+                                                </option>
+                                            </select>
+                                        </x-forms.listbox>
 
                                         <label class="label">
                                             {{ __('approval.create.record_type') }}
@@ -187,38 +191,40 @@
                                     </div>
                                 @elseif($mode === 'child')
                                     <div class="form-group group max-w-xl">
-                                        <select
-                                            wire:model.live="childType"
-                                            class="input-select peer w-full"
-                                        >
-                                            <option value="encounter">
-                                                {{ __('approval.create.encounter') }}
-                                            </option>
-                                            <option value="diagnostic_report">
-                                                {{ __('approval.create.diagnostic_report') }}
-                                            </option>
-                                            <option value="procedure">
-                                                {{ __('approval.create.procedure') }}
-                                            </option>
-                                            <option value="condition">
-                                                {{ __('approval.create.condition') }}
-                                            </option>
-                                            <option value="observation">
-                                                {{ __('approval.create.observation') }}
-                                            </option>
-                                            <option value="activity">
-                                                {{ __('approval.create.activity') }}
-                                            </option>
-                                            <option value="clinical_impression">
-                                                {{ __('approval.create.clinical_impression') }}
-                                            </option>
-                                            <option value="immunization">
-                                                {{ __('approval.create.immunization') }}
-                                            </option>
-                                            <option value="device">
-                                                {{ __('approval.create.device') }}
-                                            </option>
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                wire:model.live="childType"
+                                                class="input-select peer w-full"
+                                            >
+                                                <option value="encounter">
+                                                    {{ __('approval.create.encounter') }}
+                                                </option>
+                                                <option value="diagnostic_report">
+                                                    {{ __('approval.create.diagnostic_report') }}
+                                                </option>
+                                                <option value="procedure">
+                                                    {{ __('approval.create.procedure') }}
+                                                </option>
+                                                <option value="condition">
+                                                    {{ __('approval.create.condition') }}
+                                                </option>
+                                                <option value="observation">
+                                                    {{ __('approval.create.observation') }}
+                                                </option>
+                                                <option value="activity">
+                                                    {{ __('approval.create.activity') }}
+                                                </option>
+                                                <option value="clinical_impression">
+                                                    {{ __('approval.create.clinical_impression') }}
+                                                </option>
+                                                <option value="immunization">
+                                                    {{ __('approval.create.immunization') }}
+                                                </option>
+                                                <option value="device">
+                                                    {{ __('approval.create.device') }}
+                                                </option>
+                                            </select>
+                                        </x-forms.listbox>
 
                                         <label class="label">
                                             {{ __('approval.create.child_record') }}
@@ -369,10 +375,11 @@
                                             </button>
                                         </div>
 
-                                        <div
+                                        <x-forms.listbox
+                                            panel="div"
                                             x-show="recordExpanded"
                                             x-cloak
-                                            class="absolute left-0 right-0 z-50 mt-2 max-h-80 space-y-2 overflow-y-auto rounded-xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-600 dark:bg-gray-800"
+                                            class="p-3"
                                         >
                                             @forelse($this->availableRecords as $record)
                                                 @php
@@ -425,7 +432,7 @@
                                                     {{ __('approval.create.no_records') }}
                                                 </p>
                                             @endforelse
-                                        </div>
+                                        </x-forms.listbox>
                                     </div>
                                 @endif
 
@@ -510,8 +517,19 @@
                                             aria-autocomplete="list"
                                             aria-controls="approval-group-options"
                                             :aria-expanded="groupExpanded.toString()"
-                                            class="input w-full pr-10 placeholder-gray-500 dark:placeholder-gray-400"
+                                            class="input w-full pe-16! placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden"
                                         >
+                                        <button
+                                            type="button"
+                                            x-cloak
+                                            @mousedown.prevent
+                                            aria-label="{{ __('forms.clear_selection') }}"
+                                            x-show="$wire.groupId || groupSearch"
+                                            @click="groupSearch = ''; $wire.set('groupId', ''); groupExpanded = false"
+                                            class="selection-clear"
+                                        >
+                                            @icon('close', 'size-4')
+                                        </button>
 
                                         <button
                                             type="button"
@@ -539,11 +557,12 @@
                                         </button>
                                     </div>
 
-                                    <div
+                                    <x-forms.listbox
+                                        panel="div"
                                         id="approval-group-options"
                                         x-show="groupExpanded"
                                         x-cloak
-                                        class="absolute left-0 right-0 z-50 mt-3 rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-600 dark:bg-gray-800"
+                                        class="p-3"
                                     >
                                         <div
                                             x-ref="groupOptions"
@@ -619,7 +638,7 @@
                                                 {{ __('approval.create.no_search_matches') }}
                                             </p>
                                         @endif
-                                    </div>
+                                    </x-forms.listbox>
 
                                     @error('groupId')
                                         <p class="text-error">{{ $message }}</p>
@@ -652,13 +671,15 @@
                                 && in_array($resourceType, ['diagnostic_report', 'care_plan'], true)
                             )
                                 <div class="form-group group max-w-xl">
-                                    <select
-                                        wire:model="accessLevel"
-                                        class="input-select peer w-full"
-                                    >
-                                        <option value="read">{{ __('approval.create.read') }}</option>
-                                        <option value="write">{{ __('approval.create.write') }}</option>
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            wire:model="accessLevel"
+                                            class="input-select peer w-full"
+                                        >
+                                            <option value="read">{{ __('approval.create.read') }}</option>
+                                            <option value="write">{{ __('approval.create.write') }}</option>
+                                        </select>
+                                    </x-forms.listbox>
 
                                     <label class="label">
                                         {{ __('approval.access_level') }}

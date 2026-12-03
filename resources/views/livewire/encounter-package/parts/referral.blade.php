@@ -32,11 +32,13 @@
         <div x-show="isReferralAvailable" x-transition x-cloak>
             <div class="form-row-2 mb-10">
                 <div class="form-group group">
-                    <select x-model="referralType" id="referralType" class="input-select peer">
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        <option value="electronic">{{ __('encounters.electronic_referral') }}</option>
-                        <option value="paper">{{ __('encounters.paper_referral') }}</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select x-model="referralType" id="referralType" class="input-select peer">
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            <option value="electronic">{{ __('encounters.electronic_referral') }}</option>
+                            <option value="paper">{{ __('encounters.paper_referral') }}</option>
+                        </select>
+                    </x-forms.listbox>
                     <label for="referralType" class="label"> {{ __('encounters.referral_type') }} </label>
                 </div>
             </div>
@@ -155,16 +157,16 @@
                                 </button>
                             </div>
 
-                            <div
+                            <x-forms.listbox
+                                panel="div"
                                 x-show="showReferrals && !preparing && !pending"
                                 x-cloak
-                                class="absolute top-full left-0 z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
                             >
                                 <template x-for="referral in filteredReferrals" :key="referral.id">
                                     <button
                                         type="button"
                                         @click="selectReferral(referral)"
-                                        class="w-full rounded-md px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700"
+                                        class="selection-option"
                                     >
                                         <div
                                             class="font-medium text-gray-900 dark:text-white"
@@ -188,7 +190,7 @@
                                 >
                                     {{ __('encounters.messages.referral_not_found') }}
                                 </div>
-                            </div>
+                            </x-forms.listbox>
                         </div>
 
                         <button type="button" class="button-primary mt-2" @click="resolveNumber()" :disabled="preparing || pending" x-show="!selectedNumber" x-cloak>

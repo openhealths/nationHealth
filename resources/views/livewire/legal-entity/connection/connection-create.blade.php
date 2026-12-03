@@ -89,21 +89,23 @@
                     </div>
 
                     <div class="form-group group">
-                        <select
-                            required
-                            id="clientType"
-                            x-model="clientType"
-                            @error('clientType') licenseTypeErrorHelp @enderror"
-                            class="input-select !cursor-default text-gray-400 border-gray-200 dark:text-gray-500 @error('clientType') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-                        >
-                            <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                required
+                                id="clientType"
+                                x-model="clientType"
+                                @error('clientType') licenseTypeErrorHelp @enderror"
+                                class="input-select !cursor-default text-gray-400 border-gray-200 dark:text-gray-500 @error('clientType') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
+                            >
+                                <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
 
-                            @foreach($legalEntityTypes as $k => $legalEntityType)
-                                <option value="{{ $k }}" @selected($k == $legalEntityType)>
-                                    {{ $legalEntityType }}
-                                </option>
-                            @endforeach
-                        </select>
+                                @foreach($legalEntityTypes as $k => $legalEntityType)
+                                    <option value="{{ $k }}" @selected($k == $legalEntityType)>
+                                        {{ $legalEntityType }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         @error('clientType')
                             <p id="clientTypeErrorHelp" class="text-error">

@@ -8,12 +8,14 @@
     <x-slot name="customFields">
         <div>
             <label for="cancel-reason" class="default-label"> {{ __('compositions.cancel.reason_label') }} * </label>
-            <select class="input-modal" wire:model="form.reason" name="cancel-reason" id="cancel-reason">
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->cancellationReasons as $code => $description)
-                    <option value="{{ $code }}" wire:key="cancel-reason-{{ $code }}">{{ $description }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-modal" wire:model="form.reason" name="cancel-reason" id="cancel-reason">
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->cancellationReasons as $code => $description)
+                        <option value="{{ $code }}" wire:key="cancel-reason-{{ $code }}">{{ $description }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             @error('form.reason')
                 <p class="text-error">{{ $message }}</p>

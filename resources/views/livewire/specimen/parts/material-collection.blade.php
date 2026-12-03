@@ -3,17 +3,19 @@
 
     <div class="form-row-2">
         <div class="form-group group">
-            <select
-                x-model="modalSpecimen.collectorType"
-                @change="changeCollectorType()"
-                id="collectionCollectorType"
-                class="input-select peer"
-                required
-            >
-                <option value="current">{{ __('specimens.current_employee') }}</option>
-                <option value="other">{{ __('specimens.other_employee') }}</option>
-                <option value="patient">{{ __('forms.patient') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalSpecimen.collectorType"
+                    @change="changeCollectorType()"
+                    id="collectionCollectorType"
+                    class="input-select peer"
+                    required
+                >
+                    <option value="current">{{ __('specimens.current_employee') }}</option>
+                    <option value="other">{{ __('specimens.other_employee') }}</option>
+                    <option value="patient">{{ __('forms.patient') }}</option>
+                </select>
+            </x-forms.listbox>
             <label for="collectionCollectorType" class="label">{{ __('specimens.collector') }}</label>
         </div>
 
@@ -29,12 +31,14 @@
         </div>
 
         <div class="form-group group" x-show="modalSpecimen.collectorType === 'other'" x-cloak>
-            <select x-model="modalSpecimen.collectorId" id="collectionOtherCollector" class="input-select peer">
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($employees as $employee)
-                    <option value="{{ $employee['uuid'] }}">{{ $employee['name'] }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select x-model="modalSpecimen.collectorId" id="collectionOtherCollector" class="input-select peer">
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($employees as $employee)
+                        <option value="{{ $employee['uuid'] }}">{{ $employee['name'] }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="collectionOtherCollector" class="label">{{ __('specimens.select_other_employee') }}</label>
         </div>
     </div>
@@ -146,12 +150,14 @@
             </div>
             <div class="w-40">
                 <label for="specimenDurationCode" class="sr-only">{{ __('specimens.unit') }}</label>
-                <select x-model="modalSpecimen.durationCode" id="specimenDurationCode" class="input-select peer">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach (config('ehealth.specimen.duration_allowed_codes') as $code)
-                        <option value="{{ $code }}">{{ $this->dictionaries['eHealth/ucum/units'][$code] }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select x-model="modalSpecimen.durationCode" id="specimenDurationCode" class="input-select peer">
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach (config('ehealth.specimen.duration_allowed_codes') as $code)
+                            <option value="{{ $code }}">{{ $this->dictionaries['eHealth/ucum/units'][$code] }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
             </div>
         </div>
 
@@ -170,24 +176,28 @@
             </div>
             <div class="w-40">
                 <label for="specimenQuantityCode" class="sr-only">{{ __('specimens.unit') }}</label>
-                <select x-model="modalSpecimen.quantityCode" id="specimenQuantityCode" class="input-select peer">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                        <option value="{{ $code }}">{{ $unit }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select x-model="modalSpecimen.quantityCode" id="specimenQuantityCode" class="input-select peer">
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
+                            <option value="{{ $code }}">{{ $unit }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
             </div>
         </div>
     </div>
 
     <div class="form-row-2 mt-6">
         <div class="form-group group">
-            <select x-model="modalSpecimen.methodCode" id="collectionMethod" class="input-select peer">
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['specimen_collection_methods'] as $code => $collectionMethod)
-                    <option value="{{ $code }}">{{ $collectionMethod }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select x-model="modalSpecimen.methodCode" id="collectionMethod" class="input-select peer">
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['specimen_collection_methods'] as $code => $collectionMethod)
+                        <option value="{{ $code }}">{{ $collectionMethod }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="collectionMethod" class="label">{{ __('specimens.collection_method') }}</label>
         </div>
 
@@ -204,23 +214,27 @@
 
     <div class="form-row-2 mt-6">
         <div class="form-group group">
-            <select x-model="modalSpecimen.fastingStatusCode" id="collectionFastingStatus" class="input-select peer">
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['fasting_statuses'] as $code => $fastingStatus)
-                    <option value="{{ $code }}">{{ $fastingStatus }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select x-model="modalSpecimen.fastingStatusCode" id="collectionFastingStatus" class="input-select peer">
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['fasting_statuses'] as $code => $fastingStatus)
+                        <option value="{{ $code }}">{{ $fastingStatus }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="collectionFastingStatus" class="label">{{ __('specimens.fasting_status') }}</label>
         </div>
 
         @if (($context ?? null) === 'encounter')
             <div class="form-group group">
-                <select x-model="modalSpecimen.procedureId" id="collectionProcedure" class="input-select peer">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    <template x-for="procedure in procedures" :key="procedure.uuid">
-                        <option :value="procedure.uuid" x-text="procedureLabel(procedure)"></option>
-                    </template>
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select x-model="modalSpecimen.procedureId" id="collectionProcedure" class="input-select peer">
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        <template x-for="procedure in procedures" :key="procedure.uuid">
+                            <option :value="procedure.uuid" x-text="procedureLabel(procedure)"></option>
+                        </template>
+                    </select>
+                </x-forms.listbox>
                 <label for="collectionProcedure" class="label">{{ __('specimens.procedure_during_collection') }}</label>
             </div>
         @endif

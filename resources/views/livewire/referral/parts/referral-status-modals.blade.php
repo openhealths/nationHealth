@@ -50,11 +50,13 @@
                 {!! __('referrals.modals.error.warning') !!}
             </p>
             <div class="form-group group mb-6">
-                <select id="referralErrorReason" x-model="errorReason" class="input-select peer w-full" required>
-                    <option value="">{{ __('referrals.modals.error.dropdown_placeholder') }}</option>
-                    <option value="entered_in_error">{{ __('referrals.modals.error.entered_in_error') }}</option>
-                    <option value="other">{{ __('referrals.modals.error.other') }}</option>
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select id="referralErrorReason" x-model="errorReason" class="input-select peer w-full" required>
+                        <option value="">{{ __('referrals.modals.error.dropdown_placeholder') }}</option>
+                        <option value="entered_in_error">{{ __('referrals.modals.error.entered_in_error') }}</option>
+                        <option value="other">{{ __('referrals.modals.error.other') }}</option>
+                    </select>
+                </x-forms.listbox>
                 <label for="referralErrorReason" class="label">
                     {{ __('referrals.modals.error.reason_dropdown_label') }}
                 </label>

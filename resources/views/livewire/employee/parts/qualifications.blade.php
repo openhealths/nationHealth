@@ -209,24 +209,26 @@
                                         <label for="qualificationType" class="label-modal"
                                             >{{ __('forms.qualificationType') }}
                                             <span class="text-red-600"> *</span></label>
-                                        <select
-                                            x-model="modalQualification.type"
-                                            id="qualificationType"
-                                            class="input-modal"
-                                            required
-                                        >
-                                            <option value="">{{ __('forms.select_qualification_type') }}</option>
-                                            <template x-if="employeeType && employeeTypeQualifications[employeeType]">
-                                                <template
-                                                    x-for="
-                                                        (qualName, qualKey) in employeeTypeQualifications[employeeType]
-                                                    "
-                                                    :key="qualKey"
-                                                >
-                                                    <option :value="qualKey" x-text="qualName"></option>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalQualification.type"
+                                                id="qualificationType"
+                                                class="input-modal"
+                                                required
+                                            >
+                                                <option value="">{{ __('forms.select_qualification_type') }}</option>
+                                                <template x-if="employeeType && employeeTypeQualifications[employeeType]">
+                                                    <template
+                                                        x-for="
+                                                            (qualName, qualKey) in employeeTypeQualifications[employeeType]
+                                                        "
+                                                        :key="qualKey"
+                                                    >
+                                                        <option :value="qualKey" x-text="qualName"></option>
+                                                    </template>
                                                 </template>
-                                            </template>
-                                        </select>
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
 
                                     <div>

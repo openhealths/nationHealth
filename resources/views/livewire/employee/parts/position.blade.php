@@ -1,3 +1,5 @@
+@use('App\Models\Employee\EmployeeRequest')
+
 <fieldset class="fieldset">
     <legend class="legend">
         <h2>{{ __('forms.position') }}</h2>
@@ -15,24 +17,26 @@
     <div class="form-row-3">
         {{-- 1. Employee Type: Locked based on component state --}}
         <div class="form-group">
-            <select
-                name="employeeType"
-                id="employeeType"
-                class="peer input appearance-none bg-white text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                required
-                wire:model.live="form.employeeType"
-                :disabled="$wire.isPositionDataLocked || $wire.isCorePositionDataLocked"
-            >
-                <option value="" disabled selected hidden>{{ __('forms.role_choose') }}</option>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    name="employeeType"
+                    id="employeeType"
+                    class="peer input appearance-none bg-white text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                    required
+                    wire:model.live="form.employeeType"
+                    :disabled="$wire.isPositionDataLocked || $wire.isCorePositionDataLocked"
+                >
+                    <option value="" disabled selected hidden>{{ __('forms.role_choose') }}</option>
 
-                @foreach ($this->dictionaries['EMPLOYEE_TYPE'] as $employeeTypes => $employeeTypeOption)
-                    @if ($employeeTypes === 'OWNER')
-                        @continue
-                    @endif
+                    @foreach ($this->dictionaries['EMPLOYEE_TYPE'] as $employeeTypes => $employeeTypeOption)
+                        @if ($employeeTypes === 'OWNER')
+                            @continue
+                        @endif
 
-                    <option value="{{ $employeeTypes }}">{{ $employeeTypeOption }}</option>
-                @endforeach
-            </select>
+                        <option value="{{ $employeeTypes }}">{{ $employeeTypeOption }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="employeeType" class="label">{{ __('forms.role') }}</label>
             @error('form.employeeType')
                 <p class="text-error">{{ $message }}</p>
@@ -65,22 +69,24 @@
                             placeholder=" "
                         />
                     @else
-                        <select
-                            name="position"
-                            id="position"
-                            class="peer input appearance-none bg-white text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                            required
-                            wire:model="form.position"
-                            wire:key="position-dictionary-{{ $this->form->employeeType }}"
-                            :disabled="$wire.isPositionDataLocked || $wire.isCorePositionDataLocked"
-                        >
-                            <option value="" disabled {{ $this->form->position === '' ? 'selected' : '' }} hidden>
-                                {{ __('forms.select_position') }}
-                            </option>
-                            @foreach ($positionOptions as $positionKey => $positionName)
-                                <option value="{{ $positionKey }}">{{ $positionName }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                name="position"
+                                id="position"
+                                class="peer input appearance-none bg-white text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                                required
+                                wire:model="form.position"
+                                wire:key="position-dictionary-{{ $this->form->employeeType }}"
+                                :disabled="$wire.isPositionDataLocked || $wire.isCorePositionDataLocked"
+                            >
+                                <option value="" disabled {{ $this->form->position === '' ? 'selected' : '' }} hidden>
+                                    {{ __('forms.select_position') }}
+                                </option>
+                                @foreach ($positionOptions as $positionKey => $positionName)
+                                    <option value="{{ $positionKey }}">{{ $positionName }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                     @endif
                 @endif
                 <label for="position" class="label">{{ __('forms.position') }}</label>
@@ -130,17 +136,19 @@
 
         {{-- 4. Subdivision: Always unlocked for editing --}}
         <div class="form-group">
-            <select
-                name="division"
-                id="division"
-                class="peer input appearance-none bg-white text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                wire:model="form.divisionId"
-            >
-                <option value="">{{ __('forms.select_division') }}</option>
-                @foreach ($this->divisions as $division)
-                    <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    name="division"
+                    id="division"
+                    class="peer input appearance-none bg-white text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                    wire:model="form.divisionId"
+                >
+                    <option value="">{{ __('forms.select_division') }}</option>
+                    @foreach ($this->divisions as $division)
+                        <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="division" class="label">{{ __('forms.division') }}</label>
             @error('form.divisionId')
                 <p class="text-error">{{ $message }}</p>
@@ -150,39 +158,45 @@
         {{-- 5. Email: additional logins are available only in the local environment. --}}
         @if ($partyUsers !== null)
             <div class="form-group" x-transition wire:key="party-user-email">
-                @can('createAdditionalLogin', \App\Models\Employee\EmployeeRequest::class)
-                    <input
-                        type="email"
-                        name="formEmail"
-                        id="formEmail"
-                        list="party-user-emails"
-                        class="peer input text-gray-500 dark:text-gray-400"
-                        required
-                        wire:model="formEmail"
-                        :disabled="$wire.isPositionDataLocked"
-                        placeholder=" "
-                        autocomplete="off"
-                    />
-                    <datalist id="party-user-emails">
-                        @foreach ($partyUsers as $user)
-                            <option value="{{ $user->email }}"></option>
-                        @endforeach
-                    </datalist>
+                @can('createAdditionalLogin', EmployeeRequest::class)
+                    <x-forms.listbox :options="$partyUsers" value-key="email">
+                        <input
+                            type="email"
+                            name="formEmail"
+                            id="formEmail"
+                            x-ref="entry"
+                            role="combobox"
+                            aria-autocomplete="list"
+                            :aria-expanded="showing"
+                            :aria-controls="$id('suggestions')"
+                            @focus="show()"
+                            @click="show()"
+                            @input="show()"
+                            class="pe-16! peer input text-gray-500 dark:text-gray-400"
+                            required
+                            wire:model="formEmail"
+                            :disabled="$wire.isPositionDataLocked"
+                            placeholder=" "
+                            autocomplete="off"
+                        />
+                    </x-forms.listbox>
                     <p class="mt-1 text-xs text-gray-500">{{ __('forms.position_add_email_hint') }}</p>
                 @else
-                    <select
-                        name="formEmail"
-                        id="formEmail"
-                        class="peer input appearance-none bg-white text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                        required
-                        wire:model="formEmail"
-                        :disabled="$wire.isPositionDataLocked"
-                    >
-                        <option value="" disabled>{{ __('forms.select_user_email') }}</option>
-                        @foreach ($partyUsers as $user)
-                            <option value="{{ $user->email }}">{{ $user->email }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            name="formEmail"
+                            id="formEmail"
+                            class="peer input appearance-none bg-white text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                            required
+                            wire:model="formEmail"
+                            :disabled="$wire.isPositionDataLocked"
+                        >
+                            <option value="" disabled>{{ __('forms.select_user_email') }}</option>
+                            @foreach ($partyUsers as $user)
+                                <option value="{{ $user->email }}">{{ $user->email }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                 @endcan
                 <label for="formEmail" class="label">{{ __('forms.email') }}</label>
                 @error('formEmail')

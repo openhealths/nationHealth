@@ -56,31 +56,33 @@
         </div>
 
         <div class="form-group group">
-            <select
-                required
-                id="lealEntityType"
-                wire:model.defer="legalEntityForm.type"
-                aria-describedby="@error('legalEntityForm.type') legalEntityTypeErrorHelp @enderror"
-                class="input-select peer @error('legalEntityForm.type') input-error border-red-500 scroll-to-error @enderror"
-                :class="isDisabled ? 'text-gray-400 border-gray-200 dark:text-gray-500 !cursor-default' : 'text-gray-900 border-gray-300'"
-                :disabled="isDisabled"
-            >
-                @if($isEdit)
-                    <option value="{{ $legalEntityForm->type }}" selected>{{ $legalEntityTypes[$legalEntityForm->type] ?? __('forms.select') }}</option>
-                @endif
-
-                @foreach($legalEntityTypes as $k => $legalEntityType)
-                    @if ($k === LegalEntity::TYPE_MSP_LIMITED)
-                        @continue
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    required
+                    id="lealEntityType"
+                    wire:model.defer="legalEntityForm.type"
+                    aria-describedby="@error('legalEntityForm.type') legalEntityTypeErrorHelp @enderror"
+                    class="input-select peer @error('legalEntityForm.type') input-error border-red-500 scroll-to-error @enderror"
+                    :class="isDisabled ? 'text-gray-400 border-gray-200 dark:text-gray-500 !cursor-default' : 'text-gray-900 border-gray-300'"
+                    :disabled="isDisabled"
+                >
+                    @if($isEdit)
+                        <option value="{{ $legalEntityForm->type }}" selected>{{ $legalEntityTypes[$legalEntityForm->type] ?? __('forms.select') }}</option>
                     @endif
 
-                    @if(legalEntity()?->type->name !== $k)
-                        <option value="{{ $k }}" @selected($k === $legalEntityForm->type)>
-                            {{ $legalEntityType }}
-                        </option>
-                    @endif
-                @endforeach
-            </select>
+                    @foreach($legalEntityTypes as $k => $legalEntityType)
+                        @if ($k === LegalEntity::TYPE_MSP_LIMITED)
+                            @continue
+                        @endif
+
+                        @if(legalEntity()?->type->name !== $k)
+                            <option value="{{ $k }}" @selected($k === $legalEntityForm->type)>
+                                {{ $legalEntityType }}
+                            </option>
+                        @endif
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             @error('legalEntityForm.type')
                 <p id="legalEntityTypeErrorHelp" class="text-error">{{ $message }}</p>

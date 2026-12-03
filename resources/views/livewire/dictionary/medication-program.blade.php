@@ -66,19 +66,21 @@
                             {{ __('dictionaries.program_label') }}
                         </label>
 
-                        <select
-                            id="program"
-                            name="program"
-                            class="peer input-select"
-                            x-model="selectedProgramId"
-                        >
-                            <option value="" selected>
-                                {{ __('forms.select') }}
-                            </option>
-                            <template x-for="program in filteredPrograms" :key="program.id">
-                                <option :value="program.id" x-text="program.name"></option>
-                            </template>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="program"
+                                name="program"
+                                class="peer input-select"
+                                x-model="selectedProgramId"
+                            >
+                                <option value="" selected>
+                                    {{ __('forms.select') }}
+                                </option>
+                                <template x-for="program in filteredPrograms" :key="program.id">
+                                    <option :value="program.id" x-text="program.name"></option>
+                                </template>
+                            </select>
+                        </x-forms.listbox>
                     </div>
 
                     @if (auth()->user()->hasAllowedRole(Role::DOCTOR))
@@ -87,23 +89,25 @@
                                 {{ __('dictionaries.medication_programs.skip_request_employee_declaration_verify') }}
                             </label>
 
-                            <select
-                                id="skipDeclarationFilter"
-                                name="skipDeclarationFilter"
-                                class="peer input-select w-full"
-                                x-model="skipDeclarationFilter"
-                                @change="dropFilteredOutSelection()"
-                            >
-                                <option value="" selected>
-                                    {{ __('forms.select') }}
-                                </option>
-                                <option value="true">
-                                    {{ __('forms.yes') }}
-                                </option>
-                                <option value="false">
-                                    {{ __('forms.no') }}
-                                </option>
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    id="skipDeclarationFilter"
+                                    name="skipDeclarationFilter"
+                                    class="peer input-select w-full"
+                                    x-model="skipDeclarationFilter"
+                                    @change="dropFilteredOutSelection()"
+                                >
+                                    <option value="" selected>
+                                        {{ __('forms.select') }}
+                                    </option>
+                                    <option value="true">
+                                        {{ __('forms.yes') }}
+                                    </option>
+                                    <option value="false">
+                                        {{ __('forms.no') }}
+                                    </option>
+                                </select>
+                            </x-forms.listbox>
                         </div>
 
                         <div class="form-group group w-full">
@@ -111,23 +115,25 @@
                                 {{ __('dictionaries.medication_programs.skip_request_legal_entity_declaration_verify') }}
                             </label>
 
-                            <select
-                                id="skipLegalEntityDeclarationFilter"
-                                name="skipLegalEntityDeclarationFilter"
-                                class="peer input-select w-full"
-                                x-model="skipLegalEntityDeclarationFilter"
-                                @change="dropFilteredOutSelection()"
-                            >
-                                <option value="" selected>
-                                    {{ __('forms.select') }}
-                                </option>
-                                <option value="true">
-                                    {{ __('forms.yes') }}
-                                </option>
-                                <option value="false">
-                                    {{ __('forms.no') }}
-                                </option>
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    id="skipLegalEntityDeclarationFilter"
+                                    name="skipLegalEntityDeclarationFilter"
+                                    class="peer input-select w-full"
+                                    x-model="skipLegalEntityDeclarationFilter"
+                                    @change="dropFilteredOutSelection()"
+                                >
+                                    <option value="" selected>
+                                        {{ __('forms.select') }}
+                                    </option>
+                                    <option value="true">
+                                        {{ __('forms.yes') }}
+                                    </option>
+                                    <option value="false">
+                                        {{ __('forms.no') }}
+                                    </option>
+                                </select>
+                            </x-forms.listbox>
                         </div>
                     @endif
                 </div>

@@ -46,29 +46,31 @@
         <div class="form-row-2">
             <div class="form-group group">
                 <label class="label" for="employeeId">{{ __('employees.doctor_full_name') }}</label>
-                <select wire:model="form.employeeId"
-                        id="employeeId"
-                        name="employeeId"
-                        class="input-select peer"
-                        type="text"
-                        required
-                        @disabled(empty($employeesInfo))
-                >
-                    <option selected value="">
-                        @empty($employeesInfo)
-                            {{ __('Лікар має бути зареєстрованим у працюючому місці надання послуг') }}
-                        @else
-                            {{ __('forms.select') }}
-                        @endif
-                    </option>
-                    @foreach($employeesInfo as $key => $employeeInfo)
-                        <option value="{{ $employeeInfo['employeeId'] }}">
-                            {{ $employeeInfo['fullName'] }}
-                            ({{ $this->dictionaries['POSITION'][$employeeInfo['position']] }})
-                            — {{ $employeeInfo['divisionName'] }}
+                <x-forms.listbox :is-clearable="true">
+                    <select wire:model="form.employeeId"
+                            id="employeeId"
+                            name="employeeId"
+                            class="input-select peer"
+                            type="text"
+                            required
+                            @disabled(empty($employeesInfo))
+                    >
+                        <option selected value="">
+                            @empty($employeesInfo)
+                                {{ __('Лікар має бути зареєстрованим у працюючому місці надання послуг') }}
+                            @else
+                                {{ __('forms.select') }}
+                            @endif
                         </option>
-                    @endforeach
-                </select>
+                        @foreach($employeesInfo as $key => $employeeInfo)
+                            <option value="{{ $employeeInfo['employeeId'] }}">
+                                {{ $employeeInfo['fullName'] }}
+                                ({{ $this->dictionaries['POSITION'][$employeeInfo['position']] }})
+                                — {{ $employeeInfo['divisionName'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
 
                 @error('form.employeeId')
                 <p class="text-error">{{ $message }}</p>

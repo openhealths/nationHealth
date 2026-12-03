@@ -74,12 +74,14 @@
                 <div x-cloak x-show="showFilter" x-transition>
                     <div class="form-row-3">
                         <div class="form-group group">
-                            <select wire:model="typeFilter" name="type" id="type" class="peer input-select">
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['device_definition_classification_type'] as $key => $type)
-                                    <option value="{{ $key }}">{{ $type }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select wire:model="typeFilter" name="type" id="type" class="peer input-select">
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach ($this->dictionaries['device_definition_classification_type'] as $key => $type)
+                                        <option value="{{ $key }}">{{ $type }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label for="type" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
                                 {{ __('equipments.type_medical_device') }}
                             </label>
@@ -90,17 +92,19 @@
                         </div>
 
                         <div class="form-group group">
-                            <select
-                                wire:model="divisionFilter"
-                                name="divisionFilter"
-                                id="divisionFilter"
-                                class="peer input-select"
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($divisions as $division)
-                                    <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    wire:model="divisionFilter"
+                                    name="divisionFilter"
+                                    id="divisionFilter"
+                                    class="peer input-select"
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach ($divisions as $division)
+                                        <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label for="divisionFilter" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
                                 {{ __('forms.division_name') }}
                             </label>

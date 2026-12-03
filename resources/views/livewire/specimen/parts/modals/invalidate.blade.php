@@ -6,12 +6,14 @@
 
         <div class="form-row-2 mt-6">
             <div class="form-group group">
-                <select id="invalidate-reason" wire:model="form.invalidateReason" class="input-select peer w-full">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($dictionaries['specimen_invalidate_reasons'] ?? [] as $code => $name)
-                        <option value="{{ $code }}">{{ $name }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select id="invalidate-reason" wire:model="form.invalidateReason" class="input-select peer w-full">
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($dictionaries['specimen_invalidate_reasons'] ?? [] as $code => $name)
+                            <option value="{{ $code }}">{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label for="invalidate-reason" class="label"> {{ __('specimens.invalidate_reason') }}* </label>
                 @error('form.invalidateReason')
                     <span class="text-sm text-red-500">{{ $message }}</span>

@@ -1,3 +1,7 @@
+@use('Carbon\CarbonImmutable')
+@use('App\Enums\Composition\TreatmentViolation')
+@use('App\Models\MedicalEvents\Sql\Composition')
+@use('App\Enums\Composition\CompositionStatus')
 @use('App\Livewire\Composition\CompositionTempDisabilityCreate', 'Wizard')
 @use('App\Enums\Composition\CompositionCategory')
 @use('App\Enums\Composition\CompositionJobStatus')
@@ -48,7 +52,7 @@
                                         <div class="record-inner-value text-[15px] font-semibold">
                                             {{
                                                 data_get($encounter, 'period.start')
-                                                ? \Carbon\CarbonImmutable::parse(data_get($encounter, 'period.start'))->format(config('app.date_format'))
+                                                ? CarbonImmutable::parse(data_get($encounter, 'period.start'))->format(config('app.date_format'))
                                                 : '-'
                                             }}
                                         </div>
@@ -216,16 +220,18 @@
                     @enderror
                     <div class="form-row-3 mb-6">
                         <div class="form-group group">
-                            <select
-                                wire:model.live="form.category"
-                                name="form.category"
-                                id="form.category"
-                                class="input-select peer w-full"
-                            >
-                                @foreach ($this->categoryOptions() as $code => $description)
-                                    <option value="{{ $code }}">{{ $description }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    wire:model.live="form.category"
+                                    name="form.category"
+                                    id="form.category"
+                                    class="input-select peer w-full"
+                                >
+                                    @foreach ($this->categoryOptions() as $code => $description)
+                                        <option value="{{ $code }}">{{ $description }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label for="form.category" class="label">
                                 {{ __('compositions.columns.category') }} *
                             </label>
@@ -258,19 +264,21 @@
                         <div class="form-group group">
                             @if ($this->pregnancyPeriodOptions)
                                 {{-- TV 3.8.2.5.4 — a pregnancy conclusion may only use the configured durations. --}}
-                                <select
-                                    wire:model="form.eventPeriodEnd"
-                                    name="form.eventPeriodEnd"
-                                    id="form.eventPeriodEnd"
-                                    class="input-select peer w-full"
-                                >
-                                    <option value="">{{ __('forms.select') }} ...</option>
-                                    @foreach ($this->pregnancyPeriodOptions as $days => $endDate)
-                                        <option value="{{ $endDate }}">
-                                            {{ $endDate }} ({{ $days }} {{ __('compositions.create_temp_disability.days') }})
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        wire:model="form.eventPeriodEnd"
+                                        name="form.eventPeriodEnd"
+                                        id="form.eventPeriodEnd"
+                                        class="input-select peer w-full"
+                                    >
+                                        <option value="">{{ __('forms.select') }} ...</option>
+                                        @foreach ($this->pregnancyPeriodOptions as $days => $endDate)
+                                            <option value="{{ $endDate }}">
+                                                {{ $endDate }} ({{ $days }} {{ __('compositions.create_temp_disability.days') }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                             @else
                                 <div class="datepicker-wrapper">
                                     <input
@@ -310,17 +318,19 @@
 
                     <div class="form-row-3 mb-6">
                         <div class="form-group group">
-                            <select
-                                wire:model.live="form.treatmentViolation"
-                                name="form.treatmentViolation"
-                                id="form.treatmentViolation"
-                                class="input-select peer w-full"
-                            >
-                                <option value="">{{ __('forms.select') }} ...</option>
-                                @foreach ($this->dictionaries[\App\Enums\Composition\TreatmentViolation::DICTIONARY] ?? [] as $code => $description)
-                                    <option value="{{ $code }}">{{ $description }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    wire:model.live="form.treatmentViolation"
+                                    name="form.treatmentViolation"
+                                    id="form.treatmentViolation"
+                                    class="input-select peer w-full"
+                                >
+                                    <option value="">{{ __('forms.select') }} ...</option>
+                                    @foreach ($this->dictionaries[TreatmentViolation::DICTIONARY] ?? [] as $code => $description)
+                                        <option value="{{ $code }}">{{ $description }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label for="form.treatmentViolation" class="label">
                                 {{ __('compositions.detail.treatment_violation') }}
                             </label>
@@ -395,7 +405,7 @@
             @if ($step === Wizard::STEP_AWAITING_JOB)
                 <div @if ($asyncJobStatus === CompositionJobStatus::PENDING->value) wire:poll.3s="pollAsyncJob" @endif>
                     <livewire:components.submission-status
-                        :record-type="\App\Models\MedicalEvents\Sql\Composition::class"
+                        :record-type="Composition::class"
                         :record-id="0"
                         :record-status-label="$asyncJobStatus"
                         :composition-operation-id="$this->compositionOperationId"
@@ -404,7 +414,7 @@
                     @if ($asyncJobErrors)
                         <p class="mt-3 text-sm text-red-600" role="alert">{{ implode(' ', $asyncJobErrors) }}</p>
                     @endif
-                    @if ($asyncJobStatus === \App\Enums\Composition\CompositionJobStatus::FAILED->value && $compositionUuid === null)
+                    @if ($asyncJobStatus === CompositionJobStatus::FAILED->value && $compositionUuid === null)
                         <button type="button" wire:click="restart" class="button-primary mt-4">
                             {{ __('forms.update') }}
                         </button>
@@ -417,7 +427,7 @@
                     <legend class="legend">{{ __('compositions.create_temp_disability.steps.review') }}</legend>
                     <div class="mt-6">
                         @php
-                            $reviewStatus = \App\Enums\Composition\CompositionStatus::fromEHealth(data_get($compositionDetail, 'status'));
+                            $reviewStatus = CompositionStatus::fromEHealth(data_get($compositionDetail, 'status'));
                         @endphp
 
                         @include('livewire.composition.parts.details-summary', ['detail' => $compositionDetail])

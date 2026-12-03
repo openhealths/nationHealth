@@ -24,7 +24,7 @@
                     this.careManagerId = uuid;
 
                     if (! this.isTypeAllowed($wire.form.typeCode)) {
-                        this.$refs.typeCode.value = '';
+                        this.$el.closest('form').elements.namedItem('typeCode').value = '';
                         $wire.set('form.typeCode', '', false);
                     }
                 }
@@ -52,26 +52,27 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <select
-                        class="input-select peer @error('form.typeCode') input-error @enderror"
-                        wire:model="form.typeCode"
-                        x-ref="typeCode"
-                        name="typeCode"
-                        id="typeCode"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($episodeTypes as $code => $display)
-                            <option
-                                value="{{ $code }}"
-                                class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
-                                x-show="isTypeAllowed('{{ $code }}')"
-                                x-bind:disabled="! isTypeAllowed('{{ $code }}')"
-                            >
-                                {{ $display }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            class="input-select peer @error('form.typeCode') input-error @enderror"
+                            wire:model="form.typeCode"
+                            name="typeCode"
+                            id="typeCode"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($episodeTypes as $code => $display)
+                                <option
+                                    value="{{ $code }}"
+                                    class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
+                                    x-show="isTypeAllowed('{{ $code }}')"
+                                    x-bind:disabled="! isTypeAllowed('{{ $code }}')"
+                                >
+                                    {{ $display }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="typeCode" class="label">{{ __('episodes.type') }}</label>
 
                     @error('form.typeCode')
@@ -121,24 +122,26 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <select
-                        class="input-select peer @error('form.careManagerId') input-error @enderror"
-                        wire:model="form.careManagerId"
-                        x-on:change="onCareManagerChange($event.target.value)"
-                        name="careManagerId"
-                        id="careManagerId"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($employees as $employee)
-                            <option
-                                value="{{ $employee['uuid'] }}"
-                                class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
-                            >
-                                {{ $employee['name'] }} ({{ $this->dictionaries['POSITION'][$employee['position']] }})
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            class="input-select peer @error('form.careManagerId') input-error @enderror"
+                            wire:model="form.careManagerId"
+                            x-on:change="onCareManagerChange($event.target.value)"
+                            name="careManagerId"
+                            id="careManagerId"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($employees as $employee)
+                                <option
+                                    value="{{ $employee['uuid'] }}"
+                                    class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
+                                >
+                                    {{ $employee['name'] }} ({{ $this->dictionaries['POSITION'][$employee['position']] }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="careManagerId" class="label">{{ __('episodes.attending_doctor') }}</label>
 
                     @error('form.careManagerId')

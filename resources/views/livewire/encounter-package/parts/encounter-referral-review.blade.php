@@ -91,17 +91,19 @@
         >
             {{ __('referrals.inform_patient') }}
         </label>
-        <select
-            id="referralPreviewInformMethod"
-            x-model="informMethod"
-            @change="prototypeSaved = false"
-            class="input-select peer w-full"
-        >
-            <option value="sms">{{ __('referrals.via_sms') }}</option>
-            <option value="none">
-                {{ __('encounters.referral_layout.without_notification') }}
-            </option>
-        </select>
+        <x-forms.listbox :is-clearable="true">
+            <select
+                id="referralPreviewInformMethod"
+                x-model="informMethod"
+                @change="prototypeSaved = false"
+                class="input-select peer w-full"
+            >
+                <option value="sms">{{ __('referrals.via_sms') }}</option>
+                <option value="none">
+                    {{ __('encounters.referral_layout.without_notification') }}
+                </option>
+            </select>
+        </x-forms.listbox>
     </div>
     <div class="mt-6 flex flex-wrap items-center gap-3">
         <button

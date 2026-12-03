@@ -58,16 +58,18 @@
                         <label for="editGender" class="block text-xs font-medium text-gray-400">
                             {{ __('forms.gender') }}
                         </label>
-                        <select
-                            id="editGender"
-                            wire:model="form.person.gender"
-                            class="w-full border-0 bg-transparent p-0 text-gray-900 focus:ring-0 focus:outline-none dark:text-white"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            @foreach (dictionary()->basics()->byName('GENDER')->asCodeDescription()->toArray() as $key => $label)
-                                <option value="{{ $key }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="editGender"
+                                wire:model="form.person.gender"
+                                class="w-full border-0 bg-transparent p-0 text-gray-900 focus:ring-0 focus:outline-none dark:text-white"
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
+                                @foreach (dictionary()->basics()->byName('GENDER')->asCodeDescription()->toArray() as $key => $label)
+                                    <option value="{{ $key }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                     </div>
                     <div class="relative flex items-end gap-2 border-b border-gray-300 pb-1 dark:border-gray-600">
                         <div class="grow">
@@ -135,16 +137,18 @@
                         <label for="editContactPhoneType" class="block text-xs font-medium text-gray-400">
                             {{ __('forms.phone_type') }}
                         </label>
-                        <select
-                            id="editContactPhoneType"
-                            wire:model="form.person.emergencyContact.phones.0.type"
-                            class="w-full border-0 bg-transparent p-0 text-gray-900 focus:ring-0 focus:outline-none dark:text-white"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            @foreach ((dictionary()->basics()->getMultipleFormatted(['PHONE_TYPE'])->toArray()['PHONE_TYPE'] ?? []) as $key => $label)
-                                <option value="{{ $key }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="editContactPhoneType"
+                                wire:model="form.person.emergencyContact.phones.0.type"
+                                class="w-full border-0 bg-transparent p-0 text-gray-900 focus:ring-0 focus:outline-none dark:text-white"
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
+                                @foreach ((dictionary()->basics()->getMultipleFormatted(['PHONE_TYPE'])->toArray()['PHONE_TYPE'] ?? []) as $key => $label)
+                                    <option value="{{ $key }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                     </div>
                     <div class="relative flex items-end gap-2 border-b border-gray-300 pb-1 dark:border-gray-600">
                         <div class="grow">

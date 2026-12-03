@@ -212,30 +212,32 @@
                                             >{{ __('forms.type') }}
                                             <span class="text-red-600"> *</span>
                                         </label>
-                                        <select
-                                            x-model="modalDocument.type"
-                                            @change="
-                                                modalDocument.issuingCountry = uaOnlyTypes.includes(modalDocument.type)
-                                                    ? 'UA'
-                                                    : ''
-                                            "
-                                            id="documentType"
-                                            class="input-modal"
-                                            type="text"
-                                            required
-                                        >
-                                            <option selected value="">{{ __('forms.select') }} *</option>
-                                            @foreach ($this->documentTypes as $key => $documentType)
-                                                <option value="{{ $key }}">{{ $documentType }}</option>
-                                            @endforeach
-                                            <template x-if="isLegalCapacityAge">
-                                                <optgroup label="{{ __('patients.legal_capacity_documents') }}">
-                                                    @foreach ($this->legalCapacityDocumentTypes as $key => $documentType)
-                                                        <option value="{{ $key }}">{{ $documentType }}</option>
-                                                    @endforeach
-                                                </optgroup>
-                                            </template>
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalDocument.type"
+                                                @change="
+                                                    modalDocument.issuingCountry = uaOnlyTypes.includes(modalDocument.type)
+                                                        ? 'UA'
+                                                        : ''
+                                                "
+                                                id="documentType"
+                                                class="input-modal"
+                                                type="text"
+                                                required
+                                            >
+                                                <option selected value="">{{ __('forms.select') }} *</option>
+                                                @foreach ($this->documentTypes as $key => $documentType)
+                                                    <option value="{{ $key }}">{{ $documentType }}</option>
+                                                @endforeach
+                                                <template x-if="isLegalCapacityAge">
+                                                    <optgroup label="{{ __('patients.legal_capacity_documents') }}">
+                                                        @foreach ($this->legalCapacityDocumentTypes as $key => $documentType)
+                                                            <option value="{{ $key }}">{{ $documentType }}</option>
+                                                        @endforeach
+                                                    </optgroup>
+                                                </template>
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
 
                                     {{-- Country of issue: required for every type except the UA-only ones, which are set to UA automatically.
@@ -248,23 +250,25 @@
                                             {{ __('patients.issuing_country') }}
                                             <span class="text-red-600"> *</span>
                                         </label>
-                                        <select
-                                            x-model="modalDocument.issuingCountry"
-                                            id="documentIssuingCountry"
-                                            class="input-modal"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }} *</option>
-                                            @foreach ($this->dictionaries['ISSUING_COUNTRY'] as $key => $country)
-                                                <option
-                                                    value="{{ $key }}"
-                                                    @if ($key === 'UA')
-                                                        :disabled="notUaTypes.includes(modalDocument.type)"
-                                                    @endif
-                                                >
-                                                    {{ $country }}
-                                                </option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalDocument.issuingCountry"
+                                                id="documentIssuingCountry"
+                                                class="input-modal"
+                                            >
+                                                <option value="" selected>{{ __('forms.select') }} *</option>
+                                                @foreach ($this->dictionaries['ISSUING_COUNTRY'] as $key => $country)
+                                                    <option
+                                                        value="{{ $key }}"
+                                                        @if ($key === 'UA')
+                                                            :disabled="notUaTypes.includes(modalDocument.type)"
+                                                        @endif
+                                                    >
+                                                        {{ $country }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
 
                                     {{-- Issue number --}}

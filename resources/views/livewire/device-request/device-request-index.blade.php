@@ -145,23 +145,27 @@
                 </div>
                 <div class="form-row-3">
                     <div class="form-group group">
-                        <input
-                            id="device-request-entity"
-                            class="input peer @error('requesterEntitySearch') input-error @enderror"
-                            wire:model="requesterEntitySearch"
-                            list="device-request-entities"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
+                        <x-forms.listbox :options="$legalEntityOptions" value-key="name" label-key="uuid">
+                            <input
+                                id="device-request-entity"
+                                class="pe-16! input peer @error('requesterEntitySearch') input-error @enderror"
+                                wire:model="requesterEntitySearch"
+                                x-ref="entry"
+                                role="combobox"
+                                aria-autocomplete="list"
+                                :aria-expanded="showing"
+                                :aria-controls="$id('suggestions')"
+                                @focus="show()"
+                                @click="show()"
+                                @input="show()"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                        </x-forms.listbox>
                         <label
                             for="device-request-entity"
                             class="label"
                         >{{ __('device-requests.labels.requester_entity') }}</label>
-                        <datalist id="device-request-entities">
-                            @foreach ($legalEntityOptions as $entity)
-                                <option value="{{ $entity['name'] }}" label="{{ $entity['uuid'] }}"></option>
-                            @endforeach
-                        </datalist>
                         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
                             {{ __('device-requests.labels.entity_search_hint') }}
                         </p>
@@ -181,16 +185,18 @@
                         </div>
                     @endforeach
                     <div class="form-group group">
-                        <select
-                            id="device-request-status"
-                            wire:model="filters.parameters.status"
-                            class="input-select peer"
-                        >
-                            <option value="">{{ __('device-requests.labels.all') }}</option>
-                            @foreach (['active' => __('device-requests.labels.active'), 'completed' => __('device-requests.labels.completed'), 'revoked' => __('device-requests.labels.revoked'), 'entered-in-error' => __('device-requests.labels.entered_in_error')] as $code => $label)
-                                <option value="{{ $code }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="device-request-status"
+                                wire:model="filters.parameters.status"
+                                class="input-select peer"
+                            >
+                                <option value="">{{ __('device-requests.labels.all') }}</option>
+                                @foreach (['active' => __('device-requests.labels.active'), 'completed' => __('device-requests.labels.completed'), 'revoked' => __('device-requests.labels.revoked'), 'entered-in-error' => __('device-requests.labels.entered_in_error')] as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label
                             for="device-request-status"
                             class="label"
@@ -416,14 +422,17 @@
                     @if ($action)
                         <div class="space-y-3">
                             <label
-                                >{{ __('device-requests.labels.reason') }}<select
-                                    wire:model="reason"
-                                    class="input-select w-full"
-                                >
-                                    <option value="">{{ __('device-requests.labels.choose_reason') }}</option>
-                                    @foreach ($reasons as $code => $label)
-                                        <option value="{{ $code }}">{{ $label }}</option>
-                                    @endforeach</select></label
+                                >{{ __('device-requests.labels.reason') }}
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                        wire:model="reason"
+                                        class="input-select w-full"
+                                    >
+                                        <option value="">{{ __('device-requests.labels.choose_reason') }}</option>
+                                        @foreach ($reasons as $code => $label)
+                                            <option value="{{ $code }}">{{ $label }}</option>
+                                        @endforeach</select>
+                                    </x-forms.listbox></label
                             ><label
                                 >{{ __('device-requests.labels.explanation') }}<textarea
                                     wire:model="reasonText"

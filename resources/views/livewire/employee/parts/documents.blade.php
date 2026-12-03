@@ -245,18 +245,20 @@
                                     <div>
                                         <label for="documentType" class="label-modal"
                                             >{{ __('forms.document_type') }}<span class="text-red-600"> *</span></label>
-                                        <select
-                                            x-model="modalDocument.type"
-                                            id="documentType"
-                                            class="input-modal"
-                                            type="text"
-                                            required
-                                        >
-                                            <option value="">{{ __('forms.select_document_type') }}</option>
-                                            @foreach ($this->dictionaries['DOCUMENT_TYPE'] as $typeValue => $typeDescription)
-                                                <option value="{{ $typeValue }}">{{ $typeDescription }}</option>
-                                            @endforeach
-                                        </select>
+                                        <x-forms.listbox :is-clearable="true">
+                                            <select
+                                                x-model="modalDocument.type"
+                                                id="documentType"
+                                                class="input-modal"
+                                                type="text"
+                                                required
+                                            >
+                                                <option value="">{{ __('forms.select_document_type') }}</option>
+                                                @foreach ($this->dictionaries['DOCUMENT_TYPE'] as $typeValue => $typeDescription)
+                                                    <option value="{{ $typeValue }}">{{ $typeDescription }}</option>
+                                                @endforeach
+                                            </select>
+                                        </x-forms.listbox>
                                     </div>
 
                                     <div>

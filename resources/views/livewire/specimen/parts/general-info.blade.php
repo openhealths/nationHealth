@@ -18,17 +18,19 @@
         </div>
 
         <div class="form-group group">
-            <select
-                x-model="modalSpecimen.conditionCode"
-                @change="if (! modalSpecimen.conditionCode) modalSpecimen.conditionText = '';"
-                id="specimenCondition"
-                class="input-select peer"
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['specimen_conditions'] as $code => $specimenCondition)
-                    <option value="{{ $code }}">{{ $specimenCondition }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalSpecimen.conditionCode"
+                    @change="if (! modalSpecimen.conditionCode) modalSpecimen.conditionText = '';"
+                    id="specimenCondition"
+                    class="input-select peer"
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['specimen_conditions'] as $code => $specimenCondition)
+                        <option value="{{ $code }}">{{ $specimenCondition }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="specimenCondition" class="label">{{ __('specimens.specimen_condition') }}</label>
         </div>
     </div>
@@ -80,20 +82,22 @@
 
         @unless ($isEncounter)
             <div class="form-group group">
-                <select
-                    x-model="modalSpecimen.registeredById"
-                    @change="changeRegisteredBy()"
-                    id="specimenRegisteredBy"
-                    class="input-select peer"
-                    required
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($registeredByEmployees as $employee)
-                        <option value="{{ $employee['uuid'] }}">
-                            {{ $employee['name'] }} ({{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }})
-                        </option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        x-model="modalSpecimen.registeredById"
+                        @change="changeRegisteredBy()"
+                        id="specimenRegisteredBy"
+                        class="input-select peer"
+                        required
+                    >
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($registeredByEmployees as $employee)
+                            <option value="{{ $employee['uuid'] }}">
+                                {{ $employee['name'] }} ({{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }})
+                            </option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label for="specimenRegisteredBy" class="label">{{ __('specimens.employee_created_record') }}</label>
             </div>
         @endunless
@@ -149,26 +153,28 @@
                         <label :for="`specimenParent${parentIndex}`" class="sr-only">
                             {{ __('specimens.parent_specimen') }}
                         </label>
-                        <select
-                            x-model="modalSpecimen.parentIds[parentIndex]"
-                            :id="`specimenParent${parentIndex}`"
-                            class="input-select peer"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            <template x-for="parent in parentOptions()" :key="parent.uuid">
-                                <option
-                                    :value="parent.uuid"
-                                    :selected="parent.uuid === modalSpecimen.parentIds[parentIndex]"
-                                    x-text="
-                                        parent.name ||
-                                        [parent.accessionIdentifier, specimenTypesDictionary[parent.typeCode]]
-                                            .filter(Boolean)
-                                            .join(' - ') ||
-                                        parent.uuid
-                                    "
-                                ></option>
-                            </template>
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                x-model="modalSpecimen.parentIds[parentIndex]"
+                                :id="`specimenParent${parentIndex}`"
+                                class="input-select peer"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                <template x-for="parent in parentOptions()" :key="parent.uuid">
+                                    <option
+                                        :value="parent.uuid"
+                                        :selected="parent.uuid === modalSpecimen.parentIds[parentIndex]"
+                                        x-text="
+                                            parent.name ||
+                                            [parent.accessionIdentifier, specimenTypesDictionary[parent.typeCode]]
+                                                .filter(Boolean)
+                                                .join(' - ') ||
+                                            parent.uuid
+                                        "
+                                    ></option>
+                                </template>
+                            </select>
+                        </x-forms.listbox>
                     </div>
                     <button
                         type="button"

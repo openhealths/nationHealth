@@ -43,26 +43,28 @@
                                 {{ __('medical-events.cancel_modal.reason_label') }} *
                             </label>
 
-                            <select
-                                class="w-full border-0 border-b border-gray-300 bg-transparent px-1 py-3 text-lg text-gray-700 focus:border-blue-500 focus:ring-0 dark:border-gray-600 dark:text-gray-100"
-                                wire:model="form.cancellationReason"
-                                name="cancellationReason"
-                                id="cancellationReason"
-                            >
-                                <option value="" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
-                                    {{ __('medical-events.cancel_modal.reason_placeholder') }}
-                                </option>
-
-                                @foreach (data_get($this->dictionaries, 'eHealth/cancellation_reasons', []) as $code => $label)
-                                    <option
-                                        value="{{ $code }}"
-                                        class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
-                                        wire:key="diagnostic-report-cancel-reason-{{ $code }}"
-                                    >
-                                        {{ $label }}
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    class="w-full border-0 border-b border-gray-300 bg-transparent px-1 py-3 text-lg text-gray-700 focus:border-blue-500 focus:ring-0 dark:border-gray-600 dark:text-gray-100"
+                                    wire:model="form.cancellationReason"
+                                    name="cancellationReason"
+                                    id="cancellationReason"
+                                >
+                                    <option value="" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
+                                        {{ __('medical-events.cancel_modal.reason_placeholder') }}
                                     </option>
-                                @endforeach
-                            </select>
+
+                                    @foreach (data_get($this->dictionaries, 'eHealth/cancellation_reasons', []) as $code => $label)
+                                        <option
+                                            value="{{ $code }}"
+                                            class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
+                                            wire:key="diagnostic-report-cancel-reason-{{ $code }}"
+                                        >
+                                            {{ $label }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             @error('form.cancellationReason')
                                 <p class="text-error mt-2">{{ $message }}</p>

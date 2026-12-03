@@ -72,16 +72,18 @@
 
                     <div class="mt-4">
                         <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('care-plan.eprescription_encounter') }}</label>
-                        <select
-                            wire:model="ePrescriptionForm.encounter_id"
-                            required
-                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white @error('ePrescriptionForm.encounter_id') border-red-500 scroll-to-error @enderror"
-                        >
-                            <option value="">{{ __('care-plan.eprescription_encounter_placeholder') }}</option>
-                            @foreach ($ePrescriptionEligibleEncounters as $encounterOption)
-                                <option value="{{ $encounterOption['id'] }}">{{ $encounterOption['label'] }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="ePrescriptionForm.encounter_id"
+                                required
+                                class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white @error('ePrescriptionForm.encounter_id') border-red-500 scroll-to-error @enderror"
+                            >
+                                <option value="">{{ __('care-plan.eprescription_encounter_placeholder') }}</option>
+                                @foreach ($ePrescriptionEligibleEncounters as $encounterOption)
+                                    <option value="{{ $encounterOption['id'] }}">{{ $encounterOption['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         @error('ePrescriptionForm.encounter_id')
                             <p class="text-error mt-1">{{ $message }}</p>
                         @enderror
@@ -194,15 +196,17 @@
                             <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Кількість на весь курс*</label>
                             <div class="flex">
                                 @if (!empty($ePrescriptionMultiples))
-                                    <select
-                                        wire:model="ePrescriptionForm.medication_qty"
-                                        class="block w-full rounded-l-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                                    >
-                                        <option value="">Оберіть...</option>
-                                        @foreach ($ePrescriptionMultiples as $qty)
-                                            <option value="{{ $qty }}">{{ $qty }}</option>
-                                        @endforeach
-                                    </select>
+                                    <x-forms.listbox :is-clearable="true">
+                                        <select
+                                            wire:model="ePrescriptionForm.medication_qty"
+                                            class="block w-full rounded-l-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                        >
+                                            <option value="">Оберіть...</option>
+                                            @foreach ($ePrescriptionMultiples as $qty)
+                                                <option value="{{ $qty }}">{{ $qty }}</option>
+                                            @endforeach
+                                        </select>
+                                    </x-forms.listbox>
                                 @else
                                     <input
                                         type="number"
@@ -224,26 +228,28 @@
                         @if (!empty($ePrescriptionPackages))
                             <div>
                                 <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Первинна упаковка*</label>
-                                <select
-                                    wire:model="ePrescriptionForm.container_dosage"
-                                    class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                                >
-                                    <option value="">Оберіть упаковку...</option>
-                                    @foreach ($ePrescriptionPackages as $package)
-                                        @php
-                                            $containerDosage = $package['container_dosage'] ?? [];
-                                            $value = $containerDosage['numerator_value'] ?? ($containerDosage['value'] ?? null);
-                                            $unit = $containerDosage['numerator_unit'] ?? ($containerDosage['numerator']['unit'] ?? 'од.');
-                                            $code = $containerDosage['code'] ?? ($containerDosage['numerator_unit'] ?? '');
-                                            $translatedUnit = match($unit) {
-                                                'PIECE' => 'шт.', 'ML' => 'мл', 'MG' => 'мг', 'G' => 'г', default => $unit
-                                            };
-                                        @endphp
-                                        <option value="{{ $value }}|{{ $unit }}|{{ $code }}">
-                                            {{ $value }} {{ $translatedUnit }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        wire:model="ePrescriptionForm.container_dosage"
+                                        class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                    >
+                                        <option value="">Оберіть упаковку...</option>
+                                        @foreach ($ePrescriptionPackages as $package)
+                                            @php
+                                                $containerDosage = $package['container_dosage'] ?? [];
+                                                $value = $containerDosage['numerator_value'] ?? ($containerDosage['value'] ?? null);
+                                                $unit = $containerDosage['numerator_unit'] ?? ($containerDosage['numerator']['unit'] ?? 'од.');
+                                                $code = $containerDosage['code'] ?? ($containerDosage['numerator_unit'] ?? '');
+                                                $translatedUnit = match($unit) {
+                                                    'PIECE' => 'шт.', 'ML' => 'мл', 'MG' => 'мг', 'G' => 'г', default => $unit
+                                                };
+                                            @endphp
+                                            <option value="{{ $value }}|{{ $unit }}|{{ $code }}">
+                                                {{ $value }} {{ $translatedUnit }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                             </div>
                         @endif
                     </div>
@@ -347,24 +353,26 @@
                     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                         <div>
                             <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Метод автентифікації*</label>
-                            <select
-                                wire:model="ePrescriptionForm.inform_with"
-                                class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white @error('ePrescriptionForm.inform_with') border-red-500 scroll-to-error @enderror"
-                            >
-                                <option value="">Оберіть метод...</option>
-                                @foreach ($ePrescriptionAuthMethods as $method)
-                                    @php
-                                        $methodId = $method['uuid'] ?? $method['id'] ?? '';
-                                        $typeLabel = $method['type'] === 'OTP' ? 'СМС (OTP)' : ($method['type'] === 'THIRD_PERSON' ? 'Довірена особа' : 'Документи');
-                                        $valueLabel = $method['phone_number'] ?? $method['alias'] ?? '';
-                                    @endphp
-                                    @if ($methodId !== '')
-                                        <option value="{{ $methodId }}|{{ $method['type'] }}|{{ $valueLabel }}">
-                                            {{ $typeLabel }} {{ $valueLabel ? '('.$valueLabel.')' : '' }}
-                                        </option>
-                                    @endif
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    wire:model="ePrescriptionForm.inform_with"
+                                    class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white @error('ePrescriptionForm.inform_with') border-red-500 scroll-to-error @enderror"
+                                >
+                                    <option value="">Оберіть метод...</option>
+                                    @foreach ($ePrescriptionAuthMethods as $method)
+                                        @php
+                                            $methodId = $method['uuid'] ?? $method['id'] ?? '';
+                                            $typeLabel = $method['type'] === 'OTP' ? 'СМС (OTP)' : ($method['type'] === 'THIRD_PERSON' ? 'Довірена особа' : 'Документи');
+                                            $valueLabel = $method['phone_number'] ?? $method['alias'] ?? '';
+                                        @endphp
+                                        @if ($methodId !== '')
+                                            <option value="{{ $methodId }}|{{ $method['type'] }}|{{ $valueLabel }}">
+                                                {{ $typeLabel }} {{ $valueLabel ? '('.$valueLabel.')' : '' }}
+                                            </option>
+                                        @endif
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             @error('ePrescriptionForm.inform_with')
                                 <p class="text-error mt-1">{{ $message }}</p>
                             @enderror

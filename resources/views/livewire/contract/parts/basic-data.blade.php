@@ -1,3 +1,5 @@
+@use('App\Livewire\Contract\CapitationContractCreate')
+
 @use('App\Enums\Contract\IdForm')
 @use('App\Enums\Contract\Type')
 @if(isset($contract) && isset($data))
@@ -174,7 +176,7 @@
     </fieldset>
 @else
     @php
-        $dictionary = $this instanceof \App\Livewire\Contract\CapitationContractCreate
+        $dictionary = $this instanceof CapitationContractCreate
             ? ($this->dictionaries['CONTRACT_TYPE'] ?? [])
             : ($this->dictionaries['REIMBURSEMENT_CONTRACT_TYPE'] ?? []);
     @endphp
@@ -185,17 +187,19 @@
         <p class="default-p mb-6">{{ __('contracts.contract_info') }}</p>
         <div class="form-row-2">
             <div class="form-group group">
-                <select wire:model="form.idForm"
-                        name="idForm"
-                        id="idForm"
-                        class="peer input-select @error('form.idForm') input-error @enderror"
-                        required
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach($dictionary as $key => $type)
-                        <option value="{{ $key }}">{{ $type }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select wire:model="form.idForm"
+                            name="idForm"
+                            id="idForm"
+                            class="peer input-select @error('form.idForm') input-error @enderror"
+                            required
+                    >
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach($dictionary as $key => $type)
+                            <option value="{{ $key }}">{{ $type }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
                 <label for="idForm" class="label">
                     {{ __('contracts.id_form_label') }}
                 </label>

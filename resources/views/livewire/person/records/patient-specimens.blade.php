@@ -41,22 +41,26 @@
 
             <div class="form-row-3 mb-6">
                 <div class="form-group group">
-                    <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach (SpecimenStatus::cases() as $specimenStatus)
-                            @continue($specimenStatus === SpecimenStatus::DRAFT)
-                            <option value="{{ $specimenStatus->value }}">{{ $specimenStatus->label() }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach (SpecimenStatus::cases() as $specimenStatus)
+                                @continue($specimenStatus === SpecimenStatus::DRAFT)
+                                <option value="{{ $specimenStatus->value }}">{{ $specimenStatus->label() }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label class="label" for="filterStatus">{{ __('forms.status.label') }}</label>
                 </div>
                 <div class="form-group group">
-                    <select id="filterType" wire:model="filterType" class="input-select peer w-full">
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($dictionaries['specimen_types'] as $code => $name)
-                            <option value="{{ $code }}">{{ $name }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select id="filterType" wire:model="filterType" class="input-select peer w-full">
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($dictionaries['specimen_types'] as $code => $name)
+                                <option value="{{ $code }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label class="label" for="filterType">{{ __('specimens.specimen_type') }}</label>
                 </div>
                 <div class="form-group group">
@@ -160,16 +164,18 @@
                         <label class="label" for="filterContainerIdentifier">{{ __('specimens.container_id') }}</label>
                     </div>
                     <div class="form-group group">
-                        <select
-                            id="filterContainerType"
-                            wire:model="filterContainerType"
-                            class="input-select peer w-full"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($dictionaries['specimen_container_types'] as $code => $name)
-                                <option value="{{ $code }}">{{ $name }}</option>
-                            @endforeach
-                        </select>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                id="filterContainerType"
+                                wire:model="filterContainerType"
+                                class="input-select peer w-full"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($dictionaries['specimen_container_types'] as $code => $name)
+                                    <option value="{{ $code }}">{{ $name }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
                         <label class="label" for="filterContainerType">{{ __('specimens.container_type') }}</label>
                     </div>
                 </div>

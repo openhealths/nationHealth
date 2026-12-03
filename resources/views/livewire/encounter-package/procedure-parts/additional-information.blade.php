@@ -54,28 +54,30 @@
     {{-- When the performer is chosen --}}
     <div x-show="modalProcedure.primarySource === true" class="form-row-2" x-cloak>
         <div class="form-group group">
-            <select
-                x-model="modalProcedure.performerEmployeeId"
-                id="procedurePerformer"
-                class="input-select peer"
-                :required="modalProcedure.primarySource === true"
-            >
-                <option value="">
-                    {{ __('forms.select') }} {{ mb_strtolower(__('procedures.doctor_who_performed')) }} *
-                </option>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalProcedure.performerEmployeeId"
+                    id="procedurePerformer"
+                    class="input-select peer"
+                    :required="modalProcedure.primarySource === true"
+                >
+                    <option value="">
+                        {{ __('forms.select') }} {{ mb_strtolower(__('procedures.doctor_who_performed')) }} *
+                    </option>
 
-                <template x-for="employee in procedureEmployees" :key="employee.uuid">
-                    <option
-                        :value="employee.uuid"
-                        :selected="String(modalProcedure.performerEmployeeId) === String(employee.uuid)"
-                        x-text="
-                            `${employee.name} — ${
-                                $wire.dictionaries['POSITION'][employee.position] ?? employee.position
-                            }`
-                        "
-                    ></option>
-                </template>
-            </select>
+                    <template x-for="employee in procedureEmployees" :key="employee.uuid">
+                        <option
+                            :value="employee.uuid"
+                            :selected="String(modalProcedure.performerEmployeeId) === String(employee.uuid)"
+                            x-text="
+                                `${employee.name} — ${
+                                    $wire.dictionaries['POSITION'][employee.position] ?? employee.position
+                                }`
+                            "
+                        ></option>
+                    </template>
+                </select>
+            </x-forms.listbox>
             <label for="procedurePerformer" class="label"> {{ __('procedures.doctor_who_performed') }} </label>
             @error($procedureErrorPath . '.performerEmployeeId')
                 <p class="text-error">{{ $message }}</p>
@@ -88,20 +90,22 @@
         <div class="form-row-modal">
             <div>
                 <label for="procedureReportOrigin" class="sr-only">{{ __('medical-events.source_link') }}</label>
-                <select
-                    class="input-select peer"
-                    x-model="modalProcedure.reportOriginCode"
-                    id="procedureReportOrigin"
-                    type="text"
-                    required
-                >
-                    <option value="" selected>
-                        {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.source_link')) }} *
-                    </option>
-                    @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
-                        <option value="{{ $key }}">{{ $reportOrigin }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        class="input-select peer"
+                        x-model="modalProcedure.reportOriginCode"
+                        id="procedureReportOrigin"
+                        type="text"
+                        required
+                    >
+                        <option value="" selected>
+                            {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.source_link')) }} *
+                        </option>
+                        @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
+                            <option value="{{ $key }}">{{ $reportOrigin }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
             </div>
         </div>
     </div>
@@ -110,16 +114,18 @@
     <div class="form-row-2" x-show="modalProcedure.status === 'completed'" x-cloak>
         <div class="form-group group">
             <label for="procedurePerformedType" class="sr-only">{{ __('procedures.performed_type') }}</label>
-            <select
-                x-model="modalProcedure.performedType"
-                @change="setPerformedType($event.target.value)"
-                id="procedurePerformedType"
-                class="input-select peer"
-            >
-                <option value="date_time">{{ __('procedures.performed_date_time') }}</option>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    x-model="modalProcedure.performedType"
+                    @change="setPerformedType($event.target.value)"
+                    id="procedurePerformedType"
+                    class="input-select peer"
+                >
+                    <option value="date_time">{{ __('procedures.performed_date_time') }}</option>
 
-                <option value="period">{{ __('procedures.performed_period') }}</option>
-            </select>
+                    <option value="period">{{ __('procedures.performed_period') }}</option>
+                </select>
+            </x-forms.listbox>
 
             @error($procedureErrorPath . '.performedType')
                 <p class="text-error">{{ $message }}</p>

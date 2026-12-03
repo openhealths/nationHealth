@@ -6,12 +6,14 @@
             {{ __('patients.confidant_relationship_requests') }}
         </h3>
         <div class="form-group group ml-auto w-48">
-            <select id="filterRequestStatus" x-model="status" class="input-select peer w-full">
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach (ConfidantPersonRelationshipRequestStatus::awaitingUser() as $requestStatus)
-                    <option value="{{ $requestStatus->value }}">{{ $requestStatus->label() }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select id="filterRequestStatus" x-model="status" class="input-select peer w-full">
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach (ConfidantPersonRelationshipRequestStatus::awaitingUser() as $requestStatus)
+                        <option value="{{ $requestStatus->value }}">{{ $requestStatus->label() }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label class="label" for="filterRequestStatus">{{ __('forms.status.label') }}</label>
         </div>
         <button wire:click.prevent="syncConfidantPersonRelationshipRequestsList" type="button" class="button-sync">

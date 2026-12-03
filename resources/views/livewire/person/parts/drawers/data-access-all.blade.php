@@ -1,3 +1,5 @@
+@use('App\Enums\Person\AuthStep')
+
 ﻿<div
     x-show="showAllDataDrawer"
     x-transition:enter="transition ease-out duration-300"
@@ -32,9 +34,11 @@
 
     <div class="mt-8 max-w-md">
         <div class="form-group group">
-            <select class="input-select peer w-full pointer-events-none">
-                <option value="all" selected>{{ __('patients.data_access_types.all') }}</option>
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select class="input-select peer w-full pointer-events-none">
+                    <option value="all" selected>{{ __('patients.data_access_types.all') }}</option>
+                </select>
+            </x-forms.listbox>
             <label class="label">{{ __('patients.data_type') }}</label>
         </div>
 
@@ -42,7 +46,7 @@
             <button class="button-minor" type="button" @click="showAllDataDrawer = false; selectedDataType = '';">
                 {{ __('forms.cancel') }}
             </button>
-            <button class="button-primary" type="button" @click="showAllDataDrawer = false; selectedDataType = ''; showDataAccessDrawer = false; $wire.set('authStep', {{ \App\Enums\Person\AuthStep::INITIAL->value }}); $wire.set('showAuthMethodModal', true);">
+            <button class="button-primary" type="button" @click="showAllDataDrawer = false; selectedDataType = ''; showDataAccessDrawer = false; $wire.set('authStep', {{ AuthStep::INITIAL->value }}); $wire.set('showAuthMethodModal', true);">
                 {{ __('patients.get_access') }}
             </button>
         </div>

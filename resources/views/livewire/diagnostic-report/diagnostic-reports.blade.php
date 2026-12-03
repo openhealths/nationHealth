@@ -1,3 +1,4 @@
+@use('Carbon\Carbon')
 @use(App\Enums\JobStatus)
 @use(App\Enums\Person\DiagnosticReportStatus)
 @use(App\Models\MedicalEvents\Sql\DiagnosticReport)
@@ -48,20 +49,22 @@
 
             <div class="form-row-3 mb-6">
                 <div class="form-group group">
-                    <select
-                        wire:model.live="filterCategory"
-                        id="filterCategory"
-                        name="filterCategory"
-                        class="input-select peer w-full"
-                    >
-                        <option value="">
-                            {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.category')) }}
-                        </option>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model.live="filterCategory"
+                            id="filterCategory"
+                            name="filterCategory"
+                            class="input-select peer w-full"
+                        >
+                            <option value="">
+                                {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.category')) }}
+                            </option>
 
-                        @foreach ($this->dictionaries['eHealth/diagnostic_report_categories'] as $key => $category)
-                            <option value="{{ $key }}">{{ $category }}</option>
-                        @endforeach
-                    </select>
+                            @foreach ($this->dictionaries['eHealth/diagnostic_report_categories'] as $key => $category)
+                                <option value="{{ $key }}">{{ $category }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     <label for="filterCategory" class="label pointer-events-none">
                         {{ __('diagnostic-reports.category') }}
@@ -408,7 +411,7 @@
                                                 {{ __('diagnostic-reports.inserted_at') }}
                                             </div>
                                             <div class="record-inner-value font-semibold wrap-break-word">
-                                                {{ optional(\Carbon\Carbon::make(data_get($diagnosticReport, 'ehealthInsertedAt')))->format('d.m.Y H:i') ?? '-' }}
+                                                {{ optional(Carbon::make(data_get($diagnosticReport, 'ehealthInsertedAt')))->format('d.m.Y H:i') ?? '-' }}
                                             </div>
                                         </div>
                                         <div class="min-w-0">

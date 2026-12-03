@@ -37,19 +37,21 @@
                 </div>
 
                 <div class="form-group group">
-                    <select
-                        x-model="names[index].type"
-                        :name="$id('name', 'type' + index)"
-                        :id="$id('name', 'type' + index)"
-                        required
-                        class="peer input-select"
-                        :class="{ 'input-error': errors[`form.names.${index}.type`] }"
-                    >
-                        <option value="" :selected="names[index].type == ''">{{ __('forms.select') }}</option>
-                        <template x-for="[key, typeName] in Object.entries(types)" :key="key">
-                            <option :value="key" :selected="names[index].type == key" x-text="typeName"></option>
-                        </template>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="names[index].type"
+                            :name="$id('name', 'type' + index)"
+                            :id="$id('name', 'type' + index)"
+                            required
+                            class="peer input-select"
+                            :class="{ 'input-error': errors[`form.names.${index}.type`] }"
+                        >
+                            <option value="" :selected="names[index].type == ''">{{ __('forms.select') }}</option>
+                            <template x-for="[key, typeName] in Object.entries(types)" :key="key">
+                                <option :value="key" :selected="names[index].type == key" x-text="typeName"></option>
+                            </template>
+                        </select>
+                    </x-forms.listbox>
 
                     <label
                         :for="$id('name', 'type' + index)"
@@ -140,13 +142,15 @@
         </div>
 
         <div class="form-group group">
-            <select wire:model="form.recorder" name="recorder" id="recorder" class="peer input-select" required>
-                @foreach ($recorders as $recorder)
-                    <option value="{{ $recorder['uuid'] }}" wire:key="recorder-{{ $recorder['uuid'] }}">
-                        {{ $recorder['name'] }}
-                    </option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select wire:model="form.recorder" name="recorder" id="recorder" class="peer input-select" required>
+                    @foreach ($recorders as $recorder)
+                        <option value="{{ $recorder['uuid'] }}" wire:key="recorder-{{ $recorder['uuid'] }}">
+                            {{ $recorder['name'] }}
+                        </option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
             <label for="recorder" class="label"> {{ __('equipments.recorder') }} </label>
 
             @error('form.recorder')

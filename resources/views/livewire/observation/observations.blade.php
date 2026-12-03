@@ -46,18 +46,20 @@
                 }"
             >
                 <div class="form-group group">
-                    <select
-                        x-model="dictionary"
-                        @change="filterCode = ''"
-                        name="codeSystem"
-                        id="codeSystem"
-                        class="input-select peer mb-1 w-full text-sm"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        <option value="loinc">{{ __('observations.loinc') }}</option>
-                        <option value="custom">{{ __('observations.loinc_custom') }}</option>
-                        <option value="icf">{{ __('observations.icf') }}</option>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="dictionary"
+                            @change="filterCode = ''"
+                            name="codeSystem"
+                            id="codeSystem"
+                            class="input-select peer mb-1 w-full text-sm"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            <option value="loinc">{{ __('observations.loinc') }}</option>
+                            <option value="custom">{{ __('observations.loinc_custom') }}</option>
+                            <option value="icf">{{ __('observations.icf') }}</option>
+                        </select>
+                    </x-forms.listbox>
                     <label for="codeSystem" class="label">{{ __('observations.code_system') }}</label>
                 </div>
 

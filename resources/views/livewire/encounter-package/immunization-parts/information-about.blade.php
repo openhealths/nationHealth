@@ -101,21 +101,23 @@
 
             <div class="form-group group">
                 <label for="measurementUnits" class="label-modal"> {{ __('immunizations.measurement_units') }} </label>
-                <select
-                    type="text"
-                    x-model="modalImmunization.doseQuantityCode"
-                    @change="modalImmunization.doseQuantityUnit = modalImmunization.doseQuantityCode"
-                    name="measurementUnits"
-                    id="measurementUnits"
-                    class="input-modal"
-                    autocomplete="off"
-                    required
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($this->dictionaries['eHealth/immunization_dosage_units'] as $key => $immunizationDosageUnit)
-                        <option value="{{ $key }}">{{ $immunizationDosageUnit }}</option>
-                    @endforeach
-                </select>
+                <x-forms.listbox :is-clearable="true">
+                    <select
+                        type="text"
+                        x-model="modalImmunization.doseQuantityCode"
+                        @change="modalImmunization.doseQuantityUnit = modalImmunization.doseQuantityCode"
+                        name="measurementUnits"
+                        id="measurementUnits"
+                        class="input-modal"
+                        autocomplete="off"
+                        required
+                    >
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($this->dictionaries['eHealth/immunization_dosage_units'] as $key => $immunizationDosageUnit)
+                            <option value="{{ $key }}">{{ $immunizationDosageUnit }}</option>
+                        @endforeach
+                    </select>
+                </x-forms.listbox>
 
                 <p
                     class="text-error text-xs"
@@ -134,20 +136,22 @@
     <div class="form-row-3">
         <div class="form-group group">
             <label for="inputRoute" class="label-modal"> {{ __('immunizations.input_route') }} </label>
-            <select
-                type="text"
-                x-model="modalImmunization.routeCode"
-                name="inputRoute"
-                id="inputRoute"
-                class="input-modal"
-                autocomplete="off"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/vaccination_routes'] as $key => $vaccinationRoute)
-                    <option value="{{ $key }}">{{ $vaccinationRoute }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    type="text"
+                    x-model="modalImmunization.routeCode"
+                    name="inputRoute"
+                    id="inputRoute"
+                    class="input-modal"
+                    autocomplete="off"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['eHealth/vaccination_routes'] as $key => $vaccinationRoute)
+                        <option value="{{ $key }}">{{ $vaccinationRoute }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             <p
                 class="text-error text-xs"
@@ -167,20 +171,22 @@
     <div class="form-row-3">
         <div class="form-group group">
             <label for="bodyPart" class="label-modal"> {{ __('immunizations.site') }} </label>
-            <select
-                type="text"
-                x-model="modalImmunization.siteCode"
-                name="bodyPart"
-                id="bodyPart"
-                class="input-modal"
-                autocomplete="off"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/immunization_body_sites'] as $key => $immunizationBodySite)
-                    <option value="{{ $key }}">{{ $immunizationBodySite }}</option>
-                @endforeach
-            </select>
+            <x-forms.listbox :is-clearable="true">
+                <select
+                    type="text"
+                    x-model="modalImmunization.siteCode"
+                    name="bodyPart"
+                    id="bodyPart"
+                    class="input-modal"
+                    autocomplete="off"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['eHealth/immunization_body_sites'] as $key => $immunizationBodySite)
+                        <option value="{{ $key }}">{{ $immunizationBodySite }}</option>
+                    @endforeach
+                </select>
+            </x-forms.listbox>
 
             <p
                 class="text-error text-xs"

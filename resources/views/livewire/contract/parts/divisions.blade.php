@@ -48,16 +48,18 @@
                 <template x-for="(divisionId, index) in divisions" :key="index">
                     <div class="form-row-3">
                         <div class="form-group group">
-                            <select x-model="divisions[index]"
-                                    :name="'divisionName_' + index"
-                                    :id="'divisionName_' + index"
-                                    class="input-select"
-                                    :class="{ 'input-error': $wire.errors.has(`form.contractorDivisions.${index}`) }">
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach($divisions as $division)
-                                    <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select x-model="divisions[index]"
+                                        :name="'divisionName_' + index"
+                                        :id="'divisionName_' + index"
+                                        class="input-select"
+                                        :class="{ 'input-error': $wire.errors.has(`form.contractorDivisions.${index}`) }">
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach($divisions as $division)
+                                        <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label :for="'divisionName_' + index" class="label">
                                 {{ __('forms.division_name') }}
                             </label>

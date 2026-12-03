@@ -91,23 +91,25 @@
             >
                 {{-- Phone Type Select --}}
                 <div class="form-group">
-                    <select
-                        required
-                        x-model="phones[index].type"
-                        class="input-select"
-                        :class="{ 'input-error scroll-to-error': errors[`legalEntityForm.phones.${index}.type`] }"
-                        :id="$id('phone', '_type_' + index)"
-                    >
-                        <option value="_placeholder_" selected hidden>-- {{ __('forms.type_mobile') }} --</option>
-                        <template x-for="(phoneType, key) in $wire.dictionaries.PHONE_TYPE" :key="key">
-                            <option
-                                x-text="phoneType"
-                                :value="key"
-                                :disabled="phones.some((p) => p.type === key)"
-                                :selected="phone.type === key"
-                            ></option>
-                        </template>
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            required
+                            x-model="phones[index].type"
+                            class="input-select"
+                            :class="{ 'input-error scroll-to-error': errors[`legalEntityForm.phones.${index}.type`] }"
+                            :id="$id('phone', '_type_' + index)"
+                        >
+                            <option value="_placeholder_" selected hidden>-- {{ __('forms.type_mobile') }} --</option>
+                            <template x-for="(phoneType, key) in $wire.dictionaries.PHONE_TYPE" :key="key">
+                                <option
+                                    x-text="phoneType"
+                                    :value="key"
+                                    :disabled="phones.some((p) => p.type === key)"
+                                    :selected="phone.type === key"
+                                ></option>
+                            </template>
+                        </select>
+                    </x-forms.listbox>
 
                     <template x-if="errors[`legalEntityForm.phones.${index}.type`]">
                         <p class="text-error" x-text="errors[`legalEntityForm.phones.${index}.type`]"></p>

@@ -366,39 +366,43 @@
                     <div class="form-row-2">
                         {{-- Subject device --}}
                         <div class="form-group group">
-                            <select
-                                x-model="modalDetectedIssue.subjectId"
-                                @change="loadPreviousIssues()"
-                                id="detectedIssueSubject"
-                                class="input-select peer"
-                                required
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalDetectedIssue.subjectId"
+                                    @change="loadPreviousIssues()"
+                                    id="detectedIssueSubject"
+                                    class="input-select peer"
+                                    required
+                                >
+                                    <option value="">{{ __('forms.select') }}</option>
 
-                                <template x-for="device in availableDevices()" :key="device.uuid">
-                                    <option :value="device.uuid" x-text="device.name"></option>
-                                </template>
-                            </select>
+                                    <template x-for="device in availableDevices()" :key="device.uuid">
+                                        <option :value="device.uuid" x-text="device.name"></option>
+                                    </template>
+                                </select>
+                            </x-forms.listbox>
 
                             <label for="detectedIssueSubject" class="label"> {{ __('detected-issues.device') }} </label>
                         </div>
 
                         {{-- Status --}}
                         <div class="form-group group">
-                            <select
-                                x-model="modalDetectedIssue.status"
-                                id="detectedIssueStatus"
-                                class="input-select peer"
-                                required
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalDetectedIssue.status"
+                                    id="detectedIssueStatus"
+                                    class="input-select peer"
+                                    required
+                                >
+                                    <option value="">{{ __('forms.select') }}</option>
 
-                                @foreach ($this->dictionaries['detected_issue_statuses'] ?? [] as $code => $status)
-                                    @if (($isReadonly ?? false) || $code !== DetectedIssueStatus::ENTERED_IN_ERROR->value)
-                                        <option value="{{ $code }}">{{ $status }}</option>
-                                    @endif
-                                @endforeach
-                            </select>
+                                    @foreach ($this->dictionaries['detected_issue_statuses'] ?? [] as $code => $status)
+                                        @if (($isReadonly ?? false) || $code !== DetectedIssueStatus::ENTERED_IN_ERROR->value)
+                                            <option value="{{ $code }}">{{ $status }}</option>
+                                        @endif
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             <label for="detectedIssueStatus" class="label"> {{ __('detected-issues.status') }} </label>
                         </div>
@@ -434,20 +438,22 @@
                     {{-- Issue type --}}
                     <div class="form-row-2 mt-4">
                         <div class="form-group group">
-                            <select
-                                x-model="modalDetectedIssue.code"
-                                id="detectedIssueCode"
-                                class="input-select peer"
-                                required
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalDetectedIssue.code"
+                                    id="detectedIssueCode"
+                                    class="input-select peer"
+                                    required
+                                >
+                                    <option value="">{{ __('forms.select') }}</option>
 
-                                @foreach (
-                                    $this->dictionaries['detected_issue_codes'] ?? [] as $code => $issueCode
-                                )
-                                    <option value="{{ $code }}">{{ $issueCode }}</option>
-                                @endforeach
-                            </select>
+                                    @foreach (
+                                        $this->dictionaries['detected_issue_codes'] ?? [] as $code => $issueCode
+                                    )
+                                        <option value="{{ $code }}">{{ $issueCode }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             <label for="detectedIssueCode" class="label"> {{ __('detected-issues.type') }} </label>
                         </div>
@@ -474,17 +480,19 @@
                     {{-- Implicated + Based on --}}
                     <div class="form-row-2 mt-4">
                         <div class="form-group group">
-                            <select
-                                x-model="modalDetectedIssue.implicatedId"
-                                id="detectedIssueImplicated"
-                                class="input-select peer"
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalDetectedIssue.implicatedId"
+                                    id="detectedIssueImplicated"
+                                    class="input-select peer"
+                                >
+                                    <option value="">{{ __('forms.select') }}</option>
 
-                                <template x-for="device in availableDevices()" :key="device.uuid">
-                                    <option :value="device.uuid" x-text="device.name"></option>
-                                </template>
-                            </select>
+                                    <template x-for="device in availableDevices()" :key="device.uuid">
+                                        <option :value="device.uuid" x-text="device.name"></option>
+                                    </template>
+                                </select>
+                            </x-forms.listbox>
 
                             <label for="detectedIssueImplicated" class="label">
                                 {{ __('detected-issues.implicated_device') }}
@@ -492,21 +500,23 @@
                         </div>
 
                         <div class="form-group group">
-                            <select
-                                x-model="modalDetectedIssue.basedOnId"
-                                id="detectedIssueBasedOn"
-                                class="input-select peer"
-                                :class="! modalDetectedIssue.subjectId
-                                    ? 'cursor-not-allowed text-gray-400 dark:text-gray-500'
-                                    : ''"
-                                :disabled="! modalDetectedIssue.subjectId"
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="modalDetectedIssue.basedOnId"
+                                    id="detectedIssueBasedOn"
+                                    class="input-select peer"
+                                    :class="! modalDetectedIssue.subjectId
+                                        ? 'cursor-not-allowed text-gray-400 dark:text-gray-500'
+                                        : ''"
+                                    :disabled="! modalDetectedIssue.subjectId"
+                                >
+                                    <option value="">{{ __('forms.select') }}</option>
 
-                                <template x-for="issue in previousIssueOptions()" :key="issue.uuid">
-                                    <option :value="issue.uuid" x-text="previousIssueLabel(issue)"></option>
-                                </template>
-                            </select>
+                                    <template x-for="issue in previousIssueOptions()" :key="issue.uuid">
+                                        <option :value="issue.uuid" x-text="previousIssueLabel(issue)"></option>
+                                    </template>
+                                </select>
+                            </x-forms.listbox>
 
                             <label for="detectedIssueBasedOn" class="label">
                                 {{ __('detected-issues.based_on') }}
@@ -555,19 +565,21 @@
 
                         <div class="form-row-2" x-show="modalDetectedIssue.primarySource === true">
                             <div class="form-group group">
-                                <select
-                                    x-model="modalDetectedIssue.authorEmployeeId"
-                                    id="detectedIssueAuthorEmployee"
-                                    class="input-select peer"
-                                    :required="modalDetectedIssue.primarySource === true"
-                                >
-                                    <option value="">{{ __('forms.select') }}</option>
-                                    @foreach ($employees as $employee)
-                                        <option value="{{ $employee['uuid'] }}">
-                                            {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        x-model="modalDetectedIssue.authorEmployeeId"
+                                        id="detectedIssueAuthorEmployee"
+                                        class="input-select peer"
+                                        :required="modalDetectedIssue.primarySource === true"
+                                    >
+                                        <option value="">{{ __('forms.select') }}</option>
+                                        @foreach ($employees as $employee)
+                                            <option value="{{ $employee['uuid'] }}">
+                                                {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                                 <label for="detectedIssueAuthorEmployee" class="label">
                                     {{ __('medical-events.performer_employee') }}
                                 </label>
@@ -576,20 +588,22 @@
 
                         <div class="form-row-2" x-show="modalDetectedIssue.primarySource === false" x-cloak>
                             <div class="form-group group">
-                                <select
-                                    x-model="modalDetectedIssue.reportOriginCode"
-                                    id="detectedIssueReportOrigin"
-                                    class="input-select peer"
-                                    :required="modalDetectedIssue.primarySource === false"
-                                >
-                                    <option value="">{{ __('forms.select') }}</option>
+                                <x-forms.listbox :is-clearable="true">
+                                    <select
+                                        x-model="modalDetectedIssue.reportOriginCode"
+                                        id="detectedIssueReportOrigin"
+                                        class="input-select peer"
+                                        :required="modalDetectedIssue.primarySource === false"
+                                    >
+                                        <option value="">{{ __('forms.select') }}</option>
 
-                                    @foreach (
-                                        $this->dictionaries['eHealth/report_origins'] ?? [] as $code => $reportOrigin
-                                    )
-                                        <option value="{{ $code }}">{{ $reportOrigin }}</option>
-                                    @endforeach
-                                </select>
+                                        @foreach (
+                                            $this->dictionaries['eHealth/report_origins'] ?? [] as $code => $reportOrigin
+                                        )
+                                            <option value="{{ $code }}">{{ $reportOrigin }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.listbox>
                                 <label
                                     for="detectedIssueReportOrigin"
                                     class="label"

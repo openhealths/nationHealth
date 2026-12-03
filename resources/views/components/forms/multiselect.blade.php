@@ -101,24 +101,18 @@
     <div class="relative">
         <input
             type="text"
+            x-ref="multiInput"
             id="{{ $elementId }}"
-            class="input peer w-full cursor-pointer truncate pr-10 pl-1 text-gray-900 dark:text-white"
+            class="input peer w-full cursor-pointer truncate pe-16! pl-1 text-gray-900 dark:text-white"
             :placeholder="'{{ $placeholder ?? __('forms.select') }}'"
             @click="open = ! open"
             :value="displayText"
             readonly
         />
-        <svg
-            class="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            viewBox="0 0 24 24"
-        >
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
-        </svg>
+        <span aria-hidden="true" class="selection-chevron"></span>
 
-        <div
+        <x-forms.listbox
+            panel="div"
             x-show="open"
             x-cloak
             x-transition:enter="transition ease-out duration-100"
@@ -127,11 +121,16 @@
             x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="transform opacity-100 scale-100"
             x-transition:leave-end="transform opacity-0 scale-95"
-            class="multiselect-dropdown absolute z-30 mt-2 max-h-60 w-full overflow-y-auto rounded-md border border-gray-200 shadow-lg dark:border-gray-600"
+            class="multiselect-dropdown"
         >
+            <x-slot:clear
+                x-show="selected.length > 0"
+                @click="selected = []; searchValue = ''; open = false; $refs.multiInput.focus()"
+            ></x-slot:clear>
+
             {{-- Search input for filtering options --}}
             @if ($searchable || $allowCustom)
-                <div class="!bg-white px-3 pt-2 dark:!bg-gray-800">
+                <div class="px-3 pt-2">
                     {{-- sr-only deliberately hides the label visually while keeping it available to screen readers --}}
                     <label for="{{ $elementId }}-search" class="sr-only">{{ __('forms.search') }}</label>
                     <input
@@ -157,10 +156,10 @@
                 </div>
             @endif
 
-            <ul class="space-y-2 !bg-white px-3 py-2 text-sm text-gray-700 dark:!bg-gray-800 dark:text-gray-200">
+            <ul class="text-sm">
                 <template x-for="(optLabel, optValue) in filteredOptions" :key="optValue">
                     <li>
-                        <label class="flex cursor-pointer items-center space-x-2 rounded p-1 hover:bg-gray-50 dark:hover:bg-gray-600">
+                        <label class="selection-option flex! items-center gap-2">
                             <input
                                 type="checkbox"
                                 :value="optValue"
@@ -172,6 +171,6 @@
                     </li>
                 </template>
             </ul>
-        </div>
+        </x-forms.listbox>
     </div>
 </div>

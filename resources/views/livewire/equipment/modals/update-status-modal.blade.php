@@ -61,26 +61,28 @@
                             <label for="status" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                                 {{ __('forms.status.label') }}
                             </label>
-                            <select id="status"
-                                    wire:model="status"
-                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
-                                    required
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
+                            <x-forms.listbox :is-clearable="true">
+                                <select id="status"
+                                        wire:model="status"
+                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                                        required
+                                >
+                                    <option value="">{{ __('forms.select') }}</option>
 
-                                <template x-if="
-                                    currentStatus !== '{{ Status::INACTIVE->value }}'
-                                    && currentAvailability !== '{{ AvailabilityStatus::AVAILABLE->value }}'
-                                ">
-                                    <option value="{{ Status::INACTIVE->value }}">
-                                        {{ __('equipments.status.inactive') }}
+                                    <template x-if="
+                                        currentStatus !== '{{ Status::INACTIVE->value }}'
+                                        && currentAvailability !== '{{ AvailabilityStatus::AVAILABLE->value }}'
+                                    ">
+                                        <option value="{{ Status::INACTIVE->value }}">
+                                            {{ __('equipments.status.inactive') }}
+                                        </option>
+                                    </template>
+
+                                    <option value="{{ Status::ENTERED_IN_ERROR->value }}">
+                                        {{ __('equipments.status.entered_in_error') }}
                                     </option>
-                                </template>
-
-                                <option value="{{ Status::ENTERED_IN_ERROR->value }}">
-                                    {{ __('equipments.status.entered_in_error') }}
-                                </option>
-                            </select>
+                                </select>
+                            </x-forms.listbox>
 
                             @error('status') <p class="text-error">{{ $message }}</p> @enderror
                         </div>
@@ -89,15 +91,17 @@
                             <label for="errorReason" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                                 {{ __('equipments.reason_for_status_change') }}
                             </label>
-                            <select wire:model="errorReason"
-                                    id="errorReason"
-                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach($this->dictionaries['equipment_status_reasons'] as $key => $reason)
-                                    <option value="{{ $key }}">{{ $reason }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select wire:model="errorReason"
+                                        id="errorReason"
+                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach($this->dictionaries['equipment_status_reasons'] as $key => $reason)
+                                        <option value="{{ $key }}">{{ $reason }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
 
                             @error('errorReason') <p class="text-error">{{ $message }}</p> @enderror
                         </div>

@@ -97,17 +97,19 @@
                 </div>
 
                 <div class="form-group">
-                    <select
-                        x-model="names[0].language"
-                        id="nameLanguage-0"
-                        class="input-select peer @error('form.person.names.0.language') input-error @enderror"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['LANGUAGE'] as $key => $language)
-                            <option value="{{ $key }}">{{ $language }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="names[0].language"
+                            id="nameLanguage-0"
+                            class="input-select peer @error('form.person.names.0.language') input-error @enderror"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['LANGUAGE'] as $key => $language)
+                                <option value="{{ $key }}">{{ $language }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="nameLanguage-0" class="label"> {{ __('patients.name_language') }} </label>
                     @error('form.person.names.0.language')
                         <p class="text-error">{{ $message }}</p>
@@ -169,18 +171,20 @@
                 </div>
 
                 <div class="form-group">
-                    <select
-                        wire:model="form.person.gender"
-                        name="patientGender"
-                        id="patientGender"
-                        class="input-select peer @error('form.person.gender') input-error @enderror"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['GENDER'] as $key => $gender)
-                            <option value="{{ $key }}">{{ $gender }}</option>
-                        @endforeach
-                    </select>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            wire:model="form.person.gender"
+                            name="patientGender"
+                            id="patientGender"
+                            class="input-select peer @error('form.person.gender') input-error @enderror"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['GENDER'] as $key => $gender)
+                                <option value="{{ $key }}">{{ $gender }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
                     <label for="patientGender" class="label"> {{ __('forms.gender') }} </label>
                     @error('form.person.gender')
                         <p class="text-error">{{ $message }}</p>
@@ -308,18 +312,20 @@
                         </div>
 
                         <div class="form-group">
-                            <select
-                                x-model="name.language"
-                                :id="'nameLanguage-' + index"
-                                class="input-select peer"
-                                :class="{ 'input-error': nameError(index, 'language') }"
-                                required
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['LANGUAGE'] as $key => $language)
-                                    <option value="{{ $key }}">{{ $language }}</option>
-                                @endforeach
-                            </select>
+                            <x-forms.listbox :is-clearable="true">
+                                <select
+                                    x-model="name.language"
+                                    :id="'nameLanguage-' + index"
+                                    class="input-select peer"
+                                    :class="{ 'input-error': nameError(index, 'language') }"
+                                    required
+                                >
+                                    <option value="" selected>{{ __('forms.select') }}</option>
+                                    @foreach ($this->dictionaries['LANGUAGE'] as $key => $language)
+                                        <option value="{{ $key }}">{{ $language }}</option>
+                                    @endforeach
+                                </select>
+                            </x-forms.listbox>
                             <label :for="'nameLanguage-' + index" class="label">
                                 {{ __('patients.name_language') }}
                             </label>

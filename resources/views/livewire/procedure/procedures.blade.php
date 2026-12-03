@@ -1,3 +1,4 @@
+@use('Carbon\Carbon')
 @use(App\Enums\JobStatus)
 @use(App\Enums\Person\ProcedureStatus)
 @use(App\Models\MedicalEvents\Sql\Encounter)
@@ -55,21 +56,23 @@
 
             <div class="form-row-3 mb-6">
                 <div class="form-group group">
-                    <select
-                        x-model="category"
-                        @change="$dispatch('procedure-category-changed')"
-                        id="filterCategory"
-                        name="filterCategory"
-                        class="input-select peer w-full"
-                    >
-                        <option value="">
-                            {{ __('forms.select') }} {{ mb_strtolower(__('procedures.category')) }}
-                        </option>
+                    <x-forms.listbox :is-clearable="true">
+                        <select
+                            x-model="category"
+                            @change="$dispatch('procedure-category-changed')"
+                            id="filterCategory"
+                            name="filterCategory"
+                            class="input-select peer w-full"
+                        >
+                            <option value="">
+                                {{ __('forms.select') }} {{ mb_strtolower(__('procedures.category')) }}
+                            </option>
 
-                        @foreach ($this->dictionaries['eHealth/procedure_categories'] as $key => $category)
-                            <option value="{{ $key }}">{{ $category }}</option>
-                        @endforeach
-                    </select>
+                            @foreach ($this->dictionaries['eHealth/procedure_categories'] as $key => $category)
+                                <option value="{{ $key }}">{{ $category }}</option>
+                            @endforeach
+                        </select>
+                    </x-forms.listbox>
 
                     <label for="filterCategory" class="label pointer-events-none">
                         {{ __('procedures.category') }}
@@ -155,21 +158,23 @@
             <div x-show="showAdditionalParams" x-transition x-cloak wire:key="procedure-search-filters">
                 <div class="form-row-3 mb-6">
                     <div class="form-group group">
-                        <select
-                            wire:model="filterStatus"
-                            name="filterStatus"
-                            id="filterStatus"
-                            class="input-select peer w-full"
-                        >
-                            <option value="">
-                                {{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}
-                            </option>
+                        <x-forms.listbox :is-clearable="true">
+                            <select
+                                wire:model="filterStatus"
+                                name="filterStatus"
+                                id="filterStatus"
+                                class="input-select peer w-full"
+                            >
+                                <option value="">
+                                    {{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}
+                                </option>
 
-                            @foreach (ProcedureStatus::cases() as $status)
-                                @continue($status === ProcedureStatus::DRAFT)
-                                <option value="{{ $status->value }}">{{ $status->label() }}</option>
-                            @endforeach
-                        </select>
+                                @foreach (ProcedureStatus::cases() as $status)
+                                    @continue($status === ProcedureStatus::DRAFT)
+                                    <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                                @endforeach
+                            </select>
+                        </x-forms.listbox>
 
                         <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
                     </div>
@@ -399,7 +404,7 @@
                                                     $createdAt = data_get($procedure, 'ehealthInsertedAt') ?: data_get($procedure, 'createdAt');
                                                 @endphp
 
-                                                {{ $createdAt ? optional(\Carbon\Carbon::make($createdAt))->format('d.m.Y H:i') : '-' }}
+                                                {{ $createdAt ? optional(Carbon::make($createdAt))->format('d.m.Y H:i') : '-' }}
                                             </div>
                                         </div>
                                         <div class="min-w-0">
