@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Employee;
 
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
+use App\Classes\eHealth\Api\EmployeeRequest as EmployeeRequestApi;
 use App\Classes\eHealth\EHealthResponse;
+use App\Enums\Employee\RequestStatus;
 use App\Enums\Status;
 use App\Livewire\Employee\EmployeeIndex;
 use App\Models\Employee\Employee;
+use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\LegalEntityType;
 use App\Models\Permission;
@@ -187,6 +190,58 @@ class EmployeeEsozComplianceTest extends TestCase
         $this->assertSame($syncedStatus ?? ($dismissDuringRequest ? Status::STOPPED : Status::APPROVED), $employee->fresh()->status);
         $this->assertSame(Status::APPROVED, $other->fresh()->status);
         $this->assertSame($syncedStatus !== null, $index->refreshTrigger === 1);
+    }
+
+    public function test_sync_one_closes_pending_requests_before_the_fresh_details(): void
+    {
+        [$legalEntity, $employee] = $this->fixture();
+        auth()->user()->update(['party_id' => $employee->partyId]);
+        $employee->update(['employee_type' => 'RECEPTIONIST']);
+        session([config('ehealth.api.oauth.bearer_token') => 'test-token']);
+        config(['ehealth.api.domain' => 'https://ehealth.example.test']);
+        $request = EmployeeRequest::create([
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $legalEntity->id, 'employee_id' => $employee->id,
+            'party_id' => $employee->partyId, 'status' => RequestStatus::NEW, 'employee_type' => 'RECEPTIONIST',
+            'position' => 'P1', 'start_date' => '2024-01-01',
+        ]);
+
+        $calls = [];
+        // The request status is closed first; the details read afterwards must be the last write.
+        $requestApi = new EmployeeRequestApi(app(Factory::class));
+        $requestApi->preventStrayRequests()->stub([function () use (&$calls, $request) {
+            $calls[] = 'pending request';
+
+            return Http::response(['data' => [[
+                'id' => $request->uuid, 'status' => 'APPROVED', 'inserted_at' => '2024-01-01T10:00:00.000Z',
+                'edrpou' => '12345678', 'legal_entity_name' => 'Заклад', 'first_name' => 'Іван', 'last_name' => 'Тестовий',
+            ]]]);
+        }]);
+        $this->instance(EmployeeRequestApi::class, $requestApi);
+
+        $api = new EmployeeApi(app(Factory::class));
+        $api->preventStrayRequests()->stub([function () use (&$calls, $employee) {
+            $calls[] = 'details';
+
+            return Http::response(['data' => [
+                'id' => $employee->uuid, 'status' => 'DISMISSED', 'is_active' => false, 'end_date' => '2025-02-01',
+                'employee_type' => 'RECEPTIONIST', 'position' => 'P1', 'start_date' => '2024-01-01',
+                'party' => [
+                    'id' => $employee->party->uuid, 'first_name' => 'Іван', 'last_name' => 'Тестовий',
+                    'no_tax_id' => false, 'tax_id' => '1234567890', 'birth_date' => '1990-01-01',
+                    'verification_status' => 'VERIFIED',
+                ],
+            ]]);
+        }]);
+        $this->instance(EmployeeApi::class, $api);
+
+        (new EmployeeIndex())->syncOne($employee->id);
+
+        $this->assertSame(['pending request', 'details'], $calls);
+        $this->assertSame(RequestStatus::APPROVED, $request->fresh()->status);
+        $employee->refresh();
+        $this->assertSame(Status::DISMISSED, $employee->status);
+        $this->assertFalse($employee->isActive);
+        $this->assertSame('2025-02-01', $employee->getRawOriginal('end_date'));
     }
 
     /** @return array{LegalEntity, Employee} */

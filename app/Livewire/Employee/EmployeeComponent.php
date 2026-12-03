@@ -13,7 +13,7 @@ use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
-use Gate;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -231,7 +231,7 @@ abstract class EmployeeComponent extends Component
     protected function syncEmployeeData(Employee $employee): bool
     {
         // 1. Validation
-        if (Gate::denies('syncEmployee', $employee)) {
+        if (Auth::user()->cannot('syncEmployee', $employee)) {
             $this->dispatch('flashMessage', [
                 'message' => 'Синхронізація недоступна для цього працівника.',
                 'type' => 'error'
@@ -246,7 +246,11 @@ abstract class EmployeeComponent extends Component
                 throw new \RuntimeException('Сесія eHealth не активна. Будь ласка, перезайдіть.');
             }
 
-            // 2. API Request
+            // 2. Close pending requests first, so the employee details fetched below are the last write
+            // and keep eHealth as the source of truth.
+            $this->syncPendingRequests($employee, $token);
+
+            // 3. API Request
             $response = EHealth::employee()
                 ->withToken($token)
                 ->getDetails($employee->uuid, groupByEntities: true);
@@ -265,9 +269,6 @@ abstract class EmployeeComponent extends Component
                 $validatedData['scienceDegree'] ?? null,
                 employment: $validatedData['employee']
             );
-
-            // 4. Close/Actualize Pending Requests
-            $this->actualizePendingRequests($employee, $token);
 
             $this->dispatch('flashMessage', [
                 'message' => 'Дані працівника успішно оновлено з ЕСОЗ',
@@ -293,13 +294,9 @@ abstract class EmployeeComponent extends Component
 
     /**
      * Checks hanging requests (NEW with uuid, or legacy SIGNED) for this employee in eHealth.
-     * If the request in eHealth is already APPROVED/REJECTED, updates the local status.
-     *
-     * @param  Employee  $employee
-     * @param  string  $token
-     * @return void
+     * If the request in eHealth is already APPROVED/REJECTED/EXPIRED, updates the local status.
      */
-    protected function actualizePendingRequests(Employee $employee, string $token): void
+    protected function syncPendingRequests(Employee $employee, string $token): void
     {
         $pendingRequests = EmployeeRequest::query()
             ->where('employee_id', $employee->id)

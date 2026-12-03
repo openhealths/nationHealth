@@ -79,7 +79,9 @@ class EmployeeDetailsUpsert extends EHealthJob
             $validatedData['educations'] ?? null,
             $validatedData['specialities'] ?? null,
             $validatedData['qualifications'] ?? null,
-            $validatedData['scienceDegree'] ?? null
+            $validatedData['scienceDegree'] ?? null,
+            // Status, is_active, position and dates follow Get Employee details; the list item has no is_active.
+            employment: $validatedData['employee']
         );
 
         $this->employee->setSyncStatus(JobStatus::COMPLETED);

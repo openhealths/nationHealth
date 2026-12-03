@@ -283,7 +283,8 @@ class EmployeeRequestProcessor
                 $mappedLocalData['educations'] ?? null,
                 $mappedLocalData['specialities'] ?? null,
                 $mappedLocalData['qualifications'] ?? null,
-                $mappedLocalData['scienceDegree'] ?? null
+                // mapCreate() returns snake_case; the revision is the full state, so no degree clears it.
+                $mappedLocalData['science_degree'] ?? []
             );
 
             // 10. Assign Roles to User

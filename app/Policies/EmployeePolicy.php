@@ -87,8 +87,9 @@ class EmployeePolicy
 
     /**
      * Determine whether the user can sync the employee with eHealth.
-     * This allows users with 'employee:write' permission to sync employees
-     * (update an employee data on the eHealth side).
+     * Sync reads Get Employee details by the position UUID and creates the party when it is missing,
+     * so a position created by another MIS, or one whose employee has never logged in here, needs no
+     * local user, party or employee request.
      */
     public function syncEmployee(User $user, Employee $employee): Response
     {
@@ -97,12 +98,7 @@ class EmployeePolicy
             return Response::denyWithStatus(404);
         }
 
-        // 2. State Check
-        if (!$employee->party?->users()->first()?->id || !$employee->partyId || !$employee->uuid) {
-            return Response::deny(__('employees.policy.sync_missing_data'));
-        }
-
-        // 3. PERMISSIONS
+        // 2. PERMISSIONS
         return $user->can('employee:read')
             ? Response::allow()
             : Response::deny(__('employees.policy.emp.update_denied'));

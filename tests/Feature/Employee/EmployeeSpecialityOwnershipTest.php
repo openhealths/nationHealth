@@ -489,7 +489,11 @@ class EmployeeSpecialityOwnershipTest extends TestCase
     {
         $response = Mockery::mock(EHealthResponse::class);
         $response->shouldReceive('validate')->once()->andReturn([
-            'employee' => ['start_date' => '2024-01-01'], 'division' => null,
+            'employee' => [
+                'uuid' => $employee->uuid, 'status' => Status::APPROVED->value, 'is_active' => true,
+                'position' => $employee->position, 'start_date' => '2024-01-01',
+            ],
+            'division' => null,
             'party' => ['uuid' => $this->party->uuid], 'documents' => [], 'phones' => [],
             'specialities' => [$this->certificate('THERAPIST')],
         ]);

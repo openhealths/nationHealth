@@ -209,13 +209,15 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
         $this->assertSame('1234567890', data_get($data, '0.party.tax_id'));
     }
 
-    public function test_default_employee_list_preserves_the_bulk_upsert_contract(): void
+    public function test_default_employee_list_keeps_the_division_but_not_the_tax_identity(): void
     {
+        $divisionUuid = (string) Str::uuid();
         $response = $this->listResponse([
-            $this->remoteEmployee((string) Str::uuid(), (string) Str::uuid(), ['uuid' => (string) Str::uuid()] + $this->partyData()),
+            $this->remoteEmployee((string) Str::uuid(), $divisionUuid, ['uuid' => (string) Str::uuid()] + $this->partyData()),
         ], withIdentity: false);
         $row = $response->validate()[0];
-        $this->assertArrayNotHasKey('division', $row);
+        // The bulk upsert resolves division.uuid to the local division; tax_id stays out of bulk persistence.
+        $this->assertSame(['uuid' => $divisionUuid], $row['division']);
         $this->assertArrayNotHasKey('division_id', $row);
         $this->assertArrayNotHasKey('tax_id', $row['party']);
     }

@@ -8,7 +8,9 @@ use Log;
 use Throwable;
 use UnexpectedValueException;
 use App\Core\Arr;
+use App\Enums\JobStatus;
 use App\Enums\Status;
+use App\Models\Division;
 use App\Models\LegalEntity;
 use App\Models\User;
 use App\Models\Relations\Party;
@@ -20,6 +22,7 @@ use App\Enums\Employee\RequestStatus;
 use App\Models\Employee\EmployeeRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 
 readonly class EmployeeRepository
 {
@@ -189,23 +192,66 @@ readonly class EmployeeRepository
     }
 
     /**
+     * Upserts one validated page of Get Employees list for the legal entity.
+     * The list is a summary: party, professional and legal entity data come from Get Employee details,
+     * and a division that is absent or not synced locally keeps the stored one.
+     * Rows are matched by eHealth UUID only (employees.uuid is required), so a list item never takes over
+     * another local position: one person may hold several positions of one type, e.g. a dismissed and a current one.
+     *
+     * @param  list<array<string, mixed>>  $employees  Items validated by Employee::getMany(..., withIdentity: true).
+     */
+    public function upsertFromList(array $employees, LegalEntity $legalEntity): void
+    {
+        // The list returns the division either as a nested object or as a bare division_id UUID.
+        $divisionUuidOf = static fn (array $employee): mixed => Arr::get($employee, 'division.uuid')
+            ?? ($employee['division_id'] ?? null);
+
+        $divisionIds = Division::whereIn('uuid', collect($employees)->map($divisionUuidOf)->filter()->unique())
+            ->pluck('id', 'uuid');
+
+        $rows = array_map(static function (array $employee) use ($divisionIds, $divisionUuidOf, $legalEntity): array {
+            $divisionUuid = $divisionUuidOf($employee);
+            $row = Arr::except($employee, ['party', 'doctor', 'division', 'division_id']);
+            // The eHealth status enum spells ENTERED_IN_ERROR as "ENTERED IN ERROR", as in updateDetails().
+            $row['status'] = str_replace(' ', '_', $row['status']);
+            $row['legal_entity_id'] = $legalEntity->id;
+            $row['sync_status'] = JobStatus::PARTIAL->value;
+
+            if (is_string($divisionUuid) && isset($divisionIds[$divisionUuid])) {
+                $row['division_id'] = $divisionIds[$divisionUuid];
+                $row['division_uuid'] = $divisionUuid;
+            }
+
+            ksort($row);
+
+            return $row;
+        }, $employees);
+
+        // upsert() takes its columns from the first row, so rows with different optional keys
+        // (end_date, division) are written in separate statements instead of shifting values.
+        collect($rows)
+            ->groupBy(static fn (array $row): string => implode(',', array_keys($row)))
+            ->each(static fn (Collection $group) => Employee::upsert($group->all(), uniqueBy: ['uuid']));
+    }
+
+    /**
      * @param  Employee|EmployeeRequest  $employee  the model or identifier (ID or UUID) of the employee to update
      * @param  array  $party
-     * @param  array  $documents
-     * @param  array  $phones
+     * @param  array|null  $documents  null keeps the stored documents; [] removes them.
+     * @param  array|null  $phones  null keeps the stored phones; [] removes them.
      * @param  array|null  $educations
      * @param  array|null  $specialities
      * @param  array|null  $qualifications
-     * @param  array|null  $scienceDegree
-     * @param  array{uuid: string, status: string, end_date?: string|null}|null  $employment  Selected position from Get Employee details.
+     * @param  array|null  $scienceDegree  null keeps the stored degree; [] removes it.
+     * @param  array{uuid: string, status: string, is_active?: bool, position?: string, start_date?: string, end_date?: string|null}|null  $employment  Selected position from Get Employee details.
      * @return Employee|EmployeeRequest Updated employee
      * @throws Throwable
      */
     public function updateDetails(
         Employee|EmployeeRequest $employee,
         array $party,
-        array $documents,
-        array $phones,
+        ?array $documents,
+        ?array $phones,
         ?array $educations = null,
         ?array $specialities = null,
         ?array $qualifications = null,
@@ -230,7 +276,12 @@ readonly class EmployeeRepository
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                $model->update(['status' => $status] + Arr::only($employment, ['end_date']));
+                // Position and start date follow eHealth; absent values keep the local ones.
+                $model->update(
+                    ['status' => $status]
+                    + Arr::only($employment, ['end_date', 'is_active'])
+                    + array_filter(Arr::only($employment, ['position', 'start_date']), static fn ($value) => filled($value))
+                );
             }
 
             $partyAttributes = array_diff_key($party, array_flip(['documents', 'phones']));
@@ -243,10 +294,10 @@ readonly class EmployeeRepository
             $model->syncMany('specialities', $specialities);
             $model->syncMany('qualifications', $qualifications);
 
-            if (!empty($scienceDegree)) {
-                $model->scienceDegree()->updateOrCreate([], $scienceDegree);
-            } else {
+            if ($scienceDegree === []) {
                 $model->scienceDegree()->delete();
+            } elseif ($scienceDegree !== null) {
+                $model->scienceDegree()->updateOrCreate([], $scienceDegree);
             }
         });
 

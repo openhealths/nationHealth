@@ -16,6 +16,9 @@ class Employee extends EHealthRequest
 {
     public const string URL = '/api/employees';
 
+    /** Calendar date or the UTC timestamp used by the employee endpoints. */
+    protected const string DATE_FORMAT = 'date_format:Y-m-d,Y-m-d\TH:i:s.v\Z';
+
     /**
      * If true, groups the response by entities associated with the employee, e.g., employee itself, party, educations, specialities, etc.
      */
@@ -91,18 +94,22 @@ class Employee extends EHealthRequest
             $transformedData[] = self::replaceEHealthPropNames($item);
         }
 
+        // Get Employees list: dates are UTC timestamps and the item carries no is_active flag.
         $rules = [
             '*' => 'required|array',
             '*.uuid' => 'required|uuid',
             '*.status' => 'required|string',
             '*.position' => 'required|string',
+            // Optional in the contract, but the local position cannot be stored without it.
             '*.employee_type' => 'required|string',
-            '*.start_date' => 'required|date_format:Y-m-d',
-            '*.end_date' => 'nullable|date_format:Y-m-d',
-            '*.is_active' => 'required|boolean',
+            '*.start_date' => ['required', self::DATE_FORMAT],
+            '*.end_date' => ['nullable', self::DATE_FORMAT],
+            '*.is_active' => 'sometimes|boolean',
+            '*.division' => 'sometimes|nullable|array',
+            '*.division.uuid' => 'required_with:*.division|uuid',
             '*.party' => 'required|array',
             '*.party.uuid' => 'required|uuid',
-            '*.party.no_tax_id' => 'required|boolean',
+            '*.party.no_tax_id' => 'sometimes|boolean',
             '*.party.first_name' => 'required|string',
             '*.party.last_name' => 'required|string',
             '*.party.second_name' => 'nullable|string',
@@ -118,8 +125,6 @@ class Employee extends EHealthRequest
 
         if ($withIdentity) {
             $rules += [
-                '*.division' => 'sometimes|nullable|array',
-                '*.division.uuid' => 'sometimes|uuid',
                 '*.division_id' => 'sometimes|nullable|uuid',
                 '*.party.tax_id' => 'sometimes|nullable|string',
             ];
@@ -133,7 +138,15 @@ class Employee extends EHealthRequest
             );
         }
 
-        return $validator->validated();
+        // Employment dates are stored as calendar dates; Get Employees list sends UTC timestamps.
+        return array_map(static function (array $employee): array {
+            $employee['start_date'] = substr($employee['start_date'], 0, 10);
+            if (isset($employee['end_date'])) {
+                $employee['end_date'] = substr($employee['end_date'], 0, 10);
+            }
+
+            return $employee;
+        }, $validator->validated());
     }
 
     /**
@@ -148,22 +161,22 @@ class Employee extends EHealthRequest
 
         $employeeTypeKey = strtolower($transformedData['employee_type'] ?? '');
         $medTypes = implode(',', config('ehealth.medical_employees', []));
-        $employmentDateFormat = 'date_format:Y-m-d,Y-m-d\TH:i:s.v\Z';
 
         $rules = [
             'uuid' => 'required|uuid',
             'status' => 'required|string',
             'position' => 'required|string',
             'employee_type' => 'required|string',
-            'start_date' => ['required', $employmentDateFormat],
-            'end_date' => ['nullable', $employmentDateFormat],
+            'start_date' => ['required', self::DATE_FORMAT],
+            'end_date' => ['nullable', self::DATE_FORMAT],
             'is_active' => 'required|boolean',
 
             'division' => 'sometimes|nullable|array',
+            'division.uuid' => 'required_with:division|uuid',
 
             'party' => 'required|array',
             'party.uuid' => 'required|uuid',
-            'party.no_tax_id' => 'required|boolean',
+            'party.no_tax_id' => 'sometimes|boolean',
             'party.tax_id' => 'required|string',
             'party.first_name' => 'required|string',
             'party.last_name' => 'required|string',
@@ -171,20 +184,22 @@ class Employee extends EHealthRequest
             'party.about_myself' => 'sometimes|nullable|string',
             'party.working_experience' => 'sometimes|nullable|integer',
             'party.gender' => 'sometimes|nullable|string',
-            'party.birth_date' => 'required|date_format:Y-m-d',
+            'party.birth_date' => ['required', self::DATE_FORMAT],
             'party.verification_status' => 'required|string|in:VERIFIED,VERIFICATION_NEEDED,NOT_VERIFIED',
-            'party.declaration_count' => 'required|integer',
-            'party.declaration_limit' => 'required|integer',
+            'party.declaration_count' => 'sometimes|nullable|integer',
+            'party.declaration_limit' => 'sometimes|nullable|integer',
 
-            'party.phones' => 'required|array|min:1',
+            // Phones and documents are optional in Get Employee details; an absent list keeps the local one.
+            'party.phones' => 'sometimes|nullable|array',
             'party.phones.*.type' => 'required|string',
             'party.phones.*.number' => 'required|string',
 
-            'party.documents' => 'required|array|min:1',
+            'party.documents' => 'sometimes|nullable|array',
             'party.documents.*.type' => 'required|string',
             'party.documents.*.number' => 'required|string',
             'party.documents.*.issued_by' => 'nullable|string',
-            'party.documents.*.issued_at' => 'nullable|date_format:Y-m-d',
+            'party.documents.*.issued_at' => ['nullable', self::DATE_FORMAT],
+            'party.documents.*.expiration_date' => ['nullable', self::DATE_FORMAT],
         ];
 
         if (!empty($employeeTypeKey)) {
@@ -198,6 +213,7 @@ class Employee extends EHealthRequest
             $rules["{$employeeTypeKey}.specialities.*.certificate_number"] = "required|string";
             $rules["{$employeeTypeKey}.specialities.*.level"] = "required|string";
             $rules["{$employeeTypeKey}.specialities.*.qualification_type"] = "required|string";
+            $rules["{$employeeTypeKey}.specialities.*.valid_to_date"] = 'nullable|date_format:Y-m-d';
 
             $rules["{$employeeTypeKey}.educations"] = "required_with:{$employeeTypeKey}|array|min:1";
             $rules["{$employeeTypeKey}.educations.*.city"] = "required|string";
@@ -243,26 +259,30 @@ class Employee extends EHealthRequest
         if (isset($validated['end_date'])) {
             $validated['end_date'] = substr($validated['end_date'], 0, 10);
         }
+        $validated['party']['birth_date'] = substr($validated['party']['birth_date'], 0, 10);
 
         if (!$this->groupByEntities) {
             return $validated;
         }
 
         $party = Arr::pull($validated, 'party', []);
-        $documents = Arr::pull($party, 'documents', []);
-        $phones = Arr::pull($party, 'phones', []);
-
         $doctorData = Arr::pull($validated, $employeeTypeKey, []);
+
+        // null means "absent in the response": the repository keeps the local records.
+        // An explicit null or empty list from eHealth becomes [] and clears them.
+        $section = static fn (?array $source, string $key): ?array => is_array($source) && array_key_exists($key, $source)
+            ? ($source[$key] ?? [])
+            : null;
 
         return [
             'employee' => $validated,
-            'party' => $party,
-            'documents' => $documents,
-            'phones' => $phones,
-            'educations' => $doctorData['educations'] ?? [],
-            'specialities' => $doctorData['specialities'] ?? [],
-            'qualifications' => $doctorData['qualifications'] ?? [],
-            'scienceDegree' => $doctorData['science_degree'] ?? [],
+            'party' => Arr::except($party, ['documents', 'phones']),
+            'documents' => $section($party, 'documents'),
+            'phones' => $section($party, 'phones'),
+            'educations' => $section($doctorData, 'educations'),
+            'specialities' => $section($doctorData, 'specialities'),
+            'qualifications' => $section($doctorData, 'qualifications'),
+            'scienceDegree' => $section($doctorData, 'science_degree'),
             'division' => $validated['division'] ?? null,
         ];
     }
