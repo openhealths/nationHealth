@@ -1,9 +1,11 @@
+@use(App\Models\Relations\Party)
+
 <div>
     <x-header-navigation class="items-start">
         <x-slot name="title">{{ __('party_verification.verification_list') }}</x-slot>
 
         <div class="mt-3 ml-0 flex flex-col gap-1 self-start">
-            @can('syncVerification', \App\Models\Relations\Party::class)
+            @can('syncVerification', Party::class)
                 <button
                     type="button"
                     wire:click="{{ !$isSyncing ? 'sync' : '' }}"
@@ -50,57 +52,49 @@
             </div>
 
             @if ($verifications->isNotEmpty())
-                <div class="index-table-wrapper">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th class="index-table-th w-[45%]">{{ __('forms.employee') }}</th>
-                                <th class="index-table-th w-[25%]">{{ __('party_verification.types.drfo') }}</th>
-                                <th class="index-table-th w-[22%]">{{ __('party_verification.types.dracs_death') }}</th>
-                                <th class="index-table-th w-[8%]">{{ __('forms.action') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($verifications as $item)
-                                <tr class="index-table-tr" wire:key="verif-{{ $item['party_id'] }}">
-                                    <td class="index-table-td-primary">{{ $item['party_name'] }}</td>
+                <x-tables.index
+                    :paginator="$verifications"
+                    :columns="[
+                        ['label' => __('forms.employee'), 'class' => 'w-[45%]'],
+                        ['label' => __('party_verification.types.drfo'), 'class' => 'w-[25%]'],
+                        ['label' => __('party_verification.types.dracs_death'), 'class' => 'w-[22%]'],
+                        ['label' => __('forms.action'), 'class' => 'w-[8%]'],
+                    ]"
+                >
+                    @foreach ($verifications as $item)
+                        <tr wire:key="verif-{{ $item['party_id'] }}">
+                            <td class="index-table-td-primary">{{ $item['party_name'] }}</td>
 
-                                    <td class="index-table-td">
-                                        <x-verification-status-badge :status="$item['details']['drfo']['verification_status'] ?? '-'" />
-                                    </td>
+                            <td>
+                                <x-verification-status-badge :status="$item['details']['drfo']['verification_status'] ?? '-'" />
+                            </td>
 
-                                    <td class="index-table-td">
-                                        <x-verification-status-badge :status="$item['details']['dracs_death']['verification_status'] ?? '-'" />
-                                    </td>
+                            <td>
+                                <x-verification-status-badge :status="$item['details']['dracs_death']['verification_status'] ?? '-'" />
+                            </td>
 
-                                    <td class="index-table-td-actions">
-                                        @if ($item['local_id'])
-                                            <a
-                                                href="{{ route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']]) }}"
-                                                title="{{ __('forms.details') }}"
-                                            >
-                                                @icon('eye', 'w-5 h-5 text-gray-600 hover:text-blue-600')
-                                            </a>
-                                        @else
-                                            <span
-                                                class="text-xs text-gray-400 italic"
-                                                title="{{ __('forms.party_not_found_locally') }}"
-                                            >
-                                                N/A
-                                            </span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                            <td class="index-table-td-actions">
+                                @if ($item['local_id'])
+                                    <a
+                                        href="{{ route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']]) }}"
+                                        title="{{ __('forms.details') }}"
+                                    >
+                                        @icon('eye', 'w-5 h-5 text-gray-600 hover:text-blue-600')
+                                    </a>
+                                @else
+                                    <span
+                                        class="text-xs text-gray-400 italic"
+                                        title="{{ __('forms.party_not_found_locally') }}"
+                                    >
+                                        N/A
+                                    </span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @else
                 <x-nothing-found />
-            @endif
-
-            @if ($verifications->isNotEmpty())
-                <div class="pagination">{{ $verifications->links() }}</div>
             @endif
         </div>
     </div>

@@ -55,12 +55,12 @@ async function mount(t, fixture = 'search', width = 1440, dark = false) {
 async function selectStatus(page, value) {
     await page.locator('#status').click();
     await page.locator(`input[type=checkbox][value="${value}"]`).check();
-    await page.locator('#patient').click();
+    await page.locator('label[for="patient"]').click();
 }
 
 async function visibleIds(page) {
     await page.evaluate(() => new Promise(resolve => Alpine.nextTick(resolve)));
-    return page.locator('tbody[data-referral-id]:visible').evaluateAll(rows => rows.map(row => row.dataset.referralId));
+    return page.locator('[data-referral-id]:visible').evaluateAll(rows => rows.map(row => row.dataset.referralId));
 }
 
 test('local Ukrainian search, aliases, reset and in_progress exclude queued/terminal/draft records without requests', async t => {
@@ -89,7 +89,7 @@ test('number mask submits the existing search and filtering survives a real Live
     assert.equal(await page.locator('#requisition').inputValue(), 'ABCD-1234-EFGH-5678');
     assert.equal(calls.length, 0);
     await page.locator('button[type=submit]').click();
-    await page.waitForFunction(() => document.querySelectorAll('tbody[data-referral-id]').length === 10);
+    await page.waitForFunction(() => document.querySelectorAll('[data-referral-id]').length === 10);
     assert.equal(calls[0].components[0].calls[0].method, 'search');
     assert.equal(calls[0].components[0].updates.requisition, 'ABCD-1234-EFGH-5678');
     await selectStatus(page, 'in_progress');
@@ -110,7 +110,7 @@ for (const width of [390, 768, 1440]) {
                 const dimensions = await page.evaluate(() => ({ width: innerWidth, body: document.documentElement.scrollWidth }));
                 assert.ok(dimensions.body <= dimensions.width, JSON.stringify(dimensions));
                 await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
-                const button = page.locator('tbody[data-referral-id="ready"] button[data-referral-action]');
+                const button = page.locator('[data-referral-id="ready"] button[data-referral-action]');
                 await button.click();
                 const menu = page.locator('[data-referral-menu="ready"]');
                 await menu.waitFor({ state: 'visible' });
@@ -155,10 +155,12 @@ for (const width of [390, 768, 1440]) {
                 await menu.waitFor({ state: 'hidden' });
                 await button.click();
                 await menu.locator('button').filter({ hasText: 'Взяти в роботу' }).click();
-                await page.waitForFunction(() => document.querySelector('tbody[data-referral-id="ready"]')?.textContent.includes('У роботі'));
-                assert.deepEqual(calls[1].components[0].calls[0], { path: '', method: 'process', params: ['ready', 'patient-id'] });
+                await page.waitForFunction(() => document.querySelector('[data-referral-id="ready"]')?.textContent.includes('У роботі'));
+                const [action] = calls[1].components[0].calls;
+                assert.equal(action.method, 'process');
+                assert.deepEqual(action.params, ['ready', 'patient-id']);
                 await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
-                await page.locator('tbody[data-referral-id="ready"] button[data-referral-action]').click();
+                await page.locator('[data-referral-id="ready"] button[data-referral-action]').click();
                 const updatedMenu = page.locator('[data-referral-menu="ready"]');
                 await updatedMenu.waitFor({ state: 'visible' });
                 assert.equal(await updatedMenu.locator('button[wire\\:click^="openCompleteModal"]').isVisible(), true);

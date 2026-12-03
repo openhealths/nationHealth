@@ -1,3 +1,6 @@
+@use(App\Enums\Party\DracsDeathVerificationReason)
+@use(App\Models\Relations\Party)
+
 <div x-data="{ showUpdateModal: false }" x-effect="showUpdateModal = $wire.showUpdateModal">
     {{-- Breadcrumb Navigation --}}
     <x-header-navigation>
@@ -7,82 +10,78 @@
     {{-- Main Content Section --}}
     <x-section class="form shift-content mt-6">
         {{-- 1. Verification Details Table --}}
-        <div class="relative overflow-x-auto shadow-md sm:rounded-lg">
-            <table class="w-full min-w-full text-left text-sm text-gray-500 rtl:text-right dark:text-gray-400">
-                <thead class="bg-gray-50 text-xs text-gray-700 uppercase dark:bg-gray-700 dark:text-gray-400">
-                    <tr>
-                        <th scope="col" class="w-1/5 px-6 py-3">{{ __('party_verification.label') }}</th>
-                        <th scope="col" class="px-6 py-3">{{ __('party_verification.status') }}</th>
-                        <th scope="col" class="px-6 py-3">{{ __('forms.reason_code') }}</th>
-                        <th scope="col" class="w-2/5 px-6 py-3">{{ __('forms.ehealth_comment_recommendation') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {{-- String filtering occurs at the PHP level (drfo/dracs_death), so here we simply output --}}
-                    @forelse ($verificationDetails['details'] ?? [] as $key => $details)
-                        @php
-                            $status = data_get($details, 'verification_status');
-                            $reason = data_get($details, 'verification_reason');
-                            $comment = data_get($details, 'verification_comment'); // Або 'reason' з API
-                            $result = data_get($details, 'result');
-                        @endphp
-                        <tr
-                            class="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800"
-                            wire:key="details-{{ $key }}"
-                        >
-                            {{-- Column 1: Type --}}
-                            <td class="px-6 py-4 align-top text-sm font-medium whitespace-normal text-gray-900 dark:text-white">
-                                {{ __('party_verification.types.' . $key) }}
-                            </td>
+        <x-tables.index
+            :columns="[
+                ['label' => __('party_verification.label'), 'class' => 'w-1/5'],
+                ['label' => __('party_verification.status')],
+                ['label' => __('forms.reason_code')],
+                ['label' => __('forms.ehealth_comment_recommendation'), 'class' => 'w-2/5'],
+            ]"
+            class="overflow-x-auto"
+            table-class="min-w-full! table-auto!"
+        >
+            {{-- String filtering occurs at the PHP level (drfo/dracs_death), so here we simply output --}}
+            @forelse ($verificationDetails['details'] ?? [] as $key => $details)
+                @php
+                    $status = data_get($details, 'verification_status');
+                    $reason = data_get($details, 'verification_reason');
+                    $comment = data_get($details, 'verification_comment'); // Або 'reason' з API
+                    $result = data_get($details, 'result');
+                @endphp
+                <tr
+                    wire:key="details-{{ $key }}"
+                >
+                    {{-- Column 1: Type --}}
+                    <td class="index-table-td-primary">
+                        {{ __('party_verification.types.' . $key) }}
+                    </td>
 
-                            {{-- Column 2: Status --}}
-                            <td class="px-6 py-4 align-top text-sm whitespace-normal">
-                                @if ($status === 'VERIFIED')
-                                    <span class="badge-green">{{ __('party_verification.statuses.VERIFIED') }}</span>
-                                @elseif ($status === 'NOT_VERIFIED')
-                                    <span class="badge-red">{{ __('party_verification.statuses.NOT_VERIFIED') }}</span>
-                                @elseif ($status === 'VERIFICATION_NEEDED')
-                                    <span class="badge-yellow">{{ __('party_verification.statuses.VERIFICATION_NEEDED') }}</span>
-                                @elseif ($status === 'VERIFICATION_NOT_NEEDED')
-                                    <span class="badge-gray">{{ __('party_verification.statuses.VERIFICATION_NOT_NEEDED') }}</span>
-                                @elseif ($status)
-                                    <span class="badge-red">{{ $status }}</span>
-                                @else
-                                    <span>-</span>
-                                @endif
-                            </td>
+                    {{-- Column 2: Status --}}
+                    <td>
+                        @if ($status === 'VERIFIED')
+                            <span class="badge-green">{{ __('party_verification.statuses.VERIFIED') }}</span>
+                        @elseif ($status === 'NOT_VERIFIED')
+                            <span class="badge-red">{{ __('party_verification.statuses.NOT_VERIFIED') }}</span>
+                        @elseif ($status === 'VERIFICATION_NEEDED')
+                            <span class="badge-yellow">{{ __('party_verification.statuses.VERIFICATION_NEEDED') }}</span>
+                        @elseif ($status === 'VERIFICATION_NOT_NEEDED')
+                            <span class="badge-gray">{{ __('party_verification.statuses.VERIFICATION_NOT_NEEDED') }}</span>
+                        @elseif ($status)
+                            <span class="badge-red">{{ $status }}</span>
+                        @else
+                            <span>-</span>
+                        @endif
+                    </td>
 
-                            {{-- Column 3: Reason --}}
-                            <td class="px-6 py-4 align-top text-sm whitespace-normal text-gray-500 dark:text-gray-400">
-                                <div>
-                                    {{ $reason ? (__('party_verification.reasons.' . $reason) ?? $reason) : '-' }}
-                                </div>
-                                @if ($result)
-                                    <div class="text-xs text-gray-400">({{ __('forms.code') }}: {{ $result }})</div>
-                                @endif
-                            </td>
+                    {{-- Column 3: Reason --}}
+                    <td class="text-gray-500 dark:text-gray-400">
+                        <div>
+                            {{ $reason ? (__('party_verification.reasons.' . $reason) ?? $reason) : '-' }}
+                        </div>
+                        @if ($result)
+                            <div class="text-xs text-gray-400">({{ __('forms.code') }}: {{ $result }})</div>
+                        @endif
+                    </td>
 
-                            {{-- Column 4: Comment/Recommendation --}}
-                            <td class="px-6 py-4 align-top text-sm whitespace-normal text-gray-500 dark:text-gray-400">
-                                @if (!empty($comment))
-                                    <span class="font-semibold text-gray-700 dark:text-gray-300">{{ $comment }}</span>
-                                @elseif ($status !== 'VERIFIED')
-                                    {{ __('party_verification.recommendations.' . $key, ['result' => $result]) }}
-                                @else
-                                    <span>-</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr class="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-                            <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">
-                                {{ __('forms.verification_details_not_loaded') }}
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                    {{-- Column 4: Comment/Recommendation --}}
+                    <td class="text-gray-500 dark:text-gray-400">
+                        @if (!empty($comment))
+                            <span class="font-semibold text-gray-700 dark:text-gray-300">{{ $comment }}</span>
+                        @elseif ($status !== 'VERIFIED')
+                            {{ __('party_verification.recommendations.' . $key, ['result' => $result]) }}
+                        @else
+                            <span>-</span>
+                        @endif
+                    </td>
+                </tr>
+            @empty
+                <tr class="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+                    <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">
+                        {{ __('forms.verification_details_not_loaded') }}
+                    </td>
+                </tr>
+            @endforelse
+        </x-tables.index>
 
         {{-- 2. Warning Block (3.23 п.3.2.2: drfo / dracs_death / dms_passport) --}}
         @php
@@ -109,7 +108,7 @@
         <div class="mt-8 flex items-center justify-start gap-4">
             <a href="{{ $backUrl }}" class="button-minor"> {{ __('forms.back') }} </a>
 
-            @can('syncVerification', \App\Models\Relations\Party::class)
+            @can('syncVerification', Party::class)
                 <button
                     type="button"
                     wire:click="{{ !$isSyncing ? 'syncOne' : '' }}"
@@ -201,10 +200,10 @@
                     <div class="form-group group">
                         <select wire:model="reason" id="reason" class="input-select peer px-4 py-2">
                             <option value="">{{ __('forms.choose_reason') }}</option>
-                            <option value="{{ \App\Enums\Party\DracsDeathVerificationReason::MANUAL_DECEASED->value }}">
+                            <option value="{{ DracsDeathVerificationReason::MANUAL_DECEASED->value }}">
                                 {{ __('party_verification.reasons.MANUAL_DECEASED') }}
                             </option>
-                            <option value="{{ \App\Enums\Party\DracsDeathVerificationReason::MANUAL_NO_DEATH_RECORD->value }}">
+                            <option value="{{ DracsDeathVerificationReason::MANUAL_NO_DEATH_RECORD->value }}">
                                 {{ __('party_verification.reasons.MANUAL_NO_DEATH_RECORD') }}
                             </option>
                         </select>

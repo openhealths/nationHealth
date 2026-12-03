@@ -28,121 +28,117 @@
             @endif
         </legend>
 
-        <div class="index-table-wrapper mt-4">
-            <table class="index-table w-full">
-                <thead class="index-table-thead">
-                    <tr>
-                        <th class="index-table-th">{{ __('care-plan.granted_to') }}</th>
-                        <th class="index-table-th">{{ __('forms.status.label') }}</th>
-                        <th class="index-table-th">{{ __('forms.date') }}</th>
-                        <th class="index-table-th text-right">{{ __('forms.actions') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @php
-                        $visibleApprovals = collect($approvals)->filter(function (array $approval): bool {
-                            $status = ApprovalStatus::resolve($approval['status'] ?? null);
-                            $expiresAt = $approval['expiresAt'] ?? ($approval['expires_at'] ?? null);
+        <x-tables.index
+            :columns="[
+                ['label' => __('care-plan.granted_to')],
+                ['label' => __('forms.status.label')],
+                ['label' => __('forms.date')],
+                ['label' => __('forms.actions'), 'class' => 'text-right'],
+            ]"
+            class="mt-4"
+        >
+            @php
+                $visibleApprovals = collect($approvals)->filter(function (array $approval): bool {
+                    $status = ApprovalStatus::resolve($approval['status'] ?? null);
+                    $expiresAt = $approval['expiresAt'] ?? ($approval['expires_at'] ?? null);
 
-                            return ($approval['requestPending'] ?? false)
-                                || (($expiresAt === null || CarbonImmutable::parse($expiresAt)->isFuture())
-                                    && ($status?->isGranted() || $status?->isAwaitingPatient()));
-                        });
-                    @endphp
-                    @forelse ($visibleApprovals as $approval)
-                        <tr class="index-table-tr">
-                            <td class="index-table-td">
-                                <div class="flex flex-col">
-                                    <span class="font-medium text-gray-900 dark:text-white">
-                                        {{ $approval['grantedToDetails']['name'] ?? $approval['granted_to_details']['name'] ?? '-' }}
-                                    </span>
-                                    <span class="text-xs text-gray-500 dark:text-gray-400">
-                                        {{ $approval['grantedToDetails']['description'] ?? $approval['granted_to_details']['description'] ?? '' }}
-                                        @if ($approval['sharedCarePlanApproval'] ?? false)
-                                            {{ __('care-plan.shared_approval') }}
-                                        @endif
-                                    </span>
-                                </div>
-                            </td>
-                            <td class="index-table-td">
-                                @php
-                                    $approvalStatus = ApprovalStatus::resolve($approval['status'] ?? null);
-                                    if ($approvalStatus?->isGranted() && !($approval['isVerified'] ?? ($approval['is_verified'] ?? false))) {
-                                        $approvalStatus = ApprovalStatus::PENDING;
-                                    }
-                                @endphp
-                                <span class="badge {{ ApprovalStatus::colorFor($approvalStatus?->value) }}">
-                                    {{ ApprovalStatus::labelFor($approvalStatus?->value) }}
-                                </span>
-                            </td>
-                            <td class="index-table-td">
-                                {{ isset($approval['createdAt']) || isset($approval['created_at']) ? Carbon::parse($approval['createdAt'] ?? $approval['created_at'])->format('d.m.Y H:i') : '-' }}
-                            </td>
-                            <td class="index-table-td-actions text-right">
-                                @if ($approval['requestPending'] ?? false)
-                                    <button
-                                        type="button"
-                                        wire:click="resumeApprovalRequest('{{ $approval['uuid'] }}')"
-                                        wire:loading.attr="disabled"
-                                        wire:target="resumeApprovalRequest"
-                                        class="button-minor"
-                                    >
-                                        {{ __('care-plan.submission_check') }}
-                                    </button>
-                                @elseif ($approvalStatus?->isGranted())
-                                    <button
-                                        type="button"
-                                        wire:click="cancelApproval('{{ $approval['uuid'] }}')"
-                                        wire:confirm="{{ __(($approval['sharedCarePlanApproval'] ?? false) ? 'care-plan.confirm_cancel_shared_approval' : 'care-plan.confirm_cancel_approval') }}"
-                                        wire:loading.attr="disabled"
-                                        wire:target="cancelApproval"
-                                        class="button-secondary px-3 py-1 text-xs text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-200"
-                                    >
-                                        {{ __('care-plan.revoke_approval') }}
-                                    </button>
-                                @elseif ($approvalStatus?->isAwaitingPatient())
-                                    <div class="flex items-center justify-end gap-2">
-                                        <button
-                                            type="button"
-                                            wire:click="cancelApproval('{{ $approval['uuid'] }}')"
-                                            wire:confirm="{{ __(($approval['sharedCarePlanApproval'] ?? false) ? 'care-plan.confirm_cancel_shared_approval' : 'care-plan.confirm_cancel_approval') }}"
-                                            wire:loading.attr="disabled"
-                                            wire:target="cancelApproval"
-                                            class="button-secondary px-3 py-1 text-xs text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-200"
-                                        >
-                                            {{ __('care-plan.revoke_approval') }}
-                                        </button>
-                                        @if (!$isReadOnly)
-                                            <button
-                                                type="button"
-                                                wire:click="recreateApproval('{{ $approval['uuid'] }}')"
-                                                class="button-secondary px-3 py-1 text-xs text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                                                title="Перестворити запит, якщо старий завис або СМС не приходить"
-                                            >
-                                                {{ __('care-plan.recreate_approval') ?? 'Запросити новий' }}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                wire:click="verifyExistingApproval('{{ $approval['uuid'] }}')"
-                                                class="button-primary px-3 py-1 text-xs"
-                                            >
-                                                {{ __('forms.confirm') }}
-                                            </button>
-                                        @endif
-                                    </div>
+                    return ($approval['requestPending'] ?? false)
+                        || (($expiresAt === null || CarbonImmutable::parse($expiresAt)->isFuture())
+                            && ($status?->isGranted() || $status?->isAwaitingPatient()));
+                });
+            @endphp
+            @forelse ($visibleApprovals as $approval)
+                <tr>
+                    <td>
+                        <div class="flex flex-col">
+                            <span class="font-medium text-gray-900 dark:text-white">
+                                {{ $approval['grantedToDetails']['name'] ?? $approval['granted_to_details']['name'] ?? '-' }}
+                            </span>
+                            <span class="text-xs text-gray-500 dark:text-gray-400">
+                                {{ $approval['grantedToDetails']['description'] ?? $approval['granted_to_details']['description'] ?? '' }}
+                                @if ($approval['sharedCarePlanApproval'] ?? false)
+                                    {{ __('care-plan.shared_approval') }}
                                 @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="index-table-td !py-6 text-center text-gray-400">
-                                {{ __('care-plan.no_approvals_found') }}
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                            </span>
+                        </div>
+                    </td>
+                    <td>
+                        @php
+                            $approvalStatus = ApprovalStatus::resolve($approval['status'] ?? null);
+                            if ($approvalStatus?->isGranted() && !($approval['isVerified'] ?? ($approval['is_verified'] ?? false))) {
+                                $approvalStatus = ApprovalStatus::PENDING;
+                            }
+                        @endphp
+                        <span class="badge {{ ApprovalStatus::colorFor($approvalStatus?->value) }}">
+                            {{ ApprovalStatus::labelFor($approvalStatus?->value) }}
+                        </span>
+                    </td>
+                    <td>
+                        {{ isset($approval['createdAt']) || isset($approval['created_at']) ? Carbon::parse($approval['createdAt'] ?? $approval['created_at'])->format('d.m.Y H:i') : '-' }}
+                    </td>
+                    <td class="index-table-td-actions text-right">
+                        @if ($approval['requestPending'] ?? false)
+                            <button
+                                type="button"
+                                wire:click="resumeApprovalRequest('{{ $approval['uuid'] }}')"
+                                wire:loading.attr="disabled"
+                                wire:target="resumeApprovalRequest"
+                                class="button-minor"
+                            >
+                                {{ __('care-plan.submission_check') }}
+                            </button>
+                        @elseif ($approvalStatus?->isGranted())
+                            <button
+                                type="button"
+                                wire:click="cancelApproval('{{ $approval['uuid'] }}')"
+                                wire:confirm="{{ __(($approval['sharedCarePlanApproval'] ?? false) ? 'care-plan.confirm_cancel_shared_approval' : 'care-plan.confirm_cancel_approval') }}"
+                                wire:loading.attr="disabled"
+                                wire:target="cancelApproval"
+                                class="button-secondary px-3 py-1 text-xs text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-200"
+                            >
+                                {{ __('care-plan.revoke_approval') }}
+                            </button>
+                        @elseif ($approvalStatus?->isAwaitingPatient())
+                            <div class="flex items-center justify-end gap-2">
+                                <button
+                                    type="button"
+                                    wire:click="cancelApproval('{{ $approval['uuid'] }}')"
+                                    wire:confirm="{{ __(($approval['sharedCarePlanApproval'] ?? false) ? 'care-plan.confirm_cancel_shared_approval' : 'care-plan.confirm_cancel_approval') }}"
+                                    wire:loading.attr="disabled"
+                                    wire:target="cancelApproval"
+                                    class="button-secondary px-3 py-1 text-xs text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-200"
+                                >
+                                    {{ __('care-plan.revoke_approval') }}
+                                </button>
+                                @if (!$isReadOnly)
+                                    <button
+                                        type="button"
+                                        wire:click="recreateApproval('{{ $approval['uuid'] }}')"
+                                        class="button-secondary px-3 py-1 text-xs text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                        title="Перестворити запит, якщо старий завис або СМС не приходить"
+                                    >
+                                        {{ __('care-plan.recreate_approval') ?? 'Запросити новий' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        wire:click="verifyExistingApproval('{{ $approval['uuid'] }}')"
+                                        class="button-primary px-3 py-1 text-xs"
+                                    >
+                                        {{ __('forms.confirm') }}
+                                    </button>
+                                @endif
+                            </div>
+                        @endif
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="4" class="!py-6 text-center text-gray-400">
+                        {{ __('care-plan.no_approvals_found') }}
+                    </td>
+                </tr>
+            @endforelse
+        </x-tables.index>
     </fieldset>
 
     {{-- Fieldset 2: Create New Approval Form --}}

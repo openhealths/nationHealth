@@ -245,34 +245,26 @@
             <div class="mt-10 mb-6 text-xl font-bold text-gray-800 dark:text-gray-200">
                 {{ __('medication-requests.dani_pro_pohashennya_er') }}
             </div>
-            <div class="relative overflow-x-auto bg-white shadow-md sm:rounded-lg dark:bg-gray-800">
-                <table class="index-table">
-                    <thead class="index-table-thead">
-                        <tr>
-                            <th scope="col" class="index-table-th">
-                                {{ __('medication-requests.data_pohashennya_er') }}
-                            </th>
-                            <th scope="col" class="index-table-th">
-                                {{ __('medication-requests.status_pohashennya') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr class="index-table-tr">
-                            <td class="index-table-td-primary">�</td>
-                            <td class="index-table-td">
-                                <span class="badge-red">{{ __('medication-requests.prostrocheno') }}</span>
-                            </td>
-                        </tr>
-                        <tr class="index-table-tr">
-                            <td class="index-table-td-primary">�</td>
-                            <td class="index-table-td">
-                                <span class="badge-green">{{ __('medication-requests.pohasheno') }}</span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <x-tables.index
+                :columns="[
+                    ['label' => __('medication-requests.data_pohashennya_er')],
+                    ['label' => __('medication-requests.status_pohashennya')],
+                ]"
+                class="overflow-x-auto bg-white dark:bg-gray-800"
+            >
+                <tr>
+                    <td class="index-table-td-primary">�</td>
+                    <td>
+                        <span class="badge-red">{{ __('medication-requests.prostrocheno') }}</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="index-table-td-primary">�</td>
+                    <td>
+                        <span class="badge-green">{{ __('medication-requests.pohasheno') }}</span>
+                    </td>
+                </tr>
+            </x-tables.index>
         </fieldset>
 
         <div class="mt-12 flex items-center gap-4 pb-10">

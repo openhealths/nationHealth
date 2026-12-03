@@ -69,34 +69,30 @@
     <div class="mt-4 space-y-10">
         <div class="space-y-4">
             <template x-if="localEpisodes && localEpisodes.length > 0">
-                <div class="index-table-wrapper overflow-x-auto">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th class="index-table-th w-32">{{ __('care-plan.date') }}</th>
-                                <th class="index-table-th">{{ __('care-plan.name_episode') }}</th>
-                                <th class="index-table-th w-24 text-right">{{ __('forms.action') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template x-for="(item, index) in localEpisodes" :key="'ep-' + index">
-                                <tr class="index-table-tr group cursor-pointer" @click="initEdit('episode', index)">
-                                    <td class="index-table-td" x-text="item.date"></td>
-                                    <td class="index-table-td-primary" x-text="item.name"></td>
-                                    <td class="index-table-td text-right">
-                                        <button
-                                            type="button"
-                                            @click.stop="removeEntry('episode', index)"
-                                            class="svg-hover-action"
-                                        >
-                                            @icon('delete', 'w-5 h-5 text-red-600')
-                                        </button>
-                                    </td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
-                </div>
+                <x-tables.index
+                    :columns="[
+                        ['label' => __('care-plan.date'), 'class' => 'w-32'],
+                        ['label' => __('care-plan.name_episode')],
+                        ['label' => __('forms.action'), 'class' => 'w-24 text-right'],
+                    ]"
+                    class="overflow-x-auto"
+                >
+                    <template x-for="(item, index) in localEpisodes" :key="'ep-' + index">
+                        <tr class="group cursor-pointer" @click="initEdit('episode', index)">
+                            <td x-text="item.date"></td>
+                            <td class="index-table-td-primary" x-text="item.name"></td>
+                            <td class="text-right">
+                                <button
+                                    type="button"
+                                    @click.stop="removeEntry('episode', index)"
+                                    class="svg-hover-action"
+                                >
+                                    @icon('delete', 'w-5 h-5 text-red-600')
+                                </button>
+                            </td>
+                        </tr>
+                    </template>
+                </x-tables.index>
             </template>
             <button type="button" @click="initAdd('episode')" class="item-add ml-1 flex items-center">
                 {{ __('care-plan.add_episode') }}
@@ -105,34 +101,30 @@
 
         <div class="space-y-4">
             <template x-if="localMedicalRecords && localMedicalRecords.length > 0">
-                <div class="index-table-wrapper overflow-x-auto">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th class="index-table-th w-32">{{ __('care-plan.date') }}</th>
-                                <th class="index-table-th">{{ __('care-plan.medical_record') }}</th>
-                                <th class="index-table-th w-24 text-right">{{ __('forms.action') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template x-for="(item, index) in localMedicalRecords" :key="'mr-' + index">
-                                <tr class="index-table-tr group cursor-pointer" @click="initEdit('medical', index)">
-                                    <td class="index-table-td" x-text="item.date"></td>
-                                    <td class="index-table-td-primary" x-text="item.name"></td>
-                                    <td class="index-table-td text-right">
-                                        <button
-                                            type="button"
-                                            @click.stop="removeEntry('medical', index)"
-                                            class="svg-hover-action"
-                                        >
-                                            @icon('delete', 'w-5 h-5 text-red-600')
-                                        </button>
-                                    </td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
-                </div>
+                <x-tables.index
+                    :columns="[
+                        ['label' => __('care-plan.date'), 'class' => 'w-32'],
+                        ['label' => __('care-plan.medical_record')],
+                        ['label' => __('forms.action'), 'class' => 'w-24 text-right'],
+                    ]"
+                    class="overflow-x-auto"
+                >
+                    <template x-for="(item, index) in localMedicalRecords" :key="'mr-' + index">
+                        <tr class="group cursor-pointer" @click="initEdit('medical', index)">
+                            <td x-text="item.date"></td>
+                            <td class="index-table-td-primary" x-text="item.name"></td>
+                            <td class="text-right">
+                                <button
+                                    type="button"
+                                    @click.stop="removeEntry('medical', index)"
+                                    class="svg-hover-action"
+                                >
+                                    @icon('delete', 'w-5 h-5 text-red-600')
+                                </button>
+                            </td>
+                        </tr>
+                    </template>
+                </x-tables.index>
             </template>
             <button type="button" @click="openMedicalModal = true" class="item-add ml-1 flex items-center">
                 {{ __('care-plan.add_medical_record') }}
