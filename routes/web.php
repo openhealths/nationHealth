@@ -234,7 +234,9 @@ Route::middleware(['auth:ehealth', 'verified'])->group(function () {
             Route::get('/party/{party}/verification', PartyVerify::class)
                 ->name('party.verification.show')
                 ->can('viewVerification', 'party');
-            Route::get('/party/{party}/edit', PartyEdit::class)->name('party.edit');
+            Route::get('/party/{party}/edit', PartyEdit::class)
+                ->name('party.edit')
+                ->can('updatePersonalData', 'party');
 
             Route::prefix('employee-role')->name('employee-role.')->group(static function () {
                 Route::get('/', EmployeeRoleIndex::class)

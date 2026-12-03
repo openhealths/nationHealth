@@ -36,6 +36,16 @@ class PartyPolicy
         return Response::allow();
     }
 
+    /**
+     * Personal data of the legal entity owner is edited only by editing the legal entity.
+     */
+    public function updatePersonalData(User $user, Party $party): Response
+    {
+        return $party->employees()->currentOwners(legalEntity()->id)->exists()
+            ? Response::deny(__('employees.policy.owner_personal_data'))
+            : Response::allow();
+    }
+
     public function syncVerification(User $user): Response
     {
         // Bulk/details sync is gated by OAuth token scopes only — not by employee role.

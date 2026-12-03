@@ -404,15 +404,12 @@
                                         // Find the last active employee of this person to check the rights
                                         $latestEmployee = $employees->first(); // or through the method by which you get a topical position
 
-                                        // Check if ANY of the employee positions for this party is an OWNER
-                                        $isOwner = $employees->contains(fn ($emp) => $emp->employeeType === Role::OWNER->value);
                                         $hasUserLinked = $latestEmployee && !empty($latestEmployee->userId);
 
-                                        // We check the possibility of editing personal data according to your rules:
-                                        // 1. Not the owner 3. Not exempt
+                                        // The policy checks every position of the party: the list above may be filtered.
                                         $canEditParty = $latestEmployee
-                                            && !$isOwner
-                                            && $latestEmployee->status !== Status::DISMISSED;
+                                            && $latestEmployee->status !== Status::DISMISSED
+                                            && $currentUser->can('updatePersonalData', $party);
                                     @endphp
                                     @can('create', EmployeeRequest::class)
                                         {{-- Edit personal data button --}}

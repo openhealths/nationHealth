@@ -60,7 +60,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * blocking only first_name, last_name, date_of_birth, tax_id
+     * blocking only date_of_birth and tax_id
      */
     public bool $isPartyDataPartiallyLocked = false;
 
@@ -607,8 +607,8 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
         if ($isExistingEmployee) {
             // 1. Lock Immutable Party Data
-            // Blocks: first_name, last_name, birth_date, tax_id
-            // Allows: second_name, gender, phones, email, documents (if needed), about_myself, working_experience
+            // Blocks: birth_date, tax_id (TV 3.23.1.7.1); first and last name stay editable
+            // Allows: names, gender, phones, email, documents (if needed), about_myself, working_experience
             $this->isPartyDataPartiallyLocked = true;
 
             // 2. Lock Immutable Position Data
@@ -711,6 +711,15 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
      */
     protected function applyEmployeeTypeBusinessRules(): void
     {
+        // Form state comes from the browser, so personal data locked on this page, or the owner's data that is
+        // edited only via the legal entity, keeps the stored values instead of the submitted ones.
+        $partyId = $this->getRelevantPartyId();
+        $party = $partyId ? Party::find($partyId) : null;
+
+        if ($party && ($this->isPersonalDataLocked || Auth::user()->cannot('updatePersonalData', $party))) {
+            $this->form->restorePersonalData($party);
+        }
+
         $this->syncTaxIdFromDocument();
 
         $isOwnerContext = false;

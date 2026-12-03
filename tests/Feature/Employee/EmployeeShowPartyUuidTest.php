@@ -55,12 +55,12 @@ class EmployeeShowPartyUuidTest extends TestCase
             'employee' => $employee,
         ])
             ->assertOk()
-            ->assertSee(__('forms.ehealth_id'))
+            ->assertSee(__('forms.party_uuid'))
             ->assertSee($partyUuid);
     }
 
     #[Test]
-    public function employee_show_displays_empty_ehealth_id_when_party_uuid_missing(): void
+    public function employee_show_displays_empty_party_uuid_when_it_is_missing(): void
     {
         [$legalEntity, $employee] = $this->createEmployeeWithPartyUuid(withPartyUuid: false);
 
@@ -69,7 +69,7 @@ class EmployeeShowPartyUuidTest extends TestCase
             'employee' => $employee,
         ])
             ->assertOk()
-            ->assertSee(__('forms.ehealth_id'))
+            ->assertSee(__('forms.party_uuid'))
             ->assertSeeHtml('id="partyUuid"');
     }
 
@@ -83,7 +83,7 @@ class EmployeeShowPartyUuidTest extends TestCase
             'employee_request' => $employeeRequest,
         ])
             ->assertOk()
-            ->assertSee(__('forms.ehealth_id'))
+            ->assertSee(__('forms.party_uuid'))
             ->assertSee($partyUuid);
     }
 

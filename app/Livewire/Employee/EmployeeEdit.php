@@ -29,12 +29,8 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         $this->employee = $employee;
         $this->employeeId = $employee->id;
 
-        // Check if the Party of this employee holds the Owner position
-        $isOwnerParty = $employee->party->employees()
-            ->where('employee_type', \App\Enums\User\Role::OWNER->value)
-            ->exists();
-
-        $this->isPersonalDataLocked = $isOwnerParty;
+        // Only the division and the professional blocks are editable here; personal data is edited via PartyEdit.
+        $this->isPersonalDataLocked = true;
         // Keep division / professional blocks editable; lock only immutable core fields via applyImmutableFieldLocks().
         $this->isPositionDataLocked = false;
         $this->loadDivisions($legalEntity);
@@ -55,6 +51,9 @@ class EmployeeEdit extends AbstractEmployeeFormManager
             // No draft, load fresh from Employee
             $this->form->hydrate($this->employee);
         }
+
+        // A draft may still carry personal data changed earlier; this page shows and keeps the stored values.
+        $this->form->restorePersonalData($employee->party);
     }
 
     public function boot(): void

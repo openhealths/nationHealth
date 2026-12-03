@@ -9,6 +9,7 @@ use App\Core\Arr;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Illuminate\Validation\ValidationException;
 
@@ -46,6 +47,14 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
             // This sets isCorePositionDataLocked = true AND isPartyDataPartiallyLocked = true
             // IF employee_id is present.
             $this->applyImmutableFieldLocks();
+        }
+
+        // The owner's personal data is edited only via the legal entity.
+        $party = $employee_request->party ?? $employee_request->employee?->party;
+
+        if ($party && Auth::user()->cannot('updatePersonalData', $party)) {
+            $this->isPersonalDataLocked = true;
+            $this->form->restorePersonalData($party);
         }
     }
 
