@@ -20,6 +20,9 @@ class EmployeeEdit extends AbstractEmployeeFormManager
     public ?int $employeeId = null;
     public bool $isLockedDueToSignedRequest = false;
 
+    /**
+     * Loads the position or its open draft. Personal data is locked and restored from the party.
+     */
     public function mount(LegalEntity $legalEntity, Employee $employee): void
     {
         // MERGE STRATEGY: Instead of redirecting, check for an existing OPEN draft.
@@ -29,7 +32,6 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         $this->employee = $employee;
         $this->employeeId = $employee->id;
 
-        // Only the division and the professional blocks are editable here; personal data is edited via PartyEdit.
         $this->isPersonalDataLocked = true;
         // Keep division / professional blocks editable; lock only immutable core fields via applyImmutableFieldLocks().
         $this->isPositionDataLocked = false;
@@ -52,7 +54,6 @@ class EmployeeEdit extends AbstractEmployeeFormManager
             $this->form->hydrate($this->employee);
         }
 
-        // A draft may still carry personal data changed earlier; this page shows and keeps the stored values.
         $this->form->restorePersonalData($employee->party);
     }
 

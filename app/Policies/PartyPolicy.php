@@ -37,7 +37,7 @@ class PartyPolicy
     }
 
     /**
-     * Personal data of the legal entity owner is edited only by editing the legal entity.
+     * Denies personal data editing for a party with a current OWNER position in the legal entity.
      */
     public function updatePersonalData(User $user, Party $party): Response
     {

@@ -708,11 +708,11 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
     /**
      * Applies strict business rules for specific employee types before persistence.
+     *
+     * Restores stored personal data when it is locked on the page or updatePersonalData is denied.
      */
     protected function applyEmployeeTypeBusinessRules(): void
     {
-        // Form state comes from the browser, so personal data locked on this page, or the owner's data that is
-        // edited only via the legal entity, keeps the stored values instead of the submitted ones.
         $partyId = $this->getRelevantPartyId();
         $party = $partyId ? Party::find($partyId) : null;
 
