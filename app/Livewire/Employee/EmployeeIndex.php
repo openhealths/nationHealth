@@ -271,7 +271,6 @@ class EmployeeIndex extends EmployeeComponent
      */
     public function statusesForQuery(): array
     {
-        // Called for every party card; compare enum values without building translated labels.
         $allowed = array_map(static fn (Status $status): string => $status->value, self::EMPLOYEE_STATUS);
 
         return array_values(array_intersect($allowed, $this->status));
@@ -397,9 +396,11 @@ class EmployeeIndex extends EmployeeComponent
         $this->reset(['employeeToDeactivateId', 'employeeToDeactivateName', 'dismissalMessageType']);
     }
 
+    /**
+     * Resets filters to the declared defaults.
+     */
     public function resetFilters(): void
     {
-        // reset() restores the declared defaults: active and reorganized positions.
         $this->reset(['filter', 'status', 'search']);
         $this->resetPage();
     }
