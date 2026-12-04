@@ -143,7 +143,7 @@ class EmployeeTesterRemarksTest extends TestCase
         $rules = (new ReflectionMethod(EmployeeForm::class, 'documentsRules'))->invoke($form);
 
         $tooEarly = Validator::make(
-            ['documents' => [[
+            ['party' => $form->party, 'documents' => [[
                 'type' => 'PASSPORT',
                 'number' => 'АА123456',
                 'issuedBy' => 'ГУ',
@@ -155,7 +155,8 @@ class EmployeeTesterRemarksTest extends TestCase
                 'documents.*.number' => $rules['documents.*.number'],
                 'documents.*.issuedBy' => $rules['documents.*.issuedBy'],
                 'documents.*.issuedAt' => $rules['documents.*.issuedAt'],
-            ]
+            ],
+            $form->messages()
         );
 
         $this->assertTrue($tooEarly->fails());
@@ -169,7 +170,7 @@ class EmployeeTesterRemarksTest extends TestCase
             'number' => 'АА123456',
         ]];
         $later = Validator::make(
-            ['documents' => [[
+            ['party' => $form->party, 'documents' => [[
                 'type' => 'PASSPORT',
                 'number' => 'АА123456',
                 'issuedBy' => 'ГУ',
@@ -207,7 +208,7 @@ class EmployeeTesterRemarksTest extends TestCase
         $form->party['birthDate'] = '23.02.2001';
         $rules = (new ReflectionMethod(EmployeeForm::class, 'documentsRules'))->invoke($form);
         $validator = Validator::make(
-            ['documents' => [array_merge(['type' => 'NATIONAL_ID', 'number' => '123456789'], $date)]],
+            ['party' => $form->party, 'documents' => [array_merge(['type' => 'NATIONAL_ID', 'number' => '123456789'], $date)]],
             ['documents.*.issuedAt' => $rules['documents.*.issuedAt']]
         );
 
