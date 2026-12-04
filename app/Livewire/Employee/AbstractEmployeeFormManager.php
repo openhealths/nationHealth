@@ -104,7 +104,16 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         }
     }
 
-    // Used by resources/views/livewire/employee/party.blade.php
+    /**
+     * Validates and saves the employee request draft, then opens the request preview modal before KEP signing.
+     *
+     * Implements TV 3.23.1.4: the user reviews the submitted request data before signing it with KEP.
+     *
+     * @return void
+     *
+     * @see resources/views/livewire/employee/employee.blade.php
+     * @see resources/views/livewire/employee/parts/form-actions.blade.php
+     */
     public function prepareForSigning(): void
     {
         try {
@@ -116,7 +125,6 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->employeeRequestId = $this->employeeRequest->id;
 
             $this->flashSuccess(__('forms.employee_request_saved_successfully'));
-            // 3.23.1.4 — review submitted fields before KEP
             $this->dispatch('open-request-preview-modal');
         } catch (ValidationException $e) {
             $this->handleValidationException($e);
@@ -707,16 +715,22 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Applies strict business rules for specific employee types before persistence.
+     * Normalizes the submitted form state before validation and draft persistence.
      *
-     * Restores stored personal data when it is locked on the page or updatePersonalData is denied.
+     * Called by save(), prepareForSigning() and sign():
+     * - replaces submitted personal data with the stored party data when personal data is locked on the page
+     *   or the party has a current OWNER position in the legal entity; the e-mail is kept;
+     * - sets tax_id to the identity document number when no_tax_id is true;
+     * - sets working_experience to 1 for an owner when it is empty.
+     *
+     * @return void
      */
     protected function applyEmployeeTypeBusinessRules(): void
     {
         $partyId = $this->getRelevantPartyId();
         $party = $partyId ? Party::find($partyId) : null;
 
-        if ($party && ($this->isPersonalDataLocked || Auth::user()->cannot('updatePersonalData', $party))) {
+        if ($party && ($this->isPersonalDataLocked || $party->employees()->currentOwners(legalEntity()->id)->exists())) {
             $this->form->restorePersonalData($party);
         }
 

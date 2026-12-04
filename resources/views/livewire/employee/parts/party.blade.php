@@ -1,8 +1,9 @@
-<fieldset class="fieldset" :disabled="$wire.isPersonalDataLocked">
+<fieldset class="fieldset">
     <legend class="legend">
         <h2>{{ __('forms.personal_data') }}</h2>
     </legend>
     <div class="form">
+        <fieldset class="contents" :disabled="$wire.isPersonalDataLocked">
         <div class="form-row-3">
             <div class="form-group">
                 <input
@@ -241,6 +242,8 @@
             </template>
         </div>
 
+        </fieldset>
+
         {{-- Email & party eHealth ID (show view only) --}}
         <div class="form-row-3">
             <div class="form-group">
@@ -252,6 +255,7 @@
                     class="peer input text-gray-500"
                     placeholder=" "
                     required
+                    :disabled="$wire.isPersonalDataLocked && ! @js($canEnterEmail ?? false)"
                 />
                 <label for="email" class="label">{{ __('forms.email') }}</label>
                 @error('form.party.email')
@@ -274,6 +278,7 @@
                 </div>
             @endisset
         </div>
+        <fieldset class="contents" :disabled="$wire.isPersonalDataLocked">
         <div class="form-row-2">
             <div class="form-group">
                 <label
@@ -291,5 +296,6 @@
                 @enderror
             </div>
         </div>
+        </fieldset>
     </div>
 </fieldset>

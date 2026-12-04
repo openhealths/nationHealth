@@ -10,7 +10,6 @@ use App\Livewire\Employee\AbstractEmployeeFormManager;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Illuminate\Validation\ValidationException;
 
@@ -56,9 +55,10 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
 
         $party = $employee_request->party ?? $employee_request->employee?->party;
 
-        if ($party && Auth::user()->cannot('updatePersonalData', $party)) {
+        if ($party && $party->employees()->currentOwners($legalEntity->id)->exists()) {
             $this->isPersonalDataLocked = true;
             $this->form->restorePersonalData($party);
+            $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         }
     }
 
