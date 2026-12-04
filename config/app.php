@@ -184,13 +184,11 @@ return [
         // App\Providers\BroadcastServiceProvider::class,
         App\Providers\EventServiceProvider::class,
         App\Providers\RouteServiceProvider::class,
-        App\Providers\FortifyServiceProvider::class,
-        App\Providers\JetstreamServiceProvider::class,
         Spatie\Permission\PermissionServiceProvider::class,
         App\Providers\DictionaryServiceProvider::class,
         App\Providers\BladeServiceProvider::class,
         App\Classes\eHealth\Providers\SchemaServiceProvider::class,
-        App\Providers\MedicalEventsDBServiceProvider::class
+        App\Providers\MedicalEventsDBServiceProvider::class,
     ])->toArray(),
 
     /*
