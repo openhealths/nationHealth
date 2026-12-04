@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Party;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Party\DracsDeathVerificationReason;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
@@ -15,6 +16,7 @@ use App\Repositories\Repository;
 use App\Services\Party\PartyVerificationCache;
 use App\Traits\ProcessesPartyVerificationResponses;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -202,17 +204,23 @@ class PartyVerify extends Component
                 try {
                     $details = EHealth::employee()->getDetails($employee->uuid, groupByEntities: true)->validate();
 
-                    Repository::employee()->updateDetails(
-                        $employee,
-                        $details['party'],
-                        $details['documents'],
-                        $details['phones'],
-                        $details['educations'] ?? null,
-                        $details['specialities'] ?? null,
-                        $details['qualifications'] ?? null,
-                        $details['scienceDegree'] ?? null,
-                        employment: $details['employee']
-                    );
+                    DB::transaction(static function () use ($employee, $details): void {
+                        Repository::employee()->updateEmployeeData(
+                            $employee,
+                            objectMapper()->map($details['employee'], EmployeeData::class)
+                        );
+
+                        Repository::employee()->updateDetails(
+                            $employee,
+                            $details['party'],
+                            $details['documents'],
+                            $details['phones'],
+                            $details['educations'] ?? null,
+                            $details['specialities'] ?? null,
+                            $details['qualifications'] ?? null,
+                            $details['scienceDegree'] ?? null
+                        );
+                    });
 
                     // updateDetails may relink the position to another party that already owns this UUID;
                     // the page stays on the authorized party, which then remains without a UUID.

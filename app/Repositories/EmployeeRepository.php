@@ -8,6 +8,7 @@ use Log;
 use Throwable;
 use UnexpectedValueException;
 use App\Core\Arr;
+use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\JobStatus;
 use App\Enums\Status;
 use App\Models\Division;
@@ -212,7 +213,7 @@ readonly class EmployeeRepository
         $rows = array_map(static function (array $employee) use ($divisionIds, $divisionUuidOf, $legalEntity): array {
             $divisionUuid = $divisionUuidOf($employee);
             $row = Arr::except($employee, ['party', 'doctor', 'division', 'division_id']);
-            // The eHealth status enum spells ENTERED_IN_ERROR as "ENTERED IN ERROR", as in updateDetails().
+            // The eHealth status enum spells ENTERED_IN_ERROR as "ENTERED IN ERROR", as in updateEmployeeData().
             $row['status'] = str_replace(' ', '_', $row['status']);
             $row['legal_entity_id'] = $legalEntity->id;
             $row['sync_status'] = JobStatus::PARTIAL->value;
@@ -235,6 +236,42 @@ readonly class EmployeeRepository
     }
 
     /**
+     * Updates status, position, dates and is_active of the position from Get Employee details.
+     *
+     * The ENTERED IN ERROR status is stored as ENTERED_IN_ERROR.
+     * The row must match the details uuid and keep its loaded status and end_date.
+     *
+     * @param  Employee  $employee  Position to update.
+     * @param  EmployeeData  $data  Position data mapped from EmployeeDetails.
+     * @return Employee
+     * @throws UnexpectedValueException When the status is not an employee status.
+     * @throws Throwable When the row does not match or the transaction fails.
+     */
+    public function updateEmployeeData(Employee $employee, EmployeeData $data): Employee
+    {
+        return DB::transaction(static function () use ($employee, $data): Employee {
+            $status = Status::tryFrom(str_replace(' ', '_', $data->status));
+            if (!$status?->isEmploymentStatus()) {
+                throw new UnexpectedValueException('Невідомий статус посади у відповіді ЕСОЗ.');
+            }
+
+            $employee->newQuery()
+                ->whereKey($employee->id)
+                ->whereUuid(strtolower($data->uuid))
+                ->where('status', $employee->getRawOriginal('status'))
+                ->where('end_date', $employee->getRawOriginal('end_date'))
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            objectMapper()->map($data, $employee);
+            $employee->status = $status;
+            $employee->save();
+
+            return $employee;
+        });
+    }
+
+    /**
      * @param  Employee|EmployeeRequest  $employee  the model or identifier (ID or UUID) of the employee to update
      * @param  array  $party
      * @param  array|null  $documents  null keeps the stored documents; [] removes them.
@@ -243,7 +280,6 @@ readonly class EmployeeRepository
      * @param  array|null  $specialities
      * @param  array|null  $qualifications
      * @param  array|null  $scienceDegree  null keeps the stored degree; [] removes it.
-     * @param  array{uuid: string, status: string, is_active?: bool, position?: string, start_date?: string, end_date?: string|null}|null  $employment  Selected position from Get Employee details.
      * @return Employee|EmployeeRequest Updated employee
      * @throws Throwable
      */
@@ -256,34 +292,10 @@ readonly class EmployeeRepository
         ?array $specialities = null,
         ?array $qualifications = null,
         ?array $scienceDegree = null,
-        ?array $employment = null,
     ): Employee|EmployeeRequest {
         $model = $employee;
 
-        DB::transaction(function () use ($model, $party, $documents, $phones, $educations, $specialities, $qualifications, $scienceDegree, $employment) {
-            if ($model instanceof Employee && $employment !== null) {
-                $status = Status::tryFrom(str_replace(' ', '_', $employment['status']));
-                if (!$status?->isEmploymentStatus()) {
-                    throw new UnexpectedValueException('Невідомий статус посади у відповіді ЕСОЗ.');
-                }
-
-                // Reject another position's details or a response overtaken by a concurrent employment update.
-                $model->newQuery()
-                    ->whereKey($model->id)
-                    ->whereUuid(strtolower($employment['uuid']))
-                    ->where('status', $model->getRawOriginal('status'))
-                    ->where('end_date', $model->getRawOriginal('end_date'))
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                // Position and start date follow eHealth; absent values keep the local ones.
-                $model->update(
-                    ['status' => $status]
-                    + Arr::only($employment, ['end_date', 'is_active'])
-                    + array_filter(Arr::only($employment, ['position', 'start_date']), static fn ($value) => filled($value))
-                );
-            }
-
+        DB::transaction(function () use ($model, $party, $documents, $phones, $educations, $specialities, $qualifications, $scienceDegree) {
             $partyAttributes = array_diff_key($party, array_flip(['documents', 'phones']));
 
             $this->updatePartyByUuid($model, $partyAttributes);

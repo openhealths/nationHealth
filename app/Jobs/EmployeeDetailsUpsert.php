@@ -13,6 +13,8 @@ use App\Core\EHealthJob;
 use App\Enums\JobStatus;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
+use Illuminate\Support\Facades\DB;
+use App\Dto\Employee\Model as EmployeeData;
 use App\Classes\eHealth\EHealth;
 use App\Models\Employee\Employee;
 use Illuminate\Support\Facades\Log;
@@ -71,18 +73,23 @@ class EmployeeDetailsUpsert extends EHealthJob
 
         $this->employee->save();
 
-        Repository::employee()->updateDetails(
-            $this->employee,
-            $validatedData['party'],
-            $validatedData['documents'],
-            $validatedData['phones'],
-            $validatedData['educations'] ?? null,
-            $validatedData['specialities'] ?? null,
-            $validatedData['qualifications'] ?? null,
-            $validatedData['scienceDegree'] ?? null,
-            // Status, is_active, position and dates follow Get Employee details; the list item has no is_active.
-            employment: $validatedData['employee']
-        );
+        DB::transaction(function () use ($validatedData): void {
+            Repository::employee()->updateEmployeeData(
+                $this->employee,
+                objectMapper()->map($validatedData['employee'], EmployeeData::class)
+            );
+
+            Repository::employee()->updateDetails(
+                $this->employee,
+                $validatedData['party'],
+                $validatedData['documents'],
+                $validatedData['phones'],
+                $validatedData['educations'] ?? null,
+                $validatedData['specialities'] ?? null,
+                $validatedData['qualifications'] ?? null,
+                $validatedData['scienceDegree'] ?? null
+            );
+        });
 
         $this->employee->setSyncStatus(JobStatus::COMPLETED);
         $this->employee->refresh();

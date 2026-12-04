@@ -6,6 +6,7 @@ namespace Tests\Feature\Employee;
 
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\EHealthResponse;
+use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\JobStatus;
@@ -152,6 +153,7 @@ class EmployeeSyncContractTest extends TestCase
         unset($item['party']['phones'], $item['party']['documents']);
         $details = $this->validateDetails($item);
 
+        Repository::employee()->updateEmployeeData($employee, objectMapper()->map($details['employee'], EmployeeData::class));
         Repository::employee()->updateDetails(
             $employee,
             $details['party'],
@@ -160,8 +162,7 @@ class EmployeeSyncContractTest extends TestCase
             $details['educations'],
             $details['specialities'],
             $details['qualifications'],
-            $details['scienceDegree'],
-            employment: $details['employee']
+            $details['scienceDegree']
         );
 
         $employee->refresh();

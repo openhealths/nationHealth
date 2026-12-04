@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Classes\eHealth\Api;
 
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthRequest;
 use App\Classes\eHealth\EHealthResponse;
 use App\Core\Arr;
@@ -272,7 +273,7 @@ class Employee extends EHealthRequest
             : null;
 
         return [
-            'employee' => $validated,
+            'employee' => new EmployeeDetails($validated),
             'party' => Arr::except($party, ['documents', 'phones']),
             'documents' => $section($party, 'documents'),
             'phones' => $section($party, 'phones'),

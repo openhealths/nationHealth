@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Employee;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\Status;
@@ -14,6 +15,7 @@ use App\Models\LegalEntity;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -257,18 +259,23 @@ abstract class EmployeeComponent extends Component
 
             $validatedData = $response->validate();
 
-            // The grouped details carry the selected position's status and end date separately from its party data.
-            Repository::employee()->updateDetails(
-                $employee,
-                $validatedData['party'],
-                $validatedData['documents'],
-                $validatedData['phones'],
-                $validatedData['educations'] ?? null,
-                $validatedData['specialities'] ?? null,
-                $validatedData['qualifications'] ?? null,
-                $validatedData['scienceDegree'] ?? null,
-                employment: $validatedData['employee']
-            );
+            DB::transaction(static function () use ($employee, $validatedData): void {
+                Repository::employee()->updateEmployeeData(
+                    $employee,
+                    objectMapper()->map($validatedData['employee'], EmployeeData::class)
+                );
+
+                Repository::employee()->updateDetails(
+                    $employee,
+                    $validatedData['party'],
+                    $validatedData['documents'],
+                    $validatedData['phones'],
+                    $validatedData['educations'] ?? null,
+                    $validatedData['specialities'] ?? null,
+                    $validatedData['qualifications'] ?? null,
+                    $validatedData['scienceDegree'] ?? null
+                );
+            });
 
             $this->dispatch('flashMessage', [
                 'message' => 'Дані працівника успішно оновлено з ЕСОЗ',
