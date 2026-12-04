@@ -10,6 +10,7 @@ use App\Enums\Status;
 use App\Enums\User\Role;
 use App\Models\Declaration;
 use App\Models\Employee\Employee;
+use App\Models\LegalEntity;
 use App\Models\MedicalEvents\Sql\Approval;
 use App\Models\MedicalEvents\Sql\Encounter;
 use App\Models\Person\Person;
@@ -183,18 +184,33 @@ class EncounterPolicy
             ->exists();
     }
 
-    public function createMedicationRequest(User $user, Encounter $encounter, Person $patient, int|\App\Models\LegalEntity $legalEntityId): Response
+    public function createMedicationRequest(User $user, Encounter $encounter, Person $patient, int|LegalEntity $legalEntityId): Response
     {
-        $legalEntityId = $legalEntityId instanceof \App\Models\LegalEntity ? $legalEntityId->id : $legalEntityId;
+        $legalEntityId = $legalEntityId instanceof LegalEntity ? $legalEntityId->id : $legalEntityId;
 
         return $this->standaloneDocumentResponse($user, $encounter, $patient, $legalEntityId, 'medication_request_request:write');
     }
 
-    public function createServiceRequest(User $user, Encounter $encounter, Person $patient, int|\App\Models\LegalEntity $legalEntityId): Response
+    public function createServiceRequest(User $user, Encounter $encounter, Person $patient, int|LegalEntity $legalEntityId): Response
     {
-        $legalEntityId = $legalEntityId instanceof \App\Models\LegalEntity ? $legalEntityId->id : $legalEntityId;
+        $legalEntityId = $legalEntityId instanceof LegalEntity ? $legalEntityId->id : $legalEntityId;
 
         return $this->standaloneDocumentResponse($user, $encounter, $patient, $legalEntityId, 'service_request:write');
+    }
+
+    /**
+     * Determine whether the user can create a care plan based on the finished encounter of the patient
+     * in the current legal entity.
+     *
+     * @param  User  $user
+     * @param  Encounter  $encounter
+     * @param  Person  $patient
+     * @param  LegalEntity  $legalEntity
+     * @return Response
+     */
+    public function createCarePlan(User $user, Encounter $encounter, Person $patient, LegalEntity $legalEntity): Response
+    {
+        return $this->standaloneDocumentResponse($user, $encounter, $patient, $legalEntity->id, 'care_plan:write');
     }
 
     private function standaloneDocumentResponse(User $user, Encounter $encounter, Person $patient, int $legalEntityId, string $permission): Response

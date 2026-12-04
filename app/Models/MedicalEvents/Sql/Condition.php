@@ -336,6 +336,19 @@ class Condition extends Model
     }
 
     /**
+     * Filter the conditions the diagnoses of the encounter refer to.
+     *
+     * @param  Builder  $query
+     * @param  Encounter  $encounter  Encounter with its diagnoses loaded
+     * @return Builder
+     */
+    #[Scope]
+    protected function diagnosedInEncounter(Builder $query, Encounter $encounter): Builder
+    {
+        return $query->whereIn('uuid', $encounter->diagnoses->pluck('condition.value')->filter()->values()->all());
+    }
+
+    /**
      * Order by most recently updated in eHealth first, keeping records without a timestamp last.
      *
      * @param  Builder  $query

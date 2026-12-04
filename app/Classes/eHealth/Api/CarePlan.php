@@ -8,6 +8,8 @@ use App\Core\Arr;
 
 use App\Classes\eHealth\EHealthRequest as Request;
 use App\Classes\eHealth\EHealthResponse;
+use App\Classes\eHealth\Errors\MedicalEventsErrorTranslator;
+use App\Contracts\ApiErrorTranslator;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -22,6 +24,9 @@ class CarePlan extends Request
 
     /**
      * Create a new Care Plan in eHealth.
+     * eHealth decides how to process the request, and the response is validated by the way it has chosen:
+     * - 201: the care plan is created at once and returned, so it is validated as the details of a care plan;
+     * - 202, the default: a job is created to process the request, so it is validated as a submitted job.
      *
      * @param  string  $patientId
      * @param  array  $payload
@@ -30,7 +35,9 @@ class CarePlan extends Request
      */
     public function create(string $patientId, array $payload): PromiseInterface|EHealthResponse
     {
-        $this->setValidator(\App\Classes\eHealth\Api\Job::validateSubmissionResponse(...));
+        $this->setValidator(fn (EHealthResponse $response): array => $response->status() === 201
+            ? $this->validateDetails($response)
+            : Job::validateSubmissionResponse($response));
 
         return $this->post("/api/patients/{$patientId}/care_plans", $payload);
     }
@@ -78,7 +85,7 @@ class CarePlan extends Request
      */
     public function cancel(string $personId, string $id, array $payload): PromiseInterface|EHealthResponse
     {
-        $this->setValidator(\App\Classes\eHealth\Api\Job::validateSubmissionResponse(...));
+        $this->setValidator(Job::validateSubmissionResponse(...));
 
         return $this->patch("/api/patients/$personId/care_plans/$id/actions/cancel", $payload);
     }
@@ -96,7 +103,7 @@ class CarePlan extends Request
      */
     public function complete(string $personId, string $id, array $payload): PromiseInterface|EHealthResponse
     {
-        $this->setValidator(\App\Classes\eHealth\Api\Job::validateSubmissionResponse(...));
+        $this->setValidator(Job::validateSubmissionResponse(...));
 
         return $this->patch("/api/patients/$personId/care_plans/$id/actions/complete", $payload);
     }
@@ -187,4 +194,13 @@ class CarePlan extends Request
         return $transformedData;
     }
 
+    /**
+     * Get the translator of the errors the medical events resources return.
+     *
+     * @return ApiErrorTranslator
+     */
+    protected function errorTranslator(): ApiErrorTranslator
+    {
+        return new MedicalEventsErrorTranslator();
+    }
 }
