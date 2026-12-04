@@ -127,8 +127,9 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
             'party' => $this->partyData() + ['email' => $user->email],
             'phones' => [['type' => 'MOBILE', 'number' => '+380501234567']],
             'documents' => [
-                ['type' => 'NATIONAL_ID', 'number' => '123456789', 'issued_by' => 'ДМС'],
-                ['type' => 'TEMPORARY_CERTIFICATE', 'number' => 'АА123456'],
+                // Issue dates are filled so that only the missing issuer of the second document fails (TV 3.23.1.2.3).
+                ['type' => 'NATIONAL_ID', 'number' => '123456789', 'issued_by' => 'ДМС', 'issued_at' => '2020-01-01'],
+                ['type' => 'TEMPORARY_CERTIFICATE', 'number' => 'АА123456', 'issued_at' => '2020-01-01'],
             ],
         ]]);
 

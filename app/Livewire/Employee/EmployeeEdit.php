@@ -10,6 +10,7 @@ use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 
@@ -36,6 +37,10 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         $this->employeeId = $employee->id;
 
         $this->isPersonalDataLocked = true;
+        // Empty document issue details may be completed here, except for the owner whose data is edited via the legal entity.
+        $this->onlyCompleteDocumentIssuance = Auth::user()->can('updatePersonalData', $employee->party);
+        // Keep division / professional blocks editable; lock only immutable core fields via applyImmutableFieldLocks().
+        $this->isPositionDataLocked = false;
         $this->loadDivisions($legalEntity);
         $this->applyImmutableFieldLocks();
 
@@ -50,16 +55,7 @@ class EmployeeEdit extends AbstractEmployeeFormManager
             session()->flash('info', __('forms.draft_loaded_automatically'));
         }
 
-        $draftPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
-        $this->form->restorePersonalData($employee->party);
-
-        if ($existingDraft && !$employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
-            $email = $this->form->party['email'] ?? null;
-            $this->form->fill($draftPersonalData);
-            $this->form->party['email'] = $email;
-            $this->lockedPersonalData = $draftPersonalData;
-        }
-
+        $this->form->restorePersonalData($employee->party, $this->onlyCompleteDocumentIssuance);
         $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
     }

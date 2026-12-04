@@ -2,9 +2,10 @@
     <fieldset
         class="fieldset"
         id="section-documents"
-        :disabled="$wire.isPersonalDataLocked ?? false"
+        :disabled="$wire.isPersonalDataLocked && ! $wire.onlyCompleteDocumentIssuance"
         x-data="{
                   documents: [],
+                  storedIssuance: [],
                   openModal: false,
                   modalDocument: new Doc(),
                   issuerInvalid: false,
@@ -16,6 +17,12 @@
             (() => {
                 const initial = $wire.get('form.documents');
                 documents = Array.isArray(initial) ? JSON.parse(JSON.stringify(initial)) : [];
+                // In completion mode only issue details that are empty in the database stay editable,
+                // so a value typed on this page can still be corrected before saving.
+                storedIssuance = documents.map((doc) => ({
+                    issuedBy: doc.issuedBy?.trim().length > 0,
+                    issuedAt: doc.issuedAt?.length > 0,
+                }));
             })();
             $watch('documents', (val) => {
                 $wire.set('form.documents', Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : [], true);
@@ -91,6 +98,7 @@
                             >
                                 <button
                                     x-ref="button"
+                                    :disabled="$wire.onlyCompleteDocumentIssuance && storedIssuance[index]?.issuedBy === true && storedIssuance[index]?.issuedAt === true"
                                     @click="toggle()"
                                     :aria-expanded="openDropdown"
                                     :aria-controls="$id('dropdown-button')"
@@ -133,6 +141,7 @@
 
                                         <button
                                             type="button"
+                                            :disabled="$wire.isPersonalDataLocked"
                                             @click.prevent="
                                                 documents.splice(index, 1);
                                                 close($refs.button);
@@ -154,6 +163,7 @@
             {{-- Button to trigger the modal --}}
             <button
                 type="button"
+                :disabled="$wire.isPersonalDataLocked"
                 @click="
                         openModal = true; {{-- Open the Modal --}}
                         if (newDocument !== true) {
@@ -250,6 +260,7 @@
                                             id="documentType"
                                             class="input-modal"
                                             type="text"
+                                            :disabled="$wire.isPersonalDataLocked"
                                             required
                                         >
                                             <option value="">{{ __('forms.select_document_type') }}</option>
@@ -270,6 +281,7 @@
                                             name="documentNumber"
                                             id="documentNumber"
                                             class="input-modal"
+                                            :readonly="$wire.isPersonalDataLocked"
                                             required
                                         />
                                     </div>
@@ -285,6 +297,7 @@
                                             id="documentIssuedBy"
                                             class="input-modal"
                                             required
+                                            :readonly="$wire.onlyCompleteDocumentIssuance && storedIssuance[item]?.issuedBy === true"
                                             pattern=".*\S.*"
                                             @invalid="issuerInvalid = true"
                                             @blur="issuerInvalid = ! $el.validity.valid"
@@ -302,7 +315,7 @@
                                             <path fill-rule="evenodd" d="M6 5V4a1 1 0 1 1 2 0v1h3V4a1 1 0 1 1 2 0v1h3V4a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v2H3V7a2 2 0 0 1 2-2h1ZM3 19v-8h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm5-6a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2H8Z" clip-rule="evenodd" />
                                         </svg>
                                         <label for="documentIssuedAt" class="label-modal">
-                                            {{ __('forms.issued_at') }}
+                                            {{ __('forms.issued_at') }}<span class="text-red-600" aria-hidden="true"> *</span>
                                         </label>
                                         <input
                                             x-model="modalDocument.issuedAt"
@@ -312,6 +325,8 @@
                                             id="documentIssuedAt"
                                             class="input-modal datepicker-input"
                                             autocomplete="off"
+                                            :disabled="$wire.onlyCompleteDocumentIssuance && storedIssuance[item]?.issuedAt === true"
+                                            :required="! ($wire.onlyCompleteDocumentIssuance && storedIssuance[item]?.issuedAt === true)"
                                         />
                                     </div>
                                 </div>
