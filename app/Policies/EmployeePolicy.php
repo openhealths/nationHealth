@@ -87,9 +87,7 @@ class EmployeePolicy
 
     /**
      * Determine whether the user can sync the employee with eHealth.
-     * Sync reads Get Employee details by the position UUID and creates the party when it is missing,
-     * so a position created by another MIS, or one whose employee has never logged in here, needs no
-     * local user, party or employee request.
+     * Requires no local user, party or employee request.
      */
     public function syncEmployee(User $user, Employee $employee): Response
     {

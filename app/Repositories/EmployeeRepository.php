@@ -193,17 +193,17 @@ readonly class EmployeeRepository
     }
 
     /**
-     * Upserts one validated page of Get Employees list for the legal entity.
-     * The list is a summary: party, professional and legal entity data come from Get Employee details,
-     * and a division that is absent or not synced locally keeps the stored one.
-     * Rows are matched by eHealth UUID only (employees.uuid is required), so a list item never takes over
-     * another local position: one person may hold several positions of one type, e.g. a dismissed and a current one.
+     * Upserts one validated page of Get Employees list for the legal entity by uuid.
+     *
+     * Party, professional and legal entity data are not written. Status ENTERED IN ERROR is stored as ENTERED_IN_ERROR.
+     * The division is resolved from division.uuid or division_id; an absent or unknown one keeps the stored value.
+     * Rows with different key sets are upserted separately.
      *
      * @param  list<array<string, mixed>>  $employees  Items validated by Employee::getMany(..., withIdentity: true).
+     * @param  LegalEntity  $legalEntity
      */
     public function upsertFromList(array $employees, LegalEntity $legalEntity): void
     {
-        // The list returns the division either as a nested object or as a bare division_id UUID.
         $divisionUuidOf = static fn (array $employee): mixed => Arr::get($employee, 'division.uuid')
             ?? ($employee['division_id'] ?? null);
 
@@ -213,7 +213,6 @@ readonly class EmployeeRepository
         $rows = array_map(static function (array $employee) use ($divisionIds, $divisionUuidOf, $legalEntity): array {
             $divisionUuid = $divisionUuidOf($employee);
             $row = Arr::except($employee, ['party', 'doctor', 'division', 'division_id']);
-            // The eHealth status enum spells ENTERED_IN_ERROR as "ENTERED IN ERROR", as in updateEmployeeData().
             $row['status'] = str_replace(' ', '_', $row['status']);
             $row['legal_entity_id'] = $legalEntity->id;
             $row['sync_status'] = JobStatus::PARTIAL->value;
@@ -228,8 +227,6 @@ readonly class EmployeeRepository
             return $row;
         }, $employees);
 
-        // upsert() takes its columns from the first row, so rows with different optional keys
-        // (end_date, division) are written in separate statements instead of shifting values.
         collect($rows)
             ->groupBy(static fn (array $row): string => implode(',', array_keys($row)))
             ->each(static fn (Collection $group) => Employee::upsert($group->all(), uniqueBy: ['uuid']));

@@ -152,6 +152,7 @@ class EmployeeRequestProcessor
 
     /**
      * Applies data from an APPROVED eHealth request to the local Employee entity.
+     * The revision science degree replaces the stored one; an absent degree removes it.
      * Since the User Token response does not contain the created 'employee_id',
      * this method resolves the UUID by searching eHealth via Tax ID.
      *
@@ -283,7 +284,6 @@ class EmployeeRequestProcessor
                 $mappedLocalData['educations'] ?? null,
                 $mappedLocalData['specialities'] ?? null,
                 $mappedLocalData['qualifications'] ?? null,
-                // mapCreate() returns snake_case; the revision is the full state, so no degree clears it.
                 $mappedLocalData['science_degree'] ?? []
             );
 

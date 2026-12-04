@@ -188,9 +188,10 @@ class PartyVerify extends Component
     }
 
     /**
-     * A party created through a single request sync may lack its eHealth UUID.
-     * Take it from Get Employee Details of a linked position; when there is no such
-     * position or its details are unavailable, search the employee list by tax_id in this legal entity.
+     * Fills a missing party uuid from Get Employee details of the latest position in the legal entity,
+     * then from Get Employees list by tax_id when exactly one unused party uuid is found.
+     *
+     * @return bool True when the party uuid is filled.
      */
     protected function resolveMissingPartyUuid(): bool
     {
@@ -222,15 +223,12 @@ class PartyVerify extends Component
                         );
                     });
 
-                    // updateDetails may relink the position to another party that already owns this UUID;
-                    // the page stays on the authorized party, which then remains without a UUID.
                     $this->party->refresh();
 
                     if (filled($this->party->uuid)) {
                         return true;
                     }
                 } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException $e) {
-                    // The local position may be unavailable in eHealth (e.g. 404): the tax_id search below can still find the party.
                     Log::warning('[PartyVerify SyncOne] Employee details lookup failed', [
                         'party_id' => $this->party->id,
                         'employee_uuid' => $employee->uuid,

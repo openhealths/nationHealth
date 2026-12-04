@@ -613,7 +613,6 @@ class EmployeeIndex extends EmployeeComponent
             return;
         }
 
-        // The first page is stored inline with the same preparation as the queued EmployeeSync pages.
         Repository::employee()->upsertFromList($response->validate(), $this->legalEntity);
 
         if ($response->isNotLast()) {

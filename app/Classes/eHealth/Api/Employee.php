@@ -82,7 +82,11 @@ class Employee extends EHealthRequest
     /**
      * Validates the response for a list of employees.
      *
+     * Get Employees list: start_date and end_date are UTC timestamps, is_active is absent.
+     * employee_type is required for local storage. Dates are returned as Y-m-d.
+     *
      * @param  EHealthResponse  $response  The response from the eHealth API.
+     * @param  bool  $withIdentity  Keep division, division_id and party.tax_id.
      * @return array The validated and transformed data.
      */
     protected function validateMany(EHealthResponse $response, bool $withIdentity = false): array
@@ -92,13 +96,11 @@ class Employee extends EHealthRequest
             $transformedData[] = self::replaceEHealthPropNames($item);
         }
 
-        // Get Employees list: dates are UTC timestamps and the item carries no is_active flag.
         $rules = [
             '*' => 'required|array',
             '*.uuid' => 'required|uuid',
             '*.status' => 'required|string',
             '*.position' => 'required|string',
-            // Optional in the contract, but the local position cannot be stored without it.
             '*.employee_type' => 'required|string',
             '*.start_date' => 'required|date',
             '*.end_date' => 'nullable|date',
@@ -136,7 +138,6 @@ class Employee extends EHealthRequest
             );
         }
 
-        // Employment dates are stored as calendar dates; Get Employees list sends UTC timestamps.
         return array_map(static function (array $employee): array {
             $employee['start_date'] = substr($employee['start_date'], 0, 10);
             if (isset($employee['end_date'])) {
@@ -149,6 +150,9 @@ class Employee extends EHealthRequest
 
     /**
      * Validates the response for a single employee.
+     *
+     * start_date, end_date and party.birth_date are returned as Y-m-d.
+     * Grouped result: a section absent in the response is null, an explicit null or empty list is [].
      *
      * @param  EHealthResponse  $response  The response from the eHealth API.
      * @return array The validated and transformed data.
@@ -181,13 +185,11 @@ class Employee extends EHealthRequest
             'party.about_myself' => 'sometimes|nullable|string',
             'party.working_experience' => 'sometimes|nullable|integer',
             'party.gender' => 'sometimes|nullable|string',
-            // Get Employee details sends the birth date as a UTC timestamp.
             'party.birth_date' => 'required|date',
             'party.verification_status' => 'required|string|in:VERIFIED,VERIFICATION_NEEDED,NOT_VERIFIED',
             'party.declaration_count' => 'sometimes|nullable|integer',
             'party.declaration_limit' => 'sometimes|nullable|integer',
 
-            // Phones and documents are optional in Get Employee details; an absent list keeps the local one.
             'party.phones' => 'sometimes|nullable|array',
             'party.phones.*.type' => 'required|string',
             'party.phones.*.number' => 'required|string',
@@ -266,8 +268,6 @@ class Employee extends EHealthRequest
         $party = Arr::pull($validated, 'party', []);
         $doctorData = Arr::pull($validated, $employeeTypeKey, []);
 
-        // null means "absent in the response": the repository keeps the local records.
-        // An explicit null or empty list from eHealth becomes [] and clears them.
         $section = static fn (?array $source, string $key): ?array => is_array($source) && array_key_exists($key, $source)
             ? ($source[$key] ?? [])
             : null;

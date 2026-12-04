@@ -248,8 +248,7 @@ abstract class EmployeeComponent extends Component
                 throw new \RuntimeException('Сесія eHealth не активна. Будь ласка, перезайдіть.');
             }
 
-            // 2. Close pending requests first, so the employee details fetched below are the last write
-            // and keep eHealth as the source of truth.
+            // 2. Close pending requests
             $this->syncPendingRequests($employee, $token);
 
             // 3. API Request
