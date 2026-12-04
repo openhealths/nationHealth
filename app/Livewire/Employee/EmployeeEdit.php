@@ -47,6 +47,7 @@ class EmployeeEdit extends AbstractEmployeeFormManager
 
         $this->form->restorePersonalData($employee->party);
         $this->canEnterEmail = blank($this->form->party['email'] ?? null);
+        $this->warnAboutIncompleteDocuments($employee->party, $legalEntity->id);
     }
 
     public function boot(): void

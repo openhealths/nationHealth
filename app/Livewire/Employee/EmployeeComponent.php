@@ -11,6 +11,7 @@ use App\Enums\Status;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
+use App\Models\Relations\Party;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
 use Gate;
@@ -165,6 +166,27 @@ abstract class EmployeeComponent extends Component
             $this->dictionaries['DOCUMENT_TYPE'] ?? [],
             array_flip($allowedTypes)
         );
+    }
+
+    /**
+     * Warns when the stored identity documents lack required details (TV 3.23.1.2.3).
+     *
+     * Documents are read-only on position pages: a current owner completes them in legal entity editing,
+     * other employees in personal data editing.
+     *
+     * @param  Party  $party  Party whose documents are shown.
+     * @param  int  $legalEntityId  Current legal entity.
+     * @return void
+     */
+    protected function warnAboutIncompleteDocuments(Party $party, int $legalEntityId): void
+    {
+        if (!$this->form->hasIncompleteDocuments()) {
+            return;
+        }
+
+        session()->flash('warning', $party->employees()->currentOwners($legalEntityId)->exists()
+            ? __('employees.documents.complete_in_legal_entity')
+            : __('employees.documents.complete_in_personal_data'));
     }
 
     /**
