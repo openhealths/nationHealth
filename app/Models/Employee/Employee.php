@@ -287,8 +287,7 @@ class Employee extends BaseEmployee
     }
 
     /**
-     * Active owner positions of the legal entity, including an owner who has not logged in yet.
-     * A replaced owner is STOPPED and no longer counts.
+     * APPROVED OWNER positions of the legal entity, with or without a user.
      */
     #[Scope]
     protected function currentOwners(Builder $query, int $legalEntityId): Builder

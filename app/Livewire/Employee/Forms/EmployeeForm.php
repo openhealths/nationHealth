@@ -654,13 +654,14 @@ class EmployeeForm extends BaseForm
         return $party->users->sortBy('id')->first()?->email;
     }
 
+    /**
+     * Fills the form from the position. An empty party e-mail is taken from the latest request of the position.
+     */
     private function hydrateFromEmployee(Employee $employee): void
     {
         $employee->loadMissing(['party.phones', 'party.documents', 'educations', 'specialities', 'qualifications', 'scienceDegree']);
         if ($employee->party) {
             $this->populatePartyData($employee->party);
-            // Personal data is locked in the position editor, so a party without a user (it never logged in here
-            // or came from another MIS) keeps the login e-mail of its latest request for this position.
             $this->party['email'] = $this->party['email']
                 ?: EmployeeRequest::whereEmployeeId($employee->id)->whereNotNull('email')->latest('id')->value('email');
         }

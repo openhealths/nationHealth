@@ -17,6 +17,10 @@ use Illuminate\Validation\ValidationException;
 #[AllowDynamicProperties]
 class EmployeeRequestEdit extends AbstractEmployeeFormManager
 {
+    /**
+     * Loads the request into the form. Personal data is locked and restored from the party
+     * when updatePersonalData is denied.
+     */
     public function mount(LegalEntity $legalEntity, EmployeeRequest $employee_request): void
     {
         $this->employeeRequest = $employee_request;
@@ -50,7 +54,6 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
             $this->applyImmutableFieldLocks();
         }
 
-        // The owner's personal data is edited only via the legal entity.
         $party = $employee_request->party ?? $employee_request->employee?->party;
 
         if ($party && Auth::user()->cannot('updatePersonalData', $party)) {
