@@ -75,38 +75,35 @@
             </div>
 
             @if (!empty($patientSearchResults))
-                <div class="index-table-wrapper mt-6 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
-                    <table class="index-table w-full table-auto">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th scope="col" class="index-table-th">{{ __('care-plan.patient') }}</th>
-                                <th scope="col" class="index-table-th">{{ __('forms.birth_date') }}</th>
-                                <th scope="col" class="index-table-th text-center">{{ __('forms.actions') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($patientSearchResults as $result)
-                                <tr class="index-table-tr" wire:key="patient-search-{{ $result['id'] }}">
-                                    <td class="index-table-td font-medium text-gray-900 dark:text-white">
-                                        {{ $result['name'] }}
-                                    </td>
-                                    <td class="index-table-td text-gray-600 dark:text-gray-300">
-                                        {{ $result['birthDate'] }}
-                                    </td>
-                                    <td class="index-table-td text-center">
-                                        <button
-                                            type="button"
-                                            wire:click="selectPatient({{ $result['id'] }})"
-                                            class="button-primary-outline px-4 py-1.5 text-sm"
-                                        >
-                                            {{ __('forms.select') }}
-                                        </button>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                <x-tables.index
+                    :columns="[
+                        ['label' => __('care-plan.patient')],
+                        ['label' => __('forms.birth_date')],
+                        ['label' => __('forms.actions'), 'class' => 'text-center'],
+                    ]"
+                    table-class="table-auto"
+                    class="mt-6 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700"
+                >
+                    @foreach ($patientSearchResults as $result)
+                        <tr wire:key="patient-search-{{ $result['id'] }}">
+                            <td class="font-medium text-gray-900 dark:text-white">
+                                {{ $result['name'] }}
+                            </td>
+                            <td class="text-gray-600 dark:text-gray-300">
+                                {{ $result['birthDate'] }}
+                            </td>
+                            <td class="text-center">
+                                <button
+                                    type="button"
+                                    wire:click="selectPatient({{ $result['id'] }})"
+                                    class="button-primary-outline px-4 py-1.5 text-sm"
+                                >
+                                    {{ __('forms.select') }}
+                                </button>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @endif
         </div>
     @else

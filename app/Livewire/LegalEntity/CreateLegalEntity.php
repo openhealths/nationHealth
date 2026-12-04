@@ -468,6 +468,8 @@ class CreateLegalEntity extends LegalEntity
         try {
             $this->legalEntityForm->allFieldsValidate();
         } catch (ValidationException $err) {
+            $this->setErrorBag($err->errors());
+
             $key = array_key_first($err->errors());
             $error = $err->errors()[$key][0];
 

@@ -90,9 +90,11 @@
     'bindValue' => '',
     'bindParam' => '',
     'label' => '',
+    'placeholder' => null,
     'limit' => 50,
     'isRequired' => false,
-    'allowCustom' => false
+    'allowCustom' => false,
+    'showChevron' => false
 ])
 
 @php
@@ -110,7 +112,8 @@
          value: '{{ $bindValue }}',
          param: '{{ $bindParam }}',
          limit: {{ (int) $limit }},
-         allowCustom: @js((bool) $allowCustom)
+         allowCustom: @js((bool) $allowCustom),
+         showChevron: @js((bool) $showChevron)
      })"
      @reset-comboboxes.window="reset()"
 >
@@ -118,11 +121,16 @@
            :required="{{ $isRequired ?: 'false' }}"
            :name="{{ $isRequired ? "'$bind'" : 'null' }}"
            type="text"
-           placeholder=" "
+           placeholder="{{ $placeholder ?? ' ' }}"
            x-model="search"
            autocomplete="off"
            aria-describedby="{{ $hasSearchError ? 'hasSearchErrorHelp' : '' }}"
-           class="input {{ $hasSearchError  ? 'input-error border-red-500 focus:border-red-500' : ''}} peer"
+           @class([
+               'input peer',
+               'cursor-pointer pe-9' => $showChevron,
+               'placeholder:text-current placeholder:opacity-100' => filled($placeholder),
+               'input-error border-red-500 focus:border-red-500' => $hasSearchError,
+           ])
            @focus="open = true"
            @input="typing = true; value = ''"
            @if ($allowCustom)
@@ -135,13 +143,24 @@
            x-effect="$el.classList.toggle('not-empty', !!search)"
     />
 
+    @if ($showChevron)
+        <span
+            aria-hidden="true"
+            class="pointer-events-none absolute right-3 top-1/2 size-2 -translate-y-1/2 rotate-45 border-b-2 border-r-2 border-gray-500 dark:border-gray-400"
+        ></span>
+    @endif
+
     {{-- wire:ignore keeps Livewire from morphing the Alpine x-for items; otherwise a parent re-render
          (e.g. resetFilters) re-evaluates "option" after its loop scope is gone → "option is not defined". --}}
     <ul x-show="open"
         x-cloak
         wire:ignore
         :id="$id('listbox')"
-        class="py-2 text-sm text-gray-700 dark:text-gray-200 absolute z-50 mt-1 w-full bg-white dark:bg-gray-700 border border-gray-400 dark:border-gray-600 rounded shadow max-h-60 overflow-auto"
+        @class([
+            'w-full max-h-60 overflow-auto',
+            'dropdown-panel py-1' => $showChevron,
+            'py-2 text-sm text-gray-700 dark:text-gray-200 absolute z-50 mt-1 bg-white dark:bg-gray-700 border border-gray-400 dark:border-gray-600 rounded shadow' => !$showChevron,
+        ])
     >
         @if ($allowCustom)
             <li class="px-4 py-2">
@@ -170,7 +189,7 @@
 
         <template x-if="filtered.length === 0">
             <li class="px-4 py-2 text-red-400 cursor-not-allowed">
-                {{ __('Співпадінь не знайдено') }}
+                {{ __('forms.nothing_found') }}
             </li>
         </template>
     </ul>
@@ -181,14 +200,20 @@
         </p>
     @endif
 
-    <label :for="$id('input')" class="label z-10">
+    <label
+        :for="$id('input')"
+        @class([
+            'label z-10',
+            'peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!' => filled($placeholder),
+        ])
+    >
         {{ $label }}
     </label>
 </div>
 
 @push('scripts')
     <script>
-        function combobox({ options, entangled, model, modelKey, value, param, limit, allowCustom = false }) {
+        function combobox({ options, entangled, model, modelKey, value, param, limit, allowCustom = false, showChevron = false }) {
             const usesModel = model !== null && model !== undefined;
 
             return {
@@ -228,7 +253,7 @@
                 },
 
                 get filtered() {
-                    if (!this.search) {
+                    if (!this.search || (showChevron && !this.typing && this.value != null && this.value !== '')) {
                         return this.options.slice(0, this.limit).map((option, index) => ({ label: option[this.param], index }));
                     }
 

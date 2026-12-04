@@ -9,6 +9,7 @@ use App\Dto\HealthcareService\Form as FormData;
 use App\Dto\HealthcareService\Model as HealthcareServiceData;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Livewire\Division\HealthcareService\Traits\ChangesStatus;
 use App\Models\Division;
 use App\Models\HealthcareService;
 use App\Models\LegalEntity;
@@ -20,6 +21,8 @@ use Throwable;
 
 class HealthcareServiceView extends HealthcareServiceComponent
 {
+    use ChangesStatus;
+
     public function mount(LegalEntity $legalEntity, Division $division, HealthcareService $healthcareService): void
     {
         $this->isDisabled = true;
@@ -28,7 +31,7 @@ class HealthcareServiceView extends HealthcareServiceComponent
         $this->healthcareServiceId = $healthcareService->id;
 
         $healthcareService->loadMissing(['category.coding', 'type.coding']);
-        $this->form->fill(objectMapper()->map($healthcareService, FormData::class)->toArray());
+        $this->form->fill(objectMapper()->map($healthcareService, FormData::class));
     }
 
     /**
@@ -59,9 +62,7 @@ class HealthcareServiceView extends HealthcareServiceComponent
 
             $this->healthcareService->load(['category.coding', 'type.coding']);
 
-            // An absent type is left out of the form values, so the previous one is reset to the empty select structure first
-            $this->form->reset('type');
-            $this->form->fill(objectMapper()->map($this->healthcareService, FormData::class)->toArray());
+            $this->form->fill(objectMapper()->map($this->healthcareService, FormData::class));
 
             Session::flash('success', __('healthcare-services.success.sync_updated'));
         } catch (Throwable $exception) {

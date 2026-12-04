@@ -8,10 +8,8 @@ use App\Core\Arr;
 use App\Enums\JobStatus;
 use App\Enums\Person\AuthenticationMethod;
 use App\Models\Person\Person;
-use App\Models\Relations\Phone;
-use App\Models\Relations\Document;
 use App\Models\Relations\ConfidantPerson;
-use Exception;
+use App\Models\Relations\Document;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -39,7 +37,7 @@ class ConfidantPersonRepository
                     'language' => 'uk',
                     'first_name' => $personData['first_name'] ?? null,
                     'last_name' => $personData['last_name'] ?? null,
-                    'second_name' => $personData['second_name'] ?? null
+                    'second_name' => $personData['second_name'] ?? null,
                 ]];
             }
 
@@ -65,7 +63,7 @@ class ConfidantPersonRepository
                     if ($documentNumbers !== []) {
                         $query->orWhereHas(
                             'documents',
-                            static fn (Builder $query): Builder => $query->whereIn('number', $documentNumbers)
+                            static fn(Builder $query): Builder => $query->whereIn('number', $documentNumbers),
                         );
                     }
                 });
@@ -79,7 +77,7 @@ class ConfidantPersonRepository
 
             $confidantPerson = ConfidantPerson::updateOrCreate(
                 ['person_id' => $person->id, 'subject_person_id' => $personId],
-                ['sync_status' => JobStatus::PARTIAL->value]
+                ['sync_status' => JobStatus::PARTIAL->value],
             );
 
             if (!empty($documentsRelationship)) {
@@ -87,89 +85,10 @@ class ConfidantPersonRepository
                     $confidantPerson,
                     'documentsRelationship',
                     $documentsRelationship,
-                    Document::class
+                    Document::class,
                 );
             }
         }
-    }
-
-    /**
-     * Create confidant person relationship from signed eHealth API response.
-     *
-     * @param  array  $responseData  The signed response data from eHealth API
-     * @param  string  $subjectPersonUuid  The UUID of the person who needs a confidant
-     * @param  array  $personData  Data for creating person if it's not exist in our DB
-     * @return ConfidantPerson
-     * @throws Exception
-     */
-    public function createFromSignedResponse(array $responseData, string $subjectPersonUuid, array $personData): ConfidantPerson
-    {
-        // Find the confidant person by UUID from the API response
-        $confidantPersonUuid = $responseData['confidant_person_id'];
-        $confidantPerson = Person::whereUuid($confidantPersonUuid)->first();
-
-        if (!$confidantPerson) {
-            // Create new person if it doesn't exist in our DB
-            $personDataArray = Arr::toSnakeCase($personData);
-            $phones = Arr::pull($personDataArray, 'phones', []);
-            $documents = Arr::pull($personDataArray, 'documents', []);
-            $names = Arr::pull($personDataArray, 'names', []);
-
-            // Set the UUID from the API response to ensure consistency
-            $personDataArray['uuid'] = $confidantPersonUuid;
-            unset($personDataArray['id']);
-
-            $confidantPerson = Person::create($personDataArray);
-
-            // The name lives in its own table, so it never reaches the person through the fillable attributes
-            if (!empty($names)) {
-                $confidantPerson->names()->createMany($names);
-            }
-
-            if (!empty($documents)) {
-                Repository::declarationRequest()->syncRelatedData(
-                    $confidantPerson,
-                    'documents',
-                    $documents,
-                    Document::class
-                );
-            }
-
-            // Add phones if provided
-            if (!empty($phones)) {
-                Repository::declarationRequest()->syncRelatedData(
-                    $confidantPerson,
-                    'phones',
-                    $phones,
-                    Phone::class
-                );
-            }
-        }
-
-        // Find the subject person (the person who needs a confidant)
-        $subjectPerson = Person::whereUuid($subjectPersonUuid)->firstOrFail();
-
-        // A signed request always starts a new relationship, so an earlier one with the same confidant stays as it was
-        $confidantPersonRelation = ConfidantPerson::create([
-            'person_id' => $confidantPerson->id,
-            'subject_person_id' => $subjectPerson->id,
-            'sync_status' => JobStatus::COMPLETED
-        ]);
-
-        // Save documents relationship
-        $confidantPersonRelation->documentsRelationship()->createMany(
-            collect($responseData['documents_relationship'] ?? [])
-                ->map(static fn (array $document): array => [
-                    'type' => $document['type'],
-                    'number' => $document['number'],
-                    'issued_by' => $document['issued_by'],
-                    'issued_at' => $document['issued_at'],
-                    'active_to' => $document['active_to'] ?? null
-                ])
-                ->all()
-        );
-
-        return $confidantPersonRelation;
     }
 
     /**
@@ -190,13 +109,13 @@ class ConfidantPersonRepository
             'gender' => $confidantPersonData['gender'],
             'tax_id' => $confidantPersonData['tax_id'] ?? null,
             'no_tax_id' => $confidantPersonData['no_tax_id'] ?? false,
-            'unzr' => $confidantPersonData['unzr'] ?? null
+            'unzr' => $confidantPersonData['unzr'] ?? null,
         ]);
 
         if (!empty($confidantPersonData['name']) && $person->names()->doesntExist()) {
             $person->names()->create([
                 'language' => 'uk',
-                'first_name' => $confidantPersonData['name']
+                'first_name' => $confidantPersonData['name'],
             ]);
         }
 
@@ -207,18 +126,15 @@ class ConfidantPersonRepository
      * Sync confidant person relationships from API response.
      *
      * @param  array  $responseData  The validated relationships, whose own identifier arrives as uuid
-     * @param  string  $subjectPersonUuid  The UUID of the person who needs confidants
+     * @param  Person  $subjectPerson  The person who needs confidants
      * @return Collection
      */
-    public function sync(array $responseData, string $subjectPersonUuid): Collection
+    public function sync(array $responseData, Person $subjectPerson): Collection
     {
-        // Find the subject person (the person who needs confidants)
-        $subjectPerson = Person::whereUuid($subjectPersonUuid)->firstOrFail();
-
         // The response holds every relationship of the subject, so the ones it lacks no longer exist, and the ones
         // recorded before they got an identifier are superseded by the synced ones
         ConfidantPerson::whereSubjectPersonId($subjectPerson->id)
-            ->where(static fn (Builder $query): Builder => $query->whereNull('uuid')
+            ->where(static fn(Builder $query): Builder => $query->whereNull('uuid')
                 ->orWhereNotIn('uuid', array_column($responseData, 'uuid')))
             ->get()
             ->each(static function (ConfidantPerson $relationship): void {
@@ -251,22 +167,26 @@ class ConfidantPersonRepository
                         'person_id' => $confidantPerson->id,
                         'subject_person_id' => $subjectPerson->id,
                         'active_to' => $relationshipData['active_to'] ?? null,
-                        'sync_status' => JobStatus::COMPLETED
-                    ]
+                        'verification_status' => $relationshipData['relationship_verification_details']['verification_status'] ?? null,
+                        'verification_reason' => $relationshipData['relationship_verification_details']['verification_reason'] ?? null,
+                        'verification_comment' => $relationshipData['relationship_verification_details']['verification_comment'] ?? null,
+                        'sync_status' => JobStatus::COMPLETED,
+                    ],
                 );
 
                 // The documents belong to the relationship, so they are replaced along with it
                 $confidantPersonRelation->documentsRelationship()->delete();
                 $confidantPersonRelation->documentsRelationship()->createMany(
                     collect($relationshipData['documents_relationship'] ?? [])
-                        ->map(static fn (array $document): array => [
+                        ->map(static fn(array $document): array => [
                             'type' => $document['type'],
                             'number' => $document['number'],
                             'issued_by' => $document['issued_by'] ?? null,
                             'issued_at' => $document['issued_at'] ?? null,
-                            'active_to' => $document['active_to'] ?? null
+                            'active_to' => $document['active_to'] ?? null,
+                            'record_type' => $document['record_type'] ?? null,
                         ])
-                        ->all()
+                        ->all(),
                 );
 
                 $syncedConfidantPersons->push($confidantPersonRelation);
@@ -308,7 +228,7 @@ class ConfidantPersonRepository
             // The authorization is needed only while another confidant still stands for the person
             $hasAnotherActiveConfidant = $mainPerson->confidantPersons()
                 ->where('person_id', '!=', $confidantBeingDeactivated->person_id)
-                ->where(static fn (Builder $query): Builder => $query->whereNull('active_to')
+                ->where(static fn(Builder $query): Builder => $query->whereNull('active_to')
                     ->orWhere('active_to', '>', now()))
                 ->exists();
 
@@ -319,7 +239,7 @@ class ConfidantPersonRepository
             // Multiple confidants but no valid auth method - this shouldn't happen
             return [
                 'auth_method_uuid' => null,
-                'error' => 'Не знайдено дійсного методу автентифікації для деактивації. Спочатку синхронізуйте методи автентифікації.'
+                'error' => 'Не знайдено дійсного методу автентифікації для деактивації. Спочатку синхронізуйте методи автентифікації.',
             ];
         }
 

@@ -35,6 +35,10 @@ class EncounterPackageCreate extends EncounterPackageComponent
 
     public ?int $prepersonId = null;
 
+    public bool $showSignatureModal = false;
+
+    public ?string $actionType = null;
+
     public function boot(): void
     {
         parent::boot();
@@ -76,6 +80,7 @@ class EncounterPackageCreate extends EncounterPackageComponent
         try {
             $this->syncEncounterParticipants();
             // Validating from the component runs every form of the package and collects their errors in one pass
+            $this->refreshDeviceRequestQuantities();
             $validated = $this->validate();
             $this->resolveAllReferrals($validated);
         } catch (ValidationException $exception) {
@@ -150,6 +155,7 @@ class EncounterPackageCreate extends EncounterPackageComponent
 
         try {
             // Validating from the component runs every form of the package and collects their errors in one pass
+            $this->refreshDeviceRequestQuantities();
             $validatedData = $this->validate();
             $this->resolveAllReferrals($validatedData, requirePreparation: true);
         } catch (ValidationException $exception) {

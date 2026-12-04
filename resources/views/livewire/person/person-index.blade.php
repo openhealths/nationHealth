@@ -113,7 +113,7 @@
                             @else
                                 @can('view', Person::class)
                                     <button
-                                        wire:click="redirectTo('{{ $patient['id'] }}', 'persons.patient-data')"
+                                        wire:click="redirectTo('{{ $patient['id'] }}', 'persons.personal-data')"
                                         class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
                                     >
                                         @icon('file-lines', 'w-4 h-4 text-blue-600')

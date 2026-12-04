@@ -25,21 +25,18 @@ class Model
     public ?string $text = null;
 
     /**
-     * Response or form value mapped to this DTO, null when it is absent.
-     * A form value with an empty coding structure means no value is selected, so it is absent too.
-     * The form array is wrapped as FormCodeableConcept, since the mapper maps only objects.
-     * The mapper does not map a nested response by itself, since the response declares no #[Map] target.
+     * Form value mapped to this DTO, null when no value is selected and the form keeps an empty coding structure.
+     * The array is wrapped as FormCodeableConcept, since the mapper maps only objects.
+     * A nested response needs no transform: the mapper maps it by the class of the property it is mapped to.
      *
-     * @param  EhealthCodeableConcept|array|null  $codeableConcept
+     * @param  array|null  $codeableConcept
      * @return self|null
      */
-    public static function map(EhealthCodeableConcept|array|null $codeableConcept): ?self
+    public static function map(?array $codeableConcept): ?self
     {
-        if (is_array($codeableConcept)) {
-            $codeableConcept = empty($codeableConcept['coding'][0]['code']) ? null : new FormCodeableConcept($codeableConcept);
-        }
-
-        return $codeableConcept === null ? null : objectMapper()->map($codeableConcept, self::class);
+        return empty($codeableConcept['coding'][0]['code'])
+            ? null
+            : objectMapper()->map(new FormCodeableConcept($codeableConcept), self::class);
     }
 
     /**

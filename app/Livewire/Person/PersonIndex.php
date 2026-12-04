@@ -7,6 +7,8 @@ namespace App\Livewire\Person;
 use App\Classes\eHealth\EHealth;
 use App\Core\Arr;
 use App\Enums\Person\Status;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
 use App\Livewire\Person\Forms\PersonForm as Form;
 use App\Models\LegalEntity;
 use App\Models\Person\Person;
@@ -14,8 +16,6 @@ use App\Models\Person\PersonRequest;
 use App\Rules\InDictionary;
 use App\Rules\PhoneNumber;
 use App\Traits\FormTrait;
-use App\Exceptions\EHealth\EHealthConnectionException;
-use App\Exceptions\EHealth\EHealthException;
 use Exception;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +23,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -104,14 +105,14 @@ class PersonIndex extends Component
             'request' => $collection->where('source', 'request'),
             'local' => $collection->where('source', 'local'),
             'ehealth' => $collection->where('source', 'ehealth'),
-            default => $collection->where('status', $this->activeFilter)
+            default => $collection->where('status', $this->activeFilter),
         };
 
         return new LengthAwarePaginator(
             $collection->forPage($this->getPage(), config('pagination.per_page')),
             $collection->count(),
             config('pagination.per_page'),
-            $this->getPage()
+            $this->getPage(),
         );
     }
 
@@ -144,11 +145,11 @@ class PersonIndex extends Component
         $nameFilters = Arr::only($filters, ['language', 'first_name', 'last_name', 'second_name', 'no_last_name']);
         $documentFilters = Arr::whereNotNull([
             'type' => $filters['document_type'] ?? null,
-            'number' => $filters['document_number'] ?? null
+            'number' => $filters['document_number'] ?? null,
         ]);
         $filters = Arr::except(
             $filters,
-            ['language', 'first_name', 'last_name', 'second_name', 'no_last_name', 'document_type', 'document_number']
+            ['language', 'first_name', 'last_name', 'second_name', 'no_last_name', 'document_type', 'document_number'],
         );
 
         // Search for persons in our DB
@@ -169,7 +170,7 @@ class PersonIndex extends Component
                 'birth_settlement',
                 'birth_date',
                 'tax_id',
-                'verification_status'
+                'verification_status',
             ])
             ->toArray();
 
@@ -180,7 +181,7 @@ class PersonIndex extends Component
             ->where($filters)
             ->whereIn('status', [Status::DRAFT, Status::NEW, Status::APPROVED, Status::REJECTED])
             // A change of a person's data can be continued only while it is new or approved, unlike a registration
-            ->where(static fn (Builder $query): Builder => $query->whereNull('person_id')
+            ->where(static fn(Builder $query): Builder => $query->whereNull('person_id')
                 ->orWhereIn('status', [Status::NEW, Status::APPROVED]))
             ->forNameFilters($nameFilters)
             ->forDocumentFilters($documentFilters)
@@ -197,7 +198,7 @@ class PersonIndex extends Component
                 'birth_country',
                 'birth_settlement',
                 'birth_date',
-                'tax_id'
+                'tax_id',
             ])
             ->toArray();
 
@@ -212,7 +213,7 @@ class PersonIndex extends Component
             try {
                 $validatedEhealth = $this->filterByAdditionalParams(
                     EHealth::person()->searchForPersonByParams($buildSearchRequest)->validate(),
-                    $validated
+                    $validated,
                 );
                 $validatedEhealth = $this->setPersonSource($validatedEhealth, 'ehealth');
             } catch (EHealthException|EHealthConnectionException $exception) {
@@ -245,7 +246,7 @@ class PersonIndex extends Component
 
         // Update list
         $this->patients = collect($this->patients)
-            ->reject(static fn (array $patient) => $patient['id'] === $id)
+            ->reject(static fn(array $patient) => $patient['id'] === $id)
             ->all();
 
         Session::flash('success', 'Заявку успішно видалено.');
@@ -261,7 +262,7 @@ class PersonIndex extends Component
      */
     public function redirectTo(string $patientId, string $routeName, array $parameters = []): void
     {
-        if (uuid_is_valid($patientId)) {
+        if (Str::isUuid($patientId)) {
             // IF UUID is valid, then find for it in DB
             $patientData = collect($this->patients)->firstWhere('id', $patientId);
             $person = Person::firstWhere('uuid', $patientId);
@@ -306,12 +307,12 @@ class PersonIndex extends Component
             'birthCountry' => ['required', 'string', 'max:255'],
             'birthSettlement' => ['required', 'string', 'max:255'],
             'gender' => ['required', new InDictionary('GENDER')],
-            'taxId' => ['nullable', 'string', 'size:10', Rule::unique('persons', 'tax_id')]
+            'taxId' => ['nullable', 'string', 'size:10', Rule::unique('persons', 'tax_id')],
         ]);
 
         $phoneValidator = Validator::make($patientData['phones'] ?? [], [
             '*.type' => ['required', 'string', new InDictionary('PHONE_TYPE')],
-            '*.number' => ['required', 'string', new PhoneNumber()]
+            '*.number' => ['required', 'string', new PhoneNumber()],
         ]);
 
         if ($validator->fails() || $phoneValidator->fails()) {
@@ -326,7 +327,7 @@ class PersonIndex extends Component
         try {
             $person = Person::firstOrCreate(
                 ['uuid' => $validated['uuid']],
-                Arr::toSnakeCase(Arr::except($validated, ['names']))
+                Arr::toSnakeCase(Arr::except($validated, ['names'])),
             );
 
             if ($person->wasRecentlyCreated) {
@@ -368,31 +369,31 @@ class PersonIndex extends Component
         return collect($persons)
             ->when(
                 $searchParams['taxId'] ?? null,
-                static fn (Collection $persons, string $taxId): Collection => $persons->where('tax_id', $taxId)
+                static fn(Collection $persons, string $taxId): Collection => $persons->where('tax_id', $taxId),
             )
             ->when(
                 $searchParams['phoneNumber'] ?? null,
-                static fn (Collection $persons, string $phoneNumber): Collection => $persons->filter(
-                    static fn (array $person): bool => collect($person['phones'] ?? [])->contains('number', $phoneNumber)
-                )
+                static fn(Collection $persons, string $phoneNumber): Collection => $persons->filter(
+                    static fn(array $person): bool => collect($person['phones'] ?? [])->contains('number', $phoneNumber),
+                ),
             )
             ->when(
                 $searchParams['documentNumber'] ?? null,
-                static fn (Collection $persons, string $documentNumber): Collection => $persons->filter(
-                    static fn (array $person): bool => collect($person['documents'] ?? [])->contains(
-                        static fn (array $document): bool => $document['type'] === $documentType
-                            && mb_strtolower($document['number']) === mb_strtolower($documentNumber)
-                    )
-                )
+                static fn(Collection $persons, string $documentNumber): Collection => $persons->filter(
+                    static fn(array $person): bool => collect($person['documents'] ?? [])->contains(
+                        static fn(array $document): bool => $document['type'] === $documentType
+                            && mb_strtolower($document['number']) === mb_strtolower($documentNumber),
+                    ),
+                ),
             )
             ->when(
                 $searchParams['secondName'] ?? null,
-                static fn (Collection $persons, string $secondName): Collection => $persons->filter(
-                    static fn (array $person): bool => collect($person['names'])->contains(
-                        static fn (array $name): bool => $name['language'] === $language
-                            && mb_strtolower($name['second_name'] ?? '') === mb_strtolower($secondName)
-                    )
-                )
+                static fn(Collection $persons, string $secondName): Collection => $persons->filter(
+                    static fn(array $person): bool => collect($person['names'])->contains(
+                        static fn(array $name): bool => $name['language'] === $language
+                            && mb_strtolower($name['second_name'] ?? '') === mb_strtolower($secondName),
+                    ),
+                ),
             )
             ->values()
             ->all();
@@ -411,7 +412,7 @@ class PersonIndex extends Component
     {
         return view('livewire.person.person-index', [
             'paginatedPatients' => $this->paginatedPatients,
-            'activeFilter' => $this->activeFilter
+            'activeFilter' => $this->activeFilter,
         ]);
     }
 }

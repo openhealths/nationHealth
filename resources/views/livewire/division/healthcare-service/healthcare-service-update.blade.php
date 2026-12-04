@@ -5,32 +5,38 @@
         <x-slot name="title">{{ __('forms.medical_service') }}</x-slot>
     </x-header-navigation>
 
-    <fieldset class="fieldset shift-content">
-        <div class="form-row">
-            <div>
-                <label for="comment" class="label-modal">{{ __('forms.comment') }}</label>
-                <div>
+    <div class="form shift-content">
+        <fieldset class="fieldset">
+            <div class="form-row-3">
+                <div class="min-w-0 md:col-span-2">
+                    <label for="comment" class="label-modal">
+                        {{ __('forms.comment') }}
+                    </label>
                     <textarea
                         wire:model="form.comment"
-                        rows="4"
                         id="comment"
                         name="comment"
-                        class="textarea"
-                        placeholder="{{ __('forms.write_comment_here') }}"
-                    ></textarea>
+                        rows="{{ $isDisabled ? 1 : 5 }}"
+                        @readonly($isDisabled)
+                        placeholder="{{ $isDisabled ? '—' : __('forms.write_comment_here') }}"
+                        @class([
+                            'default-input min-h-10 resize-none read-only:text-gray-600 dark:read-only:text-gray-300',
+                            'field-sizing-content' => $isDisabled,
+                        ])
+                    >{{ $form->comment ?? '' }}</textarea>
                 </div>
             </div>
+
+            @include('livewire.division.healthcare-service.parts.working-hours')
+        </fieldset>
+
+        <div class="mt-10 flex justify-start gap-4">
+            <a href="{{ url()->previous() }}" type="button" class="button-minor"> {{ __('forms.back') }} </a>
+
+            @can('update', $this->healthcareService)
+                <button wire:click.prevent="update" type="submit" class="button-primary">{{ __('forms.update') }}</button>
+            @endcan
         </div>
-
-        @include('livewire.division.healthcare-service.parts.working-hours')
-    </fieldset>
-
-    <div class="mt-10 flex justify-start gap-4">
-        <a href="{{ url()->previous() }}" type="button" class="button-minor"> {{ __('forms.back') }} </a>
-
-        @can('update', $this->healthcareService)
-            <button wire:click.prevent="update" type="submit" class="button-primary">{{ __('forms.update') }}</button>
-        @endcan
     </div>
 
     <x-forms.loading />

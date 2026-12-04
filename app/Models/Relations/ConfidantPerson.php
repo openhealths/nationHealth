@@ -35,6 +35,9 @@ class ConfidantPerson extends Model
         'person_id',
         'subject_person_id',
         'active_to',
+        'verification_status',
+        'verification_reason',
+        'verification_comment',
         'sync_status'
     ];
 

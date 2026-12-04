@@ -1,127 +1,115 @@
 @php
-    $availableTimeIndexes = array_flip(
-        array_map(static fn (array $availableTime): string => $availableTime['daysOfWeek'][0], $this->form->availableTime ?? [])
-    );
+    $hasSchedule = !empty($form->availableTime) || !empty($form->notAvailable);
+    $availableTimeIndexes = [];
+    foreach ($form->availableTime ?? [] as $index => $interval) {
+        foreach ($interval['daysOfWeek'] as $day) {
+            $availableTimeIndexes[$day][] = $index;
+        }
+    }
 @endphp
 
 {{-- Not available periods are drawn by Alpine, so they read their errors from the data attribute, read again each
      time the component has been redrawn --}}
 <fieldset
     class="fieldset"
+    wire:key="service-schedule-{{ $isDisabled ? md5(serialize([$form->availableTime, $form->notAvailable])) : 'edit' }}"
     data-not-available-errors="{{ json_encode($errors->get('form.notAvailable.*')) }}"
     x-data="{
-              working: $wire.entangle('working'),
-              localAvailableTime: [],
-              isDisabled: $wire.entangle('isDisabled'),
-              weekdaysKeys: {{ json_encode(array_keys($weekdays)) }},
-              notAvailable: [],
-              notAvailableErrors: {},
-              unhookMorphed: null,
+        working: @js(!$isDisabled || $hasSchedule),
+        localAvailableTime: [],
+        isDisabled: $wire.entangle('isDisabled'),
+        weekdaysKeys: {{ json_encode(array_keys($weekdays)) }},
+        notAvailable: [],
+        notAvailableErrors: {},
+        unhookMorphed: null,
 
-              init() {
-                  this.notAvailableErrors = JSON.parse(this.$root.dataset.notAvailableErrors);
-                  this.unhookMorphed = this.$wire.$hook('morphed', () => this.notAvailableErrors = JSON.parse(this.$root.dataset.notAvailableErrors));
+        init() {
+            this.notAvailable = $wire.form.notAvailable || [];
 
-                  this.notAvailable = $wire.form.notAvailable || [];
+            this.notAvailable = this.notAvailable.map(item => ({
+                ...item,
+                frontendId: item.frontendId || Date.now() + Math.random()
+            }));
 
-                  this.notAvailable = this.notAvailable.map(item => ({
-                      ...item,
-                      frontendId: item.frontendId || Date.now() + Math.random()
-                  }));
+            const existing = $wire.form.availableTime || [];
+            this.localAvailableTime = this.weekdaysKeys.map(day => {
+                const intervals = existing.filter(item => item.daysOfWeek.includes(day)).map(item => ({
+                    ...item,
+                    daysOfWeek: [day],
+                    availableStartTime: item.availableStartTime?.slice(0, 5) ?? null,
+                    availableEndTime: item.availableEndTime?.slice(0, 5) ?? null
+                }));
 
-                  // Create default structure for all days
-                  const defaultTimes = this.weekdaysKeys.map(key => ({
-                      daysOfWeek: [key],
-                      working: false,
-                      allDay: false,
-                      availableStartTime: null,
-                      availableEndTime: null
-                  }));
+                return { working: intervals.length > 0, intervals: intervals.length ? intervals : [this.emptyInterval(day)] };
+            });
 
-                  // Merge existing data (for edit mode)
-                  const existing = $wire.form.availableTime || [];
-                  existing.forEach(ex => {
-                      const day = ex.daysOfWeek[0];
-                      const idx = this.weekdaysKeys.indexOf(day);
-                      if (idx !== -1) {
-                          defaultTimes[idx] = {
-                              ...defaultTimes[idx],
-                              ...ex,
-                              // Cut seconds off, the timepicker works with HH:MM
-                              availableStartTime: ex.availableStartTime?.slice(0, 5) ?? null,
-                              availableEndTime: ex.availableEndTime?.slice(0, 5) ?? null,
-                              working: true
-                          };
-                      }
-                  });
+            if (this.isDisabled) return;
 
-                  this.localAvailableTime = defaultTimes;
+            this.notAvailableErrors = JSON.parse(this.$root.dataset.notAvailableErrors);
+            this.unhookMorphed = this.$wire.$hook('morphed', () => this.notAvailableErrors = JSON.parse(this.$root.dataset.notAvailableErrors));
 
-                  // Watch and sync filtered data to Livewire (strip 'working')
-                  this.$watch('localAvailableTime', (value) => {
-                      $wire.form.availableTime = value.filter(item =>
-                          item.working &&
-                          (item.availableStartTime || item.availableEndTime || item.allDay) &&
-                          item.daysOfWeek && item.daysOfWeek.length > 0
-                      ).map(({ working, ...rest }) => {
-                          // Add seconds if missing
-                          if (rest.availableStartTime && rest.availableStartTime.length === 5) {
-                              rest.availableStartTime += ':00';
-                          }
-                          if (rest.availableEndTime && rest.availableEndTime.length === 5) {
-                              rest.availableEndTime += ':00';
-                          }
+            this.$watch('localAvailableTime', days => {
+                $wire.form.availableTime = days.filter(day => day.working).flatMap(day => day.intervals)
+                    .filter(item => item.allDay || item.availableStartTime || item.availableEndTime)
+                    .map(item => ({
+                        ...item,
+                        availableStartTime: this.withSeconds(item.availableStartTime),
+                        availableEndTime: this.withSeconds(item.availableEndTime)
+                    }));
+            });
 
-                          return rest;
-                      });
-                  }, { deep: true });
+            // sync
+            this.$watch('notAvailable', (value) => {
+                $wire.form.notAvailable = value.map(({ during, description }) => ({ during, description }));
+            }, { deep: true });
+        },
 
-                  // sync
-                  this.$watch('notAvailable', (value) => {
-                      $wire.form.notAvailable = value;
-                  }, { deep: true });
-              },
+        destroy() {
+            this.unhookMorphed?.();
+        },
 
-              destroy() {
-                  this.unhookMorphed();
-              },
+        emptyInterval(day) {
+            return { daysOfWeek: [day], allDay: false, availableStartTime: null, availableEndTime: null };
+        },
 
-              notAvailableError(index, field) {
-                  return (this.notAvailableErrors[`form.notAvailable.${index}.${field}`] ?? [])[0] ?? '';
-              },
+        withSeconds(time) {
+            return time?.length === 5 ? time + ':00' : time;
+        },
 
-              addNotAvailable() {
-                  this.notAvailable.push({
-                      frontendId: Date.now() + Math.random(),
-                      during: {
-                          startDate: null,
-                          startTime: null,
-                          endDate: null,
-                          endTime: null
-                      },
-                      description: null
-                  });
-              }
-          }"
+        notAvailableError(index, field) {
+            return (this.notAvailableErrors[`form.notAvailable.${index}.${field}`] ?? [])[0] ?? '';
+        },
+
+        addNotAvailable() {
+            this.notAvailable.push({
+                frontendId: Date.now() + Math.random(),
+                during: {
+                    startDate: null,
+                    startTime: null,
+                    endDate: null,
+                    endTime: null
+                },
+                description: null
+            });
+        }
+    }"
 >
-    <legend class="legend">{{ __('healthcare-services.available_time') }}</legend>
+    <legend class="legend">
+        {{ __('healthcare-services.available_time') }}
+    </legend>
 
     <div class="form">
-        <div class="form-group mb-4">
-            <button
-                @click.prevent="working = ! working"
-                x-text="working ? '{{ __('forms.remove_work_schedule') }}' : '{{ __('forms.work_schedule') }}'"
-                class="item-add"
-            >
-                {{ __('add_work_schedule') }}
-            </button>
-        </div>
+        @if ($isDisabled && !$hasSchedule)
+            <p class="rounded-lg bg-blue-100 p-4 font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                {{ __('healthcare-services.no_schedule') }}
+            </p>
+        @endif
 
-        <div x-cloak x-show="working" class="mb-4 flex items-start rounded-lg bg-blue-100 p-4">
+        <div x-cloak x-show="!isDisabled" class="mb-4 flex items-start rounded-lg bg-blue-100 p-4 dark:bg-blue-950">
             @icon('alert-circle', 'w-5 h-5 text-blue-500 mr-3 mt-1')
             <div>
-                <p class="font-bold text-blue-800">{{ __('forms.important') }}</p>
-                <p class="text-sm text-blue-600">{{ __('healthcare-services.available_time_info') }}</p>
+                <p class="font-bold text-blue-800 dark:text-blue-200">{{ __('forms.important') }}</p>
+                <p class="text-sm text-blue-600 dark:text-blue-200">{{ __('healthcare-services.available_time_info') }}</p>
             </div>
         </div>
 
@@ -137,143 +125,142 @@
                             <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ $day }}</h3>
                         </div>
 
-                        <div class="mb-8 flex items-center gap-8">
-                            {{-- Working or not --}}
-                            <label class="form-toggle">
-                                <input
-                                    type="checkbox"
-                                    class="form-toggle-input"
-                                    x-model="localAvailableTime[{{ $loop->index }}].working"
-                                    x-bind:disabled="isDisabled"
-                                    @change="if (! localAvailableTime[{{ $loop->index }}].working) {
-                                           localAvailableTime[{{ $loop->index }}].allDay = false;
-                                           localAvailableTime[{{ $loop->index }}].availableStartTime = null;
-                                           localAvailableTime[{{ $loop->index }}].availableEndTime = null;
-                                       }"
-                                />
-                                <div class="form-toggle-track" aria-hidden="true"></div>
-                                <span
-                                    class="form-toggle-label"
-                                    x-text="localAvailableTime[{{ $loop->index }}].working ? '{{ __('forms.works') }}' : '{{ __('forms.does_not_work') }}'"
-                                ></span>
-                            </label>
+                        <template x-for="(interval, intervalIndex) in localAvailableTime[{{ $loop->index }}].intervals" :key="intervalIndex">
+                            <div>
+                                <div class="mb-8 flex flex-wrap items-center gap-8">
+                                    {{-- Working or not --}}
+                                    <label class="form-toggle" x-show="intervalIndex === 0">
+                                        <input
+                                            type="checkbox"
+                                            class="form-toggle-input"
+                                            x-model="localAvailableTime[{{ $loop->index }}].working"
+                                            x-bind:disabled="isDisabled"
+                                            @change="if (!$event.target.checked) localAvailableTime[{{ $loop->index }}].intervals = [emptyInterval('{{ $key }}')]"
+                                        />
+                                        <div class="form-toggle-track" aria-hidden="true"></div>
+                                        <span
+                                            class="form-toggle-label"
+                                            x-text="localAvailableTime[{{ $loop->index }}].working ? '{{ __('forms.works') }}' : '{{ __('forms.does_not_work') }}'"
+                                        ></span>
+                                    </label>
 
-                            {{-- All day --}}
-                            <label
-                                class="inline-flex cursor-pointer items-center"
-                                x-bind:class="! localAvailableTime[{{ $loop->index }}].working && 'opacity-40 pointer-events-none'"
-                            >
-                                <input
-                                    type="checkbox"
-                                    x-model="localAvailableTime[{{ $loop->index }}].allDay"
-                                    x-bind:disabled="! localAvailableTime[{{ $loop->index }}].working || isDisabled"
-                                    @change="if (localAvailableTime[{{ $loop->index }}].allDay) {
-                                           localAvailableTime[{{ $loop->index }}].availableStartTime = null;
-                                           localAvailableTime[{{ $loop->index }}].availableEndTime = null;
-                                       }"
-                                    class="h-5 w-5 rounded-sm border-gray-300 bg-gray-100 text-blue-600 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800 dark:focus:ring-blue-600"
-                                />
-                                <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">
-                                    {{ __('healthcare-services.all_day') }}
-                                </span>
-                            </label>
-                        </div>
-
-                        {{-- Show time if working and not all day --}}
-                        <div
-                            class="flex gap-4"
-                            x-show="localAvailableTime[{{ $loop->index }}].working && ! localAvailableTime[{{ $loop->index }}].allDay"
-                        >
-                            {{-- Start --}}
-                            <div class="form-group w-full">
-                                <label
-                                    for="availableStartTime-{{ $loop->index }}"
-                                    class="label !text-xs !text-gray-500 dark:!text-gray-400"
-                                >
-                                    <span>{{ __('forms.opening') }}</span>
-                                </label>
-                                <div class="relative w-full">
-                                    <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center">
-                                        <svg
-                                            class="h-5 w-5 text-gray-500 dark:text-gray-400"
-                                            aria-hidden="true"
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            width="24"
-                                            height="24"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                        >
-                                            <path
-                                                stroke="currentColor"
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-                                            />
-                                        </svg>
-                                    </div>
-                                    <input
-                                        type="text"
-                                        class="input timepicker-uk border-t-0 border-r-0 border-b border-l-0 border-gray-300 px-0 ps-8 text-gray-900 focus:ring-0 dark:text-white"
-                                        placeholder="00:00"
-                                        x-ref="start"
-                                        id="availableStartTime-{{ $loop->index }}"
-                                        x-model="localAvailableTime[{{ $loop->index }}].availableStartTime"
-                                        x-bind:disabled="isDisabled"
-                                    />
+                                    {{-- All day --}}
+                                    <label
+                                        class="inline-flex cursor-pointer items-center"
+                                        x-cloak
+                                        x-show="localAvailableTime[{{ $loop->index }}].working"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            x-model="interval.allDay"
+                                            x-bind:disabled="! localAvailableTime[{{ $loop->index }}].working || isDisabled"
+                                            @change="
+                                                    if ($event.target.checked) {
+                                                        interval.availableStartTime = null;
+                                                        interval.availableEndTime = null;
+                                                    }
+                                                "
+                                            class="h-5 w-5 rounded-sm border-gray-300 bg-gray-100 text-blue-600 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800 dark:focus:ring-blue-600"
+                                        />
+                                        <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">
+                                            {{ __('healthcare-services.all_day') }}
+                                        </span>
+                                    </label>
                                 </div>
-                                @isset($availableTimeIndexes[$key])
-                                    @error("form.availableTime.$availableTimeIndexes[$key].availableStartTime")
-                                        <p class="text-error">{{ $message }}</p>
-                                    @enderror
-                                @endisset
-                            </div>
 
-                            {{-- End --}}
-                            <div class="form-group w-full">
-                                <label
-                                    for="availableEndTime-{{ $loop->index }}"
-                                    class="label !text-xs !text-gray-500 dark:!text-gray-400"
+                                {{-- Show time if working and not all day --}}
+                                <div
+                                    class="flex gap-4"
+                                    x-show="localAvailableTime[{{ $loop->index }}].working && ! interval.allDay"
                                 >
-                                    <span>{{ __('forms.closing') }}</span>
-                                </label>
-                                <div class="relative w-full">
-                                    <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center">
-                                        <svg
-                                            class="h-5 w-5 text-gray-500 dark:text-gray-400"
-                                            aria-hidden="true"
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            width="24"
-                                            height="24"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
+                                    {{-- Start --}}
+                                    <div class="form-group w-full">
+                                        <label
+                                            :for="'availableStartTime-{{ $key }}-' + intervalIndex"
+                                            class="label !text-xs !text-gray-500 dark:!text-gray-400"
                                         >
-                                            <path
-                                                stroke="currentColor"
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                                            <span>{{ __('forms.opening') }}</span>
+                                        </label>
+                                        <div class="relative w-full">
+                                            <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center">
+                                                <svg
+                                                    class="h-5 w-5 text-gray-500 dark:text-gray-400"
+                                                    aria-hidden="true"
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    width="24"
+                                                    height="24"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                >
+                                                    <path
+                                                        stroke="currentColor"
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                                                    />
+                                                </svg>
+                                            </div>
+                                            <input
+                                                type="text"
+                                                class="input timepicker-uk border-t-0 border-r-0 border-b border-l-0 border-gray-300 px-0 ps-8 text-gray-900 focus:ring-0 dark:text-white"
+                                                placeholder="00:00"
+                                                :id="'availableStartTime-{{ $key }}-' + intervalIndex"
+                                                x-model="interval.availableStartTime"
+                                                x-bind:disabled="isDisabled"
                                             />
-                                        </svg>
+                                        </div>
                                     </div>
-                                    <input
-                                        type="text"
-                                        class="input timepicker-uk border-t-0 border-r-0 border-b border-l-0 border-gray-300 px-0 ps-8 text-gray-900 focus:ring-0 dark:text-white"
-                                        placeholder="00:00"
-                                        x-ref="end"
-                                        id="availableEndTime-{{ $loop->index }}"
-                                        x-model="localAvailableTime[{{ $loop->index }}].availableEndTime"
-                                        x-bind:disabled="isDisabled"
-                                    />
+
+                                    {{-- End --}}
+                                    <div class="form-group w-full">
+                                        <label
+                                            :for="'availableEndTime-{{ $key }}-' + intervalIndex"
+                                            class="label !text-xs !text-gray-500 dark:!text-gray-400"
+                                        >
+                                            <span>{{ __('forms.closing') }}</span>
+                                        </label>
+                                        <div class="relative w-full">
+                                            <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center">
+                                                <svg
+                                                    class="h-5 w-5 text-gray-500 dark:text-gray-400"
+                                                    aria-hidden="true"
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    width="24"
+                                                    height="24"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                >
+                                                    <path
+                                                        stroke="currentColor"
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                                                    />
+                                                </svg>
+                                            </div>
+                                            <input
+                                                type="text"
+                                                class="input timepicker-uk border-t-0 border-r-0 border-b border-l-0 border-gray-300 px-0 ps-8 text-gray-900 focus:ring-0 dark:text-white"
+                                                placeholder="00:00"
+                                                :id="'availableEndTime-{{ $key }}-' + intervalIndex"
+                                                x-model="interval.availableEndTime"
+                                                x-bind:disabled="isDisabled"
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
-                                @isset($availableTimeIndexes[$key])
-                                    @error("form.availableTime.$availableTimeIndexes[$key].availableEndTime")
-                                        <p class="text-error">{{ $message }}</p>
-                                    @enderror
-                                @endisset
                             </div>
-                        </div>
+                        </template>
+                        @foreach ($availableTimeIndexes[$key] ?? [] as $intervalIndex)
+                            @error("form.availableTime.$intervalIndex.availableStartTime")
+                                <p class="text-error">{{ $message }}</p>
+                            @enderror
+                            @error("form.availableTime.$intervalIndex.availableEndTime")
+                                <p class="text-error">{{ $message }}</p>
+                            @enderror
+                        @endforeach
                     </div>
                 </div>
             @endforeach
@@ -290,6 +277,8 @@
                         <button
                             type="button"
                             class="cursor-pointer text-sm font-medium text-red-500 hover:text-red-700"
+                            x-show="!isDisabled"
+                            aria-label="{{ __('forms.delete') }}"
                             @click="notAvailable.splice(idx, 1)"
                             x-bind:disabled="isDisabled"
                         >
@@ -304,7 +293,7 @@
                                 type="text"
                                 name="start"
                                 :id="'startDate-' + idx"
-                                class="peer input datepicker-input appearance-none pl-10 dark:text-white"
+                                @class(['peer input appearance-none pl-10 dark:text-white', 'datepicker-input' => !$isDisabled])
                                 :class="{ 'input-error': notAvailableError(idx, 'during.startDate') }"
                                 placeholder=" "
                                 required
@@ -371,7 +360,7 @@
                                 type="text"
                                 name="end"
                                 :id="'endDate-' + idx"
-                                class="peer input datepicker-input appearance-none pl-10 dark:text-white"
+                                @class(['peer input appearance-none pl-10 dark:text-white', 'datepicker-input' => !$isDisabled])
                                 :class="{ 'input-error': notAvailableError(idx, 'during.endDate') }"
                                 placeholder=" "
                                 required
@@ -455,8 +444,8 @@
                 </div>
             </template>
 
-            <div class="form-group mt-2 mb-4">
-                <button @click.prevent="addNotAvailable" class="item-add" x-bind:disabled="isDisabled">
+            <div x-show="!isDisabled" class="form-group mt-2 mb-4">
+                <button type="button" @click="addNotAvailable()" class="item-add">
                     {{ __('healthcare-services.add_non_working_hours') }}
                 </button>
             </div>

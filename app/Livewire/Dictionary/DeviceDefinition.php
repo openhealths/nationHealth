@@ -9,6 +9,7 @@ use App\Enums\MedicalProgram\Type;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Models\LegalEntity;
+use App\Services\Dictionary\MedicationProgramPicker;
 use App\Traits\FormTrait;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -66,7 +68,7 @@ class DeviceDefinition extends Component
      */
     public string $filterClassificationTypeCode = '';
 
-    #[\Livewire\Attributes\Locked]
+    #[Locked]
     public bool $embedded = false;
 
     public array $dictionaryNames = [
@@ -87,9 +89,11 @@ class DeviceDefinition extends Component
             ->flattenedChildValues()
             ->toArray();
 
-        $this->programs = dictionary()->medicalPrograms()
-            ->where('is_active', true)
-            ->where('type', '=', Type::DEVICE->value)
+        $programs = dictionary()->medicalPrograms()
+            ->where('is_active', '=' ,true)
+            ->where('type', '=', Type::DEVICE->value);
+        // The embedded catalog shows the program of an existing device request, so the user's choice is not narrowed there
+        $this->programs = ($embedded ? $programs : MedicationProgramPicker::forCurrentUser($programs))
             ->values()
             ->toArray();
 

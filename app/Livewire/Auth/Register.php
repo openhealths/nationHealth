@@ -44,12 +44,6 @@ class Register extends Component
 
                 return $user;
             });
-
-            event(new Registered($user));
-
-            session()->flash('success', __('auth.login.success.new_user_create'));
-
-            $this->redirect(route('login', absolute: false), navigate: true);
         } catch (Exception $exception) {
             Log::error('Register: ', ['error' => $exception->getMessage()]);
 
@@ -57,7 +51,26 @@ class Register extends Component
 
             // Stay on the Register page even if an error(s) occur
             $this->redirect(request()->header('Referer'), navigate: true);
+
+            return;
         }
+
+        try {
+            event(new Registered($user));
+        } catch (Exception $exception) {
+            Log::error('Registration verification failed', ['user_id' => $user->id, 'error' => $exception->getMessage()]);
+
+            session()->put('unverified_user_id', $user->id);
+            session()->flash('error', __('auth.login.error.registration_verification_failed'));
+
+            $this->redirect(route('verification.notice', absolute: false), navigate: true);
+
+            return;
+        }
+
+        session()->flash('success', __('auth.login.success.new_user_create'));
+
+        $this->redirect(route('login', absolute: false), navigate: true);
     }
 
     public function messages(): array

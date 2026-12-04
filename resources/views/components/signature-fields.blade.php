@@ -79,16 +79,18 @@
 
         get chosenKeyContainerName() {
             return this.keyContainerFileName || this.$root.dataset.noFileLabel;
-        }
+        },
     }"
     x-id="['signature-knedp', 'signature-key-container', 'signature-password']"
     data-method="{{ $method }}"
     data-open="{{ $open }}"
     data-no-file-label="{{ __('forms.no_file_chosen') }}"
-    data-key-container-extension-error="{{ __('validation.extensions', [
-        'attribute' => __('validation.attributes.keyContainer'),
-        'values' => implode(', ', $keyContainerExtensions)
-    ]) }}"
+    data-key-container-extension-error="{{
+        __('validation.extensions', [
+            'attribute' => __('validation.attributes.keyContainer'),
+            'values' => implode(', ', $keyContainerExtensions),
+        ])
+    }}"
     data-key-container-read-error="{{ __('validation.uploaded', ['attribute' => __('validation.attributes.keyContainer')]) }}"
     class="flex flex-col gap-6"
 >
@@ -122,7 +124,7 @@
             <span class="file-input-text" x-text="chosenKeyContainerName"></span>
             <input
                 type="file"
-                class="hidden"
+                class="sr-only"
                 :id="$id('signature-key-container')"
                 accept=".{{ implode(',.', $keyContainerExtensions) }}"
                 @change="readKeyContainer($event)"
@@ -145,7 +147,7 @@
                 x-model="password"
                 class="default-input"
                 :id="$id('signature-password')"
-                autocomplete="current-password"
+                autocomplete="off"
             />
         </x-password-field>
 

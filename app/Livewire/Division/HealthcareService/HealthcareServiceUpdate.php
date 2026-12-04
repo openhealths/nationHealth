@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Livewire\Division\HealthcareService;
 
 use App\Classes\eHealth\EHealth;
-use App\Core\Arr;
 use App\Dto\HealthcareService\EhealthUpdate as EhealthUpdateData;
+use App\Dto\HealthcareService\Form as FormData;
 use App\Dto\HealthcareService\Model as HealthcareServiceData;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
@@ -44,11 +44,9 @@ class HealthcareServiceUpdate extends Component
     {
         $this->healthcareServiceId = $healthcareService->id;
 
-        $this->form->fill($healthcareService->only(['comment', 'availableTime', 'notAvailable']));
+        $healthcareService->loadMissing(['category.coding', 'type.coding']);
 
-        if ($this->form->availableTime) {
-            $this->form->availableTime = Arr::toCamelCase($this->form->availableTime);
-        }
+        $this->form->fill(objectMapper()->map($healthcareService, FormData::class));
     }
 
     /**
@@ -95,7 +93,11 @@ class HealthcareServiceUpdate extends Component
             Repository::healthcareService()->save($healthcareServiceData, $this->healthcareService);
 
             Session::flash('success', __('healthcare-services.success.updated'));
-            $this->redirectRoute('healthcare-service.index', [legalEntity()], navigate: true);
+            $this->redirectRoute(
+                'healthcare-services.show',
+                [legalEntity(), $this->healthcareService->divisionId, $this->healthcareService->id],
+                navigate: true,
+            );
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Failed to update healthcare service');
 

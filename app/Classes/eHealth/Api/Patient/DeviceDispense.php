@@ -37,7 +37,7 @@ class DeviceDispense extends PatientApiBase
      *     based_on?: string,
      *     location?: string,
      *     performer?: string,
-     *     status?: string,
+     *     status?: value-of<Status>,
      *     when_handed_over_from?: string,
      *     when_handed_over_to?: string,
      *     part_of?: string,
@@ -120,13 +120,34 @@ class DeviceDispense extends PatientApiBase
             [
                 'uuid' => ['required', 'uuid'],
                 'status' => ['required', Rule::in(Status::values())],
+                'primary_source' => ['sometimes', 'required', 'boolean'],
+                'external_performer' => ['nullable', 'string', 'max:255'],
+                'external_provider' => [
+                    'nullable',
+                    'array',
+                    'required_array_keys:provider_legal_entity_name,provider_legal_entity_edrpou'
+                ],
+                'external_provider.provider_legal_entity_name' => [
+                    'filled',
+                    'string',
+                    'max:255'
+                ],
+                'external_provider.provider_legal_entity_edrpou' => [
+                    'filled',
+                    'string',
+                    'max:255'
+                ],
                 'when_handed_over' => ['nullable', 'date'],
+                'payment_id' => ['nullable', 'string', 'max:255'],
+                'payment_amount' => ['nullable', 'numeric'],
                 'note' => ['nullable', 'string'],
                 'context_episode_id' => ['nullable', 'uuid'],
                 'origin_episode_id' => ['nullable', 'uuid'],
                 'explanatory_letter' => ['nullable', 'string', 'max:255'],
                 'ehealth_inserted_at' => ['nullable', 'date'],
+                'ehealth_inserted_by' => ['nullable', 'uuid'],
                 'ehealth_updated_at' => ['nullable', 'date'],
+                'ehealth_updated_by' => ['nullable', 'uuid'],
 
                 'details' => ['required', 'array'],
                 'details.*' => ['required', 'array'],
@@ -140,6 +161,7 @@ class DeviceDispense extends PatientApiBase
                 'details.*.reimbursement_amount' => ['nullable', 'numeric'],
                 'details.*.discount_amount' => ['nullable', 'numeric']
             ],
+            ValidationRuleBuilder::identifierRules('subject'),
             ValidationRuleBuilder::identifierRules('based_on'),
             ValidationRuleBuilder::identifierRules('performer'),
             ValidationRuleBuilder::identifierRules('location'),
@@ -148,6 +170,7 @@ class DeviceDispense extends PatientApiBase
             ValidationRuleBuilder::identifierRules('part_of'),
             ValidationRuleBuilder::identifierRules('encounter'),
             ValidationRuleBuilder::codeableConceptRules('status_reason'),
+            ValidationRuleBuilder::codeableConceptRules('report_origin'),
             ValidationRuleBuilder::identifierRules('details.*.device'),
             ValidationRuleBuilder::codeableConceptRules('details.*.device_code'),
             ValidationRuleBuilder::identifierRules('details.*.program_device'),

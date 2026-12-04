@@ -1,10 +1,20 @@
 @php
     $isDetails ??= false; // Disable showing the change owner switch if the form is in details or create mode
+
+    $documentTypes = config('ehealth.employee_identity_document_types', []);
+
+    // Determine if PASSPORT and NATIONAL_ID are present in the document types
+    $isPassportPresent = in_array('PASSPORT', $documentTypes, true);
+    $isNationalIDPresent = in_array('NATIONAL_ID', $documentTypes, true);
+
+    // PASSPORT and NATIONAL_ID are mutually exclusive, so one document type less can be used at the same time
+    $documentsCount = count($documentTypes) - ($isPassportPresent && $isNationalIDPresent ? 1 : 0);
 @endphp
 
 <fieldset
     class="mt-6 mb-16 max-w-7xl rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
     xmlns="http://www.w3.org/1999/html"
+    data-owner-errors="{{ json_encode($errors->get('legalEntityForm.owner.*')) }}"
     x-data="{
         index: 2,
         title: '{{ __('forms.owner') }}',
@@ -19,6 +29,18 @@
         defaultDoc: { type: '', number: '', issuedBy: '', issuedAt: '' },
         defaultPhone: { type: '', number: '' },
         keysMap: new WeakMap(),
+        errors: {},
+        unhookMorphed: null,
+
+        init() {
+            this.errors = JSON.parse(this.$el.dataset.ownerErrors);
+            this.unhookMorphed = this.$wire.$hook('morphed', () => {
+                this.errors = JSON.parse(this.$el.dataset.ownerErrors);
+            });
+        },
+        destroy() {
+            this.unhookMorphed?.();
+        },
 
         getKey(doc) {
             if (! this.keysMap.has(doc)) {
@@ -442,8 +464,6 @@
         <template x-for="(phone, index) in owner.phones" :key="getKey(phone)">
             <div
                 class="form-row-3"
-                x-data="{ errors: [] }"
-                x-init="errors = @js($errors->getMessages())"
                 :class="{ 'mb-2': index == owner.phones.length - 1 }"
             >
                 {{-- Phone Type Select --}}
@@ -532,8 +552,6 @@
     <div class="space-y-2" x-id="['doc']">
         <template x-for="(doc, index) in owner.documents" :key="getKey(doc)">
             <div
-                x-data="{ errors: [] }"
-                x-init="errors = @js($errors->getMessages())"
                 class="mb-6"
                 :class="{ 'mb-2': index == owner.documents.length - 1 }"
             >
@@ -619,6 +637,7 @@
                     {{-- Owner Document Issued By --}}
                     <div class="form-group group relative z-0">
                         <input
+                            required
                             type="text"
                             placeholder=" "
                             class="input peer"
@@ -654,6 +673,7 @@
                         </svg>
 
                         <input
+                            required
                             type="text"
                             placeholder=" "
                             x-model="doc.issuedAt"
@@ -685,7 +705,7 @@
         <div x-cloak x-show="! @json($isDetails ?? false)" class="flex items-center justify-start space-x-4">
             <button
                 x-cloak
-                x-show="owner.documents.length < 5"
+                x-show="owner.documents.length < {{ $documentsCount }}"
                 type="button"
                 @click.prevent="owner.documents.push({ ...defaultDoc })"
                 class="item-add"

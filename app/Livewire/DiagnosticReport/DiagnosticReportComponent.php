@@ -6,25 +6,25 @@ namespace App\Livewire\DiagnosticReport;
 
 use App\Classes\eHealth\EHealth;
 use App\Core\Arr;
-use App\Enums\Status;
-use App\Enums\User\Role;
 use App\Enums\Equipment\AvailabilityStatus;
 use App\Enums\Person\DiagnosticReportStatus;
-use App\Exceptions\Signature\SignatureException;
+use App\Enums\Status;
+use App\Enums\User\Role;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Exceptions\Signature\SignatureException;
 use App\Jobs\RemoteEHealthLinksProcessing;
-use App\Models\MedicalEvents\Sql\DiagnosticReport;
-use App\Services\MedicalEvents\Fhir;
 use App\Livewire\DiagnosticReport\Forms\DiagnosticReportForm as Form;
 use App\Models\Employee\Employee;
 use App\Models\Equipment;
 use App\Models\LegalEntity;
+use App\Models\MedicalEvents\Sql\DiagnosticReport;
 use App\Models\MedicalEvents\Sql\Specimen;
 use App\Models\Person\Person;
 use App\Models\Preperson;
 use App\Repositories\ObservationConfigRepository;
 use App\Repositories\Repository;
+use App\Services\MedicalEvents\Fhir;
 use App\Traits\FormTrait;
 use App\Traits\SearchesElectronicReferrals;
 use Illuminate\Support\Facades\Auth;
@@ -201,7 +201,7 @@ abstract class DiagnosticReportComponent extends Component
         'eHealth/custom/observation_codes',
         'specimen_types',
         'eHealth/custom/observation_components',
-        'POSITION'
+        'POSITION',
     ];
 
     public function mount(LegalEntity $legalEntity, ?Person $person = null, ?Preperson $preperson = null): void
@@ -222,7 +222,7 @@ abstract class DiagnosticReportComponent extends Component
 
         $this->dictionaryNames = [
             ...$this->dictionaryNames,
-            ...$observationConfigRepository->codeableConceptBindings()
+            ...$observationConfigRepository->codeableConceptBindings(),
         ];
 
         $this->getDictionary();
@@ -274,12 +274,12 @@ abstract class DiagnosticReportComponent extends Component
             ->whereLegalEntityId($legalEntity->id)
             ->where(
                 'availability_status',
-                AvailabilityStatus::AVAILABLE->value
+                AvailabilityStatus::AVAILABLE->value,
             )
             ->active()
             ->with(['names', 'division:id,uuid'])
             ->get()
-            ->map(static fn (Equipment $equipment): array => [
+            ->map(static fn(Equipment $equipment): array => [
                 'uuid' => $equipment->uuid,
                 'name' => $equipment->names->first()?->name ?? $equipment->uuid,
                 'divisionUuid' => $equipment->division?->uuid,
@@ -289,13 +289,13 @@ abstract class DiagnosticReportComponent extends Component
 
         $this->equipmentOptionsByDivision = collect($this->equipmentOptions)
             ->filter(
-                static fn (array $equipment): bool =>
-                    !empty($equipment['divisionUuid'])
+                static fn(array $equipment): bool
+                    => !empty($equipment['divisionUuid']),
             )
             ->groupBy('divisionUuid')
             ->map(
-                static fn ($items): array =>
-                    $items->values()->toArray()
+                static fn($items): array
+                    => $items->values()->toArray(),
             )
             ->toArray();
 
@@ -304,10 +304,10 @@ abstract class DiagnosticReportComponent extends Component
             ->notDraft()
             ->with('type.coding')
             ->get(['id', 'uuid', 'status', 'type_id'])
-            ->map(static fn (Specimen $specimen): array => [
+            ->map(static fn(Specimen $specimen): array => [
                 'uuid' => $specimen->uuid,
                 'status' => $specimen->status->value,
-                'typeCode' => $specimen->type->coding->first()?->code ?? ''
+                'typeCode' => $specimen->type->coding->first()?->code ?? '',
             ])
             ->values()
             ->toArray();
@@ -369,9 +369,9 @@ abstract class DiagnosticReportComponent extends Component
         $this->observationComponentMap = $observationConfigRepository->componentMap();
 
         $this->codeableConceptValues = collect($this->observationValueMap)
-            ->filter(static fn (array $value) => $value[1] === 'valueCodeableConcept')
-            ->mapWithKeys(fn (array $value) => [
-                $value[0] => $this->dictionaries[$value[0]] ?? []
+            ->filter(static fn(array $value) => $value[1] === 'valueCodeableConcept')
+            ->mapWithKeys(fn(array $value) => [
+                $value[0] => $this->dictionaries[$value[0]] ?? [],
             ])
             ->toArray();
     }
@@ -387,7 +387,7 @@ abstract class DiagnosticReportComponent extends Component
     protected function prepareFormattedData(
         array $validatedData,
         DiagnosticReportStatus $status,
-        ?string $diagnosticReportUuid = null
+        ?string $diagnosticReportUuid = null,
     ): array {
         $uuids = [
             'employee' => Auth::user()->getDiagnosticReportWriterEmployee()->uuid,
@@ -397,11 +397,11 @@ abstract class DiagnosticReportComponent extends Component
         $diagnosticReport = Fhir::diagnosticReport()->toFhir(
             $validatedData['diagnosticReport'],
             $uuids,
-            $status
+            $status,
         );
 
         $observations = collect($validatedData['observations'] ?? [])
-            ->map(fn (array $observation) => Fhir::observation()->toFhir($observation, $uuids))
+            ->map(fn(array $observation) => Fhir::observation()->toFhir($observation, $uuids))
             ->values()
             ->toArray();
 
@@ -480,7 +480,7 @@ abstract class DiagnosticReportComponent extends Component
                 $validatedCipher['knedp'],
                 $validatedCipher['keyContainer'],
                 $validatedCipher['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             $exception->handle('Error when signing diagnostic report');
@@ -512,7 +512,7 @@ abstract class DiagnosticReportComponent extends Component
             $response = EHealth::diagnosticReport()->create($this->patientUuid, ['signed_data' => $signedContent]);
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when signing diagnostic report');
-            RemoteEHealthLinksProcessing::markSubmissionFailed($submission);
+            $submission->markAsFailed();
             $this->redirectToPage($diagnosticReportId, 'view');
 
             return;
@@ -527,7 +527,7 @@ abstract class DiagnosticReportComponent extends Component
             Log::channel('e_health_errors')->error('Submitted diagnostic report is not tracked', [
                 'diagnosticReportId' => $diagnosticReportId,
                 'response' => $response->getData(),
-                'exception' => $exception->getMessage()
+                'exception' => $exception->getMessage(),
             ]);
             Session::flash('error', __('errors.ehealth.messages.submission_not_tracked'));
         }
@@ -548,7 +548,7 @@ abstract class DiagnosticReportComponent extends Component
             $this->redirectRoute(
                 "prepersons.diagnostic-report.$page",
                 [legalEntity(), 'preperson' => $this->prepersonId, 'diagnosticReport' => $diagnosticReportId],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -557,7 +557,7 @@ abstract class DiagnosticReportComponent extends Component
         $this->redirectRoute(
             "diagnostic-report.$page",
             [legalEntity(), 'person' => $this->personId, 'diagnosticReport' => $diagnosticReportId],
-            navigate: true
+            navigate: true,
         );
     }
 

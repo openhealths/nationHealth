@@ -162,7 +162,7 @@ abstract class LegalEntity extends Component
         // Get owner dictionary fields
         $fields = [
             'POSITION' => config('ehealth.employee_type.OWNER.position'),
-            'DOCUMENT_TYPE' => $this->ownerDocumentTypes(),
+            'DOCUMENT_TYPE' => config('ehealth.employee_identity_document_types', [])
         ];
 
         // Get dictionaries
@@ -185,14 +185,6 @@ abstract class LegalEntity extends Component
         return array_values(array_diff(
             $this->allowedLegalEntityTypes,
             [LegalEntityModel::TYPE_MSP_LIMITED]
-        ));
-    }
-
-    public function ownerDocumentTypes(): array
-    {
-        return array_values(array_diff(
-            config('ehealth.employee_identity_document_types', []),
-            ['PERMANENT_RESIDENCE_PERMIT']
         ));
     }
 
@@ -282,8 +274,10 @@ abstract class LegalEntity extends Component
             return null;
         }
 
+        $signingData = $this->legalEntityForm->validate($this->legalEntityForm->signingRules());
+
         // Prepare data for public offer
-        $this->legalEntityForm->publicOffer = $this->preparePublicOffer();
+        $this->legalEntityForm->publicOffer = $this->preparePublicOffer((bool) $signingData['publicOffer']['consent']);
 
         // Prepare security data
         $this->legalEntityForm->security = $this->prepareSecurityData();
@@ -297,8 +291,6 @@ abstract class LegalEntity extends Component
         ));
 
         Log::info('Legal Entity Success SOURCE DATA', $data);
-
-        $signingData = $this->legalEntityForm->validate($this->legalEntityForm->signingRules());
 
         try {
             $base64Data = signatureService()->signData(
@@ -518,12 +510,12 @@ abstract class LegalEntity extends Component
      *
      * @return array
      */
-    private function preparePublicOffer(): array
+    private function preparePublicOffer(bool $consent): array
     {
         // Define an array with consent text and consent status
         return [
             'consent_text' => __(dictionary()->basics()->byName('LE_CONSENT_TEXT')->value('description')),
-            'consent' => $this->legalEntityForm->publicOffer['consent'] ?? false,
+            'consent' => $consent,
         ];
     }
 

@@ -186,15 +186,10 @@ return new class extends Migration
 
         $rolesToInsert = [];
 
-        // Get all specified guards from section 'guards' from file config/auth.php (except sanctum)
-        $guards = collect(array_keys((array) config('auth.guards')))
-            ->reject(fn ($guard) => $guard === 'sanctum')
-            ->values();
-
         $roleList = array_keys(config('ehealth.roles'));
 
         // Prepare Role's and Permission's data to insert into DB
-        foreach ($guards as $guard) {
+        foreach (activeGuards() as $guard) {
             foreach ($roleList as $roleName) {
                 $rolesToInsert[] = [
                     'name' => $roleName,
@@ -234,15 +229,10 @@ return new class extends Migration
             ->unique()
             ->values();
 
-        // Get available guards except sanctum
-        $guards = collect(array_keys((array) config('auth.guards')))
-            ->reject(fn ($g) => $g === 'sanctum')
-            ->values();
-
         $now = now();
         $dataToInsert = [];
 
-        foreach ($guards as $guard) {
+        foreach (activeGuards() as $guard) {
             foreach ($allNames as $name) {
                 $dataToInsert[] = [
                     'name' => $name,
@@ -272,18 +262,13 @@ return new class extends Migration
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        // Get all guards except sanctum
-        $guards = collect(array_keys((array) config('auth.guards')))
-            ->reject(fn ($g) => $g === 'sanctum')
-            ->values();
-
         // Get roles from config
         $rolesData = (array) config('ehealth.roles');
 
         // Extract names of roles
         $roleNames = array_keys($rolesData);
 
-        foreach ($guards as $guard) {
+        foreach (activeGuards() as $guard) {
             // Prepare permission map for this guard: permission name -> id
             $permMap = Permission::where('guard_name', $guard)
                 ->get(['id', 'name'])

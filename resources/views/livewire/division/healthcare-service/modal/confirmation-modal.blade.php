@@ -19,7 +19,7 @@
             <div
                 x-show="serviceId"
                 x-transition
-                @click="show = false"
+                @click="serviceId = 0"
                 class="relative flex min-h-screen items-center justify-center p-4"
             >
                 <div

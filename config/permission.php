@@ -129,6 +129,9 @@ return [
 
     'teams' => true,
 
+    // Optional SQLite testing flag used by the permission tables migration.
+    'testing' => false,
+
     /*
      * Passport Client Credentials Grant
      * When set to true the package will use Passports Client to check permissions

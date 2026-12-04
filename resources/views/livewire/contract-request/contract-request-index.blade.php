@@ -1,3 +1,4 @@
+@use(App\Models\LegalEntity)
 @use('App\Models\Contracts\ContractRequest')
 @use('App\Enums\Contract\ContractRequestStatus')
 @use('App\Enums\Contract\Type')
@@ -20,7 +21,7 @@
             @endcan
 
             @can('createReimbursement', ContractRequest::class)
-                @if(legalEntity()?->type?->name === \App\Models\LegalEntity::TYPE_PHARMACY)
+                @if(legalEntity()?->type?->name === LegalEntity::TYPE_PHARMACY)
                     <a href="{{ route('contract-request.reimbursement.create', [legalEntity()]) }}"
                        wire:navigate
                        class="button-primary flex items-center gap-2 whitespace-nowrap">
@@ -98,118 +99,108 @@
     <div class="flow-root mt-8 shift-content pl-3.5">
         <div class="max-w-screen-xl">
             @if ($contracts->isNotEmpty())
-                <div class="index-table-wrapper">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                        <tr>
-                            <th class="index-table-th">{{ __('contracts.number_label') }}</th>
-                            <th class="index-table-th">{{ __('contracts.type_label') }}</th>
-                            <th class="index-table-th">{{ __('contracts.period') }}</th>
-                            <th class="index-table-th">{{ __('contracts.date_added') }}</th>
-                            <th class="index-table-th">{{ __('contracts.status_label') }}</th>
-                            <th class="index-table-th">{{ __('contracts.status_reason_label') }}</th>
-                            <th class="index-table-th w-[10%]"></th>
-                        </tr>
-                        </thead>
-                        <tbody class="index-table-tbody">
-                        @foreach($contracts as $item)
-                            <tr wire:key="contract-{{ $item->uuid }}" class="index-table-tr">
-                                <td class="index-table-td">
-                                    <div class="text-sm text-gray-900 dark:text-gray-100 font-medium">
-                                        {{ $item->contract_number ?: __('contracts.missing') }}
-                                    </div>
-                                </td>
-                                <td class="index-table-td">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300">
-                                        {{ Type::resolveLabel($item->type) }}
-                                    </span>
-                                </td>
-                                <td class="index-table-td text-sm text-gray-500 dark:text-gray-400">
-                                    @php
-                                        $listStart = $item->start_date?->format(config('app.date_format'))
-                                            ?: formatDisplayDate(data_get($item->data, 'start_date'));
-                                        $listEnd = $item->end_date?->format(config('app.date_format'))
-                                            ?: formatDisplayDate(data_get($item->data, 'end_date'));
-                                    @endphp
-                                    {{ $listStart && $listEnd ? "{$listStart} - {$listEnd}" : ($listStart ?: $listEnd ?: '-') }}
-                                </td>
-                                <td class="index-table-td text-sm text-gray-500 dark:text-gray-400">
-                                    {{ $item->inserted_at?->format(config('app.date_format'))
-                                        ?? formatDisplayDate(data_get($item->data, 'inserted_at'))
-                                        ?: '-' }}
-                                </td>
-                                <td class="index-table-td">
-                                    <x-status-badge :status="$item->status"/>
-                                </td>
-                                <td class="index-table-td text-sm text-gray-500 dark:text-gray-400" title="{{ $item->status_reason ?? data_get($item->data, 'status_reason') }}">
-                                    {{ ($item->status_reason ?: data_get($item->data, 'status_reason')) ?: '-' }}
-                                </td>
+                <x-tables.index
+                    :paginator="$contracts"
+                    :columns="[
+                        ['label' => __('contracts.number_label')],
+                        ['label' => __('contracts.type_label')],
+                        ['label' => __('contracts.period')],
+                        ['label' => __('contracts.date_added')],
+                        ['label' => __('contracts.status_label')],
+                        ['label' => __('contracts.status_reason_label')],
+                        ['label' => '', 'class' => 'w-[10%]'],
+                    ]"
+                >
+                    @foreach($contracts as $item)
+                        <tr wire:key="contract-{{ $item->uuid }}">
+                            <td>
+                                <div class="text-sm text-gray-900 dark:text-gray-100 font-medium">
+                                    {{ $item->contract_number ?: __('contracts.missing') }}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300">
+                                    {{ Type::resolveLabel($item->type) }}
+                                </span>
+                            </td>
+                            <td class="text-sm text-gray-500 dark:text-gray-400">
+                                @php
+                                    $listStart = $item->start_date?->format(config('app.date_format'))
+                                        ?: formatDisplayDate(data_get($item->data, 'start_date'));
+                                    $listEnd = $item->end_date?->format(config('app.date_format'))
+                                        ?: formatDisplayDate(data_get($item->data, 'end_date'));
+                                @endphp
+                                {{ $listStart && $listEnd ? "{$listStart} - {$listEnd}" : ($listStart ?: $listEnd ?: '-') }}
+                            </td>
+                            <td class="text-sm text-gray-500 dark:text-gray-400">
+                                {{ $item->inserted_at?->format(config('app.date_format'))
+                                    ?? formatDisplayDate(data_get($item->data, 'inserted_at'))
+                                    ?: '-' }}
+                            </td>
+                            <td>
+                                <x-status-badge :status="$item->status"/>
+                            </td>
+                            <td class="text-sm text-gray-500 dark:text-gray-400" title="{{ $item->status_reason ?? data_get($item->data, 'status_reason') }}">
+                                {{ ($item->status_reason ?: data_get($item->data, 'status_reason')) ?: '-' }}
+                            </td>
 
-                                <td class="index-table-td-actions">
-                                    <div class="flex justify-center relative">
-                                        {{-- Alpine.js dropdown logic --}}
-                                        <div x-data="{
-                                                 open: false,
-                                                 toggle() {
-                                                     if (this.open) return this.close();
-                                                     this.$refs.button.focus();
-                                                     this.open = true;
-                                                 },
-                                                 close(focusAfter) {
-                                                     if (!this.open) return;
-                                                     this.open = false;
-                                                     focusAfter && focusAfter.focus();
-                                                 }
-                                             }"
-                                             @keydown.escape.prevent.stop="close($refs.button)"
-                                             @focusin.window="!$refs.panel.contains($event.target) && close()"
-                                             x-id="['dropdown-button']"
-                                             class="relative"
+                            <td class="index-table-td-actions">
+                                <div class="flex justify-center relative">
+                                    {{-- Alpine.js dropdown logic --}}
+                                    <div x-data="{
+                                             open: false,
+                                             toggle() {
+                                                 if (this.open) return this.close();
+                                                 this.$refs.button.focus();
+                                                 this.open = true;
+                                             },
+                                             close(focusAfter) {
+                                                 if (!this.open) return;
+                                                 this.open = false;
+                                                 focusAfter && focusAfter.focus();
+                                             }
+                                         }"
+                                         @keydown.escape.prevent.stop="close($refs.button)"
+                                         @focusin.window="!$refs.panel.contains($event.target) && close()"
+                                         x-id="['dropdown-button']"
+                                         class="relative"
+                                    >
+                                        <button @click="toggle()"
+                                                x-ref="button"
+                                                :aria-expanded="open"
+                                                :aria-controls="$id('dropdown-button')"
+                                                type="button"
+                                                class="hover:text-primary cursor-pointer outline-none"
                                         >
-                                            <button @click="toggle()"
-                                                    x-ref="button"
-                                                    :aria-expanded="open"
-                                                    :aria-controls="$id('dropdown-button')"
-                                                    type="button"
-                                                    class="hover:text-primary cursor-pointer outline-none"
-                                            >
-                                                @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                            </button>
+                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                        </button>
 
-                                            <div
-                                                x-show="open"
-                                                x-cloak
-                                                x-ref="panel"
-                                                x-transition.origin.top.left
-                                                @click.outside="close($refs.button)"
-                                                :id="$id('dropdown-button')"
-                                                class="absolute right-0 mt-2 w-44 rounded-md bg-white dark:bg-gray-800 shadow-md z-50 border border-gray-100 dark:border-gray-700"
+                                        <div
+                                            x-show="open"
+                                            x-cloak
+                                            x-ref="panel"
+                                            x-transition.origin.top.left
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            class="absolute right-0 mt-2 w-44 rounded-md bg-white dark:bg-gray-800 shadow-md z-50 border border-gray-100 dark:border-gray-700"
+                                        >
+                                            {{-- View action with fixed route parameters --}}
+                                            <a href="{{ route('contract-request.show', ['legalEntity' => legalEntity(), 'contractRequest' => $item->id]) }}"
+                                               wire:navigate
+                                               class="flex items-center gap-2 w-full rounded-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                                             >
-                                                {{-- View action with fixed route parameters --}}
-                                                <a href="{{ route('contract-request.show', ['legalEntity' => legalEntity(), 'contractRequest' => $item->id]) }}"
-                                                   wire:navigate
-                                                   class="flex items-center gap-2 w-full rounded-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                                                >
-                                                    @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                    {{ __('contracts.view') }}
-                                                </a>
-                                            </div>
+                                                @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                {{ __('contracts.view') }}
+                                            </a>
                                         </div>
                                     </div>
-                                </td>
-                            </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @else
                 <x-nothing-found />
-            @endif
-
-            @if($contracts->isNotEmpty())
-                <div class="pagination">
-                    {{ $contracts->links() }}
-                </div>
             @endif
         </div>
     </div>

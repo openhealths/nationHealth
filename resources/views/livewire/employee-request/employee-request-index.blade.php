@@ -58,81 +58,73 @@
     <div class="shift-content mt-8 flow-root pl-3.5">
         <div class="max-w-screen-xl">
             @if ($requests->isNotEmpty())
-                <div class="index-table-wrapper">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                            <tr>
-                                <th class="index-table-th w-[12%]">{{ __('forms.request_id') }}</th>
-                                <th class="index-table-th w-[20%]">{{ __('forms.full_name') }}</th>
-                                <th class="index-table-th w-[15%]">{{ __('forms.role') }}</th>
-                                <th class="index-table-th w-[14%]">{{ __('forms.division') }}</th>
-                                <th class="index-table-th w-[13%]">{{ __('forms.inserted_at') }}</th>
-                                <th class="index-table-th w-[16%]">{{ __('forms.status.label') }}</th>
-                                <th class="index-table-th w-[10%]">{{ __('forms.action') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($requests as $request)
-                                <tr class="index-table-tr" wire:key="employee-request-row-{{ $request->id }}">
-                                    <td class="index-table-td">
-                                        <span class="font-mono text-xs" title="{{ $request->uuid ?? $request->id }}">
-                                            {{ $request->uuid ?? $request->id }}
-                                        </span>
-                                    </td>
-                                    <td class="index-table-td-primary">
-                                        @php
-                                            $data = $request->revision->data ?? [];
-                                            $partyData = $data['party'] ?? [];
-                                            $fullName = trim(($partyData['last_name'] ?? '') . ' ' . ($partyData['first_name'] ?? '') . ' ' . ($partyData['second_name'] ?? ''));
-                                        @endphp
-                                        <span title="{{ $fullName }}">{{ $fullName ?: 'N/A' }}</span>
-                                    </td>
+                <x-tables.index
+                    :paginator="$requests"
+                    :columns="[
+                        ['label' => __('forms.request_id'), 'class' => 'w-[12%]'],
+                        ['label' => __('forms.full_name'), 'class' => 'w-[20%]'],
+                        ['label' => __('forms.role'), 'class' => 'w-[15%]'],
+                        ['label' => __('forms.division'), 'class' => 'w-[14%]'],
+                        ['label' => __('forms.inserted_at'), 'class' => 'w-[13%]'],
+                        ['label' => __('forms.status.label'), 'class' => 'w-[16%]'],
+                        ['label' => __('forms.action'), 'class' => 'w-[10%]'],
+                    ]"
+                >
+                    @foreach ($requests as $request)
+                        <tr wire:key="employee-request-row-{{ $request->id }}">
+                            <td>
+                                <span class="font-mono text-xs" title="{{ $request->uuid ?? $request->id }}">
+                                    {{ $request->uuid ?? $request->id }}
+                                </span>
+                            </td>
+                            <td class="index-table-td-primary">
+                                @php
+                                    $data = $request->revision->data ?? [];
+                                    $partyData = $data['party'] ?? [];
+                                    $fullName = trim(($partyData['last_name'] ?? '') . ' ' . ($partyData['first_name'] ?? '') . ' ' . ($partyData['second_name'] ?? ''));
+                                @endphp
+                                <span title="{{ $fullName }}">{{ $fullName ?: 'N/A' }}</span>
+                            </td>
 
-                                    <td class="index-table-td">
-                                        @php
-                                            $posCode = $data['employee_request_data']['position'] ?? ($data['position'] ?? null);
-                                            $posName = $dictionaries['POSITION'][$posCode] ?? $posCode;
-                                        @endphp
-                                        <span title="{{ $posName }}">{{ $posName ?: 'N/A' }}</span>
-                                    </td>
+                            <td>
+                                @php
+                                    $posCode = $data['employee_request_data']['position'] ?? ($data['position'] ?? null);
+                                    $posName = $dictionaries['POSITION'][$posCode] ?? $posCode;
+                                @endphp
+                                <span title="{{ $posName }}">{{ $posName ?: 'N/A' }}</span>
+                            </td>
 
-                                    <td class="index-table-td">
-                                        <span title="{{ $request->division->name ?? '' }}">
-                                            {{ $request->division->name ?? 'N/A' }}
-                                        </span>
-                                    </td>
+                            <td>
+                                <span title="{{ $request->division->name ?? '' }}">
+                                    {{ $request->division->name ?? 'N/A' }}
+                                </span>
+                            </td>
 
-                                    <td class="index-table-td">
-                                        {{ ($request->inserted_at ?? $request->created_at)?->format('d.m.Y H:i') ?? '-' }}
-                                    </td>
+                            <td>
+                                {{ ($request->inserted_at ?? $request->created_at)?->format('d.m.Y H:i') ?? '-' }}
+                            </td>
 
-                                    <td class="index-table-td whitespace-nowrap">
-                                        @if ($request->isLocalDraft())
-                                            <span class="badge-red inline-block whitespace-nowrap">{{ __('forms.status.draft') }}</span>
-                                        @elseif ($request->isPendingEhealth())
-                                            <span class="{{ $request->status->color() }} inline-block whitespace-nowrap">{{ $statuses[RequestStatus::NEW->value] }}</span>
-                                        @elseif ($request->status)
-                                            <span class="{{ $request->status->color() }} inline-block whitespace-nowrap">{{ $statuses[$request->status->value] ?? $request->status->label() }}</span>
-                                        @endif
-                                    </td>
+                            <td class="whitespace-nowrap">
+                                @if ($request->isLocalDraft())
+                                    <span class="badge-red inline-block whitespace-nowrap">{{ __('forms.status.draft') }}</span>
+                                @elseif ($request->isPendingEhealth())
+                                    <span class="{{ $request->status->color() }} inline-block whitespace-nowrap">{{ $statuses[RequestStatus::NEW->value] }}</span>
+                                @elseif ($request->status)
+                                    <span class="{{ $request->status->color() }} inline-block whitespace-nowrap">{{ $statuses[$request->status->value] ?? $request->status->label() }}</span>
+                                @endif
+                            </td>
 
-                                    <td class="index-table-td-actions">
-                                        @include('livewire.employee.parts.actions-dropdown', [
-                                                                                                                        'position' => $request,
-                                                                                                                        'permissions' => $permissions
-                                                                                                                    ])
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                            <td class="index-table-td-actions">
+                                @include('livewire.employee.parts.actions-dropdown', [
+                                                                                                                'position' => $request,
+                                                                                                                'permissions' => $permissions
+                                                                                                            ])
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @else
                 <x-nothing-found />
-            @endif
-
-            @if ($requests->isNotEmpty())
-                <div class="pagination">{{ $requests->links() }}</div>
             @endif
         </div>
     </div>

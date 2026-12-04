@@ -4,21 +4,24 @@ declare(strict_types=1);
 
 namespace App\Livewire\Auth;
 
-use App\Core\BaseForm;
-use App\Enums\Status;
-use Livewire\Component;
-use App\Models\LegalEntity;
-use App\Models\Relations\Party;
-use Livewire\Attributes\Layout;
-use App\Events\EhealthUserVerified;
-use Illuminate\Support\Facades\Auth;
-use App\Enums\Employee\RequestStatus;
-use Illuminate\Support\Facades\Session;
-use Illuminate\Database\Eloquent\Builder;
-use App\Models\Employee\EmployeeRequest;
 use App\Classes\Cipher\CipherSignatureProvider;
+use App\Core\BaseForm;
+use App\Enums\Employee\RequestStatus;
+use App\Enums\Status;
+use App\Events\EhealthUserVerified;
 use App\Exceptions\Cipher\CipherConnectionException;
 use App\Exceptions\Cipher\CipherException;
+use App\Livewire\Actions\Logout;
+use App\Models\Employee\EmployeeRequest;
+use App\Models\LegalEntity;
+use App\Models\Relations\Party;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\Features\SupportRedirects\Redirector;
 
 #[Layout('layouts.guest')]
 class VerifyPersonality extends Component
@@ -34,7 +37,7 @@ class VerifyPersonality extends Component
             $response = new CipherSignatureProvider()->getPersonalData(
                 $validated['knedp'],
                 $validated['keyContainer'],
-                $validated['password']
+                $validated['password'],
             );
         } catch (CipherException|CipherConnectionException $exception) {
             $exception->handle('Error when loading KEP key', 'Сталася помилка під час завантаження ключа');
@@ -90,9 +93,9 @@ class VerifyPersonality extends Component
         // Get all EmployeeRequests for the user's email that are APPROVED and have a start_date, ordered by most recent
         $employeeRequests = EmployeeRequest::where('email', $user->email)
             ->where(
-                fn (Builder $query) =>
-                $query->where('status', RequestStatus::APPROVED)
-                    ->whereNotNull('start_date')
+                fn(Builder $query)
+                => $query->where('status', RequestStatus::APPROVED)
+                    ->whereNotNull('start_date'),
             )
             ->latest('applied_at')
             ->get();
@@ -112,10 +115,10 @@ class VerifyPersonality extends Component
             ->where(function (Builder $query) use ($employeeRequests) {
                 foreach ($employeeRequests as $request) {
                     $query->orWhere(
-                        fn (Builder $q) => $q
+                        fn(Builder $q) => $q
                             ->where('employee_type', $request->employee_type)
                             ->where('position', $request->position)
-                            ->where('start_date', $request->getRawOriginal('start_date'))
+                            ->where('start_date', $request->getRawOriginal('start_date')),
                     );
                 }
             })
@@ -130,10 +133,10 @@ class VerifyPersonality extends Component
                 ->where(function ($query) use ($employeeRequests) {
                     foreach ($employeeRequests as $request) {
                         $query->orWhere(
-                            fn ($q) => $q
+                            fn($q) => $q
                                 ->where('employee_type', $request->employee_type)
                                 ->where('position', $request->position)
-                                ->where('start_date', $request->getRawOriginal('start_date'))
+                                ->where('start_date', $request->getRawOriginal('start_date')),
                         );
                     }
                 })
@@ -149,5 +152,15 @@ class VerifyPersonality extends Component
         EhealthUserVerified::dispatch($user, $legalEntity->id);
 
         $this->redirectRoute('dashboard', ['legalEntity' => $legalEntity], navigate: true);
+    }
+
+    /**
+     * Cancel the login: end the session and return to the login page.
+     *
+     * @return RedirectResponse|Redirector|bool
+     */
+    public function cancel(): RedirectResponse|Redirector|bool
+    {
+        return app(Logout::class)();
     }
 }

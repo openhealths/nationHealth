@@ -5,31 +5,52 @@
 
 <div class="-my-4 flex flex-col" x-data="{ showFilter: false }">
     <div class="mb-4 flex w-full flex-col">
-        <div class="w-full lg:w-96">
+        <div class="w-full lg:w-[48rem]">
             <label
-                for="serviceSearch{{ $componentId }}"
+                for="serviceSearchCode{{ $componentId }}"
                 class="mb-2 block flex items-center gap-1 text-sm font-medium text-gray-900 dark:text-white"
             >
                 @icon('search-outline', 'w-4.5 h-4.5')
                 <span>{{ __('dictionaries.service_catalog.search_services') }}</span>
             </label>
 
-            <div class="form-group group w-full">
-                <input
-                    type="text"
-                    id="serviceSearch{{ $componentId }}"
-                    class="input peer w-full"
-                    placeholder=" "
-                    wire:model="filterCodeOrName"
-                    wire:keydown.enter.prevent="search"
-                />
+            <div class="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="form-group group w-full">
+                    <input
+                        type="text"
+                        id="serviceSearchCode{{ $componentId }}"
+                        class="input peer w-full"
+                        placeholder=" "
+                        wire:model="filterCode"
+                        wire:keydown.enter.prevent="search"
+                    />
 
-                <label for="serviceSearch{{ $componentId }}" class="label">
-                    {{ __('dictionaries.service_catalog.search_placeholder') }}
-                </label>
+                    <label for="serviceSearchCode{{ $componentId }}" class="label">
+                        {{ __('forms.code') }}
+                    </label>
+                </div>
+
+                <div class="form-group group w-full">
+                    <input
+                        type="text"
+                        id="serviceSearchName{{ $componentId }}"
+                        class="input peer w-full"
+                        placeholder=" "
+                        wire:model="filterName"
+                        wire:keydown.enter.prevent="search"
+                    />
+
+                    <label for="serviceSearchName{{ $componentId }}" class="label">
+                        {{ __('forms.name') }}
+                    </label>
+                </div>
             </div>
         </div>
     </div>
+
+    <p wire:dirty wire:target="filterCode, filterName" role="status" class="text-sm text-gray-500 dark:text-gray-400">
+        {{ __('dictionaries.service_catalog.search_pending') }}
+    </p>
 
     <div class="mt-6 mb-4 flex w-full flex-col gap-2 sm:flex-row">
         <button type="button" wire:click="search" class="button-primary flex items-center gap-2">

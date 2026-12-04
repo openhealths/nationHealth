@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto\Episode;
 
-use App\Dto\Identifier\Model as IdentifierModel;
-use App\Dto\Transform\Model\Reference;
-use App\Enums\ResourceType;
+use App\Dto\Reference\Model as ReferenceModel;
 use App\Livewire\Episode\Forms\EpisodeForm;
 use Symfony\Component\ObjectMapper\Attribute\Map;
 
@@ -19,6 +17,6 @@ class ModelUpdate
 {
     public string $name;
 
-    #[Map(source: 'careManagerId', transform: new Reference(ResourceType::EMPLOYEE))]
-    public IdentifierModel $careManager;
+    #[Map(source: 'careManagerId', transform: [ReferenceModel::class, 'employee'])]
+    public ReferenceModel $careManager;
 }

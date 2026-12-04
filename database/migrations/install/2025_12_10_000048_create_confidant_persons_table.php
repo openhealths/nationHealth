@@ -25,6 +25,13 @@ return new class extends Migration
                 ->constrained('persons');
             $table->foreignId('person_request_id')->nullable()->constrained();
             $table->date('active_to')->nullable();
+            $table->string('verification_status')
+                ->nullable()
+                ->comment('Dictionary PERSONS_RELATIONSHIP_VERIFICATION_STATUSES');
+            $table->string('verification_reason')
+                ->nullable()
+                ->comment('Dictionary PERSONS_RELATIONSHIP_VERIFICATION_REASONS');
+            $table->text('verification_comment')->nullable();
             $table->enum('sync_status', JobStatus::values())->nullable();
             $table->timestamps();
         });

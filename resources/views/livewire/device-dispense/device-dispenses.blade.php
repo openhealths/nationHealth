@@ -157,7 +157,7 @@
                         bind="filterOrganization"
                         bindValue="uuid"
                         bindParam="name"
-                        allow-custom
+                        :allow-custom="$this->hasPatientAccess"
                         :label="__('devices.legal_entity')"
                     />
 
@@ -196,6 +196,35 @@
                         bindParam="name"
                         allow-custom
                         :label="__('device-dispenses.related_prescription_episode_id')"
+                    />
+                </div>
+
+                <div class="form-row-3 mb-6">
+                    <x-forms.combobox
+                        :options="$deviceRequests"
+                        bind="filterBasedOnId"
+                        bindValue="uuid"
+                        bindParam="name"
+                        allow-custom
+                        :label="__('device-dispenses.prescription_erequest')"
+                    />
+
+                    <x-forms.combobox
+                        :options="$divisions"
+                        bind="filterLocationId"
+                        bindValue="uuid"
+                        bindParam="name"
+                        allow-custom
+                        :label="__('device-dispenses.division')"
+                    />
+
+                    <x-forms.combobox
+                        :options="$programs"
+                        bind="filterProgramId"
+                        bindValue="uuid"
+                        bindParam="name"
+                        allow-custom
+                        :label="__('device-dispenses.program')"
                     />
                 </div>
 
@@ -319,26 +348,17 @@
                                 <input type="checkbox" class="default-checkbox h-5 w-5" />
                             </div>
 
-                            @php
-                                $deviceId = data_get($dispense, 'details.0.device.identifier.value');
-                                $deviceName = data_get($dispense, 'details.0.device.displayValue');
-                                $deviceCode = data_get($dispense, 'details.0.deviceCode.coding.0.code');
-
-                                if (!$deviceName && $deviceCode) {
-                                    $deviceName = data_get(
-                                        $this->dictionaries,
-                                        'device_definition_classification_type.' . $deviceCode
-                                    );
-                                }
-
-                                $deviceLabel = $deviceId ? __('device-dispenses.medical_device') : __('device-dispenses.type');
-                            @endphp
-
                             <div class="record-inner-column flex-1">
-                                <div class="record-inner-label">{{ $deviceLabel }}</div>
+                                <div class="record-inner-label">
+                                    {{ __('device-dispenses.medical_devices') }}
+                                </div>
 
                                 <div class="record-inner-value text-[16px] font-bold text-gray-900 dark:text-gray-100">
-                                    {{ $deviceName ?: '-' }}
+                                    @forelse ($dispense['deviceNames'] as $deviceName)
+                                        <div>{{ $deviceName }}</div>
+                                    @empty
+                                        -
+                                    @endforelse
                                 </div>
                             </div>
 

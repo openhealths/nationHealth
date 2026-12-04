@@ -40,124 +40,115 @@
     <div class="flow-root mt-8 shift-content pl-3.5">
         <div class="max-w-7xl">
             @if($connections->isNotEmpty())
-                <div class="index-table-wrapper">
-                    <table class="index-table">
-                        <thead class="index-table-thead">
-                        <tr>
-                            <th class="index-table-th w-[20%]">{{ __('legal-entity.name') }},<br>{{ __('forms.uuid') }}</th>
-                            <th class="index-table-th w-[15%]">{{ __('legal-entity-connection.table_mis_id') }}</th>
-                            <th class="index-table-th w-[15%]">{{ __('legal-entity-connection.table_conn_id') }}</th>
-                            <th class="index-table-th w-[20%]">{{ __('legal-entity-connection.table_callback_url') }}</th>
-                            <th class="index-table-th w-[10%]">{{ __('legal-entity-connection.table_status') }}</th>
-                            <th class="index-table-th w-[10%]">{{ __('legal-entity-connection.table_created') }}</th>
-                            <th class="index-table-th w-[10%]">{{ __('legal-entity-connection.table_action') }}</th>
-                        </tr>
-                        </thead>
-
-                        <tbody>
-                        @foreach ($connections as $connection)
-                            <tr wire:key="connection-{{ $connection->id }}" class="index-table-tr">
-                                <td class="index-table-td-primary">
-                                    <span class="font-bold">{{ $connection->client?->name ?: (data_get($connection->legalEntity?->edr, 'name') ?: '-') }}</span><br>
-                                    <span class="text-gray-500 text-sm">{{ $connection->legalEntity->uuid }}</span>
-                                </td>
-                                <td class="index-table-td">
-                                    {{ $connection->consumer_uuid }}
-                                </td>
-                                <td class="index-table-td">
-                                    {{ $connection->uuid }}
-                                </td>
-                                <td class="index-table-td">
-                                    {{ $connection->redirect_uri }}
-                                </td>
-                                <td class="index-table-td !whitespace-nowrap">
-                                    {{-- status-alert-* classes are full-width alert blocks, use their badge-* (pill) equivalent here --}}
-                                    @php
-                                        $connectionStatus = ConnectionStatus::tryFrom($connection->status);
-                                        $badgeClass = str_replace('status-alert-', 'badge-', $connectionStatus?->color() ?? 'status-alert-default');
-                                    @endphp
-                                    <span class="{{ $badgeClass }} whitespace-nowrap">
-                                        {{ $connectionStatus?->label() ?? __('forms.unknown') }}
-                                    </span>
-                                </td>
-                                <td class="index-table-td">
-                                    {{ $connection->ehealthInsertedAt }}
-                                </td>
-                                <td class="index-table-td-actions">
-                                    <div class="flex justify-center relative">
-                                        <div x-data="{
-                                                open: false,
-                                                openUpdateSecretDrawer: false,
-                                                isSecretUpdated: false,
-                                                openUpdateCallbackDrawer: false,
-                                                isCallbackUpdated: false,
-                                                toggle() {
-                                                    if (this.open) {
-                                                        return this.close();
-                                                    }
-                                                    this.$refs.button.focus();
-                                                    this.open = true;
-                                                },
-                                                close(focusAfter) {
-                                                    if (!this.open) return;
-                                                    this.open = false;
-                                                    focusAfter && focusAfter.focus()
+                <x-tables.index
+                    :paginator="$connections"
+                    :columns="[
+                        ['label' => [__('legal-entity.name').',', __('forms.uuid')], 'class' => 'w-[20%]'],
+                        ['label' => __('legal-entity-connection.table_mis_id'), 'class' => 'w-[15%]'],
+                        ['label' => __('legal-entity-connection.table_conn_id'), 'class' => 'w-[15%]'],
+                        ['label' => __('legal-entity-connection.table_callback_url'), 'class' => 'w-[20%]'],
+                        ['label' => __('legal-entity-connection.table_status'), 'class' => 'w-[10%]'],
+                        ['label' => __('legal-entity-connection.table_created'), 'class' => 'w-[10%]'],
+                        ['label' => __('legal-entity-connection.table_action'), 'class' => 'w-[10%]'],
+                    ]"
+                >
+                    @foreach ($connections as $connection)
+                        <tr wire:key="connection-{{ $connection->id }}">
+                            <td class="index-table-td-primary">
+                                <span class="font-bold">{{ $connection->client?->name ?: (data_get($connection->legalEntity?->edr, 'name') ?: '-') }}</span><br>
+                                <span class="text-gray-500 text-sm">{{ $connection->legalEntity->uuid }}</span>
+                            </td>
+                            <td>
+                                {{ $connection->consumer_uuid }}
+                            </td>
+                            <td>
+                                {{ $connection->uuid }}
+                            </td>
+                            <td>
+                                {{ $connection->redirect_uri }}
+                            </td>
+                            <td class="!whitespace-nowrap">
+                                {{-- status-alert-* classes are full-width alert blocks, use their badge-* (pill) equivalent here --}}
+                                @php
+                                    $connectionStatus = ConnectionStatus::tryFrom($connection->status);
+                                    $badgeClass = str_replace('status-alert-', 'badge-', $connectionStatus?->color() ?? 'status-alert-default');
+                                @endphp
+                                <span class="{{ $badgeClass }} whitespace-nowrap">
+                                    {{ $connectionStatus?->label() ?? __('forms.unknown') }}
+                                </span>
+                            </td>
+                            <td>
+                                {{ $connection->ehealthInsertedAt }}
+                            </td>
+                            <td class="index-table-td-actions">
+                                <div class="flex justify-center relative">
+                                    <div x-data="{
+                                            open: false,
+                                            openUpdateSecretDrawer: false,
+                                            isSecretUpdated: false,
+                                            openUpdateCallbackDrawer: false,
+                                            isCallbackUpdated: false,
+                                            toggle() {
+                                                if (this.open) {
+                                                    return this.close();
                                                 }
-                                             }"
-                                             @keydown.escape.prevent.stop="close($refs.button)"
-                                             @focusin.window="!$refs.panel.contains($event.target) && close()"
-                                             x-id="['dropdown-button']"
-                                             class="relative"
+                                                this.$refs.button.focus();
+                                                this.open = true;
+                                            },
+                                            close(focusAfter) {
+                                                if (!this.open) return;
+                                                this.open = false;
+                                                focusAfter && focusAfter.focus()
+                                            }
+                                         }"
+                                         @keydown.escape.prevent.stop="close($refs.button)"
+                                         @focusin.window="!$refs.panel.contains($event.target) && close()"
+                                         x-id="['dropdown-button']"
+                                         class="relative"
+                                    >
+                                        <button @click="toggle()"
+                                                x-ref="button"
+                                                :aria-expanded="open"
+                                                :aria-controls="$id('dropdown-button')"
+                                                type="button"
+                                                class="hover:text-primary cursor-pointer"
+                                                outline="none"
                                         >
-                                            <button @click="toggle()"
-                                                    x-ref="button"
-                                                    :aria-expanded="open"
-                                                    :aria-controls="$id('dropdown-button')"
-                                                    type="button"
-                                                    class="hover:text-primary cursor-pointer"
-                                                    outline="none"
-                                            >
-                                                @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                        </button>
+
+                                        <div
+                                            x-show="open"
+                                            x-cloak
+                                            x-ref="panel"
+                                            x-transition.origin.top.left
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            class="absolute right-0 mt-2 w-48 rounded-md bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 shadow-md z-50"
+                                        >
+                                            <a href="{{ route('connection.show', [legalEntity(), $connection]) }}" class="flex items-center gap-2 w-full first-of-type:rounded-t-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600">
+                                                @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300') {{ __('legal-entity-connection.btn_view_details') }}
+                                            </a>
+                                            @can('updateSecret', $connection)
+                                            <button type="button" @click="close(); isSecretUpdated = false; openUpdateSecretDrawer = true" class="flex items-center gap-2 w-full px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 cursor-pointer">
+                                                @icon('refresh', 'w-5 h-5 text-gray-600 dark:text-gray-300') {{ __('legal-entity-connection.btn_update_secret_short') }}
                                             </button>
+                                            @endcan
 
-                                            <div
-                                                x-show="open"
-                                                x-cloak
-                                                x-ref="panel"
-                                                x-transition.origin.top.left
-                                                @click.outside="close($refs.button)"
-                                                :id="$id('dropdown-button')"
-                                                class="absolute right-0 mt-2 w-48 rounded-md bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 shadow-md z-50"
-                                            >
-                                                <a href="{{ route('connection.show', [legalEntity(), $connection]) }}" class="flex items-center gap-2 w-full first-of-type:rounded-t-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600">
-                                                    @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300') {{ __('legal-entity-connection.btn_view_details') }}
-                                                </a>
-                                                @can('updateSecret', $connection)
-                                                <button type="button" @click="close(); isSecretUpdated = false; openUpdateSecretDrawer = true" class="flex items-center gap-2 w-full px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 cursor-pointer">
-                                                    @icon('refresh', 'w-5 h-5 text-gray-600 dark:text-gray-300') {{ __('legal-entity-connection.btn_update_secret_short') }}
-                                                </button>
-                                                @endcan
-
-                                                @can('update', $connection)
-                                                <button type="button" @click="close(); isCallbackUpdated = false; openUpdateCallbackDrawer = true" class="flex items-center gap-2 w-full last-of-type:rounded-b-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 cursor-pointer">
-                                                    @icon('refresh', 'w-5 h-5 text-gray-600 dark:text-gray-300') {{ __('legal-entity-connection.btn_update_callback_short') }}
-                                                </button>
-                                                @endcan
-                                            </div>
-
-                                            @include('livewire.legal-entity.connection.parts.drawers.update-secret-callback', ['connection' => $connection])
+                                            @can('update', $connection)
+                                            <button type="button" @click="close(); isCallbackUpdated = false; openUpdateCallbackDrawer = true" class="flex items-center gap-2 w-full last-of-type:rounded-b-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 cursor-pointer">
+                                                @icon('refresh', 'w-5 h-5 text-gray-600 dark:text-gray-300') {{ __('legal-entity-connection.btn_update_callback_short') }}
+                                            </button>
+                                            @endcan
                                         </div>
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
 
-                <div class="pagination">
-                    {{ $connections->links() }}
-                </div>
+                                        @include('livewire.legal-entity.connection.parts.drawers.update-secret-callback', ['connection' => $connection])
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
             @else
                 <x-nothing-found :description="null" />
             @endif

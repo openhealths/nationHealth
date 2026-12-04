@@ -16,6 +16,15 @@
         openDeviceDispenseDrawer: false,
         item: 0,
         loadingDeviceRequests: false,
+        deviceRequestDetailsLoadId: null,
+
+        init() {
+            if (this.deviceDispenses.some((deviceDispense) => !Array.isArray(deviceDispense.details))) {
+                this.deviceDispenses = this.deviceDispenses.map(
+                    (deviceDispense) => Array.isArray(deviceDispense.details) ? deviceDispense : new DeviceDispense(deviceDispense)
+                );
+            }
+        },
 
         activeDeviceRequests() {
             // eHealth Encounter Package rejects based_on pointing at a Device Request with a medical program.
@@ -45,55 +54,113 @@
         async syncDeviceRequest() {
             const deviceRequest = this.selectedDeviceRequest();
 
-            this.modalDeviceDispense.deviceSelectionType = '';
-            this.modalDeviceDispense.deviceCode = '';
-            this.modalDeviceDispense.deviceDefinitionId = '';
-            this.modalDeviceDispense.quantityCode = 'piece';
+            this.deviceRequestDetailsLoadId = null;
             this.modalDeviceDispense.remainingQuantity = null;
+            this.modalDeviceDispense.requestQuantityCode = null;
+
+            this.modalDeviceDispense.details.forEach((detail) => {
+                detail.deviceSelectionType = '';
+                detail.deviceCode = '';
+                detail.deviceDefinitionId = '';
+                detail.quantityCode = 'piece';
+            });
 
             if (! deviceRequest) {
                 return;
             }
 
-            const details = await $wire.loadDeviceRequestDetails(deviceRequest.uuid);
+            const cachedRemainingQuantity = deviceRequest.remainingQuantity ?? null;
+            const modalDeviceDispense = this.modalDeviceDispense;
+            const loadId = crypto.randomUUID();
 
-            if (details?.remainingQuantity !== null && details?.remainingQuantity !== undefined) {
-                deviceRequest.remainingQuantity = Number(details.remainingQuantity);
-                this.modalDeviceDispense.remainingQuantity = Number(details.remainingQuantity);
+            this.deviceRequestDetailsLoadId = loadId;
+            this.modalDeviceDispense.remainingQuantity = cachedRemainingQuantity;
+
+            this.modalDeviceDispense.details.forEach((detail) => {
+                this.applyDeviceRequest(detail, deviceRequest);
+            });
+
+            try {
+                const details = await $wire.loadDeviceRequestDetails(deviceRequest.uuid);
+
+                if (
+                    this.deviceRequestDetailsLoadId !== loadId ||
+                    this.modalDeviceDispense !== modalDeviceDispense ||
+                    this.modalDeviceDispense.basedOnId !== deviceRequest.uuid
+                ) {
+                    return;
+                }
+
+                const currentDeviceRequest = this.selectedDeviceRequest();
+
+                const remainingQuantity =
+                    details?.remainingQuantity ??
+                    currentDeviceRequest?.remainingQuantity ??
+                    cachedRemainingQuantity;
+
+                if (currentDeviceRequest) {
+                    currentDeviceRequest.remainingQuantity = remainingQuantity;
+                }
+
+                this.modalDeviceDispense.remainingQuantity = remainingQuantity;
+
+                this.modalDeviceDispense.requestQuantityCode =
+                    details?.quantityCode ||
+                    currentDeviceRequest?.quantityCode ||
+                    deviceRequest.quantityCode ||
+                    'piece';
+
+                this.modalDeviceDispense.details.forEach((detail) => {
+                    detail.quantityCode = this.modalDeviceDispense.requestQuantityCode;
+                });
+            } finally {
+                if (this.deviceRequestDetailsLoadId === loadId) {
+                    this.deviceRequestDetailsLoadId = null;
+                }
             }
-
-            this.modalDeviceDispense.quantityCode =
-                details?.quantityCode || deviceRequest.quantityCode || 'piece';
-            this.modalDeviceDispense.deviceSelectionType = deviceRequest.deviceSelectionType;
-
-            if (deviceRequest.deviceSelectionType === 'model') {
-                this.modalDeviceDispense.deviceDefinitionId = deviceRequest.deviceId;
-
-                return;
-            }
-
-            this.modalDeviceDispense.deviceCode = deviceRequest.deviceId;
         },
 
-        onDeviceSelectionTypeChange() {
+        applyDeviceRequest(detail, deviceRequest, quantityCode = null) {
+            detail.quantityCode = quantityCode || deviceRequest.quantityCode || 'piece';
+            detail.deviceSelectionType = deviceRequest.deviceSelectionType;
+            detail.deviceCode = deviceRequest.deviceSelectionType === 'type' ? deviceRequest.deviceId : '';
+            detail.deviceDefinitionId = deviceRequest.deviceSelectionType === 'model' ? deviceRequest.deviceId : '';
+        },
+
+        addDetail() {
+            const detail = new DeviceDispenseDetail();
             const deviceRequest = this.selectedDeviceRequest();
 
-            this.modalDeviceDispense.deviceCode = '';
-            this.modalDeviceDispense.deviceDefinitionId = '';
+            if (deviceRequest) {
+                this.applyDeviceRequest(
+                    detail,
+                    deviceRequest,
+                    this.modalDeviceDispense.requestQuantityCode
+                );
+            }
+
+            this.modalDeviceDispense.details.push(detail);
+        },
+
+        onDeviceSelectionTypeChange(detail) {
+            const deviceRequest = this.selectedDeviceRequest();
+
+            detail.deviceCode = '';
+            detail.deviceDefinitionId = '';
 
             if (! deviceRequest) {
                 return;
             }
 
             if (deviceRequest.deviceSelectionType === 'model') {
-                this.modalDeviceDispense.deviceSelectionType = 'model';
-                this.modalDeviceDispense.deviceDefinitionId = deviceRequest.deviceId;
+                detail.deviceSelectionType = 'model';
+                detail.deviceDefinitionId = deviceRequest.deviceId;
 
                 return;
             }
 
-            if (this.modalDeviceDispense.deviceSelectionType === 'type') {
-                this.modalDeviceDispense.deviceCode = deviceRequest.deviceId;
+            if (detail.deviceSelectionType === 'type') {
+                detail.deviceCode = deviceRequest.deviceId;
             }
         },
 
@@ -132,6 +199,20 @@
             );
         },
 
+        packagingCount(detail) {
+            if (detail.deviceSelectionType !== 'model') {
+                return 1;
+            }
+
+            const deviceDefinition = this.deviceDefinitions.find(
+                (deviceDefinition) => deviceDefinition.id === detail.deviceDefinitionId
+            );
+
+            const count = Number(deviceDefinition?.packagingCount);
+
+            return Number.isInteger(count) && count > 0 ? count : 1;
+        },
+
         carePlanId(id) {
             const deviceRequest = (this.deviceRequests || []).find((request) => request.uuid === id);
 
@@ -148,18 +229,18 @@
             return service ? `${service.code} / ${service.name}` : procedure.codeValue || procedure.uuid || '-';
         },
 
-        deviceName(deviceDispense) {
-            if (deviceDispense.deviceSelectionType === 'model') {
+        deviceName(detail) {
+            if (detail.deviceSelectionType === 'model') {
                 return this.deviceDefinitions.find(
-                    (deviceDefinition) => deviceDefinition.id === deviceDispense.deviceDefinitionId
+                    (deviceDefinition) => deviceDefinition.id === detail.deviceDefinitionId
                 )?.name || '-';
             }
 
-            return this.deviceTypesDictionary[deviceDispense.deviceCode] || '-';
+            return this.deviceTypesDictionary[detail.deviceCode] || '-';
         },
 
-        deviceSelectionTypeName(deviceDispense) {
-            return deviceDispense.deviceSelectionType === 'model' ? '{{ __('device-dispenses.model') }}' : '{{ __('device-dispenses.type') }}';
+        deviceSelectionTypeName(detail) {
+            return detail.deviceSelectionType === 'model' ? '{{ __('device-dispenses.model') }}' : '{{ __('device-dispenses.type') }}';
         },
 
         deviceRequestOptionLabel(deviceRequest) {
@@ -207,6 +288,7 @@
             }
 
             this.newDeviceDispense = true;
+            this.deviceRequestDetailsLoadId = null;
             this.modalDeviceDispense = new DeviceDispense();
             this.modalDeviceDispense.performerId = this.employee.uuid || '';
             this.modalDeviceDispense.performerName = this.employee.name || '';
@@ -217,6 +299,7 @@
         },
 
         editDeviceDispense(index) {
+            this.deviceRequestDetailsLoadId = null;
             this.item = index;
             this.modalDeviceDispense = new DeviceDispense(this.deviceDispenses[index]);
             this.newDeviceDispense = false;
@@ -224,6 +307,10 @@
         },
 
         saveDeviceDispense() {
+            if (! this.canSaveDeviceDispense()) {
+                return;
+            }
+
             const deviceDispense = JSON.parse(JSON.stringify(this.modalDeviceDispense));
 
             if (this.newDeviceDispense) {
@@ -236,17 +323,71 @@
         },
 
         canSaveDeviceDispense() {
-            return this.modalDeviceDispense.performerId &&
-                this.modalDeviceDispense.locationId &&
-                this.modalDeviceDispense.whenHandedOverDate &&
-                this.modalDeviceDispense.whenHandedOverTime &&
-                Number.isInteger(Number(this.modalDeviceDispense.quantity)) &&
-                Number(this.modalDeviceDispense.quantity) > 0 &&
-                (this.modalDeviceDispense.remainingQuantity === null ||
-                    Number(this.modalDeviceDispense.quantity) <= Number(this.modalDeviceDispense.remainingQuantity)) &&
-                this.modalDeviceDispense.deviceSelectionType &&
-                (this.modalDeviceDispense.deviceSelectionType !== 'type' || this.modalDeviceDispense.deviceCode) &&
-                (this.modalDeviceDispense.deviceSelectionType !== 'model' || this.modalDeviceDispense.deviceDefinitionId);
+            const deviceDispense = this.modalDeviceDispense;
+            const deviceRequest = this.selectedDeviceRequest();
+
+            if (this.deviceRequestDetailsLoadId !== null) {
+                return false;
+            }
+
+            const totalQuantity = deviceDispense.details.reduce(
+                (quantity, detail) => quantity + Number(detail.quantity || 0),
+                0
+            );
+
+            const otherQuantity = this.deviceDispenses
+                .filter((dispense, index) =>
+                    (this.newDeviceDispense || index !== this.item) &&
+                    dispense.basedOnId === deviceDispense.basedOnId
+                )
+                .flatMap((dispense) => dispense.details || [])
+                .reduce(
+                    (quantity, detail) => quantity + Number(detail.quantity || 0),
+                    0
+                );
+
+            const remainingQuantity =
+                deviceRequest?.remainingQuantity ?? deviceDispense.remainingQuantity;
+
+            return deviceDispense.performerId &&
+                deviceDispense.locationId &&
+                (
+                    deviceDispense.primarySource === true ||
+                    !!deviceDispense.reportOriginCode
+                ) &&
+                (
+                    (
+                        !deviceDispense.externalProviderName &&
+                        !deviceDispense.externalProviderEdrpou
+                    ) ||
+                    (
+                        !!deviceDispense.externalProviderName &&
+                        /^[0-9]{8}$/.test(deviceDispense.externalProviderEdrpou)
+                    )
+                ) &&
+                deviceDispense.whenHandedOverDate &&
+                deviceDispense.whenHandedOverTime &&
+                deviceDispense.details.length > 0 &&
+                (
+                    ! deviceDispense.basedOnId ||
+                    (
+                        deviceRequest?.quantityDetailsLoaded === true &&
+                        deviceRequest?.hasQuantityLimit === false
+                    ) ||
+                    (
+                        remainingQuantity !== null &&
+                        totalQuantity + otherQuantity <= Number(remainingQuantity)
+                    )
+                ) &&
+                deviceDispense.details.every((detail) =>
+                    Number.isInteger(Number(detail.quantity)) &&
+                    Number(detail.quantity) > 0 &&
+                    Number(detail.quantity) % this.packagingCount(detail) === 0 &&
+                    (
+                        (detail.deviceSelectionType === 'type' && detail.deviceCode) ||
+                        (detail.deviceSelectionType === 'model' && detail.deviceDefinitionId)
+                    )
+                );
         }
     }"
 >
@@ -266,7 +407,10 @@
 
                     <div class="record-inner-column flex-1">
                         <div class="record-inner-label">{{ __('device-dispenses.product') }}</div>
-                        <div class="record-inner-value text-[16px]" x-text="deviceName(deviceDispense)"></div>
+                        <div
+                            class="record-inner-value text-[16px]"
+                            x-text="deviceDispense.details.map((detail) => deviceName(detail)).join(', ')"
+                        ></div>
                     </div>
 
                     <div class="record-inner-action-col">
@@ -408,50 +552,67 @@
                             </div>
                             <div>
                                 <div class="record-inner-label">{{ __('forms.status.label') }}</div>
-                                <div>
+                                <div
+                                    class="record-inner-subvalue"
+                                    x-text="statusName(deviceDispense.status)"
+                                ></div>
+                            </div>
+
+                            <template x-for="(detail, detailIndex) in deviceDispense.details" :key="detailIndex">
+                                <div class="col-span-2">
                                     <div class="record-inner-label">
                                         {{ __('device-dispenses.specify_type_or_model') }}
                                     </div>
                                     <div
                                         class="record-inner-subvalue"
-                                        x-text="deviceSelectionTypeName(deviceDispense)"
+                                        x-text="deviceSelectionTypeName(detail)"
                                     ></div>
-                                </div>
 
-                                <div>
                                     <div
                                         class="record-inner-label"
                                         x-text="
-                                            deviceDispense.deviceSelectionType === 'model'
+                                            detail.deviceSelectionType === 'model'
                                                 ? '{{ __('device-dispenses.device_model') }}'
                                                 : '{{ __('device-dispenses.device_type') }}'
                                         "
                                     ></div>
-                                    <div class="record-inner-subvalue" x-text="deviceName(deviceDispense)"></div>
+                                    <div
+                                        class="record-inner-subvalue"
+                                        x-text="deviceName(detail)"
+                                    ></div>
+
+                                    <div class="record-inner-label">
+                                        {{ __('device-dispenses.quantity') }}
+                                    </div>
+                                    <div
+                                        class="record-inner-subvalue"
+                                        x-text="detail.quantity"
+                                    ></div>
+                                </div>
+                            </template>
+
+                            <div class="col-span-2 xl:col-span-4">
+                                <div class="record-inner-label">
+                                    {{ __('device-dispenses.supporting_info') }}
                                 </div>
 
-                                <div class="col-span-2 xl:col-span-4">
-                                    <div class="record-inner-label">{{ __('device-dispenses.supporting_info') }}</div>
+                                <template x-if="! deviceDispense.supportingInfo?.length">
+                                    <div class="record-inner-subvalue">-</div>
+                                </template>
 
-                                    <template x-if="! deviceDispense.supportingInfo?.length">
-                                        <div class="record-inner-subvalue">-</div>
-                                    </template>
-
-                                    <template x-if="deviceDispense.supportingInfo?.length">
-                                        <div class="space-y-1">
-                                            <template
-                                                x-for="supporting in deviceDispense.supportingInfo"
-                                                :key="supporting.uuid"
-                                            >
-                                                <div
-                                                    class="record-inner-subvalue"
-                                                    x-text="supportingInfoName(supporting)"
-                                                ></div>
-                                            </template>
-                                        </div>
-                                    </template>
-                                </div>
-                                <div class="record-inner-subvalue" x-text="statusName(deviceDispense.status)"></div>
+                                <template x-if="deviceDispense.supportingInfo?.length">
+                                    <div class="space-y-1">
+                                        <template
+                                            x-for="supporting in deviceDispense.supportingInfo"
+                                            :key="supporting.uuid"
+                                        >
+                                            <div
+                                                class="record-inner-subvalue"
+                                                x-text="supportingInfoName(supporting)"
+                                            ></div>
+                                        </template>
+                                    </div>
+                                </template>
                             </div>
                         </div>
                     </div>
@@ -580,114 +741,308 @@
                                 x-model="modalDeviceDispense.whenHandedOverTime"
                                 id="deviceDispenseWhenHandedOverTime"
                                 required
-                                :label="__('forms.time')"
+                                :aria-label="__('forms.time')"
                             />
                         </div>
                     </div>
+                </div>
 
-                    <div class="form-group group relative">
+                <div class="mb-4 mt-6 flex gap-20 md:mb-5">
+                    <h2 class="default-p font-bold">
+                        {{ __('medical-events.information_source') }}
+                    </h2>
+
+                    <div class="flex items-center">
                         <input
-                            x-model.number="modalDeviceDispense.quantity"
-                            type="number"
-                            min="1"
-                            step="1"
-                            :max="modalDeviceDispense.remainingQuantity"
-                            id="deviceDispenseQuantity"
-                            class="input peer"
-                            placeholder=" "
-                            required
+                            x-model.boolean="modalDeviceDispense.primarySource"
+                            @change="modalDeviceDispense.reportOriginCode = ''"
+                            id="deviceDispenseSourcePerformer"
+                            type="radio"
+                            value="true"
+                            name="deviceDispensePrimarySource"
+                            class="default-radio"
                         />
-                        <label for="deviceDispenseQuantity" class="label">
-                            {{ __('device-dispenses.quantity_integer') }}
-                        </label>
-                        <button
-                            type="button"
-                            @click="modalDeviceDispense.quantity = null"
-                            class="absolute top-1/2 right-2.5 -translate-y-1/2 text-gray-400"
-                            tabindex="-1"
+
+                        <label
+                            for="deviceDispenseSourcePerformer"
+                            class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300"
                         >
-                            @icon('close', 'h-4 w-4')
-                        </button>
+                            {{ __('medical-events.performer') }}
+                        </label>
+                    </div>
+
+                    <div class="flex items-center">
+                        <input
+                            x-model.boolean="modalDeviceDispense.primarySource"
+                            id="deviceDispenseSourceOther"
+                            type="radio"
+                            value="false"
+                            name="deviceDispensePrimarySource"
+                            class="default-radio"
+                        />
+
+                        <label
+                            for="deviceDispenseSourceOther"
+                            class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300"
+                        >
+                            {{ __('medical-events.other_source') }}
+                        </label>
                     </div>
                 </div>
 
-                <div class="form-row-2 mt-6">
+                <div
+                    class="form-row-2 mt-6"
+                    x-show="modalDeviceDispense.primarySource === false"
+                    x-cloak
+                >
                     <div class="form-group group">
                         <select
-                            x-model="modalDeviceDispense.deviceSelectionType"
-                            @change="onDeviceSelectionTypeChange()"
-                            id="deviceDispenseSelectionType"
+                            x-model="modalDeviceDispense.reportOriginCode"
+                            id="deviceDispenseReportOrigin"
                             class="input-select peer"
-                            required
+                            :required="modalDeviceDispense.primarySource === false"
                         >
                             <option value="">{{ __('forms.select') }}</option>
-                            <option value="type">{{ __('device-dispenses.type') }}</option>
-                            <option value="model">{{ __('device-dispenses.model') }}</option>
+
+                            @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $name)
+                                <option value="{{ $code }}">{{ $name }}</option>
+                            @endforeach
                         </select>
-                        <label for="deviceDispenseSelectionType" class="label">
-                            {{ __('device-dispenses.specify_type_or_model') }}
+
+                        <label for="deviceDispenseReportOrigin" class="label">
+                            {{ __('device-dispenses.report_origin') }}
                         </label>
                     </div>
+                </div>
 
-                    <div>
-                        <template x-if="modalDeviceDispense.deviceSelectionType === 'type'">
-                            <div class="form-group group">
-                                <select
-                                    x-model="modalDeviceDispense.deviceCode"
-                                    id="deviceDispenseDeviceType"
-                                    class="input-select peer"
-                                    required
-                                >
-                                    <option value="">{{ __('forms.select') }}</option>
-                                    <template x-for="option in deviceTypeOptions()" :key="option.value">
-                                        <option :value="option.value" x-text="option.label"></option>
-                                    </template>
-                                </select>
-                                <label for="deviceDispenseDeviceType" class="label">
-                                    {{ __('device-dispenses.device_type') }}
-                                </label>
-                            </div>
-                        </template>
+                <fieldset class="fieldset mt-6">
+                    <legend class="legend">
+                        {{ __('device-dispenses.external_provider') }}
+                    </legend>
 
-                        <template x-if="modalDeviceDispense.deviceSelectionType === 'model'">
-                            <div class="form-group group">
-                                <select
-                                    x-model="modalDeviceDispense.deviceDefinitionId"
-                                    id="deviceDispenseDeviceModel"
-                                    class="input-select peer"
-                                    required
-                                >
-                                    <option value="">{{ __('forms.select') }}</option>
-                                    <template
-                                        x-for="deviceDefinition in deviceDefinitionOptions()"
-                                        :key="deviceDefinition.id"
-                                    >
-                                        <option :value="deviceDefinition.id" x-text="deviceDefinition.name"></option>
-                                    </template>
-                                </select>
-                                <label for="deviceDispenseDeviceModel" class="label">
-                                    {{ __('device-dispenses.device_model') }}
-                                </label>
-                            </div>
-                        </template>
+                    <div class="form-row-2">
+                        <div class="form-group group">
+                            <input
+                                x-model.trim="modalDeviceDispense.externalProviderName"
+                                type="text"
+                                id="deviceDispenseExternalProviderName"
+                                class="input peer"
+                                maxlength="255"
+                                placeholder=" "
+                                :required="!!modalDeviceDispense.externalProviderEdrpou"
+                            />
 
-                        <div class="form-group group" x-show="! modalDeviceDispense.deviceSelectionType" x-cloak>
-                            <select
-                                id="deviceDispenseDevicePlaceholder"
-                                class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
-                                disabled
-                            >
-                                <option value="" selected>
-                                    {{ __('device-dispenses.select_device_type_or_model_first') }}
-                                </option>
-                            </select>
-                            <label
-                                for="deviceDispenseDevicePlaceholder"
-                                class="label"
-                            >{{ __('device-dispenses.device_type') }}</label>
+                            <label for="deviceDispenseExternalProviderName" class="label">
+                                {{ __('device-dispenses.provider_legal_entity_name') }}
+                            </label>
+                        </div>
+
+                        <div class="form-group group">
+                            <input
+                                x-model.trim="modalDeviceDispense.externalProviderEdrpou"
+                                x-mask="99999999"
+                                type="text"
+                                id="deviceDispenseExternalProviderEdrpou"
+                                class="input peer"
+                                inputmode="numeric"
+                                pattern="[0-9]{8}"
+                                maxlength="8"
+                                placeholder=" "
+                                :required="!!modalDeviceDispense.externalProviderName"
+                            />
+
+                            <label for="deviceDispenseExternalProviderEdrpou" class="label">
+                                {{ __('device-dispenses.provider_legal_entity_edrpou') }}
+                            </label>
                         </div>
                     </div>
-                </div>
+                </fieldset>
+
+                <fieldset class="fieldset mt-6">
+                    <legend class="legend">
+                        {{ __('device-dispenses.dispense_details') }}
+                    </legend>
+
+                    <template
+                        x-for="(detail, detailIndex) in modalDeviceDispense.details"
+                        :key="detail.key"
+                    >
+                        <div class="mb-6 space-y-4">
+                            <div class="form-row-2">
+                                <div class="form-group group">
+                                    <select
+                                        x-model="detail.deviceSelectionType"
+                                        @change="onDeviceSelectionTypeChange(detail)"
+                                        :id="`deviceDispenseSelectionType${detailIndex}`"
+                                        class="input-select peer"
+                                        required
+                                    >
+                                        <option value="">{{ __('forms.select') }}</option>
+                                        <option value="type">{{ __('device-dispenses.type') }}</option>
+                                        <option value="model">{{ __('device-dispenses.model') }}</option>
+                                    </select>
+
+                                    <label
+                                        :for="`deviceDispenseSelectionType${detailIndex}`"
+                                        class="label"
+                                    >
+                                        {{ __('device-dispenses.specify_type_or_model') }}
+                                    </label>
+                                </div>
+
+                                <div>
+                                    <template x-if="detail.deviceSelectionType === 'type'">
+                                        <div class="form-group group">
+                                            <select
+                                                x-model="detail.deviceCode"
+                                                :id="`deviceDispenseDeviceType${detailIndex}`"
+                                                class="input-select peer"
+                                                required
+                                            >
+                                                <option value="">{{ __('forms.select') }}</option>
+
+                                                <template
+                                                    x-for="option in deviceTypeOptions()"
+                                                    :key="option.value"
+                                                >
+                                                    <option
+                                                        :value="option.value"
+                                                        :selected="option.value === detail.deviceCode"
+                                                        x-text="option.label"
+                                                    ></option>
+                                                </template>
+                                            </select>
+
+                                            <label
+                                                :for="`deviceDispenseDeviceType${detailIndex}`"
+                                                class="label"
+                                            >
+                                                {{ __('device-dispenses.device_type') }}
+                                            </label>
+                                        </div>
+                                    </template>
+
+                                    <template x-if="detail.deviceSelectionType === 'model'">
+                                        <div class="form-group group">
+                                            <select
+                                                x-model="detail.deviceDefinitionId"
+                                                :id="`deviceDispenseDeviceModel${detailIndex}`"
+                                                class="input-select peer"
+                                                required
+                                            >
+                                                <option value="">{{ __('forms.select') }}</option>
+
+                                                <template
+                                                    x-for="deviceDefinition in deviceDefinitionOptions()"
+                                                    :key="deviceDefinition.id"
+                                                >
+                                                    <option
+                                                        :value="deviceDefinition.id"
+                                                        :selected="deviceDefinition.id === detail.deviceDefinitionId"
+                                                        x-text="deviceDefinition.name"
+                                                    ></option>
+                                                </template>
+                                            </select>
+
+                                            <label
+                                                :for="`deviceDispenseDeviceModel${detailIndex}`"
+                                                class="label"
+                                            >
+                                                {{ __('device-dispenses.device_model') }}
+                                            </label>
+                                        </div>
+                                    </template>
+
+                                    <div
+                                        class="form-group group"
+                                        x-show="! detail.deviceSelectionType"
+                                        x-cloak
+                                    >
+                                        <select
+                                            :id="`deviceDispenseDevicePlaceholder${detailIndex}`"
+                                            class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
+                                            disabled
+                                        >
+                                            <option value="" selected>
+                                                {{ __('device-dispenses.select_device_type_or_model_first') }}
+                                            </option>
+                                        </select>
+
+                                        <label
+                                            :for="`deviceDispenseDevicePlaceholder${detailIndex}`"
+                                            class="label"
+                                        >
+                                            {{ __('device-dispenses.device_type') }}
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row-2">
+                                <div class="form-group group relative">
+                                    <input
+                                        x-model.number="detail.quantity"
+                                        type="number"
+                                        :min="packagingCount(detail)"
+                                        :step="packagingCount(detail)"
+                                        :max="modalDeviceDispense.remainingQuantity"
+                                        :id="`deviceDispenseQuantity${detailIndex}`"
+                                        class="input peer"
+                                        placeholder=" "
+                                        required
+                                    />
+
+                                    <label
+                                        :for="`deviceDispenseQuantity${detailIndex}`"
+                                        class="label"
+                                    >
+                                        {{ __('device-dispenses.quantity_integer') }}
+                                    </label>
+
+                                    <button
+                                        type="button"
+                                        @click="detail.quantity = null"
+                                        class="absolute top-1/2 right-2.5 -translate-y-1/2 text-gray-400"
+                                        tabindex="-1"
+                                    >
+                                        @icon('close', 'h-4 w-4')
+                                    </button>
+                                </div>
+                            </div>
+
+                            <p
+                                x-show="packagingCount(detail) > 1"
+                                :class="Number(detail.quantity) % packagingCount(detail) !== 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'"
+                                class="text-sm"
+                                x-cloak
+                            >
+                                {{ __('device-requests.value_labels.packaging_count') }}:
+                                <span x-text="packagingCount(detail)"></span>
+                            </p>
+
+                            @unless ($isReadonly ?? false)
+                                <button
+                                    type="button"
+                                    class="button-minor"
+                                    x-show="modalDeviceDispense.details.length > 1"
+                                    @click="modalDeviceDispense.details.splice(detailIndex, 1)"
+                                >
+                                    {{ __('forms.delete') }}
+                                </button>
+                            @endunless
+                        </div>
+                    </template>
+
+                    @unless ($isReadonly ?? false)
+                        <button
+                            type="button"
+                            class="item-add"
+                            @click="addDetail()"
+                        >
+                            {{ __('device-dispenses.add_detail') }}
+                        </button>
+                    @endunless
+                </fieldset>
 
                 <div class="form-row-1 mt-6">
                     <div>
@@ -731,21 +1086,37 @@
 </div>
 
 <script data-navigate-once>
+    class DeviceDispenseDetail {
+        constructor(obj = null) {
+            this.key = crypto.randomUUID();
+            this.quantity = 1;
+            this.quantityCode = 'piece';
+            this.deviceSelectionType = '';
+            this.deviceCode = '';
+            this.deviceDefinitionId = '';
+
+            if (obj) {
+                Object.assign(this, JSON.parse(JSON.stringify(obj)));
+            }
+        }
+    }
+
     class DeviceDispense {
         constructor(obj = null) {
             this.uuid = crypto.randomUUID();
+            this.primarySource = true;
+            this.reportOriginCode = '';
+            this.externalProviderName = '';
+            this.externalProviderEdrpou = '';
             this.basedOnId = '';
             this.partOfId = '';
             this.performerId = '';
             this.locationId = '';
             this.whenHandedOverDate = '';
             this.whenHandedOverTime = '';
-            this.quantity = 1;
-            this.quantityCode = 'piece';
             this.remainingQuantity = null;
-            this.deviceSelectionType = '';
-            this.deviceCode = '';
-            this.deviceDefinitionId = '';
+            this.requestQuantityCode = null;
+            this.details = [new DeviceDispenseDetail()];
             this.note = '';
             this.supportingInfo = [];
             this.status = 'completed';
@@ -756,7 +1127,34 @@
             this.createdDate = '';
 
             if (obj) {
-                Object.assign(this, JSON.parse(JSON.stringify(obj)));
+                const {
+                    quantity = 1,
+                    quantityCode = 'piece',
+                    deviceSelectionType = '',
+                    deviceCode = '',
+                    deviceDefinitionId = '',
+                    ...deviceDispense
+                } = JSON.parse(JSON.stringify(obj));
+
+                Object.assign(this, deviceDispense);
+
+                const details = Array.isArray(deviceDispense.details)
+                    ? deviceDispense.details
+                    : [{
+                        quantity,
+                        quantityCode,
+                        deviceSelectionType,
+                        deviceCode,
+                        deviceDefinitionId
+                    }];
+
+                this.details = details.map(
+                    (detail) => new DeviceDispenseDetail(detail)
+                );
+
+                if (this.basedOnId && !this.requestQuantityCode) {
+                    this.requestQuantityCode = this.details[0]?.quantityCode || null;
+                }
             }
         }
     }
