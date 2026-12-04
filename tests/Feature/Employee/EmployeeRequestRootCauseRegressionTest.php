@@ -162,6 +162,24 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
         $this->assertNull($match);
     }
 
+    public function test_latest_approved_invitation_can_match_an_unlinked_employee(): void
+    {
+        $party = $this->partyData();
+        $first = $this->newPositionRequest(101, 'division-a', '2024-01-01 12:00:00', $party);
+        $second = $this->newPositionRequest(102, 'division-a', '2024-01-02 12:00:00', $party);
+        $first->status = RequestStatus::APPROVED;
+        $second->status = RequestStatus::APPROVED;
+        $remote = [
+            'uuid' => 'employee-a', 'employee_type' => 'SPECIALIST', 'position' => 'P8',
+            'start_date' => '2024-01-01', 'division_id' => 'division-a', 'party' => $party,
+        ];
+
+        $match = (new ReflectionMethod(EmployeeCreate::class, 'findMatchingLocalRequest'))
+            ->invoke(new EmployeeCreate(), collect([$first, $second]), $remote);
+
+        $this->assertSame(102, $match?->id);
+    }
+
     public function test_missing_remote_division_cannot_match_a_request_with_a_known_division(): void
     {
         $party = $this->partyData();
@@ -230,6 +248,30 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
     public static function responseOrders(): array
     {
         return ['A then B' => [false], 'B then A' => [true]];
+    }
+
+    public function test_first_login_accepts_an_approved_invitation_without_a_local_employee(): void
+    {
+        [$legalEntity, $party, $user] = $this->fixture();
+        $user->party()->dissociate()->save();
+        $division = Division::create([
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $legalEntity->id,
+            'name' => 'Clinic', 'email' => 'division@example.test',
+        ]);
+        $request = $this->signedPositionRequest($legalEntity, $party, $user, $division, 'THERAPIST', 0);
+        $request->update(['status' => RequestStatus::APPROVED, 'employee_id' => null, 'user_id' => null, 'party_id' => null]);
+        $remote = $this->remoteEmployee((string) Str::uuid(), $division->uuid, $party->toArray());
+        $this->mock(EmployeeApi::class)->shouldReceive('getMany')->once()->with([
+            'legal_entity_id' => $legalEntity->uuid, 'tax_id' => $party->taxId,
+            'page_size' => config('ehealth.api.page_size_max'),
+        ], 1, true)->andReturn($this->listResponse([$remote]));
+
+        new EmployeeCreate()->handle(new EHealthUserLogin($user, $legalEntity, $user->uuid, [], true));
+
+        $employee = Employee::whereUuid($remote['id'])->sole();
+        $this->assertSame($employee->id, $request->fresh()->employeeId);
+        $this->assertSame($user->id, $employee->userId);
+        $this->assertSame($party->id, $user->fresh()->partyId);
     }
 
     #[DataProvider('responseOrders')]

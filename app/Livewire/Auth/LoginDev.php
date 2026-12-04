@@ -76,7 +76,7 @@ class LoginDev extends Login
         $selectedLegalEntityId = LegalEntity::whereUuid($this->legalEntityUuid)->value('id');
         setPermissionsTeamId($selectedLegalEntityId);
 
-        if ($user && !$this->isSingleRoleAuth) {
+        if ($user && !$this->isSingleRoleAuth && $this->userHasRolesForLegalEntity($user)) {
             Session::forget('single_role_login');
             $scopes = $user->getScopes();
             Session::put(config('ehealth.api.auth_ehealth'), $user->id);

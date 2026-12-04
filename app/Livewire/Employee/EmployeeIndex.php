@@ -744,7 +744,7 @@ class EmployeeIndex extends EmployeeComponent
             return;
         }
 
-        $guards = array_keys((array) config('auth.guards'));
+        $guards = activeGuards();
         $savedGuard = Auth::getDefaultDriver();
         $employeeType = $employee->employeeType;
 
