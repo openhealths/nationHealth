@@ -98,6 +98,8 @@
                                             if (newEducation !== false || item !== index) {
                                                 item = index;
                                                 modalEducation = new Education(education);
+                                                {{-- Older records hold a SPECIALITY_TYPE code; the field is free text (TV 3.23.1.2.4), so editing starts from its name. --}}
+                                                modalEducation.speciality = specDict[education.speciality] ?? education.speciality;
                                                 newEducation = false;
                                             }
                                             openDropdown = false;
