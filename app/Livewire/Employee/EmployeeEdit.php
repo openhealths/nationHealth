@@ -21,12 +21,8 @@ class EmployeeEdit extends AbstractEmployeeFormManager
     public ?int $employeeId = null;
 
     /**
-     * Loads the position or its open draft and locks personal data: the data of an open draft of a party
-     * that is not a current owner, otherwise the stored party data.
-     *
-     * @param  LegalEntity  $legalEntity
-     * @param  Employee  $employee
-     * @return void
+     * Loads the position or its open draft. Personal data is locked and restored from the party;
+     * empty document issue details may be completed when updatePersonalData is allowed.
      */
     public function mount(LegalEntity $legalEntity, Employee $employee): void
     {
@@ -37,7 +33,6 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         $this->employeeId = $employee->id;
 
         $this->isPersonalDataLocked = true;
-        // Empty document issue details may be completed here, except for the owner whose data is edited via the legal entity.
         $this->onlyCompleteDocumentIssuance = Auth::user()->can('updatePersonalData', $employee->party);
         // Keep division / professional blocks editable; lock only immutable core fields via applyImmutableFieldLocks().
         $this->isPositionDataLocked = false;
