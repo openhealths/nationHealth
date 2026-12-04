@@ -90,6 +90,7 @@ class LegalEntityDetailsLifecycleTest extends TestCase
         $this->instance(AddressApi::class, $api);
 
         Livewire::test(LegalEntityDetailsLifecycleComponent::class)
+            ->set('address.area', '')
             ->call($action, 'address', $suggestionsProperty, 'Новий запис')
             ->assertSet($suggestionsProperty, [$expectedResult])
             ->assertSee($this->legalEntity->uuid);
@@ -101,14 +102,44 @@ class LegalEntityDetailsLifecycleTest extends TestCase
         $response = Mockery::mock(EHealthResponse::class);
         $response->shouldReceive('validate')->once()->andReturn(new Districts());
         $api = Mockery::mock(AddressApi::class);
-        $api->shouldReceive('getDistricts')->once()->with($query)->andReturn($response);
+        $regionId = null;
+
+        if (!empty($address['area'])) {
+            $regionId = '1718a2a9-46cb-4f53-a3eb-2b341f7bb034';
+            $api->shouldReceive('getDistrictsByRegion')->once()->with($regionId, ['name' => 'Ві'], $address['area'])->andReturn($response);
+        } else {
+            $api->shouldReceive('getDistricts')->once()->with($query)->andReturn($response);
+        }
         $this->instance(AddressApi::class, $api);
 
         Livewire::test(LegalEntityDetailsLifecycleComponent::class)
             ->set('address', $address)
-            ->call('updateRegion', 'address', 'districts', 'Ві')
+            ->call('updateRegion', 'address', 'districts', 'Ві', $regionId)
             ->assertSet('districts', [])
             ->assertSee($this->legalEntity->uuid);
+    }
+
+    public function test_district_search_maps_scoped_response_with_selected_area(): void
+    {
+        $regionId = '1718a2a9-46cb-4f53-a3eb-2b341f7bb034';
+        $districtId = 'd9797e73-a70d-4351-9e6a-18edfcd8a77f';
+        $districtsResponse = Mockery::mock(EHealthResponse::class);
+        $districtsResponse->shouldReceive('validate')->once()->andReturn(new Districts([
+            ['id' => $districtId, 'district' => 'ЛЬВІВСЬКИЙ'],
+        ], $regionId, 'ЛЬВІВСЬКА'));
+        $api = Mockery::mock(AddressApi::class);
+        $api->shouldReceive('getDistrictsByRegion')->once()->with($regionId, ['name' => 'Льв'], 'ЛЬВІВСЬКА')->andReturn($districtsResponse);
+        $this->instance(AddressApi::class, $api);
+
+        Livewire::test(LegalEntityDetailsLifecycleComponent::class)
+            ->set('address.area', 'ЛЬВІВСЬКА')
+            ->call('updateRegion', 'address', 'districts', 'Льв', $regionId)
+            ->assertSet('districts', [new Collection([
+                'id' => $districtId,
+                'name' => 'ЛЬВІВСЬКИЙ',
+                'areaId' => $regionId,
+                'area' => 'ЛЬВІВСЬКА',
+            ])]);
     }
 
     #[DataProvider('settlementGeographicFilters')]

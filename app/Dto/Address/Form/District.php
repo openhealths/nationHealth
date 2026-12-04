@@ -8,6 +8,10 @@ use App\Classes\eHealth\Api\Responses\Collections\DistrictDetails;
 use Symfony\Component\ObjectMapper\Attribute\Map;
 use Symfony\Component\ObjectMapper\Condition\SourceClass;
 
+/**
+ * The response's region fields describe the area associated with the district.
+ * DistrictDetails supplies the selected region when the scoped response omits it.
+ */
 #[Map(source: DistrictDetails::class)]
 class District
 {

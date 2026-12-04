@@ -14,6 +14,7 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use Closure;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -101,11 +102,50 @@ class Address extends Request
     }
 
     /**
+     * Get districts belonging to the region identified by its eHealth UUID.
+     *
+     * @param  string  $regionId  The selected region's (area's) eHealth UUID.
+     * @param  array{name?: string, koatuu?: string, page?: int, page_size?: int}  $query
+     * @param  string|null  $region  The selected region's name, included in validated records for DTO mapping.
+     * @return PromiseInterface|EHealthResponse
+     * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://e-health-ua.atlassian.net/wiki/spaces/ESOZ/pages/17570234376
+     */
+    public function getDistrictsByRegion(string $regionId, array $query = [], ?string $region = null): PromiseInterface|EHealthResponse
+    {
+        $this->setValidator($this->districtsByRegionValidator($regionId, $region));
+
+        $mergedQuery = array_merge(
+            $this->options['query'] ?? [],
+            ['page' => 1, 'page_size' => 10],
+            $query,
+        );
+
+        return $this->get(self::URL . '/regions/' . rawurlencode($regionId) . '/districts', $mergedQuery);
+    }
+
+    /**
+     * Create a response validator that captures the selected region's data.
+     *
+     * @param  string  $regionId  The region UUID used for the scoped request.
+     * @param  string|null  $region  The selected region's name from the address form.
+     * @return Closure(EHealthResponse): Districts
+     */
+    protected function districtsByRegionValidator(string $regionId, ?string $region): Closure
+    {
+        return fn(EHealthResponse $response): Districts => $this->validateDistricts($response, $regionId, $region);
+    }
+
+    /**
      * Validate district response fields and wrap each record for DTO mapping.
      *
+     * @param  EHealthResponse  $response
+     * @param  string|null  $regionId  The region UUID used for the scoped request.
+     * @param  string|null  $region  The selected region's name from the address form.
      * @throws EHealthValidationException
      */
-    protected function validateDistricts(EHealthResponse $response): Districts
+    protected function validateDistricts(EHealthResponse $response, ?string $regionId = null, ?string $region = null): Districts
     {
         $validator = Validator::make($response->getData(), [
             '*' => 'array',
@@ -126,7 +166,7 @@ class Address extends Request
             );
         }
 
-        return new Districts($validator->validated());
+        return new Districts($validator->validated(), $regionId, $region);
     }
 
     /**

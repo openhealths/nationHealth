@@ -147,13 +147,14 @@ trait BaseAddress
      * @param  string  $property  // The property name to update
      * @param  string  $districts
      * @param  string  $value
+     * @param  string|null  $areaId  The selected area's UUID from the already loaded region options.
      * @return void
      */
-    public function updateRegion(string $property, string $districts, string $value): void
+    public function updateRegion(string $property, string $districts, string $value, ?string $areaId = null): void
     {
         $this->setSearchResults($districts, []);
 
-        $this->getDistricts($property, $districts, $value);
+        $this->getDistricts($property, $districts, $value, $areaId);
     }
 
     /**
@@ -274,16 +275,20 @@ trait BaseAddress
     /**
      * Search eHealth districts and store the results mapped through DistrictForm.
      *
-     * The form stores the area in area and the district in region. A selected area
-     * restricts the API search to that area. Queries shorter than two characters
-     * return before making a request. eHealth request and validation errors are handled here.
+     * The form stores the area in area and the district in region. The browser supplies
+     * the selected area's UUID from the already loaded region options for Districts by Region.
+     * Without an area, the search uses 'List Of Districts By Search Params' endpoint.
+     * The selected area gives the fields omitted by the scoped response.
+     * Queries shorter than two characters return before making a request.
+     * eHealth request and validation errors are handled here.
      *
      * @param  string  $property  Address property or indexed path, for example 'address' or 'addresses.1'.
      * @param  string  $districts  Search results property or indexed path, for example 'districts.1'.
      * @param  string|null  $name  Partial or full district name. Null uses the address's region field.
+     * @param  string|null  $areaId  The selected area's UUID. Required when the address has an area.
      * @return void
      */
-    public function getDistricts(string $property, string $districts, ?string $name = null): void
+    public function getDistricts(string $property, string $districts, ?string $name = null, ?string $areaId = null): void
     {
         $address = $this->resolveAddress($property);
 
@@ -293,17 +298,14 @@ trait BaseAddress
             return;
         }
 
-        $query = ['name' => $name];
-
-        // If an area is specified in the address, include it in the query as the region.
-        if (!empty($address['area'])) {
-            $query['region'] = $address['area'];
-        }
+        $area = ($address['area'] ?? '') ?: null;
 
         try {
-            $districtsData = EHealth::address()->getDistricts($query)->validate();
-
             $mapper = objectMapper();
+
+            $districtsData = $area
+                ? EHealth::address()->getDistrictsByRegion($areaId, ['name' => $name], $area)->validate()
+                : EHealth::address()->getDistricts(['name' => $name])->validate();
 
             $districtSearchResults = [];
 

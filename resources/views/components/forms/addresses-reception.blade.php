@@ -227,8 +227,11 @@
                     return;
                 }
 
-                await $wire.call('updateRegion', 'receptionAddress', 'receptionDistricts', query);
-                this.showTo = document.activeElement === input && this.districtQuery?.trim() === query;
+                const areaName = this.address.area;
+                const area = this.areas.find(area => area.name.toLocaleLowerCase('uk-UA') === areaName?.toLocaleLowerCase('uk-UA'));
+
+                await $wire.call('updateRegion', 'receptionAddress', 'receptionDistricts', query, area?.id ?? null);
+                this.showTo = document.activeElement === input && this.districtQuery?.trim() === query && this.address.area === areaName;
             }
         }"
     >
