@@ -16,9 +16,6 @@ class Employee extends EHealthRequest
 {
     public const string URL = '/api/employees';
 
-    /** Calendar date or the UTC timestamp used by the employee endpoints. */
-    protected const string DATE_FORMAT = 'date_format:Y-m-d,Y-m-d\TH:i:s.v\Z';
-
     /**
      * If true, groups the response by entities associated with the employee, e.g., employee itself, party, educations, specialities, etc.
      */
@@ -30,7 +27,7 @@ class Employee extends EHealthRequest
      *
      * @param  array  $filters  An associative array of query parameters to filter the results.
      * @param  int  $page  The page number to fetch.
-     * @param  bool  $withIdentity  Retain division and tax identity for request matching, not bulk persistence.
+     * @param  bool  $withIdentity  Retain division and tax identity for request matching and for linking synced positions to divisions.
      * @return PromiseInterface|EHealthResponse The EHealthResponse object containing the validated and transformed data.
      * @throws EHealthConnectionException
      */
@@ -102,11 +99,9 @@ class Employee extends EHealthRequest
             '*.position' => 'required|string',
             // Optional in the contract, but the local position cannot be stored without it.
             '*.employee_type' => 'required|string',
-            '*.start_date' => ['required', self::DATE_FORMAT],
-            '*.end_date' => ['nullable', self::DATE_FORMAT],
+            '*.start_date' => 'required|date',
+            '*.end_date' => 'nullable|date',
             '*.is_active' => 'sometimes|boolean',
-            '*.division' => 'sometimes|nullable|array',
-            '*.division.uuid' => 'required_with:*.division|uuid',
             '*.party' => 'required|array',
             '*.party.uuid' => 'required|uuid',
             '*.party.no_tax_id' => 'sometimes|boolean',
@@ -125,6 +120,8 @@ class Employee extends EHealthRequest
 
         if ($withIdentity) {
             $rules += [
+                '*.division' => 'sometimes|nullable|array',
+                '*.division.uuid' => 'sometimes|uuid',
                 '*.division_id' => 'sometimes|nullable|uuid',
                 '*.party.tax_id' => 'sometimes|nullable|string',
             ];
@@ -167,12 +164,11 @@ class Employee extends EHealthRequest
             'status' => 'required|string',
             'position' => 'required|string',
             'employee_type' => 'required|string',
-            'start_date' => ['required', self::DATE_FORMAT],
-            'end_date' => ['nullable', self::DATE_FORMAT],
+            'start_date' => 'required|date',
+            'end_date' => 'nullable|date',
             'is_active' => 'required|boolean',
 
             'division' => 'sometimes|nullable|array',
-            'division.uuid' => 'required_with:division|uuid',
 
             'party' => 'required|array',
             'party.uuid' => 'required|uuid',
@@ -184,7 +180,8 @@ class Employee extends EHealthRequest
             'party.about_myself' => 'sometimes|nullable|string',
             'party.working_experience' => 'sometimes|nullable|integer',
             'party.gender' => 'sometimes|nullable|string',
-            'party.birth_date' => ['required', self::DATE_FORMAT],
+            // Get Employee details sends the birth date as a UTC timestamp.
+            'party.birth_date' => 'required|date',
             'party.verification_status' => 'required|string|in:VERIFIED,VERIFICATION_NEEDED,NOT_VERIFIED',
             'party.declaration_count' => 'sometimes|nullable|integer',
             'party.declaration_limit' => 'sometimes|nullable|integer',
@@ -198,8 +195,8 @@ class Employee extends EHealthRequest
             'party.documents.*.type' => 'required|string',
             'party.documents.*.number' => 'required|string',
             'party.documents.*.issued_by' => 'nullable|string',
-            'party.documents.*.issued_at' => ['nullable', self::DATE_FORMAT],
-            'party.documents.*.expiration_date' => ['nullable', self::DATE_FORMAT],
+            'party.documents.*.issued_at' => 'nullable|date_format:Y-m-d',
+            'party.documents.*.expiration_date' => 'nullable|date_format:Y-m-d',
         ];
 
         if (!empty($employeeTypeKey)) {
