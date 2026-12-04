@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Auth\EHealth\Services\TokenStorage;
 use App\Enums\Status;
 use App\Enums\User\Role;
+use App\Models\Employee\EmployeeRequest;
 use App\Models\Relations\Party;
 use App\Models\User;
 use App\Services\Party\PartyVerificationBulkAccess;
@@ -37,13 +38,26 @@ class PartyPolicy
     }
 
     /**
-     * Denies personal data editing for a party with a current OWNER position in the legal entity.
+     * Authorizes personal data editing through an approved position in the current legal entity.
      */
     public function updatePersonalData(User $user, Party $party): Response
     {
-        return $party->employees()->currentOwners(legalEntity()->id)->exists()
-            ? Response::deny(__('employees.policy.owner_personal_data'))
-            : Response::allow();
+        if (!$this->partyBelongsToCurrentLegalEntity($party)) {
+            return Response::denyWithStatus(404);
+        }
+
+        $legalEntityId = legalEntity()->id;
+        if ($party->employees()->currentOwners($legalEntityId)->exists()) {
+            return Response::deny(__('employees.policy.owner_personal_data'));
+        }
+
+        if (!$party->registeredEmployeePositions($legalEntityId)->exists()) {
+            return Response::deny(__('employees.documents.position_unavailable'));
+        }
+
+        return $user->can('create', [EmployeeRequest::class, $party])
+            ? Response::allow()
+            : Response::deny(__('employees.policy.req.create_denied'));
     }
 
     public function syncVerification(User $user): Response

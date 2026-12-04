@@ -21,8 +21,7 @@ use Tests\Concerns\FakesEmployeeDictionaries;
 use Tests\TestCase;
 
 /**
- * Position editor: documents are locked (TV 3.23.1.7.1 personal data is edited elsewhere), but an issuing
- * authority or issue date that is empty in the database can be completed (TV 3.23.1.2.3 makes both required).
+ * The position editor reads identity documents from the party.
  */
 class EmployeeEditDocumentIssuanceTest extends TestCase
 {
@@ -40,11 +39,10 @@ class EmployeeEditDocumentIssuanceTest extends TestCase
             'uuid' => (string) Str::uuid(), 'is_active' => true, 'legal_entity_type_id' => $type->id,
         ]);
         $this->instance('legalEntity', $this->legalEntity);
-        // The editor checks the personal data policy for the signed-in HR user.
         $this->actingAs(User::forceCreate(['email' => Str::uuid().'@example.test', 'password' => bcrypt('test')]));
     }
 
-    public function test_empty_issuance_details_can_be_completed_and_stored_ones_stay(): void
+    public function test_issuance_details_are_restored_from_the_party(): void
     {
         $employee = $this->employee();
         $employee->party->documents()->create(['type' => 'PASSPORT', 'number' => 'АА000001']);
@@ -58,7 +56,7 @@ class EmployeeEditDocumentIssuanceTest extends TestCase
         ]);
 
         $this->assertSame([
-            ['type' => 'PASSPORT', 'number' => 'АА000001', 'issuedBy' => 'Подільським РВ', 'issuedAt' => '01.02.2012'],
+            ['type' => 'PASSPORT', 'number' => 'АА000001', 'issuedBy' => null, 'issuedAt' => null],
             ['type' => 'NATIONAL_ID', 'number' => '123456789', 'issuedBy' => '1234', 'issuedAt' => '01.03.2018'],
         ], $documents);
     }
@@ -69,42 +67,38 @@ class EmployeeEditDocumentIssuanceTest extends TestCase
         $employee->party->documents()->create(['type' => 'PASSPORT', 'number' => 'АА000001']);
 
         $documents = $this->submit($employee, [
-            // A changed number does not match the stored document, so nothing from it is accepted.
             ['type' => 'PASSPORT', 'number' => 'ЗМІНЕНО', 'issuedBy' => 'МВС', 'issuedAt' => '01.02.2012'],
             ['type' => 'NATIONAL_ID', 'number' => '999999999', 'issuedBy' => 'Додано', 'issuedAt' => '01.01.2020'],
         ]);
 
         $this->assertSame([
-            ['type' => 'PASSPORT', 'number' => 'АА000001', 'issuedBy' => '', 'issuedAt' => ''],
+            ['type' => 'PASSPORT', 'number' => 'АА000001', 'issuedBy' => null, 'issuedAt' => null],
         ], $documents);
     }
 
-    public function test_position_editor_locks_personal_data_but_allows_completing_issuance(): void
+    public function test_position_editor_loads_locked_documents_from_the_party(): void
     {
         Gate::before(fn (): bool => true);
         $employee = $this->employee();
+        $employee->party->documents()->create(['type' => 'PASSPORT', 'number' => 'АА000001']);
         $component = new EmployeeEdit();
         $component->form = new EmployeeForm($component, 'form');
         $component->mount($this->legalEntity, $employee);
 
         $this->assertTrue($component->isPersonalDataLocked);
-        $this->assertTrue($component->onlyCompleteDocumentIssuance);
+        $this->assertSame([
+            ['type' => 'PASSPORT', 'number' => 'АА000001', 'issuedBy' => null, 'issuedAt' => null],
+        ], $component->form->documents);
     }
 
     public function test_owner_documents_are_not_completed_from_employee_pages(): void
     {
-        // The owner's personal data is edited only via the legal entity; other abilities stay allowed here.
         Gate::before(fn (User $user, string $ability): ?bool => $ability === 'updatePersonalData' ? null : true);
         $employee = $this->employee();
         $this->employee('OWNER', $employee->party);
         $employee->party->documents()->create(['type' => 'PASSPORT', 'number' => 'АА000001']);
 
-        $component = new EmployeeEdit();
-        $component->form = new EmployeeForm($component, 'form');
-        $component->mount($this->legalEntity, $employee);
-
-        $this->assertFalse($component->onlyCompleteDocumentIssuance);
-        // The server keeps the stored values even if the browser still submits completed issuance details.
+        $this->assertFalse(Gate::allows('updatePersonalData', $employee->party));
         $this->assertSame([
             ['type' => 'PASSPORT', 'number' => 'АА000001', 'issuedBy' => null, 'issuedAt' => null],
         ], $this->submit($employee, [
@@ -114,7 +108,7 @@ class EmployeeEditDocumentIssuanceTest extends TestCase
 
     /**
      * @param  list<array<string, string>>  $submitted
-     * @return list<array<string, string>>
+     * @return list<array<string, string|null>>
      */
     private function submit(Employee $employee, array $submitted): array
     {
@@ -122,11 +116,10 @@ class EmployeeEditDocumentIssuanceTest extends TestCase
         $component->form = new EmployeeForm($component, 'form');
         (new ReflectionProperty(EmployeeEdit::class, 'employee'))->setValue($component, $employee->fresh());
         $component->isPersonalDataLocked = true;
-        $component->onlyCompleteDocumentIssuance = true;
         $component->form->employeeType = $employee->employeeType;
         $component->form->documents = $submitted;
 
-        (new ReflectionMethod(EmployeeEdit::class, 'applyEmployeeTypeBusinessRules'))->invoke($component);
+        (new ReflectionMethod(EmployeeEdit::class, 'restoreLockedPersonalData'))->invoke($component);
 
         return $component->form->documents;
     }

@@ -7,6 +7,7 @@ namespace Tests\Feature\Employee;
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\Api\EmployeeRequest as EmployeeRequestApi;
 use App\Classes\eHealth\EHealthResponse;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use App\Contracts\SignatureProvider;
 use App\Events\EHealthUserLogin;
 use App\Enums\Employee\RequestStatus;
@@ -111,9 +112,16 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
         $this->actingAs($user);
         Gate::before(fn (): bool => true);
         $api = $this->partialMock(EmployeeRequestApi::class);
-        $api->shouldReceive('create')->once()->with('signed-test')->andReturn([
-            'id' => (string) Str::uuid(), 'ehealth_response' => ['data' => ['inserted_at' => now()->toISOString()]],
-        ]);
+        $api->shouldReceive('create')->once()->with('signed-test')->andReturnUsing(fn (): EHealthResponse => new EHealthResponse(
+            new PsrResponse(201, [], json_encode(['data' => [
+                'id' => (string) Str::uuid(), 'legal_entity_id' => $entity->uuid, 'division_id' => null,
+                'position' => config('ehealth.employee_type.HR.position')[0], 'employee_type' => 'HR', 'status' => 'NEW',
+                'start_date' => '2024-01-01', 'end_date' => null,
+                'inserted_at' => now()->toISOString(), 'updated_at' => now()->toISOString(),
+            ]])),
+            fn (EHealthResponse $response): array => (new ReflectionMethod(EmployeeRequestApi::class, 'validateCreateResponse'))
+                ->invoke(new EmployeeRequestApi(), $response)
+        ));
         $signature = $this->mock(SignatureProvider::class);
         $signature->shouldReceive('getCertificateAuthorities')->andReturn([]);
         $signature->shouldReceive('signData')->once()->withArgs(

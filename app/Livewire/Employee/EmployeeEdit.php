@@ -20,8 +20,7 @@ class EmployeeEdit extends AbstractEmployeeFormManager
     public ?int $employeeId = null;
 
     /**
-     * Loads the position or its open draft. Personal data is locked and restored from the party;
-     * empty document issue details may be completed when updatePersonalData is allowed.
+     * Loads the position or its open draft and restores locked personal data from the party.
      */
     public function mount(LegalEntity $legalEntity, Employee $employee): void
     {
@@ -32,9 +31,6 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         $this->employeeId = $employee->id;
 
         $this->isPersonalDataLocked = true;
-        $this->onlyCompleteDocumentIssuance = !$employee->party->employees()->currentOwners($legalEntity->id)->exists();
-        // Keep division / professional blocks editable; lock only immutable core fields via applyImmutableFieldLocks().
-        $this->isPositionDataLocked = false;
         $this->loadDivisions($legalEntity);
         $this->applyImmutableFieldLocks();
 
@@ -49,7 +45,7 @@ class EmployeeEdit extends AbstractEmployeeFormManager
             session()->flash('info', __('forms.draft_loaded_automatically'));
         }
 
-        $this->form->restorePersonalData($employee->party, $this->onlyCompleteDocumentIssuance);
+        $this->form->restorePersonalData($employee->party);
         $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
     }
@@ -147,12 +143,11 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         return $newRequest;
     }
 
-    /**
-     * The render method. It doesn't need to pass any data, because the template
-     * is already bound to the component's public properties (like $this->form).
-     */
     public function render(): View
     {
-        return view('livewire.employee.employee-edit')->with('pageTitle', $this->pageTitle);
+        return view('livewire.employee.employee-edit', [
+            'pageTitle' => $this->pageTitle,
+            'documentParty' => $this->employee?->party,
+        ]);
     }
 }

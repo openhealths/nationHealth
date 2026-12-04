@@ -178,14 +178,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $signingData = $this->form->validate($this->form->signingRules());
             $signedContent = $this->signEmployeeRequest($requestToSign, $signingData);
 
-            $eHealthResponseAsArray = EHealth::employeeRequest()->create($signedContent);
-
-            if (isset($eHealthResponseAsArray['error'])) {
-                throw new EHealthValidationException($eHealthResponseAsArray);
-            }
-
-            $validatedData = $eHealthResponseAsArray;
-
+            $validatedData = EHealth::employeeRequest()->create($signedContent)->validate();
             $this->updateLocalRecords($requestToSign, $validatedData);
 
             $this->createLocalUserForEmployeeRequest($requestToSign);
@@ -718,16 +711,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Normalizes the submitted form state before validation and draft persistence.
-     *
-     * Called by save(), prepareForSigning() and sign():
-     * - replaces submitted personal data with the stored party data when personal data is locked on the page
-     *   or the party has a current OWNER position in the legal entity; the e-mail is kept;
-     *   empty document issued_by and issued_at are taken from the form when onlyCompleteDocumentIssuance is set;
-     * - sets tax_id to the identity document number when no_tax_id is true;
-     * - sets working_experience to 1 for an owner when it is empty.
-     *
-     * @return void
+     * Restores stored personal data for locked pages and current owners.
      */
     protected function restoreLockedPersonalData(): void
     {
@@ -743,7 +727,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         $party = $partyId ? Party::find($partyId) : null;
 
         if ($party && ($this->isPersonalDataLocked || $party->employees()->currentOwners(legalEntity()->id)->exists())) {
-            $this->form->restorePersonalData($party, $this->onlyCompleteDocumentIssuance);
+            $this->form->restorePersonalData($party);
         }
     }
 
@@ -811,6 +795,24 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         $specificEmailError = __('validation.email_already_exists');
         $allMessages = $validator->errors()->all();
 
+        $positionEditor = $this instanceof EmployeeEdit || $this instanceof EmployeePositionAdd;
+        if ($positionEditor && $this->hasMissingDocumentFields($validator)) {
+            $partyId = $this->getRelevantPartyId();
+            $isOwner = $partyId !== null
+                && Employee::query()->forParty($partyId)->currentOwners(legalEntity()->id)->exists();
+            $hint = $isOwner
+                ? __('employees.documents.complete_in_legal_entity')
+                : __('employees.documents.complete_in_personal_data');
+
+            session()->flash('warning', $this->buildValidationFlashMessage($validator) . "\n" . $hint);
+            $this->setErrorBag($validator->errors());
+            $this->showSignatureModal = false;
+            $this->showRequestPreviewModal = false;
+            $this->dispatch('validation-failed-scroll', firstErrorKey: 'form.documents');
+
+            return;
+        }
+
         if (in_array($specificEmailError, $allMessages, true)) {
             $this->flashError($specificEmailError);
             $this->setErrorBag($validator->getMessageBag());
@@ -827,6 +829,23 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         if (!empty($validator->errors()->keys())) {
             $this->dispatch('validation-failed-scroll', firstErrorKey: $validator->errors()->keys()[0]);
         }
+    }
+
+    /**
+     * Checks for required document fields that failed form validation.
+     */
+    private function hasMissingDocumentFields(Validator $validator): bool
+    {
+        foreach ($validator->failed() as $attribute => $rules) {
+            if (isset($rules['Required']) && (
+                $attribute === 'form.documents'
+                || preg_match('/^form\.documents\.\d+\.(type|number|issuedBy|issuedAt)$/', $attribute)
+            )) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

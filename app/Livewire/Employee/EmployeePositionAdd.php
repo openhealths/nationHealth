@@ -21,7 +21,7 @@ class EmployeePositionAdd extends AbstractEmployeeFormManager
     protected ?Party $party = null;
 
     /**
-     * Personal data is locked; empty document issue details may be completed when updatePersonalData is allowed.
+     * Loads the party's personal data for a new position.
      */
     public function mount(LegalEntity $legalEntity, Party $party): void
     {
@@ -30,7 +30,6 @@ class EmployeePositionAdd extends AbstractEmployeeFormManager
         $this->loadDictionaries();
         $this->loadDivisions($legalEntity);
         $this->isPersonalDataLocked = true;
-        $this->onlyCompleteDocumentIssuance = !$party->employees()->currentOwners($legalEntity->id)->exists();
         $this->party = $party;
         $this->partyId = $party->id;
         $this->form->hydrate($this->party);
@@ -98,7 +97,10 @@ class EmployeePositionAdd extends AbstractEmployeeFormManager
 
     public function render(): View
     {
-        return view('livewire.employee.employee-position-add')->with('pageTitle', $this->pageTitle);
+        return view('livewire.employee.employee-position-add', [
+            'pageTitle' => $this->pageTitle,
+            'documentParty' => $this->party,
+        ]);
     }
 
     /**
