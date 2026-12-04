@@ -26,6 +26,7 @@ use App\Models\Employee\EmployeeRequest;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Middleware\RateLimited;
+use Illuminate\Validation\ValidationException;
 
 class EmployeeRequestDetailsUpsert extends EHealthJob
 {
@@ -92,7 +93,7 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
                 $employeeUuid = EHealth::employeeRequest()
                     ->getEmployeeId($this->employeeRequest->uuid)
                     ->validate()['employee_id'] ?? null;
-            } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException $e) {
+            } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException|ValidationException $e) {
                 // The details are still stored; only the link to the position stays as it was.
                 // asMis() throws RuntimeException when the MIS token or API key is not configured.
                 Log::warning('[EmployeeRequestDetailsUpsert] Employee id lookup failed', [
