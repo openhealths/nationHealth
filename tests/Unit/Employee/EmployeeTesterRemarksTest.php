@@ -143,7 +143,7 @@ class EmployeeTesterRemarksTest extends TestCase
         $rules = (new ReflectionMethod(EmployeeForm::class, 'documentsRules'))->invoke($form);
 
         $tooEarly = Validator::make(
-            ['documents' => [[
+            ['party' => $form->party, 'documents' => [[
                 'type' => 'PASSPORT',
                 'number' => 'АА123456',
                 'issuedBy' => 'ГУ',
@@ -155,7 +155,8 @@ class EmployeeTesterRemarksTest extends TestCase
                 'documents.*.number' => $rules['documents.*.number'],
                 'documents.*.issuedBy' => $rules['documents.*.issuedBy'],
                 'documents.*.issuedAt' => $rules['documents.*.issuedAt'],
-            ]
+            ],
+            $form->messages()
         );
 
         $this->assertTrue($tooEarly->fails());
@@ -169,7 +170,7 @@ class EmployeeTesterRemarksTest extends TestCase
             'number' => 'АА123456',
         ]];
         $later = Validator::make(
-            ['documents' => [[
+            ['party' => $form->party, 'documents' => [[
                 'type' => 'PASSPORT',
                 'number' => 'АА123456',
                 'issuedBy' => 'ГУ',
@@ -187,9 +188,10 @@ class EmployeeTesterRemarksTest extends TestCase
     public static function documentIssueDates(): array
     {
         return [
-            'omitted' => [[], true],
-            'null' => [['issuedAt' => null], true],
-            'empty' => [['issuedAt' => ''], true],
+            // TV v1.40.1, 3.23.1.2.3: the document issue date is required.
+            'omitted' => [[], false],
+            'null' => [['issuedAt' => null], false],
+            'empty' => [['issuedAt' => ''], false],
             'valid' => [['issuedAt' => '01.03.2018'], true],
             'birth date' => [['issuedAt' => '23.02.2001'], true],
             'before birth' => [['issuedAt' => '22.02.2001'], false],
@@ -200,13 +202,13 @@ class EmployeeTesterRemarksTest extends TestCase
 
     #[Test]
     #[DataProvider('documentIssueDates')]
-    public function document_issue_date_is_optional_but_validated_when_present(array $date, bool $valid): void
+    public function document_issue_date_is_required_and_validated(array $date, bool $valid): void
     {
         $form = $this->form();
         $form->party['birthDate'] = '23.02.2001';
         $rules = (new ReflectionMethod(EmployeeForm::class, 'documentsRules'))->invoke($form);
         $validator = Validator::make(
-            ['documents' => [array_merge(['type' => 'NATIONAL_ID', 'number' => '123456789'], $date)]],
+            ['party' => $form->party, 'documents' => [array_merge(['type' => 'NATIONAL_ID', 'number' => '123456789'], $date)]],
             ['documents.*.issuedAt' => $rules['documents.*.issuedAt']]
         );
 

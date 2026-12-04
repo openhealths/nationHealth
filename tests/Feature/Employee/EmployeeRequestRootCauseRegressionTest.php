@@ -7,6 +7,7 @@ namespace Tests\Feature\Employee;
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\Api\EmployeeRequest as EmployeeRequestApi;
 use App\Classes\eHealth\EHealthResponse;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use App\Contracts\SignatureProvider;
 use App\Events\EHealthUserLogin;
 use App\Enums\Employee\RequestStatus;
@@ -111,9 +112,16 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
         $this->actingAs($user);
         Gate::before(fn (): bool => true);
         $api = $this->partialMock(EmployeeRequestApi::class);
-        $api->shouldReceive('create')->once()->with('signed-test')->andReturn([
-            'id' => (string) Str::uuid(), 'ehealth_response' => ['data' => ['inserted_at' => now()->toISOString()]],
-        ]);
+        $api->shouldReceive('create')->once()->with('signed-test')->andReturnUsing(fn (): EHealthResponse => new EHealthResponse(
+            new PsrResponse(201, [], json_encode(['data' => [
+                'id' => (string) Str::uuid(), 'legal_entity_id' => $entity->uuid, 'division_id' => null,
+                'position' => config('ehealth.employee_type.HR.position')[0], 'employee_type' => 'HR', 'status' => 'NEW',
+                'start_date' => '2024-01-01', 'end_date' => null,
+                'inserted_at' => now()->toISOString(), 'updated_at' => now()->toISOString(),
+            ]])),
+            fn (EHealthResponse $response): array => (new ReflectionMethod(EmployeeRequestApi::class, 'validateCreate'))
+                ->invoke(new EmployeeRequestApi(), $response)
+        ));
         $signature = $this->mock(SignatureProvider::class);
         $signature->shouldReceive('getCertificateAuthorities')->andReturn([]);
         $signature->shouldReceive('signData')->once()->withArgs(
@@ -127,8 +135,9 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
             'party' => $this->partyData() + ['email' => $user->email],
             'phones' => [['type' => 'MOBILE', 'number' => '+380501234567']],
             'documents' => [
-                ['type' => 'NATIONAL_ID', 'number' => '123456789', 'issued_by' => 'ДМС'],
-                ['type' => 'TEMPORARY_CERTIFICATE', 'number' => 'АА123456'],
+                // Issue dates are filled so that only the missing issuer of the second document fails (TV 3.23.1.2.3).
+                ['type' => 'NATIONAL_ID', 'number' => '123456789', 'issued_by' => 'ДМС', 'issued_at' => '2020-01-01'],
+                ['type' => 'TEMPORARY_CERTIFICATE', 'number' => 'АА123456', 'issued_at' => '2020-01-01'],
             ],
         ]]);
 

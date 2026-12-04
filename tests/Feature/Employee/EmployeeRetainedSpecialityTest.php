@@ -211,6 +211,10 @@ class EmployeeRetainedSpecialityTest extends TestCase
         Gate::before(fn (): bool => true);
         $employee = $this->employee();
         $employee->party->update(['no_tax_id' => true, 'tax_id' => '111222333']);
+        // EmployeeEdit rebuilds locked documents from the database, so the document must be stored.
+        $employee->party->documents()->create([
+            'type' => 'NATIONAL_ID', 'number' => '111222333', 'issued_by' => 'МОЗ', 'issued_at' => '2010-01-01',
+        ]);
         $component = $this->editor($employee);
         $component->loadDictionaries();
         $component->form->hydrate($employee);
