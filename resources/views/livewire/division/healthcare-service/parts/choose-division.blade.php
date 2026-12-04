@@ -137,7 +137,7 @@
                     @foreach ($divisionOptions as $option)
                         <label
                             x-show="matchesSearch($el.textContent.trim())"
-                            class="flex h-10 cursor-pointer items-center gap-2 rounded-md pe-1 text-sm text-gray-900 hover:bg-gray-50 dark:text-white dark:hover:bg-gray-600"
+                            class="relative flex h-10 cursor-pointer items-center gap-2 rounded-md pe-1 text-sm text-gray-900 hover:bg-gray-50 dark:text-white dark:hover:bg-gray-600"
                         >
                             <input
                                 type="checkbox"
