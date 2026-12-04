@@ -10,7 +10,6 @@ use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 
@@ -35,7 +34,7 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         $this->employeeId = $employee->id;
 
         $this->isPersonalDataLocked = true;
-        $this->onlyCompleteDocumentIssuance = Auth::user()->can('updatePersonalData', $employee->party);
+        $this->onlyCompleteDocumentIssuance = !$employee->party->employees()->currentOwners($legalEntity->id)->exists();
         // Keep division / professional blocks editable; lock only immutable core fields via applyImmutableFieldLocks().
         $this->isPositionDataLocked = false;
         $this->loadDivisions($legalEntity);
