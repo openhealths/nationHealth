@@ -1,15 +1,11 @@
-@use('App\Enums\HealthcareService\Status')
-@use('App\Enums\Status', 'CommonStatus')
-@use('App\Enums\JobStatus')
+@use('App\Enums\HealthcareService\Status', 'HealthcareServiceStatus')
+@use('App\Enums\Status')
 @use('App\Models\HealthcareService')
 
 <div
     x-data="{
         serviceId: 0,
         actionType: '',
-        actionTitle: '',
-        actionButtonText: '',
-        textConfirmation: ''
     }"
 >
     <livewire:components.x-message :key="now()->timestamp" />
@@ -29,64 +25,57 @@
             >
                 @icon('refresh', 'w-4 h-4')
                 <span>
-                    {{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}
+                    {{ $this->isSyncResumable ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}
                 </span>
             </button>
         @endcan
     </x-header-navigation>
 
     {{-- Filters --}}
-    <div class="shift-content mt-10 flex flex-wrap items-end justify-between pl-2.5">
+    <div class="shift-content mt-12 flex flex-wrap items-end justify-between pl-2.5">
         <div class="ml-3.5 flex max-w-7xl grow flex-col gap-4">
             <div class="form-row-3 items-end">
                 <x-forms.combobox
                     :options="$specialityTypes"
                     bind="filterSpecialityType"
-                    :show-chevron="true"
-                    :placeholder="__('forms.select')"
                     bindValue="code"
                     bindParam="name"
                     :label="__('healthcare-services.speciality_type')"
+                    :is-clearable="true"
                 />
 
                 <x-forms.combobox
-                    :options="$divisions"
-                    bind="divisionFilter"
-                    :show-chevron="true"
-                    :placeholder="__('forms.select')"
+                    :options="$this->divisions"
+                    bind="filterDivision"
                     bindValue="id"
                     bindParam="name"
                     :label="__('forms.division_name')"
+                    :is-clearable="true"
                 />
 
                 <x-forms.listbox
-                    :options="$dictionaries['HEALTHCARE_SERVICE_CATEGORIES'] ?? []"
+                    :options="$this->dictionaries['HEALTHCARE_SERVICE_CATEGORIES']"
                     bind="filterCategory"
                     :label="__('forms.category')"
                     :is-clearable="true"
                 />
 
-                <x-forms.multiselect
-                    class="mb-3"
-                    @reset-comboboxes.window="selected = []"
-                    bind="status"
-                    :options="[
-                        Status::ACTIVE->value => Status::ACTIVE->label(),
-                        Status::INACTIVE->value => Status::INACTIVE->label(),
-                    ]"
-                    label="{{ __('forms.status.label') }}"
-                    placeholder="{{ __('forms.select') }}"
+                <x-forms.listbox
+                    :options="HealthcareServiceStatus::searchableOptions()"
+                    bind="filterStatus"
+                    :label="__('forms.status.label')"
+                    :is-clearable="true"
                 />
 
                 <x-forms.listbox
-                    :options="$dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'] ?? []"
+                    :options="$this->dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES']"
                     bind="filterType"
                     :label="__('forms.type')"
                     :is-clearable="true"
                 />
 
                 <x-forms.listbox
-                    :options="$dictionaries['PROVIDING_CONDITION'] ?? []"
+                    :options="$this->dictionaries['PROVIDING_CONDITION']"
                     bind="filterProvidingCondition"
                     :label="__('healthcare-services.providing_condition')"
                     :is-clearable="true"
@@ -95,11 +84,9 @@
 
             <div class="mb-9 flex gap-2">
                 @can('viewAny', HealthcareService::class)
-                    <button wire:click.prevent="search" class="button-primary flex items-center gap-2">
+                    <button type="button" wire:click="search" class="button-primary flex items-center gap-2">
                         @icon('search', 'w-4 h-4')
-                        <span>
-                            {{ __('forms.search') }}
-                        </span>
+                        <span> {{ __('forms.search') }} </span>
                     </button>
                     <button
                         type="button"
@@ -116,11 +103,7 @@
 
     <div class="shift-content mt-8 min-w-0 pl-3.5">
         <div class="max-w-7xl contain-layout">
-            @if ($healthcareServices->isNotEmpty())
-                @php
-                    $labels = dictionary()->basics()->getMultipleFormatted($this->dictionaryNames, onlyActive: false)->toArray();
-                @endphp
-
+            @if (!empty($healthcareServices->items()))
                 <x-tables.index
                     :columns="[
                         ['label' => __('forms.ehealth_id'), 'class' => 'w-[13%]'],
@@ -133,66 +116,84 @@
                         ['label' => __('healthcare-services.status')],
                         ['label' => __('forms.action'), 'class' => 'w-16'],
                     ]"
-                    table-class="[&_td]:px-3! [&_th]:px-3!"
                     class="overflow-x-auto"
                 >
                     @foreach ($healthcareServices as $service)
                         @php
-                            $category = $service->category?->coding->first()?->code;
-                            $type = $service->type?->coding->first()?->code;
-                            $licenseStatus = $service->licensedHealthcareService['status'] ?? null;
-                            $division = $service->division;
+                            // A search shows the data eHealth returned, while the actions work on the stored record and its division
+                            $localService = $this->isSearching ? $this->localHealthcareServices->get($service->uuid) : $service;
+                            $division = $this->isSearching ? $this->divisionsByUuid->get($service->divisionUuid) : $service->division;
+                            $status = $this->isSearching ? HealthcareServiceStatus::from($service->status) : $service->status;
+                            // An action on a service that isn't stored yet stores it first, which is a synchronization of it
+                            $showActions = $localService
+                                ? auth()->user()->canAny(['view', 'update', 'activate', 'deactivate', 'edit', 'delete'], $localService)
+                                : auth()->user()->can('sync', HealthcareService::class);
                         @endphp
 
-                        <tr wire:key="healthcare-service-{{ $service->id }}">
-                            <td class="index-table-td-primary">
-                                {{ $service->uuid ?? '—' }}
-                            </td>
+                        {{-- A draft has no uuid, and a service found in eHealth has no local id --}}
+                        <tr wire:key="healthcare-service-{{ $service->uuid ?? $service->id }}">
+                            <td class="index-table-td-primary">{{ $service->uuid ?? '—' }}</td>
+                            <td>{{ $this->dictionaryLabels['SPECIALITY_TYPE'][$service->specialityType] ?? '—' }}</td>
                             <td>
-                                {{ $labels['SPECIALITY_TYPE'][$service->specialityType] ?? ($service->specialityType ?? '—') }}
-                            </td>
-                            <td>
-                                {{ $division->name }}
-                                <span class="inline-block whitespace-nowrap {{ $division->status->color() }}">
-                                    {{ $division->status->label() }}
-                                </span>
-                            </td>
-                            <td>
-                                {{ $labels['PROVIDING_CONDITION'][$service->providingCondition] ?? ($service->providingCondition ?? '—') }}
-                            </td>
-                            <td>
-                                {{ $labels['HEALTHCARE_SERVICE_CATEGORIES'][$category] ?? ($category ?? '—') }}
-                            </td>
-                            <td>
-                                {{ $labels['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$type] ?? ($type ?? '—') }}
-                            </td>
-                            <td>
-                                @if (filled($licenseStatus))
-                                    <span class="inline-block whitespace-nowrap {{ CommonStatus::tryFrom($licenseStatus)?->color() ?? 'badge-dark' }}">
-                                        {{ CommonStatus::tryFrom($licenseStatus)?->label() ?? $licenseStatus }}
+                                @if ($division)
+                                    {{ $division->name }}
+                                    <span class="inline-block whitespace-nowrap {{ $division->status->color() }}">
+                                        {{ $division->status->label() }}
                                     </span>
                                 @else
                                     —
                                 @endif
                             </td>
                             <td>
-                                <span class="inline-block whitespace-nowrap {{ $service->status === Status::DRAFT ? 'badge-dark' : CommonStatus::from($service->status->value)->color() }}">
-                                    {{ $service->status->label() }}
+                                {{ $this->dictionaryLabels['PROVIDING_CONDITION'][$service->providingCondition] ?? '—' }}
+                            </td>
+                            <td>
+                                {{ $this->dictionaryLabels['HEALTHCARE_SERVICE_CATEGORIES'][$service->categoryCode] ?? '—' }}
+                            </td>
+                            <td>
+                                {{ $this->dictionaryLabels['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$service->typeCode] ?? '—' }}
+                            </td>
+                            <td>
+                                @if (filled($service->licenseStatus))
+                                    <span class="inline-block whitespace-nowrap {{ Status::tryFrom($service->licenseStatus)?->color() ?? 'badge-dark' }}">
+                                        {{ Status::tryFrom($service->licenseStatus)?->label() ?? $service->licenseStatus }}
+                                    </span>
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td>
+                                <span class="inline-block whitespace-nowrap {{ $status->color() }}">
+                                    {{ $status->label() }}
                                 </span>
                             </td>
                             <td class="index-table-td-actions">
-                                @canany(['view', 'update', 'activate', 'deactivate', 'edit', 'delete'], $service)
+                                @if ($showActions)
                                     <div
                                         x-data="{ open: false }"
                                         x-id="['service-actions']"
-                                        @keydown.escape.window="if (open) { open = false; $refs.trigger.focus() }"
-                                        @focusin.window="if (open && !$refs.trigger.contains($event.target) && !$refs.panel.contains($event.target)) open = false"
-                                        wire:key="actions-{{ $service->id }}-{{ $service->status->value }}"
+                                        @keydown.escape.window="
+                                            if (open) {
+                                                open = false;
+                                                $refs.trigger.focus();
+                                            }
+                                        "
+                                        @focusin.window="
+                                            open =
+                                                open &&
+                                                ($refs.trigger.contains($event.target) ||
+                                                    $refs.panel.contains($event.target))
+                                        "
+                                        wire:key="actions-{{ $service->uuid ?? $service->id }}-{{ $localService?->status->value }}"
                                     >
                                         <button
                                             type="button"
                                             x-ref="trigger"
-                                            @click="open = !open; if (open) $nextTick(() => $refs.panel.querySelector('a, button')?.focus())"
+                                            @click="
+                                                open = ! open;
+                                                if (open)
+                                                    $nextTick(() => $refs.panel.querySelector('a, button')?.focus());
+                                            "
                                             :aria-expanded="open"
                                             :aria-controls="$id('service-actions')"
                                             aria-label="{{ __('forms.action') }}"
@@ -201,88 +202,148 @@
                                             @icon('edit-user-outline', 'svg-hover-action size-6')
                                         </button>
                                         <div
-                                            :hidden="!open"
+                                            :hidden="! open"
                                             x-cloak
                                             x-ref="panel"
                                             x-anchor.fixed.bottom-end.offset.4="$refs.trigger"
                                             :id="$id('service-actions')"
-                                            @click.outside="if (!$refs.trigger.contains($event.target)) open = false"
+                                            @click.outside="if (! $refs.trigger.contains($event.target)) open = false;"
                                             @click="open = false"
-                                            class="dropdown-menu mt-0! w-max min-w-40 max-w-[calc(100vw-2rem)] rounded-md! py-0! shadow-md!"
+                                            class="dropdown-menu mt-0! w-max max-w-[calc(100vw-2rem)] min-w-40 rounded-md! py-0! shadow-md!"
                                         >
-                                            @if ($service->status !== Status::DRAFT || !auth()->user()->canAny(['edit', 'delete'], $service))
-                                                @can('view', $service)
-                                                    <a href="{{ route('healthcare-services.show', [legalEntity(), $division, $service->getKey()]) }}" class="dropdown-item">
-                                                        @icon('eye', 'size-5')
-                                                        {{ __('forms.view') }}
+                                            @if ($localService)
+                                                @if ($localService->status !== HealthcareServiceStatus::DRAFT || !auth()->user()->canAny(['edit', 'delete'], $localService))
+                                                    @can('view', $localService)
+                                                        <a
+                                                            href="{{ route('healthcare-services.show', [legalEntity(), $localService->division, $localService->getKey()]) }}"
+                                                            class="dropdown-item"
+                                                        >
+                                                            @icon('eye', 'size-5')
+                                                            {{ __('forms.view') }}
+                                                        </a>
+                                                    @endcan
+                                                @endif
+                                                @if ($localService->status === HealthcareServiceStatus::ACTIVE)
+                                                    <a
+                                                        @can('update', $localService)
+                                                            href="{{ route('healthcare-services.update', [legalEntity(), $localService->division, $localService->getKey()]) }}"
+                                                        @else
+                                                            aria-disabled="true"
+                                                            role="link"
+                                                        @endcan
+                                                        class="dropdown-item aria-disabled:cursor-not-allowed! aria-disabled:opacity-60"
+                                                    >
+                                                        @icon('edit', 'size-5')
+                                                        {{ __('forms.edit') }}
+                                                    </a>
+                                                @endif
+                                                @can('edit', $localService)
+                                                    <a
+                                                        href="{{ route('healthcare-services.edit', [legalEntity(), $localService->division, $localService->getKey()]) }}"
+                                                        class="dropdown-item"
+                                                    >
+                                                        @icon('edit', 'size-5')
+                                                        {{ __('healthcare-services.continue') }}
                                                     </a>
                                                 @endcan
-                                            @endif
-                                            @if ($service->status === Status::ACTIVE)
-                                                <a
-                                                    @can('update', $service)
-                                                        href="{{ route('healthcare-services.update', [legalEntity(), $division, $service->getKey()]) }}"
-                                                    @else
-                                                        aria-disabled="true"
-                                                        role="link"
-                                                    @endcan
-                                                    class="dropdown-item aria-disabled:cursor-not-allowed! aria-disabled:opacity-60"
-                                                >
-                                                    @icon('edit', 'size-5')
-                                                    {{ __('forms.edit') }}
-                                                </a>
-                                            @endif
-                                            @can('edit', $service)
-                                                <a href="{{ route('healthcare-services.edit', [legalEntity(), $division, $service->getKey()]) }}" class="dropdown-item">
-                                                    @icon('edit', 'size-5')
-                                                    {{ __('healthcare-services.continue') }}
-                                                </a>
-                                            @endcan
-                                            @can('delete', $service)
-                                                <button type="button" @click="$wire.delete({{ $service->getKey() }})" class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!">
-                                                    @icon('delete', 'size-5')
-                                                    {{ __('healthcare-services.delete') }}
-                                                </button>
-                                            @endcan
+                                                @can('delete', $localService)
+                                                    <button
+                                                        type="button"
+                                                        @click="$wire.delete({{ $localService->getKey() }})"
+                                                        class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!"
+                                                    >
+                                                        @icon('delete', 'size-5')
+                                                        {{ __('healthcare-services.delete') }}
+                                                    </button>
+                                                @endcan
 
-                                            @if ($service->status === Status::INACTIVE && $division->status === CommonStatus::ACTIVE)
+                                                @if ($localService->status === HealthcareServiceStatus::INACTIVE && $localService->division->status === Status::ACTIVE)
+                                                    <button
+                                                        type="button"
+                                                        @disabled(auth()->user()->cannot('activate', $localService))
+                                                        @click="
+                                                            serviceId = {{ $localService->getKey() }};
+                                                            actionType = 'activate';
+                                                        "
+                                                        class="dropdown-item border-t border-gray-200 text-green-600! hover:bg-green-50 disabled:cursor-not-allowed! disabled:opacity-60 dark:border-gray-600 dark:text-green-400! dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('check-circle', 'size-5')
+                                                        {{ __('healthcare-services.activate_service') }}
+                                                    </button>
+                                                @endif
+
+                                                @if ($localService->status === HealthcareServiceStatus::ACTIVE)
+                                                    <button
+                                                        type="button"
+                                                        @disabled(auth()->user()->cannot('deactivate', $localService))
+                                                        @click="
+                                                            serviceId = {{ $localService->getKey() }};
+                                                            actionType = 'deactivate';
+                                                        "
+                                                        class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! disabled:cursor-not-allowed! disabled:opacity-60 dark:border-gray-600 dark:text-red-400!"
+                                                    >
+                                                        @icon('delete', 'size-5')
+                                                        {{ __('forms.deactivate') }}
+                                                    </button>
+                                                @endif
+                                            @else
+                                                {{-- Each action first stores the service found in eHealth, then goes on with the stored record --}}
                                                 <button
                                                     type="button"
-                                                    @disabled(auth()->user()->cannot('activate', $service))
-                                                    @click="
-                                                        serviceId = {{ $service->getKey() }};
-                                                        actionType = 'activate';
-                                                        actionTitle = @js(__('healthcare-services.modals.activate.title'));
-                                                        actionButtonText = @js(__('forms.activate'));
-                                                        textConfirmation = @js(__('healthcare-services.modals.activate.confirmation_text'));
-                                                    "
-                                                    class="dropdown-item disabled:cursor-not-allowed! border-t border-gray-200 text-green-600! hover:bg-green-50 dark:border-gray-600 dark:text-green-400! dark:hover:bg-gray-600"
+                                                    data-uuid="{{ $service->uuid }}"
+                                                    @click="$wire.syncByUuid($el.dataset.uuid, 'show')"
+                                                    class="dropdown-item"
                                                 >
-                                                    @icon('check-circle', 'size-5 [&_path]:stroke-current')
-                                                    {{ __('healthcare-services.activate_service') }}
+                                                    @icon('eye', 'size-5')
+                                                    {{ __('forms.view') }}
                                                 </button>
-                                            @endif
 
-                                            @if ($service->status === Status::ACTIVE)
-                                                <button
-                                                    type="button"
-                                                    @disabled(auth()->user()->cannot('deactivate', $service))
-                                                    @click="
-                                                        serviceId = {{ $service->getKey() }};
-                                                        actionType = 'deactivate';
-                                                        actionTitle = @js(__('healthcare-services.modals.deactivate.title'));
-                                                        actionButtonText = @js(__('forms.deactivate'));
-                                                        textConfirmation = @js(__('healthcare-services.modals.deactivate.confirmation_text'));
-                                                    "
-                                                    class="dropdown-item disabled:cursor-not-allowed! dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!"
-                                                >
-                                                    @icon('delete', 'size-5')
-                                                    {{ __('forms.deactivate') }}
-                                                </button>
+                                                @if ($status === HealthcareServiceStatus::ACTIVE)
+                                                    <button
+                                                        type="button"
+                                                        data-uuid="{{ $service->uuid }}"
+                                                        @click="$wire.syncByUuid($el.dataset.uuid, 'update')"
+                                                        class="dropdown-item"
+                                                    >
+                                                        @icon('edit', 'size-5')
+                                                        {{ __('forms.edit') }}
+                                                    </button>
+                                                @endif
+
+                                                {{-- The confirmation opens once the service is stored and its id is known --}}
+                                                @if ($status === HealthcareServiceStatus::INACTIVE && $division?->status === Status::ACTIVE)
+                                                    <button
+                                                        type="button"
+                                                        data-uuid="{{ $service->uuid }}"
+                                                        @click="
+                                                            actionType = 'activate';
+                                                            serviceId = await $wire.syncByUuid($el.dataset.uuid);
+                                                        "
+                                                        class="dropdown-item border-t border-gray-200 text-green-600! hover:bg-green-50 dark:border-gray-600 dark:text-green-400! dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('check-circle', 'size-5')
+                                                        {{ __('healthcare-services.activate_service') }}
+                                                    </button>
+                                                @endif
+
+                                                @if ($status === HealthcareServiceStatus::ACTIVE)
+                                                    <button
+                                                        type="button"
+                                                        data-uuid="{{ $service->uuid }}"
+                                                        @click="
+                                                            actionType = 'deactivate';
+                                                            serviceId = await $wire.syncByUuid($el.dataset.uuid);
+                                                        "
+                                                        class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!"
+                                                    >
+                                                        @icon('delete', 'size-5')
+                                                        {{ __('forms.deactivate') }}
+                                                    </button>
+                                                @endif
                                             @endif
                                         </div>
                                     </div>
-                                @endcanany
+                                @endif
                             </td>
                         </tr>
                     @endforeach
@@ -292,9 +353,7 @@
             @endif
 
             @if ($healthcareServices->hasPages())
-                <div class="pagination">
-                    {{ $healthcareServices->links() }}
-                </div>
+                <div class="pagination">{{ $healthcareServices->links() }}</div>
             @endif
         </div>
     </div>

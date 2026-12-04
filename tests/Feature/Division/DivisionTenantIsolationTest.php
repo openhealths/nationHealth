@@ -722,7 +722,7 @@ class DivisionTenantIsolationTest extends TestCase
         $entity->id = 1;
         $this->app->instance('legalEntity', $entity);
         $component = new HealthcareServiceIndex();
-        $component->divisionFilter = 22;
+        $component->filterDivision = 22;
         $this->expectException(ModelNotFoundException::class);
 
         $component->healthcareServices();
@@ -730,7 +730,7 @@ class DivisionTenantIsolationTest extends TestCase
 
     public static function lockedHealthcareIdentifiers(): array
     {
-        return [['divisionId', 22], ['divisionUuid', 'division-two']];
+        return [['divisionUuid', 'division-two']];
     }
 
     #[DataProvider('lockedHealthcareIdentifiers')]
@@ -740,7 +740,6 @@ class DivisionTenantIsolationTest extends TestCase
         {
             public function mount(?LegalEntity $legalEntity = null, ?Division $division = null): void
             {
-                $this->divisionId = 11;
                 $this->divisionUuid = 'division-one';
             }
 

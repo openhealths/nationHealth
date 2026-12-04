@@ -61,6 +61,14 @@ class HealthcareServiceComponent extends Component
         'HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES',
     ];
 
+    /**
+     * Prepare the form shared by the create, edit and view pages: dictionaries allowed for the legal entity type,
+     * the division and the licenses to choose from.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  Division  $division
+     * @return void
+     */
     protected function baseMount(LegalEntity $legalEntity, Division $division): void
     {
         $this->getDictionary();

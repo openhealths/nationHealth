@@ -27,6 +27,11 @@ class HealthcareServiceEdit extends HealthcareServiceComponent
         $this->form->fill(objectMapper()->map($healthcareService, FormData::class));
     }
 
+    /**
+     * Create the draft in eHealth and replace it with the stored result.
+     *
+     * @return void
+     */
     public function create(): void
     {
         if (Auth::user()->cannot('edit', $this->healthcareService)) {

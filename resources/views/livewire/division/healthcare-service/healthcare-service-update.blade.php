@@ -7,11 +7,9 @@
 
     <div class="form shift-content">
         <fieldset class="fieldset">
-            <div class="form-row-3">
+            <div class="form-row-2">
                 <div class="min-w-0 md:col-span-2">
-                    <label for="comment" class="label-modal">
-                        {{ __('forms.comment') }}
-                    </label>
+                    <label for="comment" class="label-modal"> {{ __('forms.comment') }} </label>
                     <textarea
                         wire:model="form.comment"
                         id="comment"
@@ -34,7 +32,9 @@
             <a href="{{ url()->previous() }}" type="button" class="button-minor"> {{ __('forms.back') }} </a>
 
             @can('update', $this->healthcareService)
-                <button wire:click.prevent="update" type="submit" class="button-primary">{{ __('forms.update') }}</button>
+                <button wire:click.prevent="update" type="submit" class="button-primary">
+                    {{ __('forms.update') }}
+                </button>
             @endcan
         </div>
     </div>
