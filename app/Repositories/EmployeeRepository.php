@@ -71,6 +71,32 @@ readonly class EmployeeRepository
             || (filled($taxId) && $taxId === $party->taxId));
     }
 
+    /**
+     * Checks that validated Get Employee Request by ID data describes the position.
+     *
+     * Compares employee_id when eHealth returns it; otherwise employee type, position, start date,
+     * division uuid and the party tax ID must all be equal.
+     *
+     * @param  array<string, mixed>  $details  Validated Get Employee Request by ID data.
+     * @param  Employee  $employee  Position to compare with.
+     * @return bool
+     */
+    public function requestDetailsMatchEmployee(array $details, Employee $employee): bool
+    {
+        if (filled($details['employee_id'] ?? null)) {
+            return strtolower((string) $details['employee_id']) === strtolower((string) $employee->uuid);
+        }
+
+        $taxId = $employee->party?->taxId;
+
+        return filled($taxId)
+            && data_get($details, 'party.tax_id') === $taxId
+            && ($details['employee_type'] ?? null) === $employee->employeeType
+            && ($details['position'] ?? null) === $employee->position
+            && toIsoDate($details['start_date'] ?? null) === toIsoDate($employee->startDate)
+            && ($details['division_uuid'] ?? null) === $employee->division?->uuid;
+    }
+
     public function employeeForRequest(EmployeeRequest $request): ?Employee
     {
         $employee = $request->employee;

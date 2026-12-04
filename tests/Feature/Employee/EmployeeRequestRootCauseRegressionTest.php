@@ -119,7 +119,7 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
                 'start_date' => '2024-01-01', 'end_date' => null,
                 'inserted_at' => now()->toISOString(), 'updated_at' => now()->toISOString(),
             ]])),
-            fn (EHealthResponse $response): array => (new ReflectionMethod(EmployeeRequestApi::class, 'validateCreateResponse'))
+            fn (EHealthResponse $response): array => (new ReflectionMethod(EmployeeRequestApi::class, 'validateCreate'))
                 ->invoke(new EmployeeRequestApi(), $response)
         ));
         $signature = $this->mock(SignatureProvider::class);

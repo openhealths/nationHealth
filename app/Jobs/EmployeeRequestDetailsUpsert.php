@@ -91,7 +91,7 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
         if ($remoteStatus === 'APPROVED') {
             try {
                 $employeeUuid = EHealth::employeeRequest()
-                    ->getEmployeeId($this->employeeRequest->uuid)
+                    ->getEmployeeIdWithMisToken($this->employeeRequest->uuid)
                     ->validate()['employee_id'] ?? null;
             } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException|ValidationException $e) {
                 Log::warning('[EmployeeRequestDetailsUpsert] Employee id lookup failed', [
