@@ -21,6 +21,9 @@ class EmployeePositionAdd extends AbstractEmployeeFormManager
     public ?int $partyId = null;
     protected ?Party $party = null;
 
+    /**
+     * Personal data is locked; empty document issue details may be completed when updatePersonalData is allowed.
+     */
     public function mount(LegalEntity $legalEntity, Party $party): void
     {
         $this->authorize('create', [EmployeeRequest::class, $party]);
@@ -28,7 +31,6 @@ class EmployeePositionAdd extends AbstractEmployeeFormManager
         $this->loadDictionaries();
         $this->loadDivisions($legalEntity);
         $this->isPersonalDataLocked = true;
-        // Empty document issue details may be completed here, except for the owner whose data is edited via the legal entity.
         $this->onlyCompleteDocumentIssuance = Auth::user()->can('updatePersonalData', $party);
         $this->party = $party;
         $this->partyId = $party->id;

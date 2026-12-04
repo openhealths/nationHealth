@@ -566,9 +566,9 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Replaces submitted personal data with the stored one. The e-mail stays because it belongs to the position login.
-     * When allowed, an issuing authority or issue date that is empty in the database may still be completed
-     * (TV 3.23.1.2.3); a document is matched by its stored type and number, so nothing else can be added or changed.
+     * Replaces submitted personal data with the stored party data, except the e-mail.
+     * With $completeDocumentIssuance, empty issued_by and issued_at of stored documents are taken from the form
+     * (TV 3.23.1.2.3); documents are matched by type and number.
      */
     public function restorePersonalData(Party $party, bool $completeDocumentIssuance = false): void
     {
