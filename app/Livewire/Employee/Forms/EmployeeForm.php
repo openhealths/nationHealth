@@ -566,6 +566,18 @@ class EmployeeForm extends BaseForm
     }
 
     /**
+     * Restores stored personal data and preserves the form e-mail.
+     */
+    public function restorePersonalData(Party $party): void
+    {
+        $email = $this->party['email'] ?? null;
+
+        $this->reset('party', 'documents');
+        $this->populatePartyData($party);
+        $this->party['email'] = $email;
+    }
+
+    /**
      * This eliminates all code duplication.
      */
     private function populatePartyData(Party $party): void
@@ -642,11 +654,16 @@ class EmployeeForm extends BaseForm
         return $party->users->sortBy('id')->first()?->email;
     }
 
+    /**
+     * Fills the form from the position. An empty party e-mail is taken from the latest request of the position.
+     */
     private function hydrateFromEmployee(Employee $employee): void
     {
         $employee->loadMissing(['party.phones', 'party.documents', 'educations', 'specialities', 'qualifications', 'scienceDegree']);
         if ($employee->party) {
             $this->populatePartyData($employee->party);
+            $this->party['email'] = $this->party['email']
+                ?: EmployeeRequest::whereEmployeeId($employee->id)->whereNotNull('email')->latest('id')->value('email');
         }
         $this->position = $employee->position;
         $this->employeeType = $employee->employeeType;

@@ -28,7 +28,12 @@ abstract class EmployeeComponent extends Component
     use FormTrait;
 
     public Form $form;
+    #[Locked]
     public bool $isPersonalDataLocked = false;
+
+    /** Locked personal data still allows entering an e-mail missing from the party users and requests. */
+    #[Locked]
+    public bool $canEnterEmail = false;
     public bool $isPositionDataLocked = false;
 
     // Locks only IMMUTABLE fields (Position, Type, StartDate)
