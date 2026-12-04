@@ -18,14 +18,12 @@ class EmployeeEdit extends AbstractEmployeeFormManager
 {
     #[Locked]
     public ?int $employeeId = null;
-    public bool $isLockedDueToSignedRequest = false;
 
     /**
-     * Loads the position or its open draft. Personal data is locked and restored from the party.
+     * Loads the position or its open draft and restores locked personal data from the party.
      */
     public function mount(LegalEntity $legalEntity, Employee $employee): void
     {
-        // MERGE STRATEGY: Instead of redirecting, check for an existing OPEN draft.
         $existingDraft = Repository::employee()->latestDraftForEmployee($employee);
 
         $this->loadDictionaries();
@@ -33,25 +31,18 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         $this->employeeId = $employee->id;
 
         $this->isPersonalDataLocked = true;
-        // Keep division / professional blocks editable; lock only immutable core fields via applyImmutableFieldLocks().
-        $this->isPositionDataLocked = false;
         $this->loadDivisions($legalEntity);
         $this->applyImmutableFieldLocks();
 
         $positionName = $this->dictionaries['POSITION'][$employee->position] ?? $employee->position;
         $this->pageTitle = __('forms.edit_employee') . ' "' . $positionName . '" - ' . ($employee->party->fullName ?? '');
 
-        if ($existingDraft) {
-            // Found a draft! Load it so we merge changes.
-            $this->employeeRequestId = $existingDraft->id;
-            $this->employeeRequest = $existingDraft;
-            $this->form->hydrate($existingDraft);
+        $this->employeeRequestId = $existingDraft?->id;
+        $this->employeeRequest = $existingDraft;
+        $this->form->hydrate($existingDraft ?? $employee);
 
-            // Optionally, show a message that a draft exists
-            session()?->flash('info', __('forms.draft_loaded_automatically'));
-        } else {
-            // No draft, load fresh from Employee
-            $this->form->hydrate($this->employee);
+        if ($existingDraft) {
+            session()->flash('info', __('forms.draft_loaded_automatically'));
         }
 
         $this->form->restorePersonalData($employee->party);

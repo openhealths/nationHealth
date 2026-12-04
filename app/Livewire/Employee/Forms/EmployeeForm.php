@@ -566,7 +566,7 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Replaces submitted personal data with the stored one. The e-mail stays because it belongs to the position login.
+     * Restores stored personal data and preserves the form e-mail.
      */
     public function restorePersonalData(Party $party): void
     {

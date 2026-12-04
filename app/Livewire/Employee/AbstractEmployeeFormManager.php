@@ -88,6 +88,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     {
         try {
             $this->authorizeEmployeeFormAction();
+            $this->restoreLockedPersonalData();
             $this->applyEmployeeTypeBusinessRules();
             // The validation call is now dynamic
             $this->form->validate($this->form->rulesForSave($this));
@@ -118,6 +119,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     {
         try {
             $this->authorizeEmployeeFormAction();
+            $this->restoreLockedPersonalData();
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
             $this->validatePartyDataConsistency();
@@ -163,6 +165,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
         try {
             $this->authorizeEmployeeFormAction();
+            $this->restoreLockedPersonalData();
             // 1. Validate the form
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
@@ -715,17 +718,9 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Normalizes the submitted form state before validation and draft persistence.
-     *
-     * Called by save(), prepareForSigning() and sign():
-     * - replaces submitted personal data with the stored party data when personal data is locked on the page
-     *   or the party has a current OWNER position in the legal entity; the e-mail is kept;
-     * - sets tax_id to the identity document number when no_tax_id is true;
-     * - sets working_experience to 1 for an owner when it is empty.
-     *
-     * @return void
+     * Restores stored personal data for locked pages and current owners.
      */
-    protected function applyEmployeeTypeBusinessRules(): void
+    protected function restoreLockedPersonalData(): void
     {
         $partyId = $this->getRelevantPartyId();
         $party = $partyId ? Party::find($partyId) : null;
@@ -733,7 +728,13 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         if ($party && ($this->isPersonalDataLocked || $party->employees()->currentOwners(legalEntity()->id)->exists())) {
             $this->form->restorePersonalData($party);
         }
+    }
 
+    /**
+     * Sets the tax ID for employees without one and defaults an owner's working experience.
+     */
+    protected function applyEmployeeTypeBusinessRules(): void
+    {
         $this->syncTaxIdFromDocument();
 
         $isOwnerContext = false;
