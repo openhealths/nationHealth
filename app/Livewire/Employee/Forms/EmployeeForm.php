@@ -6,6 +6,8 @@ namespace App\Livewire\Employee\Forms;
 
 use App\Core\Arr;
 use App\Core\BaseForm;
+use App\Dto\Employee\Document\Ehealth as DocumentData;
+use App\Dto\Input\FormCollection;
 use App\Repositories\Repository;
 use App\Enums\Status;
 use App\Livewire\Employee\EmployeeCreate;
@@ -14,7 +16,6 @@ use App\Livewire\Party\PartyEdit;
 use App\Models\Employee\BaseEmployee;
 use App\Rules\DateFormat;
 use App\Rules\DocumentNumber;
-use App\Rules\DocumentIssuedAfterBirthDate;
 use App\Rules\HasIdentityDocumentRule;
 use App\Rules\UniquePassportRule;
 use Carbon\Carbon;
@@ -214,7 +215,9 @@ class EmployeeForm extends BaseForm
             'party.email.ascii' => __('validation.custom.party.email_must_be_latin'),
             'party.workingExperience.min' => __('validation.custom.party.working_experience_min'),
             'documents.*.type.in' => __('validation.custom.employee.document_type_not_allowed'),
-            'documents.*.issuedBy' => __('validation.custom.employee.document_issuer_required'),
+            'documents.*.issuedBy.required' => __('validation.custom.employee.document_issuer_required'),
+            'documents.*.issuedBy.regex' => __('validation.custom.employee.document_issuer_required'),
+            'documents.*.issuedAt.after_or_equal' => __('validation.custom.employee.document_issued_before_birth'),
             'documents.min' => __('validation.custom.identity_document_required'),
         ];
     }
@@ -250,6 +253,7 @@ class EmployeeForm extends BaseForm
                 new UniquePassportRule(),
                 new HasIdentityDocumentRule($allowedDocumentTypes),
             ],
+            'documents.*' => ['array'],
 
             'documents.*.type' => ['required', 'string', Rule::in($allowedDocumentTypes)],
             'documents.*.number' => [
@@ -271,12 +275,13 @@ class EmployeeForm extends BaseForm
                     }
                 }
             ],
-            'documents.*.issuedBy' => ['bail', 'required', 'string', 'regex:/\S/u'],
+            'documents.*.issuedBy' => ['bail', 'required', 'string', 'max:255', 'regex:/\S/u'],
             'documents.*.issuedAt' => [
+                'bail',
                 'required',
-                new DateFormat(),
+                'date_format:' . config('app.date_format'),
                 'before_or_equal:today',
-                new DocumentIssuedAfterBirthDate($this->party['birthDate'] ?? null),
+                'after_or_equal:party.birthDate',
             ],
         ];
     }
@@ -566,33 +571,15 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Replaces submitted personal data with the stored party data, except the e-mail.
-     * With $completeDocumentIssuance, empty issued_by and issued_at of stored documents are taken from the form
-     * (TV 3.23.1.2.3); documents are matched by type and number.
+     * Restores stored personal data and preserves the form e-mail.
      */
-    public function restorePersonalData(Party $party, bool $completeDocumentIssuance = false): void
+    public function restorePersonalData(Party $party): void
     {
         $email = $this->party['email'] ?? null;
-        $submitted = collect($this->documents);
 
         $this->reset('party', 'documents');
         $this->populatePartyData($party);
         $this->party['email'] = $email;
-
-        if (!$completeDocumentIssuance) {
-            return;
-        }
-
-        $this->documents = array_map(static function (array $stored) use ($submitted): array {
-            $match = $submitted->first(
-                fn ($document): bool => ($document['type'] ?? null) === $stored['type'] && ($document['number'] ?? null) === $stored['number']
-            );
-
-            return array_replace($stored, [
-                'issuedBy' => filled($stored['issuedBy']) ? $stored['issuedBy'] : ($match['issuedBy'] ?? ''),
-                'issuedAt' => filled($stored['issuedAt']) ? $stored['issuedAt'] : ($match['issuedAt'] ?? ''),
-            ]);
-        }, $this->documents);
     }
 
     /**
@@ -850,26 +837,12 @@ class EmployeeForm extends BaseForm
     {
         $this->populatePartyData($party);
 
-        $needsRevisionCheck = empty($this->documents);
-        if ($needsRevisionCheck) {
+        if (empty($this->documents) && empty($this->party['phones'][0]['number'])) {
             $latestRequest = $party->employeeRequests()->with('revision')->latest()->first();
-            if ($latestRequest && $latestRequest->revision) {
-                $revisionData = $latestRequest->revision->data;
+            $phones = $latestRequest?->revision?->data['phones'] ?? [];
 
-                if (empty($this->documents) && !empty($revisionData['documents'])) {
-                    $docs = Arr::toCamelCase($revisionData['documents']);
-
-                    foreach ($docs as &$doc) {
-                        if (isset($doc['issuedAt'])) {
-                            $doc['issuedAt'] = convertToAppDateFormat($doc['issuedAt']);
-                        }
-                    }
-                    $this->documents = $docs;
-                }
-
-                if (empty($this->party['phones'][0]['number']) && !empty($revisionData['phones'])) {
-                    $this->party['phones'] = Arr::toCamelCase($revisionData['phones']);
-                }
+            if ($phones !== []) {
+                $this->party['phones'] = Arr::toCamelCase($phones);
             }
         }
     }
@@ -906,14 +879,11 @@ class EmployeeForm extends BaseForm
             $formData['party']['birthDate'] = $toApiDate($formData['party']['birthDate']);
         }
 
-        // --- 3. Documents ---
-        if (!empty($formData['documents'])) {
-            foreach ($formData['documents'] as $key => $doc) {
-                if (isset($doc['issuedAt'])) {
-                    $formData['documents'][$key]['issuedAt'] = $toApiDate($doc['issuedAt']);
-                }
-            }
-        }
+        $mapper = objectMapper();
+        $formData['documents'] = array_map(
+            fn (array $document): array => $mapper->map(new FormCollection($document), DocumentData::class)->toArray(),
+            array_values($formData['documents'])
+        );
 
         // --- 4. Doctor Data ---
 

@@ -2,36 +2,43 @@
     <fieldset
         class="fieldset"
         id="section-documents"
-        :disabled="$wire.isPersonalDataLocked && ! $wire.onlyCompleteDocumentIssuance"
+        :disabled="$wire.isPersonalDataLocked"
         x-data="{
-                  documents: [],
-                  storedIssuance: [],
-                  openModal: false,
-                  modalDocument: new Doc(),
-                  issuerInvalid: false,
-                  newDocument: false,
-                  item: null,
-                  dictionary: @js($this->dictionaries['DOCUMENT_TYPE'])
-              }"
+            documents: [],
+            openModal: false,
+            modalDocument: new Doc(),
+            issuerInvalid: false,
+            newDocument: false,
+            item: null,
+            dictionary: @js($this->dictionaries['DOCUMENT_TYPE'])
+        }"
         x-init="
-            (() => {
+            if (! $wire.isPersonalDataLocked) {
                 const initial = $wire.get('form.documents');
                 documents = Array.isArray(initial) ? JSON.parse(JSON.stringify(initial)) : [];
-                // In completion mode only issue details that are empty in the database stay editable,
-                // so a value typed on this page can still be corrected before saving.
-                storedIssuance = documents.map((doc) => ({
-                    issuedBy: doc.issuedBy?.trim().length > 0,
-                    issuedAt: doc.issuedAt?.length > 0,
-                }));
-            })();
-            $watch('documents', (val) => {
-                $wire.set('form.documents', Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : [], true);
-            });
+                $watch('documents', (val) => {
+                    $wire.set('form.documents', Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : [], true);
+                });
+            }
         "
     >
         <legend class="legend">
             <h2>{{ __('forms.document') }}</h2>
         </legend>
+
+        @isset($documentParty)
+            @if (session()->has('warning'))
+                <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
+            @endif
+            @can('updatePersonalData', $documentParty)
+                <a
+                    href="{{ route('party.edit', ['legalEntity' => legalEntity(), 'party' => $documentParty]) }}"
+                    class="link mb-2 inline-block underline"
+                >
+                    {{ __('employees.documents.edit_in_personal_data') }}
+                </a>
+            @endcan
+        @endisset
 
         @error('form.documents')
             <p class="text-error -mt-2 mb-4">{{ $message }}</p>
@@ -59,16 +66,19 @@
                     <th scope="col" class="td-input">{{ __('forms.number') }}</th>
                     <th scope="col" class="td-input">{{ __('forms.issued_by') }}</th>
                     <th scope="col" class="td-input">{{ __('forms.issued_at') }}</th>
-                    <th scope="col" class="td-input">{{ __('forms.actions') }}</th>
+                    @unless ($this->isPersonalDataLocked)
+                        <th scope="col" class="td-input">{{ __('forms.actions') }}</th>
+                    @endunless
                 </tr>
             </thead>
             <tbody>
-                <template x-for="(document, index) in documents" :key="index">
+                <template x-for="(document, index) in ($wire.isPersonalDataLocked ? $wire.form.documents : documents)" :key="index">
                     <tr>
                         <td class="td-input" x-text="dictionary[document.type]"></td>
                         <td class="td-input" x-text="document.number"></td>
                         <td class="td-input" x-text="document.issuedBy"></td>
                         <td class="td-input" x-text="document.issuedAt"></td>
+                        @unless ($this->isPersonalDataLocked)
                         <td class="td-input">
                             <div
                                 x-data="{
@@ -98,7 +108,6 @@
                             >
                                 <button
                                     x-ref="button"
-                                    :disabled="$wire.onlyCompleteDocumentIssuance && storedIssuance[index]?.issuedBy === true && storedIssuance[index]?.issuedAt === true"
                                     @click="toggle()"
                                     :aria-expanded="openDropdown"
                                     :aria-controls="$id('dropdown-button')"
@@ -154,11 +163,13 @@
                                 </div>
                             </div>
                         </td>
+                        @endunless
                     </tr>
                 </template>
             </tbody>
         </table>
 
+        @unless ($this->isPersonalDataLocked)
         <div>
             {{-- Button to trigger the modal --}}
             <button
@@ -296,8 +307,8 @@
                                             name="documentIssuedBy"
                                             id="documentIssuedBy"
                                             class="input-modal"
+                                            maxlength="255"
                                             required
-                                            :readonly="$wire.onlyCompleteDocumentIssuance && storedIssuance[item]?.issuedBy === true"
                                             pattern=".*\S.*"
                                             @invalid="issuerInvalid = true"
                                             @blur="issuerInvalid = ! $el.validity.valid"
@@ -325,8 +336,7 @@
                                             id="documentIssuedAt"
                                             class="input-modal datepicker-input"
                                             autocomplete="off"
-                                            :disabled="$wire.onlyCompleteDocumentIssuance && storedIssuance[item]?.issuedAt === true"
-                                            :required="! ($wire.onlyCompleteDocumentIssuance && storedIssuance[item]?.issuedAt === true)"
+                                            required
                                         />
                                     </div>
                                 </div>
@@ -359,6 +369,7 @@
                 </div>
             </template>
         </div>
+        @endunless
     </fieldset>
 </div>
 

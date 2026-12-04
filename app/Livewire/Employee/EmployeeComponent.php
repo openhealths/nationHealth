@@ -31,10 +31,6 @@ abstract class EmployeeComponent extends Component
     #[Locked]
     public bool $isPersonalDataLocked = false;
 
-    /** Locked documents may still get an issuing authority and date that are empty in the database. */
-    #[Locked]
-    public bool $onlyCompleteDocumentIssuance = false;
-
     /** Locked personal data still allows entering an e-mail missing from the party users and requests. */
     #[Locked]
     public bool $canEnterEmail = false;

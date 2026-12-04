@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Livewire\Party;
 
 use AllowDynamicProperties;
-use App\Enums\Status;
 use App\Livewire\Employee\AbstractEmployeeFormManager;
+use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Repositories\Repository;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -22,6 +23,11 @@ class PartyEdit extends AbstractEmployeeFormManager
     #[Locked]
     public ?int $partyId = null;
 
+    #[Locked]
+    public ?int $partyEmployeeId = null;
+
+    protected ?Party $party = null;
+
     public function mount(LegalEntity $legalEntity, Party $party): void
     {
         $this->loadDictionaries();
@@ -30,30 +36,19 @@ class PartyEdit extends AbstractEmployeeFormManager
         $this->partyId = $party->id;
         $this->pageTitle = __('forms.edit_personal_data') . ' - ' . ($party->fullName ?? '');
 
-        // Fetch the latest employee record strictly within the current Legal Entity
-        $employee = $party->employees()
-            ->where('legal_entity_id', $legalEntity->id)
+        $employee = $party->registeredEmployeePositions($legalEntity->id)
             ->latest('start_date')
-            ->first();
+            ->latest('id')
+            ->firstOrFail();
+        $this->partyEmployeeId = $employee->id;
 
-        // MERGE STRATEGY
-        $existingDraft = null;
-        if ($employee) {
-            $existingDraft = EmployeeRequest::where('employee_id', $employee->id)
-                ->whereNull('uuid')
-                ->whereNull('applied_at')
-                ->latest()
-                ->first();
-        }
+        $existingDraft = Repository::employee()->latestDraftForEmployee($employee);
+        $this->employeeRequestId = $existingDraft?->id;
+        $this->employeeRequest = $existingDraft;
+        $this->form->hydrate($existingDraft ?? $employee);
 
         if ($existingDraft) {
-            $this->employeeRequestId = $existingDraft->id;
-            $this->employeeRequest = $existingDraft;
-            $this->form->hydrate($existingDraft);
             session()->flash('info', __('forms.draft_loaded_automatically'));
-        } else {
-            // Hydrate from Employee if exists (within this LE), otherwise Party
-            $this->form->hydrate($employee ?? $party);
         }
 
         $this->isPartyDataPartiallyLocked = true;
@@ -63,7 +58,10 @@ class PartyEdit extends AbstractEmployeeFormManager
     public function boot(): void
     {
         if ($this->partyId) {
-            $this->party = Party::findOrFail($this->partyId);
+            $legalEntityId = legalEntity()->id;
+            $this->party = Party::query()
+                ->whereHas('employees', fn ($employees) => $employees->filterByLegalEntityId($legalEntityId))
+                ->findOrFail($this->partyId);
         }
     }
 
@@ -78,16 +76,28 @@ class PartyEdit extends AbstractEmployeeFormManager
     }
 
     /**
+     * Restores the stored birth date before validating document issuance dates.
+     */
+    protected function restoreLockedPersonalData(): void
+    {
+        parent::restoreLockedPersonalData();
+        $this->form->party['birthDate'] = convertToAppDateFormat($this->party->birthDate);
+    }
+
+    /**
      * Creates a draft that contains updated personal data (Party/Documents)
      * AND unchanged position data (from blocked fields).
      */
     protected function handleDraftPersistence(): EmployeeRequest
     {
-        $employee = $this->party->employees()
-            ->where('status', '!=', Status::DISMISSED->value)
-            ->latest('start_date')
-            ->firstOrFail();
+        $employee = $this->party->registeredEmployeePositions(legalEntity()->id)->find($this->partyEmployeeId);
+        if (!$employee instanceof Employee) {
+            throw ValidationException::withMessages([
+                'form.documents' => __('employees.documents.position_unavailable'),
+            ]);
+        }
 
+        $this->employee = $employee;
         $preparedData = $this->form->getPreparedData();
         $nestedDataForRevision = $this->mapRevisionData($preparedData);
         $nestedDataForRevision['employee_uuid'] = $employee->uuid;
@@ -106,8 +116,14 @@ class PartyEdit extends AbstractEmployeeFormManager
         ];
 
         if ($this->employeeRequestId) {
-            $existingRequest = EmployeeRequest::find($this->employeeRequestId);
-            if ($existingRequest && is_null($existingRequest->uuid)) {
+            $existingRequest = EmployeeRequest::query()
+                ->filterByLegalEntityId(legalEntity()->id)
+                ->where('employee_id', $employee->id)
+                ->whereNull('uuid')
+                ->whereNull('applied_at')
+                ->with('revision')
+                ->find($this->employeeRequestId);
+            if ($existingRequest && Repository::employee()->requestMatchesEmployee($existingRequest, $employee)) {
                 $existingRequest->fill($employeeRequestData)->save();
                 $existingRequest->revision?->update(['data' => $nestedDataForRevision]);
 
@@ -115,7 +131,7 @@ class PartyEdit extends AbstractEmployeeFormManager
             }
         }
 
-        $newRequest = Repository::employee()->createEmployeeRequestDraft($employeeRequestData, legalEntity());
+        $newRequest = Repository::employee()->createEmployeeRequestDraft($employeeRequestData, legalEntity(), $employee);
         $this->saveRevisionForRequest($newRequest, $nestedDataForRevision);
 
         return $newRequest;
