@@ -287,6 +287,32 @@ class Employee extends BaseEmployee
     }
 
     /**
+     * APPROVED positions of the legal entity that are registered in eHealth (have a uuid).
+     *
+     * @param  Builder  $query
+     * @param  int  $legalEntityId
+     * @return Builder
+     */
+    #[Scope]
+    protected function registeredActive(Builder $query, int $legalEntityId): Builder
+    {
+        return $query->filterByLegalEntityId($legalEntityId)
+            ->where('status', Status::APPROVED->value)
+            ->whereNotNull('uuid');
+    }
+
+    /**
+     * APPROVED OWNER positions of the legal entity, with or without a user.
+     */
+    #[Scope]
+    protected function currentOwners(Builder $query, int $legalEntityId): Builder
+    {
+        return $query->where('legal_entity_id', $legalEntityId)
+            ->where('employee_type', Role::OWNER)
+            ->where('status', Status::APPROVED);
+    }
+
+    /**
      * Scope to get employees for a specific party within a legal entity.
      *
      * Falls back to the current legal entity and party if not provided.

@@ -35,8 +35,8 @@ use App\Livewire\Employee\EmployeeCreate;
 use App\Livewire\Employee\EmployeeEdit;
 use App\Livewire\Employee\EmployeeIndex;
 use App\Livewire\Employee\EmployeePositionAdd;
-use App\Livewire\Employee\EmployeeRequestEdit;
-use App\Livewire\Employee\EmployeeRequestShow;
+use App\Livewire\EmployeeRequest\EmployeeRequestEdit;
+use App\Livewire\EmployeeRequest\EmployeeRequestShow;
 use App\Livewire\Employee\EmployeeShow;
 use App\Livewire\EmployeeRequest\EmployeeRequestIndex;
 use App\Livewire\EmployeeRole\EmployeeRoleCreate;
@@ -211,7 +211,9 @@ Route::middleware(['auth:ehealth', 'verified'])->group(function () {
             Route::get('/party/{party}/verification', PartyVerify::class)
                 ->name('party.verification.show')
                 ->can('viewVerification', 'party');
-            Route::get('/party/{party}/edit', PartyEdit::class)->name('party.edit');
+            Route::get('/party/{party}/edit', PartyEdit::class)
+                ->name('party.edit')
+                ->can('updatePersonalData', 'party');
 
             Route::prefix('employee-role')->name('employee-role.')->group(static function () {
                 Route::get('/', EmployeeRoleIndex::class)

@@ -317,6 +317,13 @@ function initializeDateInputs() {
                 });
 
                 if (input.closest('[data-employee-modal]')) {
+                    // Alpine resets modal fields without the picker knowing: on show it would write back the date
+                    // of the previously edited record without an input event, so the model would stay empty.
+                    const format = input.getAttribute('datepicker-format') || 'dd.mm.yyyy';
+                    if ((input.datepicker.getDate(format) ?? '') !== input.value) {
+                        input.datepicker.setDate(input.value ? input.value : { clear: true });
+                    }
+
                     const inputBounds = input.getBoundingClientRect();
                     input.datepicker.setOptions({
                         orientation: inputBounds.top > window.innerHeight - inputBounds.bottom ? 'auto top' : 'auto bottom'

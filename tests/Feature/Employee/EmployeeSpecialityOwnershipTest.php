@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Employee;
 
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\EHealth;
 use App\Enums\Employee\RequestStatus;
@@ -13,7 +14,7 @@ use App\Jobs\EmployeeDetailsUpsert;
 use App\Listeners\eHealth\EmployeeCreate as EmployeeCreateListener;
 use App\Livewire\Employee\EmployeeEdit;
 use App\Livewire\Employee\EmployeePositionAdd;
-use App\Livewire\Employee\EmployeeRequestEdit;
+use App\Livewire\EmployeeRequest\EmployeeRequestEdit;
 use App\Livewire\Employee\EmployeeShow;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
@@ -489,7 +490,11 @@ class EmployeeSpecialityOwnershipTest extends TestCase
     {
         $response = Mockery::mock(EHealthResponse::class);
         $response->shouldReceive('validate')->once()->andReturn([
-            'employee' => ['start_date' => '2024-01-01'], 'division' => null,
+            'employee' => new EmployeeDetails([
+                'uuid' => $employee->uuid, 'status' => Status::APPROVED->value, 'is_active' => true,
+                'position' => $employee->position, 'start_date' => '2024-01-01',
+            ]),
+            'division' => null,
             'party' => ['uuid' => $this->party->uuid], 'documents' => [], 'phones' => [],
             'specialities' => [$this->certificate('THERAPIST')],
         ]);

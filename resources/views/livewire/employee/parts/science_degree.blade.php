@@ -100,6 +100,8 @@
                                             if (isNew !== false) {
                                                 isNew = false;
                                                 modalScienceDegree = new ScienceDegree(scienceDegree);
+                                                {{-- Older records hold a SPECIALITY_TYPE code; the field is free text (TV 3.23.1.2.4), so editing starts from its name. --}}
+                                                modalScienceDegree.speciality = specDict[scienceDegree.speciality] ?? scienceDegree.speciality;
                                             }
                                             openDropdown = false;
                                         "

@@ -31,6 +31,11 @@ class EmployeeRequestProcessor
     public const string OUTCOME_PENDING = 'pending';
     public const string OUTCOME_FAILED = 'failed';
 
+    /**
+     * Access token of the current batch for the Employee search; null uses the session token.
+     */
+    protected ?string $token = null;
+
     public function __construct(private EmployeeRequestMatcher $matcher)
     {
     }
@@ -152,8 +157,10 @@ class EmployeeRequestProcessor
 
     /**
      * Applies data from an APPROVED eHealth request to the local Employee entity.
+     * The revision science degree replaces the stored one; an absent degree removes it.
      * Since the User Token response does not contain the created 'employee_id',
      * this method resolves the UUID by searching eHealth via Tax ID.
+     * party_id of the request is filled from the employee.
      *
      * @param  EmployeeRequest  $request  The local request entity.
      * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation).
@@ -283,7 +290,7 @@ class EmployeeRequestProcessor
                 $mappedLocalData['educations'] ?? null,
                 $mappedLocalData['specialities'] ?? null,
                 $mappedLocalData['qualifications'] ?? null,
-                $mappedLocalData['scienceDegree'] ?? null
+                $mappedLocalData['science_degree'] ?? []
             );
 
             // 10. Assign Roles to User
@@ -298,6 +305,7 @@ class EmployeeRequestProcessor
 
             $request->update([
                 'status' => LocalStatus::APPROVED,
+                'party_id' => $employee->partyId ?? $request->partyId,
                 'applied_at' => $appliedAt,
                 'inserted_at' => $appliedAt,
             ]);
@@ -358,11 +366,12 @@ class EmployeeRequestProcessor
     /**
      * Resolves the Employee UUID by searching eHealth using Tax ID.
      * Since User Token endpoints do not return the created ID, we must find it
-     * by matching Tax ID + Position + Start Date within the current Legal Entity.
+     * by matching Tax ID + Position + Start Date within the legal entity of the request.
      */
     private function resolveEmployeeUuid(EmployeeRequest $request, string $taxId): ?string
     {
-        $remote = $this->matcher->findApprovedForRequest($request, $taxId, legalEntity()->uuid);
+        $legalEntityUuid = $request->loadMissing('legalEntity')->legalEntity->uuid;
+        $remote = $this->matcher->findApprovedForRequest($request, $taxId, $legalEntityUuid, $this->token);
 
         return $remote['uuid'] ?? null;
     }
@@ -407,9 +416,13 @@ class EmployeeRequestProcessor
 
     /**
      * Processes a batch of remote Employee Request data from eHealth.
+     *
+     * @param  string|null  $token  Batch access token; null uses the session token.
      */
-    public function processBatch(array $eHealthData, LegalEntity $legalEntity): void
+    public function processBatch(array $eHealthData, LegalEntity $legalEntity, ?string $token = null): void
     {
+        $this->token = $token;
+
         // Fix for single object response vs array response
         // If eHealth returns a single associative array (has 'uuid' or 'id'), wrap it in a list.
         if (!empty($eHealthData) && (isset($eHealthData['uuid']) || isset($eHealthData['id']))) {

@@ -13,6 +13,8 @@ use App\Core\EHealthJob;
 use App\Enums\JobStatus;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
+use Illuminate\Support\Facades\DB;
+use App\Dto\Employee\Model as EmployeeData;
 use App\Classes\eHealth\EHealth;
 use App\Models\Employee\Employee;
 use Illuminate\Support\Facades\Log;
@@ -56,6 +58,9 @@ class EmployeeDetailsUpsert extends EHealthJob
     // Store or update data in the database
 
     /**
+     * Stores Get Employee details and links the employee request found by requestForEmployeeDetails().
+     * An empty party_id of the request is filled from the employee.
+     *
      * @throws Throwable
      */
     protected function processResponse(?EHealthResponse $response): void
@@ -71,16 +76,23 @@ class EmployeeDetailsUpsert extends EHealthJob
 
         $this->employee->save();
 
-        Repository::employee()->updateDetails(
-            $this->employee,
-            $validatedData['party'],
-            $validatedData['documents'],
-            $validatedData['phones'],
-            $validatedData['educations'] ?? null,
-            $validatedData['specialities'] ?? null,
-            $validatedData['qualifications'] ?? null,
-            $validatedData['scienceDegree'] ?? null
-        );
+        DB::transaction(function () use ($validatedData): void {
+            Repository::employee()->updateEmployeeData(
+                $this->employee,
+                objectMapper()->map($validatedData['employee'], EmployeeData::class)
+            );
+
+            Repository::employee()->updateDetails(
+                $this->employee,
+                $validatedData['party'],
+                $validatedData['documents'],
+                $validatedData['phones'],
+                $validatedData['educations'] ?? null,
+                $validatedData['specialities'] ?? null,
+                $validatedData['qualifications'] ?? null,
+                $validatedData['scienceDegree'] ?? null
+            );
+        });
 
         $this->employee->setSyncStatus(JobStatus::COMPLETED);
         $this->employee->refresh();
@@ -95,7 +107,10 @@ class EmployeeDetailsUpsert extends EHealthJob
 
         $userId = $employeeRequest?->email ? User::whereEmail($employeeRequest->email)->toBase()->value('id') : null;
 
-        $employeeRequest?->update(['employee_id' => $this->employee->id]);
+        $employeeRequest?->update([
+            'employee_id' => $this->employee->id,
+            'party_id' => $employeeRequest->partyId ?? $this->employee->partyId,
+        ]);
 
         $this->employee->update([
             'division_uuid' => $divisionUuid,

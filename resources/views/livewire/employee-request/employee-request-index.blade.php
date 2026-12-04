@@ -1,3 +1,4 @@
+@use('App\Enums\Employee\RequestStatus')
 @use('App\Enums\JobStatus')
 
 <div>
@@ -22,15 +23,15 @@
         </div>
 
         <x-slot name="navigation">
-            <div class="-my-4 flex flex-col">
+            <form wire:submit.prevent="applyFilters" class="-my-4 flex flex-col">
                 <div class="form-row-4">
                     <div class="form-group group">
-                        <input type="text" wire:model.live.debounce.500ms="search" class="input peer" placeholder=" " />
+                        <input type="text" wire:model.defer="search" class="input peer" placeholder=" " autocomplete="off" />
                         <label class="label">{{ __('forms.search_name') }}</label>
                     </div>
 
                     <div class="form-group group">
-                        <select wire:model.live="status" class="input-select peer">
+                        <select wire:model.defer="status" class="input-select peer">
                             <option value="">Всі статуси</option>
                             @foreach ($statuses as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>
@@ -39,7 +40,18 @@
                         <label class="label">Статус</label>
                     </div>
                 </div>
-            </div>
+
+                <div class="mt-6 mb-9 flex w-full flex-col gap-2 sm:flex-row">
+                    <button type="submit" class="button-primary flex items-center gap-2">
+                        @icon('search', 'w-4 h-4')
+                        <span>{{ __('forms.search') }}</span>
+                    </button>
+
+                    <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
+                        {{ __('forms.reset_all_filters') }}
+                    </button>
+                </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 
@@ -96,9 +108,9 @@
                                 @if ($request->isLocalDraft())
                                     <span class="badge-red inline-block whitespace-nowrap">{{ __('forms.status.draft') }}</span>
                                 @elseif ($request->isPendingEhealth())
-                                    <span class="{{ $request->status->color() }} inline-block whitespace-nowrap">{{ __('forms.status.new') }}</span>
+                                    <span class="{{ $request->status->color() }} inline-block whitespace-nowrap">{{ $statuses[RequestStatus::NEW->value] }}</span>
                                 @elseif ($request->status)
-                                    <span class="{{ $request->status->color() }} inline-block whitespace-nowrap">{{ $request->status->label() }}</span>
+                                    <span class="{{ $request->status->color() }} inline-block whitespace-nowrap">{{ $statuses[$request->status->value] ?? $request->status->label() }}</span>
                                 @endif
                             </td>
 

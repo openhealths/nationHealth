@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Core\EHealthJob;
-use App\Enums\JobStatus;
 use App\Models\LegalEntity;
 use App\Classes\eHealth\EHealth;
-use App\Models\Employee\Employee;
+use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use GuzzleHttp\Promise\PromiseInterface;
 use App\Classes\eHealth\EHealthResponse;
@@ -31,7 +30,7 @@ class EmployeeSync extends EHealthJob
     {
         return EHealth::employee()
             ->withToken($token)
-            ->getMany(['legal_entity_id' => $this->legalEntity->uuid], $this->page);
+            ->getMany(['legal_entity_id' => $this->legalEntity->uuid], $this->page, withIdentity: true);
     }
 
     /**
@@ -49,24 +48,7 @@ class EmployeeSync extends EHealthJob
             ]);
         }
 
-        $employees = $response->validate();
-
-        data_forget($employees, '*.party');
-        data_forget($employees, '*.doctor');
-        data_fill($employees, '*.legal_entity_id', $this->legalEntity->id);
-        data_fill($employees, '*.sync_status', JobStatus::PARTIAL->value);
-
-        $divisionUuids = collect($employees)->pluck('division_id')->filter(fn ($id) => is_string($id) && strlen($id) === 36)->unique();
-        if ($divisionUuids->isNotEmpty()) {
-            $divisions = \App\Models\Division::whereIn('uuid', $divisionUuids)->pluck('id', 'uuid');
-            foreach ($employees as &$emp) {
-                if (!empty($emp['division_id']) && is_string($emp['division_id']) && isset($divisions[$emp['division_id']])) {
-                    $emp['division_id'] = $divisions[$emp['division_id']];
-                }
-            }
-        }
-
-        Employee::upsert($employees, uniqueBy: ['uuid']);
+        Repository::employee()->upsertFromList($response->validate(), $this->legalEntity);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

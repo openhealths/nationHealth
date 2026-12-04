@@ -130,6 +130,52 @@ class EmployeeIndexAdminActionsTest extends TestCase
     }
 
     #[Test]
+    public function actions_dropdown_hides_edit_for_positions_that_are_not_approved(): void
+    {
+        [$legalEntity, $employee] = $this->createLegalEntityWithApprovedDoctor();
+        $this->instance('legalEntity', $legalEntity);
+        $editUrl = route('employee.edit', ['legalEntity' => $legalEntity->id, 'employee' => $employee->id]);
+
+        // TV 3.23.1.7: only an active (APPROVED) position can be updated.
+        foreach ($this->inactivePositionStatuses() as $status) {
+            $employee->status = $status;
+            $html = view('livewire.employee.parts.actions-dropdown', [
+                'position' => $employee,
+                'permissions' => ['employee_view' => true, 'employee_write' => true, 'employee_deactivate' => true],
+            ])->render();
+
+            $this->assertStringNotContainsString($editUrl, $html, $status->value);
+        }
+    }
+
+    #[Test]
+    public function policy_explains_a_denied_edit_of_an_inactive_position_with_a_translation(): void
+    {
+        [$legalEntity, $employee] = $this->createLegalEntityWithApprovedDoctor();
+        $this->instance('legalEntity', $legalEntity);
+
+        $admin = Mockery::mock(User::class)->makePartial();
+        $admin->shouldReceive('hasElevatedEmployeeRole')->andReturn(true);
+
+        foreach ($this->inactivePositionStatuses() as $status) {
+            $employee->status = $status;
+            $message = (new EmployeePolicy())->update($admin, $employee)->message();
+
+            $this->assertSame(__('employees.policy.not_approved_no_edit'), $message, $status->value);
+            $this->assertStringNotContainsString('employees.policy', $message);
+        }
+    }
+
+    #[Test]
+    public function the_edit_route_is_authorized_by_the_update_policy(): void
+    {
+        $route = app('router')->getRoutes()->getByName('employee.edit');
+
+        // A denied edit (TV 3.23.1.7) answers 403 with the translated policy reason.
+        $this->assertContains('can:update,employee', $route->gatherMiddleware());
+    }
+
+    #[Test]
     public function request_error_message_translates_missing_employee_deactivate_allowance(): void
     {
         $component = new EmployeeIndex();
@@ -208,6 +254,22 @@ class EmployeeIndexAdminActionsTest extends TestCase
         $this->assertStringContainsString('data-multi', $multi);
         $this->assertStringContainsString('two@example.com', $multi);
         $this->assertStringNotContainsString('data-single', $multi);
+    }
+
+    /**
+     * Position statuses other than APPROVED; DEACTIVATED is included once the enum has it.
+     *
+     * @return list<Status>
+     */
+    private function inactivePositionStatuses(): array
+    {
+        $statuses = array_values(array_filter(
+            Status::cases(),
+            static fn (Status $status): bool => $status !== Status::APPROVED && $status->isEmploymentStatus()
+        ));
+        $this->assertNotEmpty($statuses);
+
+        return $statuses;
     }
 
     /**
