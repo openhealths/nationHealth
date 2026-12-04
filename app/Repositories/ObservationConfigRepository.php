@@ -26,7 +26,7 @@ class ObservationConfigRepository
      */
     public function loincCodeMap(): array
     {
-        return $this->maps()['loinc'];
+        return $this->withoutUnavailableAnswerLists($this->maps()['loinc']);
     }
 
     /**
@@ -36,7 +36,7 @@ class ObservationConfigRepository
      */
     public function customCodeMap(): array
     {
-        return $this->maps()['custom'];
+        return $this->withoutUnavailableAnswerLists($this->maps()['custom']);
     }
 
     /**
@@ -97,11 +97,35 @@ class ObservationConfigRepository
     }
 
     /**
+     * Drop the codes whose answer list is missing from the dictionaries, as their value cannot be chosen.
+     *
+     * Checked on every read rather than cached with the maps, so the codes come back as soon as the list appears.
+     *
+     * @param  array  $codeMap  Category to codes map
+     * @return array
+     */
+    protected function withoutUnavailableAnswerLists(array $codeMap): array
+    {
+        $dictionaryNames = dictionary()->basics()->pluck('name')->all();
+
+        $unavailableCodes = collect($this->valueMap())
+            ->filter(static fn (array $value): bool => $value[1] === 'valueCodeableConcept'
+                && !in_array($value[0], $dictionaryNames, true))
+            ->keys()
+            ->all();
+
+        return array_map(
+            static fn (array $codes): array => array_values(array_diff($codes, $unavailableCodes)),
+            $codeMap,
+        );
+    }
+
+    /**
      * Build (and cache) all derived maps from the active observation configs.
      *
      * @return array
      */
-    private function maps(): array
+    protected function maps(): array
     {
         return $this->maps ??= Cache::remember(self::CACHE_KEY, now()->addDay(), static function (): array {
             $loincCodeMap = [];
@@ -156,7 +180,7 @@ class ObservationConfigRepository
      * @param  array  $settings
      * @return array
      */
-    private static function componentConfig(array $settings): array
+    protected static function componentConfig(array $settings): array
     {
         $requiredCodes = array_column($settings['COMPONENTS_REQUIRED']['check'] ?? [], 'code');
 
@@ -201,7 +225,7 @@ class ObservationConfigRepository
      * @param  string  $componentCode
      * @return mixed
      */
-    private static function componentRuleCheck(array $settings, string $key, string $componentCode): mixed
+    protected static function componentRuleCheck(array $settings, string $key, string $componentCode): mixed
     {
         foreach ($settings[$key] ?? [] as $rule) {
             if (($rule['condition']['component_code']['code'] ?? null) === $componentCode) {

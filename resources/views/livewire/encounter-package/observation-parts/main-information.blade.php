@@ -262,6 +262,9 @@
                             <option :value="key" x-text="label"></option>
                         </template>
                     </select>
+                    <p x-show="!Object.keys(codeableConceptValues[valueMap[modalObservation.codeCode]?.[0]] ?? {}).length" role="alert">
+                        {{ __('observations.validation.answer_list_unavailable') }}
+                    </p>
                 </div>
             </div>
         </template>
@@ -588,7 +591,7 @@
                                     >
                                         <option value="" selected>{{ __('forms.select') }}</option>
                                         <template
-                                            x-for="(label, key) in $wire.dictionaries[configured.binding]"
+                                            x-for="(label, key) in ($wire.dictionaries[configured.binding] ?? {})"
                                             :key="key"
                                         >
                                             <option
@@ -599,6 +602,10 @@
                                         </template>
                                     </select>
                                 </template>
+
+                                <p x-show="configured.valueType === 'valueCodeableConcept' && !Object.keys($wire.dictionaries[configured.binding] ?? {}).length" role="alert">
+                                    {{ __('observations.validation.answer_list_unavailable') }}
+                                </p>
 
                                 <template x-if="configured.valueType === 'valueQuantity'">
                                     <div>

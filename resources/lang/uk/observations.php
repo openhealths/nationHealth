@@ -106,6 +106,7 @@ return [
         'component_value_invalid' => 'Значення компонента «:component» недопустиме.',
         'component_out_of_range' => 'Значення компонента «:component» має бути від :min до :max.',
         'value_calculation_mismatch' => 'Значення спостереження має дорівнювати сумі балів компонентів (:sum).',
+        'answer_list_unavailable' => 'Перелік відповідей для цього спостереження недоступний у ЕСОЗ.',
         'value_required' => 'Вкажіть значення або компоненти для :observation.'
     ],
 
