@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace App\Livewire\Employee;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\Employee\Model as EmployeeData;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthResponseException;
+use App\Exceptions\EHealth\EHealthValidationException;
+use App\Enums\JobStatus;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\Status;
@@ -13,7 +18,8 @@ use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
-use Gate;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -21,14 +27,21 @@ use App\Livewire\Employee\Forms\EmployeeForm as Form;
 use Log;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
+use RuntimeException;
 use Throwable;
+use Illuminate\Validation\ValidationException;
 
 abstract class EmployeeComponent extends Component
 {
     use FormTrait;
 
     public Form $form;
+    #[Locked]
     public bool $isPersonalDataLocked = false;
+
+    /** Locked personal data still allows entering an e-mail missing from the party users and requests. */
+    #[Locked]
+    public bool $canEnterEmail = false;
     public bool $isPositionDataLocked = false;
 
     // Locks only IMMUTABLE fields (Position, Type, StartDate)
@@ -221,6 +234,7 @@ abstract class EmployeeComponent extends Component
     /**
      * Core logic to synchronize a single employee with eHealth.
      * This method is shared between Index and Show components.
+     * Pending requests are synced before Get Employee details; importApprovedRequest() runs last.
      *
      * @param  Employee  $employee
      * @return bool Returns true on success, false on failure
@@ -230,44 +244,42 @@ abstract class EmployeeComponent extends Component
      */
     protected function syncEmployeeData(Employee $employee): bool
     {
-        // 1. Validation
-        if (Gate::denies('syncEmployee', $employee)) {
-            $this->dispatch('flashMessage', [
-                'message' => 'Синхронізація недоступна для цього працівника.',
-                'type' => 'error'
-            ]);
-
-            return false;
-        }
-
         try {
             $token = session()->get(config('ehealth.api.oauth.bearer_token'));
             if (!$token) {
                 throw new \RuntimeException('Сесія eHealth не активна. Будь ласка, перезайдіть.');
             }
 
-            // 2. API Request
+            // 2. Close pending requests
+            $this->syncPendingRequests($employee, $token);
+
+            // 3. API Request
             $response = EHealth::employee()
                 ->withToken($token)
                 ->getDetails($employee->uuid, groupByEntities: true);
 
             $validatedData = $response->validate();
 
-            // The grouped details carry the selected position's status and end date separately from its party data.
-            Repository::employee()->updateDetails(
-                $employee,
-                $validatedData['party'],
-                $validatedData['documents'],
-                $validatedData['phones'],
-                $validatedData['educations'] ?? null,
-                $validatedData['specialities'] ?? null,
-                $validatedData['qualifications'] ?? null,
-                $validatedData['scienceDegree'] ?? null,
-                employment: $validatedData['employee']
-            );
+            DB::transaction(static function () use ($employee, $validatedData): void {
+                Repository::employee()->updateEmployeeData(
+                    $employee,
+                    objectMapper()->map($validatedData['employee'], EmployeeData::class)
+                );
 
-            // 4. Close/Actualize Pending Requests
-            $this->actualizePendingRequests($employee, $token);
+                Repository::employee()->updateDetails(
+                    $employee,
+                    $validatedData['party'],
+                    $validatedData['documents'],
+                    $validatedData['phones'],
+                    $validatedData['educations'] ?? null,
+                    $validatedData['specialities'] ?? null,
+                    $validatedData['qualifications'] ?? null,
+                    $validatedData['scienceDegree'] ?? null
+                );
+            });
+
+            // 4. Import the approved request
+            $this->importApprovedRequest($employee->refresh(), $token);
 
             $this->dispatch('flashMessage', [
                 'message' => 'Дані працівника успішно оновлено з ЕСОЗ',
@@ -292,14 +304,96 @@ abstract class EmployeeComponent extends Component
     }
 
     /**
-     * Checks hanging requests (NEW with uuid, or legacy SIGNED) for this employee in eHealth.
-     * If the request in eHealth is already APPROVED/REJECTED, updates the local status.
+     * Imports the APPROVED eHealth employee request of a position without a local one.
      *
-     * @param  Employee  $employee
-     * @param  string  $token
-     * @return void
+     * Candidates: Get Employee Requests list by edrpou, status and no_tax_id with the party's first and last name.
+     * Match: employee_id from Get Employee ID by Employee Request ID equals the position uuid.
+     * A stored request is relinked to the position and party; a missing one is created with its revision.
+     * eHealth, validation and MIS configuration errors are logged; the synced position is kept.
+     *
+     * @param  Employee  $employee  Synced position.
+     * @param  string  $token  User access token.
      */
-    protected function actualizePendingRequests(Employee $employee, string $token): void
+    protected function importApprovedRequest(Employee $employee, string $token): void
+    {
+        $party = $employee->party;
+
+        if (!$party
+            || $party->users()->exists()
+            || EmployeeRequest::whereEmployeeId($employee->id)->whereNotNull('email')->exists()) {
+            return;
+        }
+
+        $legalEntity = $employee->legalEntity;
+        $filters = [
+            'edrpou' => $legalEntity->edrpou,
+            'status' => RequestStatus::APPROVED->value,
+            'no_tax_id' => $party->noTaxId ? 'true' : 'false',
+        ];
+        $page = 1;
+
+        try {
+            do {
+                $response = EHealth::employeeRequest()->withToken($token)->getMany($filters, $page++);
+
+                foreach ($response->validate() as $item) {
+                    if ($item['status'] !== RequestStatus::APPROVED->value
+                        || mb_strtolower($item['last_name']) !== mb_strtolower((string) $party->lastName)
+                        || mb_strtolower($item['first_name']) !== mb_strtolower((string) $party->firstName)) {
+                        continue;
+                    }
+
+                    $link = EHealth::employeeRequest()->getEmployeeId($item['uuid'])->validate();
+
+                    if ($link['status'] !== RequestStatus::APPROVED->value
+                        || strtolower((string) ($link['employee_id'] ?? '')) !== strtolower($employee->uuid)) {
+                        continue;
+                    }
+
+                    $details = EHealth::employeeRequest()->withToken($token)->getDetails($item['uuid']);
+                    $remote = $details->validate();
+
+                    $local = EmployeeRequest::whereUuid($item['uuid'])->first();
+                    if ($local) {
+                        $local->update([
+                            'employee_id' => $employee->id,
+                            'party_id' => $party->id,
+                            'email' => $local->email ?? $remote['email'],
+                        ]);
+
+                        return;
+                    }
+
+                    $employeeRequest = EmployeeRequest::create(
+                        [
+                            'employee_id' => $employee->id,
+                            'sync_status' => JobStatus::COMPLETED->value,
+                            'applied_at' => Carbon::parse($remote['updated_at'])->setTimezone(config('app.timezone')),
+                        ] + $details->map($remote, $legalEntity, null, $party->id)
+                    );
+
+                    Repository::revision()->saveRevision($employeeRequest, [
+                        'data' => EHealth::employeeRequest()->mapRevisionData($details),
+                        'ehealth_response' => ['data' => $details->getData()],
+                        'status' => RevisionStatus::APPLIED->value,
+                    ]);
+
+                    return;
+                }
+            } while ($response->isNotLast());
+        } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException|ValidationException $e) {
+            Log::warning('[EmployeeSync] Approved employee request import failed', [
+                'employee_id' => $employee->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Checks hanging requests (NEW with uuid, or legacy SIGNED) for this employee in eHealth.
+     * If the request in eHealth is already APPROVED/REJECTED/EXPIRED, updates the local status.
+     */
+    protected function syncPendingRequests(Employee $employee, string $token): void
     {
         $pendingRequests = EmployeeRequest::query()
             ->where('employee_id', $employee->id)

@@ -41,13 +41,15 @@
                         {{ __('forms.employee_uuid') }}
                     @endif
                 </dt>
-                <dd class="font-mono break-all">{{ $employee->uuid ?? $employee->id }}</dd>
+                <dd class="font-mono break-all">{{ $employee->uuid ?? ($employee instanceof EmployeeRequest ? $employee->id : '—') }}</dd>
             </div>
             <div>
                 <dt class="text-gray-500">{{ __('forms.status.label') }}</dt>
                 <dd>
                     @if ($employee instanceof EmployeeRequest && $employee->isPendingEhealth())
                         Підписано в ЄСОЗ
+                    @elseif ($employee instanceof Employee)
+                        {{ $employee->status?->employmentLabel() }}
                     @else
                         {{ $employee->status?->label() ?? $employee->status }}
                     @endif

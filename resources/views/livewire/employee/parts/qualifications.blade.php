@@ -103,6 +103,8 @@
                                             if (newQualification !== false || item !== index) {
                                                 item = index;
                                                 modalQualification = new Qualification(qualification);
+                                                {{-- Older records hold a SPECIALITY_TYPE code; the field is free text (TV 3.23.1.2.4), so editing starts from its name. --}}
+                                                modalQualification.speciality = qualSpecDict[qualification.speciality] ?? qualification.speciality;
                                                 newQualification = false;
                                             }
                                             openDropdown = false;
