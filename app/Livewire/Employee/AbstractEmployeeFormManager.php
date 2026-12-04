@@ -720,6 +720,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
      * Called by save(), prepareForSigning() and sign():
      * - replaces submitted personal data with the stored party data when personal data is locked on the page
      *   or the party has a current OWNER position in the legal entity; the e-mail is kept;
+     *   empty document issued_by and issued_at are taken from the form when onlyCompleteDocumentIssuance is set;
      * - sets tax_id to the identity document number when no_tax_id is true;
      * - sets working_experience to 1 for an owner when it is empty.
      *
@@ -731,7 +732,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         $party = $partyId ? Party::find($partyId) : null;
 
         if ($party && ($this->isPersonalDataLocked || $party->employees()->currentOwners(legalEntity()->id)->exists())) {
-            $this->form->restorePersonalData($party);
+            $this->form->restorePersonalData($party, $this->onlyCompleteDocumentIssuance);
         }
 
         $this->syncTaxIdFromDocument();

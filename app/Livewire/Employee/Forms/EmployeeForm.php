@@ -273,7 +273,7 @@ class EmployeeForm extends BaseForm
             ],
             'documents.*.issuedBy' => ['bail', 'required', 'string', 'regex:/\S/u'],
             'documents.*.issuedAt' => [
-                'nullable',
+                'required',
                 new DateFormat(),
                 'before_or_equal:today',
                 new DocumentIssuedAfterBirthDate($this->party['birthDate'] ?? null),
@@ -567,14 +567,32 @@ class EmployeeForm extends BaseForm
 
     /**
      * Replaces submitted personal data with the stored one. The e-mail stays because it belongs to the position login.
+     * When allowed, an issuing authority or issue date that is empty in the database may still be completed
+     * (TV 3.23.1.2.3); a document is matched by its stored type and number, so nothing else can be added or changed.
      */
-    public function restorePersonalData(Party $party): void
+    public function restorePersonalData(Party $party, bool $completeDocumentIssuance = false): void
     {
         $email = $this->party['email'] ?? null;
+        $submitted = collect($this->documents);
 
         $this->reset('party', 'documents');
         $this->populatePartyData($party);
         $this->party['email'] = $email;
+
+        if (!$completeDocumentIssuance) {
+            return;
+        }
+
+        $this->documents = array_map(static function (array $stored) use ($submitted): array {
+            $match = $submitted->first(
+                fn ($document): bool => ($document['type'] ?? null) === $stored['type'] && ($document['number'] ?? null) === $stored['number']
+            );
+
+            return array_replace($stored, [
+                'issuedBy' => filled($stored['issuedBy']) ? $stored['issuedBy'] : ($match['issuedBy'] ?? ''),
+                'issuedAt' => filled($stored['issuedAt']) ? $stored['issuedAt'] : ($match['issuedAt'] ?? ''),
+            ]);
+        }, $this->documents);
     }
 
     /**

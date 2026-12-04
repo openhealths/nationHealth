@@ -10,6 +10,7 @@ use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Repositories\Repository;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 
@@ -27,6 +28,8 @@ class EmployeePositionAdd extends AbstractEmployeeFormManager
         $this->loadDictionaries();
         $this->loadDivisions($legalEntity);
         $this->isPersonalDataLocked = true;
+        // Empty document issue details may be completed here, except for the owner whose data is edited via the legal entity.
+        $this->onlyCompleteDocumentIssuance = Auth::user()->can('updatePersonalData', $party);
         $this->party = $party;
         $this->partyId = $party->id;
         $this->form->hydrate($this->party);
