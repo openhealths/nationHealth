@@ -198,8 +198,10 @@ class EmployeeRequest extends EHealthRequest
     }
 
     /**
-     * Get Employee ID by Employee Request ID (MIS token, scope event:read).
-     * Get Employee Request by ID has no employee_id: only this contract returns the position created by the approval.
+     * Get Employee ID by Employee Request ID: employee_id of the position created by the approval.
+     * Requires the MIS token, scope event:read.
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/GET/api/mis/employee_requests/{id}
      *
      * @param  string  $uuid
      * @return PromiseInterface|EHealthResponse

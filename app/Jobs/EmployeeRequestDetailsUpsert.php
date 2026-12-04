@@ -63,6 +63,9 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
     /**
      * Store or update data in the database
      *
+     * For an APPROVED request, employee_id and party_id are taken from the position returned by
+     * Get Employee ID by Employee Request ID. On a failed lookup the stored link is kept.
+     *
      * @throws Throwable
      */
     protected function processResponse(?EHealthResponse $response): void
@@ -84,9 +87,6 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
         $remoteStatus = $validatedData['status'] ?? null;
         $isTerminal = in_array($remoteStatus, ['APPROVED', 'REJECTED', 'EXPIRED'], true);
 
-        // A request created by another MIS has no local author, and an older sync could link a request to the
-        // wrong position: the position its approval created decides the employee and party, so MisLogin can
-        // provision the user by its email. Only Get Employee ID by Employee Request ID returns that position.
         $employeeUuid = null;
         if ($remoteStatus === 'APPROVED') {
             try {
@@ -94,8 +94,6 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
                     ->getEmployeeId($this->employeeRequest->uuid)
                     ->validate()['employee_id'] ?? null;
             } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException|ValidationException $e) {
-                // The details are still stored; only the link to the position stays as it was.
-                // asMis() throws RuntimeException when the MIS token or API key is not configured.
                 Log::warning('[EmployeeRequestDetailsUpsert] Employee id lookup failed', [
                     'employee_request_id' => $this->employeeRequest->id,
                     'error' => $e->getMessage(),

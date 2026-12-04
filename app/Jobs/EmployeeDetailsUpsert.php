@@ -56,6 +56,9 @@ class EmployeeDetailsUpsert extends EHealthJob
     // Store or update data in the database
 
     /**
+     * Stores Get Employee details and links the employee request found by requestForEmployeeDetails().
+     * An empty party_id of the request is filled from the employee.
+     *
      * @throws Throwable
      */
     protected function processResponse(?EHealthResponse $response): void
@@ -95,7 +98,6 @@ class EmployeeDetailsUpsert extends EHealthJob
 
         $userId = $employeeRequest?->email ? User::whereEmail($employeeRequest->email)->toBase()->value('id') : null;
 
-        // An imported request of another MIS has no party yet; MisLogin provisions the user with this one.
         $employeeRequest?->update([
             'employee_id' => $this->employee->id,
             'party_id' => $employeeRequest->partyId ?? $this->employee->partyId,
