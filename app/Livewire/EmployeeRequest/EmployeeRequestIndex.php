@@ -114,24 +114,32 @@ class EmployeeRequestIndex extends EmployeeComponent
         unset($this->isSync);
     }
 
+    /**
+     * Loads the EMPLOYEE_REQUEST_STATUS dictionary for status labels and the filter (TV 3.23.2.1).
+     */
     public function mount(LegalEntity $legalEntity): void
     {
         $this->authorize('viewAny', EmployeeRequest::class);
 
         $this->legalEntity = $legalEntity;
 
+        $this->dictionaryNames[] = 'EMPLOYEE_REQUEST_STATUS';
         $this->loadDictionaries();
 
         $this->syncStatus = $this->getSyncStatus();
     }
 
-    public function updatedSearch(): void
+    /**
+     * Applies the deferred filters and resets the page.
+     */
+    public function applyFilters(): void
     {
         $this->resetPage();
     }
 
-    public function updatedStatus(): void
+    public function resetFilters(): void
     {
+        $this->reset(['search', 'status']);
         $this->resetPage();
     }
 
@@ -389,11 +397,14 @@ class EmployeeRequestIndex extends EmployeeComponent
             ->paginate(20);
     }
 
+    /**
+     * Status choices: local statuses with EMPLOYEE_REQUEST_STATUS labels where available.
+     */
     public function render(): object
     {
         return view('livewire.employee-request.employee-request-index', [
             'requests' => $this->requests,
-            'statuses' => RequestStatus::filterChoices(),
+            'statuses' => array_replace(RequestStatus::filterChoices(), $this->dictionaries['EMPLOYEE_REQUEST_STATUS'] ?? []),
             'dictionaries' => $this->dictionaries,
         ]);
     }

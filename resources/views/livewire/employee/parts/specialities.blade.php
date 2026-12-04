@@ -122,6 +122,11 @@
                     if (this.hasOtherPrimary()) {
                         this.modalSpeciality.specialityOfficio = false;
                         this.primaryConflict = true;
+                    } else {
+                        // The first speciality is the position's primary one: start from the list allowed for the employee type.
+                        this.modalSpeciality.specialityOfficio = Object.keys(
+                            this.employeeTypeSpecialities[this.currentEmployeeType()] ?? {}
+                        ).length > 0;
                     }
                 }
                 this.openModal = true;

@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Livewire\Employee;
+namespace App\Livewire\EmployeeRequest;
 
 use AllowDynamicProperties;
 use App\Core\Arr;
+use App\Livewire\Employee\AbstractEmployeeFormManager;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
@@ -15,6 +16,10 @@ use Illuminate\Validation\ValidationException;
 #[AllowDynamicProperties]
 class EmployeeRequestEdit extends AbstractEmployeeFormManager
 {
+    /**
+     * Loads the request into the form. Personal data is locked and restored from the party
+     * when updatePersonalData is denied.
+     */
     public function mount(LegalEntity $legalEntity, EmployeeRequest $employee_request): void
     {
         $this->employeeRequest = $employee_request;
@@ -46,6 +51,14 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
             // This sets isCorePositionDataLocked = true AND isPartyDataPartiallyLocked = true
             // IF employee_id is present.
             $this->applyImmutableFieldLocks();
+        }
+
+        $party = $employee_request->party ?? $employee_request->employee?->party;
+
+        if ($party && $party->employees()->currentOwners($legalEntity->id)->exists()) {
+            $this->isPersonalDataLocked = true;
+            $this->form->restorePersonalData($party);
+            $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         }
     }
 

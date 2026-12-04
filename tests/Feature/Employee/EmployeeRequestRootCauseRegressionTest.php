@@ -13,7 +13,7 @@ use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\Status;
 use App\Listeners\eHealth\EmployeeCreate;
-use App\Livewire\Employee\EmployeeRequestEdit;
+use App\Livewire\EmployeeRequest\EmployeeRequestEdit;
 use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
@@ -127,8 +127,9 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
             'party' => $this->partyData() + ['email' => $user->email],
             'phones' => [['type' => 'MOBILE', 'number' => '+380501234567']],
             'documents' => [
-                ['type' => 'NATIONAL_ID', 'number' => '123456789', 'issued_by' => 'ДМС'],
-                ['type' => 'TEMPORARY_CERTIFICATE', 'number' => 'АА123456'],
+                // Issue dates are filled so that only the missing issuer of the second document fails (TV 3.23.1.2.3).
+                ['type' => 'NATIONAL_ID', 'number' => '123456789', 'issued_by' => 'ДМС', 'issued_at' => '2020-01-01'],
+                ['type' => 'TEMPORARY_CERTIFICATE', 'number' => 'АА123456', 'issued_at' => '2020-01-01'],
             ],
         ]]);
 
@@ -209,10 +210,11 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
         $this->assertSame('1234567890', data_get($data, '0.party.tax_id'));
     }
 
-    public function test_default_employee_list_preserves_the_bulk_upsert_contract(): void
+    public function test_default_employee_list_omits_the_division_and_tax_identity(): void
     {
+        $divisionUuid = (string) Str::uuid();
         $response = $this->listResponse([
-            $this->remoteEmployee((string) Str::uuid(), (string) Str::uuid(), ['uuid' => (string) Str::uuid()] + $this->partyData()),
+            $this->remoteEmployee((string) Str::uuid(), $divisionUuid, ['uuid' => (string) Str::uuid()] + $this->partyData()),
         ], withIdentity: false);
         $row = $response->validate()[0];
         $this->assertArrayNotHasKey('division', $row);

@@ -2,29 +2,43 @@
     <fieldset
         class="fieldset"
         id="section-documents"
-        :disabled="$wire.isPersonalDataLocked ?? false"
+        :disabled="$wire.isPersonalDataLocked"
         x-data="{
-                  documents: [],
-                  openModal: false,
-                  modalDocument: new Doc(),
-                  issuerInvalid: false,
-                  newDocument: false,
-                  item: null,
-                  dictionary: @js($this->dictionaries['DOCUMENT_TYPE'])
-              }"
+            documents: [],
+            openModal: false,
+            modalDocument: new Doc(),
+            issuerInvalid: false,
+            newDocument: false,
+            item: null,
+            dictionary: @js($this->dictionaries['DOCUMENT_TYPE'])
+        }"
         x-init="
-            (() => {
+            if (! $wire.isPersonalDataLocked) {
                 const initial = $wire.get('form.documents');
                 documents = Array.isArray(initial) ? JSON.parse(JSON.stringify(initial)) : [];
-            })();
-            $watch('documents', (val) => {
-                $wire.set('form.documents', Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : [], true);
-            });
+                $watch('documents', (val) => {
+                    $wire.set('form.documents', Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : [], true);
+                });
+            }
         "
     >
         <legend class="legend">
             <h2>{{ __('forms.document') }}</h2>
         </legend>
+
+        @isset($documentParty)
+            @if (session()->has('warning'))
+                <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
+            @endif
+            @can('updatePersonalData', $documentParty)
+                <a
+                    href="{{ route('party.edit', ['legalEntity' => legalEntity(), 'party' => $documentParty]) }}"
+                    class="link mb-2 inline-block underline"
+                >
+                    {{ __('employees.documents.edit_in_personal_data') }}
+                </a>
+            @endcan
+        @endisset
 
         @error('form.documents')
             <p class="text-error -mt-2 mb-4">{{ $message }}</p>
@@ -52,16 +66,19 @@
                     <th scope="col" class="td-input">{{ __('forms.number') }}</th>
                     <th scope="col" class="td-input">{{ __('forms.issued_by') }}</th>
                     <th scope="col" class="td-input">{{ __('forms.issued_at') }}</th>
-                    <th scope="col" class="td-input">{{ __('forms.actions') }}</th>
+                    @unless ($this->isPersonalDataLocked)
+                        <th scope="col" class="td-input">{{ __('forms.actions') }}</th>
+                    @endunless
                 </tr>
             </thead>
             <tbody>
-                <template x-for="(document, index) in documents" :key="index">
+                <template x-for="(document, index) in ($wire.isPersonalDataLocked ? $wire.form.documents : documents)" :key="index">
                     <tr>
                         <td class="td-input" x-text="dictionary[document.type]"></td>
                         <td class="td-input" x-text="document.number"></td>
                         <td class="td-input" x-text="document.issuedBy"></td>
                         <td class="td-input" x-text="document.issuedAt"></td>
+                        @unless ($this->isPersonalDataLocked)
                         <td class="td-input">
                             <div
                                 x-data="{
@@ -133,6 +150,7 @@
 
                                         <button
                                             type="button"
+                                            :disabled="$wire.isPersonalDataLocked"
                                             @click.prevent="
                                                 documents.splice(index, 1);
                                                 close($refs.button);
@@ -145,15 +163,18 @@
                                 </div>
                             </div>
                         </td>
+                        @endunless
                     </tr>
                 </template>
             </tbody>
         </table>
 
+        @unless ($this->isPersonalDataLocked)
         <div>
             {{-- Button to trigger the modal --}}
             <button
                 type="button"
+                :disabled="$wire.isPersonalDataLocked"
                 @click="
                         openModal = true; {{-- Open the Modal --}}
                         if (newDocument !== true) {
@@ -250,6 +271,7 @@
                                             id="documentType"
                                             class="input-modal"
                                             type="text"
+                                            :disabled="$wire.isPersonalDataLocked"
                                             required
                                         >
                                             <option value="">{{ __('forms.select_document_type') }}</option>
@@ -270,6 +292,7 @@
                                             name="documentNumber"
                                             id="documentNumber"
                                             class="input-modal"
+                                            :readonly="$wire.isPersonalDataLocked"
                                             required
                                         />
                                     </div>
@@ -284,6 +307,7 @@
                                             name="documentIssuedBy"
                                             id="documentIssuedBy"
                                             class="input-modal"
+                                            maxlength="255"
                                             required
                                             pattern=".*\S.*"
                                             @invalid="issuerInvalid = true"
@@ -302,7 +326,7 @@
                                             <path fill-rule="evenodd" d="M6 5V4a1 1 0 1 1 2 0v1h3V4a1 1 0 1 1 2 0v1h3V4a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v2H3V7a2 2 0 0 1 2-2h1ZM3 19v-8h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm5-6a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2H8Z" clip-rule="evenodd" />
                                         </svg>
                                         <label for="documentIssuedAt" class="label-modal">
-                                            {{ __('forms.issued_at') }}
+                                            {{ __('forms.issued_at') }}<span class="text-red-600" aria-hidden="true"> *</span>
                                         </label>
                                         <input
                                             x-model="modalDocument.issuedAt"
@@ -312,6 +336,7 @@
                                             id="documentIssuedAt"
                                             class="input-modal datepicker-input"
                                             autocomplete="off"
+                                            required
                                         />
                                     </div>
                                 </div>
@@ -344,6 +369,7 @@
                 </div>
             </template>
         </div>
+        @endunless
     </fieldset>
 </div>
 

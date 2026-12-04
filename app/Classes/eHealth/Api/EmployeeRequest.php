@@ -29,22 +29,62 @@ class EmployeeRequest extends EHealthRequest
     public const string ENDPOINT = '/api/v2/employee_requests';
 
     /**
-     * Creates a new Employee Request in eHealth using a signed data payload.
-     * This is the primary action method for this class.
-     *
-     * @param  string  $signedContent  The base64 encoded signed string.
-     * @return array The response data from eHealth on success.
-     * @throws EHealthConnectionException|RuntimeException
+     * Submits a signed employee request to eHealth.
      */
-    public function create(string $signedContent): array
+    public function create(string $signedContent): EHealthResponse
     {
-        $requestBody = [ 'signed_content' => $signedContent, 'signed_content_encoding' => 'base64' ];
+        $this->setValidator($this->validateCreateResponse(...));
 
-        $response = $this->post(self::ENDPOINT, $requestBody);
+        return $this->post(self::ENDPOINT, [
+            'signed_content' => $signedContent,
+            'signed_content_encoding' => 'base64',
+        ]);
+    }
+
+    /**
+     * Validates the response fields consumed by the employee request workflow.
+     */
+    protected function validateCreateResponse(EHealthResponse $response): array
+    {
+        $body = $response->json();
+        if (!is_array($body)) {
+            throw new EHealthResponseException($response, $response->errorTranslator());
+        }
+
+        if (!empty($body['error'])) {
+            throw new EHealthValidationException($body, $response->errorTranslator());
+        }
+
+        $validator = Validator::make($body, [
+            'meta' => 'sometimes|array',
+            'meta.code' => 'sometimes|integer',
+            'meta.request_id' => 'sometimes|string',
+            'data' => 'required|array',
+            'data.id' => 'required|uuid',
+            'data.legal_entity_id' => 'nullable|uuid',
+            'data.division_id' => 'nullable|uuid',
+            'data.position' => 'required|string',
+            'data.employee_type' => 'required|string',
+            'data.status' => 'required|in:NEW,REJECTED,APPROVED',
+            'data.start_date' => 'nullable|date',
+            'data.end_date' => 'nullable|date',
+            'data.inserted_at' => 'required|date',
+            'data.updated_at' => 'required|date',
+        ]);
+
+        if ($validator->fails()) {
+            Log::channel('e_health_errors')->error('Invalid Create Employee Request response', [
+                'errors' => $validator->errors()->keys(),
+            ]);
+
+            throw new EHealthResponseException($response, $response->errorTranslator());
+        }
+
+        $validated = $validator->validated();
 
         return [
-            'id' => $response->json('data.id'),
-            'ehealth_response' => $response->json(),
+            'id' => $validated['data']['id'],
+            'ehealth_response' => $validated,
         ];
     }
 
@@ -195,6 +235,48 @@ class EmployeeRequest extends EHealthRequest
         $url = $getEndpoint . '/' . $uuid;
 
         return $this->get($url);
+    }
+
+    /**
+     * Get Employee ID by Employee Request ID: employee_id of the position created by the approval.
+     * Requires the MIS token, scope event:read.
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/GET/api/mis/employee_requests/{id}
+     *
+     * @param  string  $uuid
+     * @return PromiseInterface|EHealthResponse
+     * @throws EHealthConnectionException
+     */
+    public function getEmployeeId(string $uuid): PromiseInterface|EHealthResponse
+    {
+        $this->setValidator($this->validateEmployeeId(...));
+
+        return $this->asMis()->get('/api/mis/employee_requests/' . $uuid);
+    }
+
+    /**
+     * Validates the Get Employee ID by Employee Request ID response.
+     *
+     * @param  EHealthResponse  $response  The response from the eHealth API.
+     * @return array The validated data.
+     */
+    protected function validateEmployeeId(EHealthResponse $response): array
+    {
+        $validator = Validator::make(self::replaceEHealthPropNames($response->getData()), [
+            'uuid' => 'required|uuid',
+            'employee_id' => 'nullable|uuid',
+            'status' => 'required|string|in:NEW,REJECTED,APPROVED,EXPIRED',
+            'updated_at' => 'nullable|date',
+        ]);
+
+        if ($validator->fails()) {
+            Log::channel('e_health_errors')->error(
+                'EHealth EmployeeRequest employee id validation failed: ' . implode(', ', $validator->errors()->all())
+            );
+            $validator->validate();
+        }
+
+        return $validator->validated();
     }
 
     /**

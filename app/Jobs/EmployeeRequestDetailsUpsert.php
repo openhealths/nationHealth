@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthResponseException;
+use App\Exceptions\EHealth\EHealthValidationException;
+use RuntimeException;
 use Throwable;
 use App\Core\Arr;
 use Carbon\Carbon;
@@ -18,10 +21,12 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Queue\SerializesModels;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Employee\RevisionStatus;
+use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Middleware\RateLimited;
+use Illuminate\Validation\ValidationException;
 
 class EmployeeRequestDetailsUpsert extends EHealthJob
 {
@@ -58,6 +63,9 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
     /**
      * Store or update data in the database
      *
+     * For an APPROVED request, employee_id and party_id are taken from the position returned by
+     * Get Employee ID by Employee Request ID. On a failed lookup the stored link is kept.
+     *
      * @throws Throwable
      */
     protected function processResponse(?EHealthResponse $response): void
@@ -79,9 +87,33 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
         $remoteStatus = $validatedData['status'] ?? null;
         $isTerminal = in_array($remoteStatus, ['APPROVED', 'REJECTED', 'EXPIRED'], true);
 
+        $employeeUuid = null;
+        if ($remoteStatus === 'APPROVED') {
+            try {
+                $employeeUuid = EHealth::employeeRequest()
+                    ->getEmployeeId($this->employeeRequest->uuid)
+                    ->validate()['employee_id'] ?? null;
+            } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException|ValidationException $e) {
+                Log::warning('[EmployeeRequestDetailsUpsert] Employee id lookup failed', [
+                    'employee_request_id' => $this->employeeRequest->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $employee = $employeeUuid
+            ? Employee::whereUuid($employeeUuid)->whereLegalEntityId($this->legalEntity?->id)->first()
+            : null;
+
         $fillData = array_merge(
-            $response->map($validatedData, $this->legalEntity, $employeeRequestUser?->id ?? null, $employeeRequestPartyId ?? null),
+            $response->map(
+                $validatedData,
+                $this->legalEntity,
+                $employeeRequestUser?->id ?? null,
+                ($employee?->partyId ?? $employeeRequestPartyId) ?? $this->employeeRequest->partyId
+            ),
             [
+                'employee_id' => $employee?->id ?? $this->employeeRequest->employeeId,
                 'sync_status' => JobStatus::COMPLETED->value,
                 'inserted_at' => Carbon::parse($validatedData['inserted_at'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s') ?? Carbon::now(),
             ]
