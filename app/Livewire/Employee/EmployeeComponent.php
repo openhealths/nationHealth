@@ -14,7 +14,6 @@ use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -232,16 +231,6 @@ abstract class EmployeeComponent extends Component
      */
     protected function syncEmployeeData(Employee $employee): bool
     {
-        // 1. Validation
-        if (Auth::user()->cannot('syncEmployee', $employee)) {
-            $this->dispatch('flashMessage', [
-                'message' => 'Синхронізація недоступна для цього працівника.',
-                'type' => 'error'
-            ]);
-
-            return false;
-        }
-
         try {
             $token = session()->get(config('ehealth.api.oauth.bearer_token'));
             if (!$token) {
