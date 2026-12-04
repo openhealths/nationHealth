@@ -168,8 +168,8 @@ trait BaseAddress
     {
         $this->setSearchResults($streets, []);
 
-        if (mb_strlen($value) >= 2) {
-            $this->getStreets($property, $streets);
+        if (mb_strlen(trim($value)) >= 2) {
+            $this->getStreets($property, $streets, $value);
         }
     }
 
@@ -271,6 +271,18 @@ trait BaseAddress
         return $areas;
     }
 
+    /**
+     * Search eHealth districts and store the results mapped through DistrictForm.
+     *
+     * The form stores the area in area and the district in region. A selected area
+     * restricts the API search to that area. Queries shorter than two characters
+     * return before making a request. eHealth request and validation errors are handled here.
+     *
+     * @param  string  $property  Address property or indexed path, for example 'address' or 'addresses.1'.
+     * @param  string  $districts  Search results property or indexed path, for example 'districts.1'.
+     * @param  string|null  $name  Partial or full district name. Null uses the address's region field.
+     * @return void
+     */
     public function getDistricts(string $property, string $districts, ?string $name = null): void
     {
         $address = $this->resolveAddress($property);
@@ -309,6 +321,20 @@ trait BaseAddress
         }
     }
 
+    /**
+     * Search eHealth settlements and store the results mapped through SettlementForm.
+     *
+     * A selected area and district become API filters. A district stored as '-'
+     * is treated as absent. The reception search uses exactSettlementReceptionMatch,
+     * while other address searches use exactSettlementMatch to filter names locally.
+     * Queries shorter than two characters return before making a request.
+     * eHealth request and validation errors are handled here.
+     *
+     * @param  string  $property  Address property or indexed path, for example 'receptionAddress' or 'addresses.1'.
+     * @param  string  $settlements  Search results property or indexed path, for example 'settlements.1'.
+     * @param  string|null  $name  Partial or full settlement name. Null uses the address's settlement field.
+     * @return void
+     */
     public function getSettlements(string $property, string $settlements, ?string $name = null): void
     {
         $address = $this->resolveAddress($property);
@@ -393,7 +419,20 @@ trait BaseAddress
         return $mapper->map($details, Collection::class)->all();
     }
 
-    public function getStreets(string $property, string $streets): void
+    /**
+     * Search eHealth streets within the selected settlement and store the results mapped through StreetForm.
+     *
+     * The address's settlementId is required for the request. A selected streetType
+     * restricts the search to that type. An empty type omits the API type filter,
+     * allowing results of all street types. eHealth request and validation errors
+     * are handled here.
+     *
+     * @param  string  $property  Address property or indexed path, for example 'address' or 'addresses.1'.
+     * @param  string  $streets  Search results property or indexed path, for example 'receptionStreets' or 'streets.1'.
+     * @param  string|null  $name  Partial or full street name. Null uses the address's street field.
+     * @return void
+     */
+    public function getStreets(string $property, string $streets, ?string $name = null): void
     {
         $address = $this->resolveAddress($property);
 
@@ -403,13 +442,19 @@ trait BaseAddress
             return;
         }
 
-        $streetType = $address['streetType'] ?? null;
-        $street = $address['street'] ?? null;
+        $query = [
+            'settlement_id' => $settlementId,
+            'name' => trim($name ?? $address['street'] ?? ''),
+        ];
+
+        $streetType = trim($address['streetType'] ?? '');
+
+        if ($streetType !== '') {
+            $query['type'] = $streetType;
+        }
 
         try {
-            $streetsData = EHealth::address()->getStreets(
-                ['settlement_id' => $settlementId, 'type' => $streetType, 'name' => $street]
-            )->validate();
+            $streetsData = EHealth::address()->getStreets($query)->validate();
         } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
             $exception->handle('Error when searching for streets');
 

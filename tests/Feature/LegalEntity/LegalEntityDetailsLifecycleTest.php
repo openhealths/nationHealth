@@ -157,6 +157,34 @@ class LegalEntityDetailsLifecycleTest extends TestCase
         ];
     }
 
+    #[DataProvider('streetTypeFilters')]
+    public function test_street_search_filters_by_selected_type(array $address, array $query): void
+    {
+        $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn(new Streets());
+        $api = Mockery::mock(AddressApi::class);
+        $api->shouldReceive('getStreets')->once()->with($query)->andReturn($response);
+        $this->instance(AddressApi::class, $api);
+
+        Livewire::test(LegalEntityDetailsLifecycleComponent::class)
+            ->set('address', $address + ['settlementId' => 'settlement-id', 'street' => 'Попередня назва'])
+            ->call('updateStreet', 'address', 'streets', '  Шев  ')
+            ->assertSet('streets', [])
+            ->assertSee($this->legalEntity->uuid);
+    }
+
+    public static function streetTypeFilters(): array
+    {
+        $query = ['settlement_id' => 'settlement-id', 'name' => 'Шев'];
+
+        return [
+            'missing type' => [[], $query],
+            'null type' => [['streetType' => null], $query],
+            'empty type' => [['streetType' => ''], $query],
+            'selected type' => [['streetType' => 'LANE'], $query + ['type' => 'LANE']],
+        ];
+    }
+
     public static function addressSearchActions(): array
     {
         return [

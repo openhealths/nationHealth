@@ -503,44 +503,52 @@
             set streets(value) {
                 this.streetsState = value;
             },
-            initialized: false,
+            streetTypes: @js($dictionaries['STREET_TYPE']),
+            streetOptions: [],
+            streetRequest: 0,
             init() {
                 if (this.readonly) {
                     return;
                 }
 
-                this.$watch('address.street', value => {
-                    // tracking changes of settlement, but skip first time
-                    if (! this.initialized) {
-                        this.initialized = true;
-
-                        return; // at first time do nothing
-                    }
-
-                    // skip when selecting from dropdown
-                    if (this.selecting) {
-                        return;
-                    }
-
-                    if (! value || value.length < searchStartLength) {
-                        this.showTo = false;
-                        return;
-                    }
-
-                    $wire.call('updateStreet', '{{ $property }}', 'streets{{ $searchResultsSuffix }}', value).then(() => this.showTo = true);
+                this.$watch('address.street', () => this.searchStreets());
+                this.$watch('address.streetType', () => this.searchStreets());
+                this.$watch('address.settlementId', () => {
+                    this.streetRequest++;
+                    this.streetOptions = [];
+                    this.showTo = false;
                 });
+            },
+            async searchStreets() {
+                const request = ++this.streetRequest;
+                this.showTo = false;
+                this.streetOptions = [];
 
-                // when Livewire returned streets — decide to show dropdown or not
-                this.$watch('streets', value => {
-                    if (this.selecting) {
-                        return;
-                    }
+                if (this.selecting) {
+                    return;
+                }
 
-                    this.showTo = Array.isArray(value) && value.length > 0;
-                });
+                const query = this.address.street?.trim() ?? '';
+                const type = this.address.streetType;
+                const settlementId = this.address.settlementId;
+
+                if (query.length < searchStartLength || !settlementId) {
+                    return;
+                }
+
+                await $wire.call('updateStreet', '{{ $property }}', 'streets{{ $searchResultsSuffix }}', query);
+
+                if (request !== this.streetRequest || this.selecting
+                    || query !== this.address.street?.trim()
+                    || type !== this.address.streetType
+                    || settlementId !== this.address.settlementId) {
+                    return;
+                }
+
+                this.streetOptions = this.streets ?? [];
+                this.showTo = true;
             }
         }"
-        x-init="init()"
     >
         <input
             x-model.debounce.400ms="address.street"
@@ -568,7 +576,7 @@
             class="absolute top-full right-0 left-0 origin-top rounded-br-md rounded-bl-md border border-gray-300 bg-white shadow-lg dark:border-gray-500 dark:bg-gray-800"
         >
             <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
-                <template x-for="street in streets" :key="street.id">
+                <template x-for="street in streetOptions" :key="street.id">
                     <li
                         x-on:mousedown.stop="
                             selecting = true;
@@ -578,11 +586,12 @@
                         "
                         class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
                     >
-                        <span x-text="street.name"></span>
+                        <span class="block" x-text="street.name"></span>
+                        <span class="block text-xs opacity-75" x-text="streetTypes[street.streetType] ?? street.streetType ?? '-'"></span>
                     </li>
                 </template>
 
-                <div x-show="! streets || (Array.isArray(streets) && streets.length === 0)" x-cloak>
+                <div x-show="streetOptions.length === 0" x-cloak>
                     <li class="cursor-default px-4 py-2">{{ __('forms.nothing_found') }}</li>
                 </div>
             </ul>
