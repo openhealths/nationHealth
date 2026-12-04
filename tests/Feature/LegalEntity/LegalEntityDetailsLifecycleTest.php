@@ -7,6 +7,7 @@ namespace Tests\Feature\LegalEntity;
 use App\Classes\eHealth\Api\Address as AddressApi;
 use App\Classes\eHealth\Api\Responses\Collections\Districts;
 use App\Classes\eHealth\Api\Responses\Collections\Settlements;
+use App\Classes\eHealth\Api\Responses\Collections\Streets;
 use App\Classes\eHealth\EHealthResponse;
 use App\Livewire\LegalEntity\LegalEntityDetails;
 use App\Models\LegalEntity;
@@ -70,18 +71,20 @@ class LegalEntityDetailsLifecycleTest extends TestCase
         $responseData = match ($apiMethod) {
             'getDistricts' => new Districts($suggestions),
             'getSettlements' => new Settlements($suggestions),
-            default => $suggestions,
+            'getStreets' => new Streets([[
+                'id' => $suggestions[0]['id'],
+                'street_name' => $suggestions[0]['name'],
+                'street_type' => 'вул',
+            ]]),
         };
         $mappedFields = match ($apiMethod) {
             'getDistricts' => ['areaId' => null, 'area' => null],
             'getSettlements' => ['settlementType' => null, 'region' => '-', 'areaId' => null, 'area' => null],
-            default => [],
+            'getStreets' => ['streetType' => 'STREET'],
         };
-        $expectedResult = is_array($responseData)
-            ? $suggestions[0]
-            : new Collection(array_merge($suggestions[0], $mappedFields));
+        $expectedResult = new Collection(array_merge($suggestions[0], $mappedFields));
         $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive(is_array($responseData) ? 'getData' : 'validate')->once()->andReturn($responseData);
+        $response->shouldReceive('validate')->once()->andReturn($responseData);
         $api = Mockery::mock(AddressApi::class);
         $api->shouldReceive($apiMethod)->once()->andReturn($response);
         $this->instance(AddressApi::class, $api);

@@ -9,6 +9,7 @@ use App\Dto\Address\Form\Area as AreaForm;
 use App\Dto\Address\Form\District as DistrictForm;
 use App\Dto\Address\Form\Settlement as SettlementForm;
 use App\Dto\Address\Form\SettlementInfo;
+use App\Dto\Address\Form\Street as StreetForm;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -406,16 +407,23 @@ trait BaseAddress
         $street = $address['street'] ?? null;
 
         try {
-            $this->setSearchResults(
-                $streets,
-                EHealth::address()->getStreets(
-                    ['settlement_id' => $settlementId, 'type' => $streetType, 'name' => $street]
-                )->getData()
-            );
-        } catch (EHealthException|EHealthConnectionException $exception) {
+            $streetsData = EHealth::address()->getStreets(
+                ['settlement_id' => $settlementId, 'type' => $streetType, 'name' => $street]
+            )->validate();
+        } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
             $exception->handle('Error when searching for streets');
 
             return;
         }
+
+        $mapper = objectMapper();
+        $streetSearchResults = [];
+
+        foreach ($streetsData as $streetDetails) {
+            $streetResult = $mapper->map($streetDetails, StreetForm::class);
+            $streetSearchResults[] = $mapper->map($streetResult, Collection::class);
+        }
+
+        $this->setSearchResults($streets, $streetSearchResults);
     }
 }

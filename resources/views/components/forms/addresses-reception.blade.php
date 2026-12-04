@@ -543,7 +543,8 @@
                             selecting = true;
                             showTo = false;
 
-                            address.street = street.name.replace(/'/g, '\'');
+                            address.street = street.name;
+                            address.streetType = street.streetType ?? '';
                         "
                         class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
                     >

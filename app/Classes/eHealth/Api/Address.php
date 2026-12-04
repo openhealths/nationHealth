@@ -8,6 +8,7 @@ use App\Classes\eHealth\Api\Responses\Collections\Districts;
 use App\Classes\eHealth\Api\Responses\Collections\Regions;
 use App\Classes\eHealth\Api\Responses\Collections\SettlementDetails;
 use App\Classes\eHealth\Api\Responses\Collections\Settlements;
+use App\Classes\eHealth\Api\Responses\Collections\Streets;
 use App\Classes\eHealth\EHealthRequest as Request;
 use App\Classes\eHealth\EHealthResponse;
 use App\Exceptions\EHealth\EHealthConnectionException;
@@ -244,6 +245,8 @@ class Address extends Request
      */
     public function getStreets(array $query = []): PromiseInterface|EHealthResponse
     {
+        $this->setValidator($this->validateStreets(...));
+
         $mergedQuery = array_merge(
             $this->options['query'] ?? [],
             [
@@ -254,5 +257,32 @@ class Address extends Request
         );
 
         return $this->get(self::URL . '/streets', $mergedQuery);
+    }
+
+    /**
+     * Validate street search records and keep the response field names for DTO mapping.
+     *
+     * @throws EHealthValidationException
+     */
+    protected function validateStreets(EHealthResponse $response): Streets
+    {
+        $validator = Validator::make(['data' => $response->json(EHealthResponse::DATA_PATH)], [
+            'data' => 'present|array|list',
+            'data.*' => 'array',
+            'data.*.id' => 'required|string',
+            'data.*.name' => 'required_without:data.*.street_name|nullable|string',
+            'data.*.street_name' => 'nullable|string',
+            'data.*.type' => 'nullable|string',
+            'data.*.street_type' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            throw new EHealthValidationException(
+                ['error' => ['message' => implode(', ', $validator->errors()->all())]],
+                $response->errorTranslator(),
+            );
+        }
+
+        return new Streets($validator->validated()['data']);
     }
 }
