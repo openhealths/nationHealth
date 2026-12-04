@@ -11,6 +11,7 @@ use Database\Factories\HealthcareServiceFactory;
 use Eloquence\Behaviours\HasCamelCasing;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -72,6 +73,36 @@ class HealthcareService extends Model
     public function type(): BelongsTo
     {
         return $this->belongsTo(CodeableConcept::class, 'type_id');
+    }
+
+    /**
+     * Code of the service category.
+     *
+     * @return Attribute
+     */
+    protected function categoryCode(): Attribute
+    {
+        return Attribute::make(get: fn(): ?string => $this->category?->coding->first()?->code);
+    }
+
+    /**
+     * Code of the service type, null when the service has none.
+     *
+     * @return Attribute
+     */
+    protected function typeCode(): Attribute
+    {
+        return Attribute::make(get: fn(): ?string => $this->type?->coding->first()?->code);
+    }
+
+    /**
+     * Status of the license the service is provided under, null when the service has none.
+     *
+     * @return Attribute
+     */
+    protected function licenseStatus(): Attribute
+    {
+        return Attribute::make(get: fn(): ?string => $this->licensedHealthcareService['status'] ?? null);
     }
 
     /**

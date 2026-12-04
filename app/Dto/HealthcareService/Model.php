@@ -90,6 +90,15 @@ class Model
     #[Map(if: new TargetClass(HealthcareService::class))]
     public ?array $licensedHealthcareService = null;
 
+    #[Map(source: '[category][coding][0][code]', if: new SourceClass(HealthcareServiceDetails::class))]
+    public ?string $categoryCode = null;
+
+    #[Map(source: '[type?][coding][0][code]', if: new SourceClass(HealthcareServiceDetails::class))]
+    public ?string $typeCode = null;
+
+    #[Map(source: '[licensed_healthcare_service?][status]', if: new SourceClass(HealthcareServiceDetails::class))]
+    public ?string $licenseStatus = null;
+
     #[Map(source: '[inserted_at]', if: new SourceClass(HealthcareServiceDetails::class))]
     #[Map(if: new TargetClass(HealthcareService::class))]
     public ?string $ehealthInsertedAt = null;
@@ -128,7 +137,7 @@ class Model
     public static function type(?string $typeCode, HealthcareServiceForm $form): ?CodeableConceptModel
     {
         return CodeableConceptModel::map([
-            'coding' => [['system' => "HEALTHCARE_SERVICE_{$form->categoryCode}_TYPES", 'code' => $typeCode]]
+            'coding' => [['system' => "HEALTHCARE_SERVICE_{$form->categoryCode}_TYPES", 'code' => $typeCode]],
         ]);
     }
 }

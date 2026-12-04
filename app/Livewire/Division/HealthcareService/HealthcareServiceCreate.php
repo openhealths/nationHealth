@@ -22,6 +22,11 @@ class HealthcareServiceCreate extends HealthcareServiceComponent
         $this->baseMount($legalEntity, $division);
     }
 
+    /**
+     * Save the healthcare service as a local draft without sending it to eHealth.
+     *
+     * @return void
+     */
     public function createLocally(): void
     {
         if (Auth::user()->cannot('create', HealthcareService::class)) {
@@ -56,6 +61,11 @@ class HealthcareServiceCreate extends HealthcareServiceComponent
         }
     }
 
+    /**
+     * Create the healthcare service in eHealth and store the result locally.
+     *
+     * @return void
+     */
     public function create(): void
     {
         if (Auth::user()->cannot('create', HealthcareService::class)) {

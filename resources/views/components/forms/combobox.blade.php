@@ -67,6 +67,10 @@
         The dropdown still supports selecting local records by label or identifier.
         Example: allow-custom
 
+    - isClearable (boolean, optional):
+        Show a button that clears the typed text and the selected value.
+        Example: :is-clearable="true"
+
     Example usage:
         <x-forms.combobox
             :options="$legalEntities"
@@ -90,21 +94,21 @@
     'bindValue' => '',
     'bindParam' => '',
     'label' => '',
-    'placeholder' => null,
     'limit' => 50,
     'isRequired' => false,
     'allowCustom' => false,
-    'showChevron' => false
+    'isClearable' => false,
 ])
 
 @php
     $hasSearchError = $errors->has($bind);
 @endphp
 
-<div {{ $attributes->merge(['class' => "form-group group"]) }}
-     :class="{ '!z-30': open }"
-     x-id="['input', 'listbox']"
-     x-data="combobox({
+<div
+    {{ $attributes->merge(['class' => "form-group group"]) }}
+    :class="{ '!z-30': open }"
+    x-id="['input', 'listbox']"
+    x-data="combobox({
          options: @js($options),
          entangled: @if($bind !== '')$wire.entangle('{{ $bind }}')@else null @endif,
          model: @if($model !== null && $model !== '') {{ $model }} @else null @endif,
@@ -112,108 +116,125 @@
          value: '{{ $bindValue }}',
          param: '{{ $bindParam }}',
          limit: {{ (int) $limit }},
-         allowCustom: @js((bool) $allowCustom),
-         showChevron: @js((bool) $showChevron)
+         allowCustom: @js((bool) $allowCustom)
      })"
-     @reset-comboboxes.window="reset()"
+    @reset-comboboxes.window="reset()"
 >
-    <input :id="$id('input')"
-           :required="{{ $isRequired ?: 'false' }}"
-           :name="{{ $isRequired ? "'$bind'" : 'null' }}"
-           type="text"
-           placeholder="{{ $placeholder ?? ' ' }}"
-           x-model="search"
-           autocomplete="off"
-           aria-describedby="{{ $hasSearchError ? 'hasSearchErrorHelp' : '' }}"
-           @class([
-               'input peer',
-               'cursor-pointer pe-9' => $showChevron,
-               'placeholder:text-current placeholder:opacity-100' => filled($placeholder),
-               'input-error border-red-500 focus:border-red-500' => $hasSearchError,
-           ])
-           @focus="open = true"
-           @input="typing = true; value = ''"
-           @if ($allowCustom)
-               @keydown.enter.prevent="addCustomValue()"
-           @endif
-           @mousedown="open = !open"
-           @keydown.escape.window="open = false;"
-           @blur="typing = false; setTimeout(() => open = false, 100)"
-           x-init="if (search) $el.classList.add('not-empty')"
-           x-effect="$el.classList.toggle('not-empty', !!search)"
-    />
+    {{-- The wrapper keeps the chevron and the label on the input when a validation message is shown below it. --}}
+    <div class="relative">
+        {{-- A free-text combobox keeps the floating label, the others read like a select. --}}
+        <input
+            :id="$id('input')"
+            :required="{{ $isRequired ?: 'false' }}"
+            :name="{{ $isRequired ? "'$bind'" : 'null' }}"
+            type="text"
+            placeholder="{{ $allowCustom ? ' ' : __('forms.select') }}"
+            x-model="search"
+            autocomplete="off"
+            aria-describedby="{{ $hasSearchError ? 'hasSearchErrorHelp' : '' }}"
+            @class([
+                'input-select peer',
+                'placeholder:text-current placeholder:opacity-100' => !$allowCustom,
+                'pr-16!' => $isClearable,
+                'input-error border-red-500 focus:border-red-500' => $hasSearchError,
+            ])
+            @focus="open = true"
+            @input="
+                typing = true;
+                value = '';
+            "
+            @if ($allowCustom)
+                @keydown.enter.prevent="addCustomValue()"
+            @endif
+            @mousedown="open = ! open"
+            @keydown.escape.window="open = false"
+            @blur="
+                typing = false;
+                setTimeout(() => (open = false), 100);
+            "
+            x-init="if (search) $el.classList.add('not-empty');"
+            x-effect="$el.classList.toggle('not-empty', !!search)"
+        />
 
-    @if ($showChevron)
         <span
             aria-hidden="true"
-            class="pointer-events-none absolute right-3 top-1/2 size-2 -translate-y-1/2 rotate-45 border-b-2 border-r-2 border-gray-500 dark:border-gray-400"
+            class="pointer-events-none absolute top-1/2 right-3 h-2 w-2 -translate-y-1/2 rotate-45 border-r-2 border-b-2 border-gray-500 dark:border-gray-400"
         ></span>
-    @endif
 
-    {{-- wire:ignore keeps Livewire from morphing the Alpine x-for items; otherwise a parent re-render
-         (e.g. resetFilters) re-evaluates "option" after its loop scope is gone → "option is not defined". --}}
-    <ul x-show="open"
-        x-cloak
-        wire:ignore
-        :id="$id('listbox')"
-        @class([
-            'w-full max-h-60 overflow-auto',
-            'dropdown-panel py-1' => $showChevron,
-            'py-2 text-sm text-gray-700 dark:text-gray-200 absolute z-50 mt-1 bg-white dark:bg-gray-700 border border-gray-400 dark:border-gray-600 rounded shadow' => !$showChevron,
-        ])
-    >
-        @if ($allowCustom)
-            <li class="px-4 py-2">
-                <button
-                    type="button"
-                    @mousedown.prevent
-                    @click="addCustomValue()"
-                    :disabled="! search.trim()"
-                    class="button-primary px-4! py-2! text-xs!"
-                >
-                    {{ __('forms.add_to_search') }}
-                </button>
-            </li>
+        @if ($isClearable)
+            {{-- mousedown.prevent keeps the focus where it was: focusing the input would open the list again. --}}
+            <button
+                type="button"
+                x-cloak
+                x-show="search"
+                @mousedown.prevent
+                @click="reset()"
+                aria-label="{{ __('forms.clear_selection') }}"
+                class="absolute top-1/2 right-7 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700"
+            >
+                @icon('close', 'size-4')
+            </button>
         @endif
 
-        <template x-if="filtered.length > 0">
-            <template x-for="option in filtered" :key="option.index">
-                <li @mousedown.prevent="select(option.label, option.index)"
-                    x-text="option.label"
-                    tabindex=0
-                    :id="`option-${option.index}`"
-                    class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
-                ></li>
+        {{-- wire:ignore keeps Livewire from morphing the Alpine x-for items; otherwise a parent re-render
+             (e.g. resetFilters) re-evaluates "option" after its loop scope is gone → "option is not defined". --}}
+        <ul
+            x-show="open"
+            x-cloak
+            wire:ignore
+            :id="$id('listbox')"
+            class="dropdown-panel max-h-60 w-full overflow-auto py-1"
+        >
+            @if ($allowCustom)
+                <li class="px-4 py-2">
+                    <button
+                        type="button"
+                        @mousedown.prevent
+                        @click="addCustomValue()"
+                        :disabled="! search.trim()"
+                        class="button-primary px-4! py-2! text-xs!"
+                    >
+                        {{ __('forms.add_to_search') }}
+                    </button>
+                </li>
+            @endif
+
+            <template x-if="filtered.length > 0">
+                <template x-for="option in filtered" :key="option.index">
+                    <li
+                        @mousedown.prevent="select(option.label, option.index)"
+                        x-text="option.label"
+                        tabindex="0"
+                        :id="`option-${option.index}`"
+                        class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
+                    ></li>
+                </template>
             </template>
-        </template>
 
-        <template x-if="filtered.length === 0">
-            <li class="px-4 py-2 text-red-400 cursor-not-allowed">
-                {{ __('forms.nothing_found') }}
-            </li>
-        </template>
-    </ul>
+            <template x-if="filtered.length === 0">
+                <li class="cursor-not-allowed px-4 py-2 text-red-400">{{ __('forms.nothing_found') }}</li>
+            </template>
+        </ul>
 
-    @if($hasSearchError)
-        <p id="hasSearchErrorHelp" class="text-error">
-            {{ $errors->first($bind) }}
-        </p>
+        <label
+            :for="$id('input')"
+            @class([
+                'label z-10',
+                'peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!' => !$allowCustom,
+            ])
+        >
+            {{ $label }}
+        </label>
+    </div>
+
+    @if ($hasSearchError)
+        <p id="hasSearchErrorHelp" class="text-error">{{ $errors->first($bind) }}</p>
     @endif
-
-    <label
-        :for="$id('input')"
-        @class([
-            'label z-10',
-            'peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!' => filled($placeholder),
-        ])
-    >
-        {{ $label }}
-    </label>
 </div>
 
 @push('scripts')
     <script>
-        function combobox({ options, entangled, model, modelKey, value, param, limit, allowCustom = false, showChevron = false }) {
+        function combobox({ options, entangled, model, modelKey, value, param, limit, allowCustom = false }) {
             const usesModel = model !== null && model !== undefined;
 
             return {
@@ -253,18 +274,30 @@
                 },
 
                 get filtered() {
-                    if (!this.search || (showChevron && !this.typing && this.value != null && this.value !== '')) {
-                        return this.options.slice(0, this.limit).map((option, index) => ({ label: option[this.param], index }));
+                    // Until the user types, a selected value opens the whole list, like a select
+                    if (!this.search || (!this.typing && this.value != null && this.value !== '')) {
+                        return this.options
+                            .slice(0, this.limit)
+                            .map((option, index) => ({ label: option[this.param], index }));
                     }
 
                     const matches = this.options
                         .map((option, index) => ({ label: option[this.param], index }))
                         .filter((item) => {
                             const option = this.options[item.index];
-                            const search = this.allowCustom ? this.search.trim().toLowerCase() : this.search.toLowerCase();
+                            const search = this.allowCustom
+                                ? this.search.trim().toLowerCase()
+                                : this.search.toLowerCase();
 
-                            return String(option[this.param] ?? '').toLowerCase().includes(search)
-                                || (this.allowCustom && String(option[this.valueName] ?? '').toLowerCase().includes(search));
+                            return (
+                                String(option[this.param] ?? '')
+                                    .toLowerCase()
+                                    .includes(search) ||
+                                (this.allowCustom &&
+                                    String(option[this.valueName] ?? '')
+                                        .toLowerCase()
+                                        .includes(search))
+                            );
                         });
 
                     if (matches.length === 0 && !this.allowCustom) {
@@ -276,7 +309,9 @@
 
                 select(label, index) {
                     this.search = label;
-                    this.value = this.options.find((option, currentIndex) => currentIndex === index && option[this.param] === label)[this.valueName];
+                    this.value = this.options.find(
+                        (option, currentIndex) => currentIndex === index && option[this.param] === label,
+                    )[this.valueName];
                     this.open = false;
                     this.typing = false;
                 },
@@ -288,8 +323,8 @@
                         return;
                     }
 
-                    const selected = this.options.find((option) =>
-                        String(option[this.valueName] ?? '').toLowerCase() === value.toLowerCase()
+                    const selected = this.options.find(
+                        (option) => String(option[this.valueName] ?? '').toLowerCase() === value.toLowerCase(),
                     );
 
                     this.value = selected ? selected[this.valueName] : value;
@@ -303,8 +338,8 @@
                     this.value = '';
                     this.open = false;
                     this.typing = false;
-                }
-            }
+                },
+            };
         }
     </script>
 @endpush

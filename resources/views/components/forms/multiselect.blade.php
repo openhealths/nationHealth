@@ -102,21 +102,16 @@
         <input
             type="text"
             id="{{ $elementId }}"
-            class="input peer w-full cursor-pointer truncate pr-10 pl-1 text-gray-900 dark:text-white"
+            class="input-select peer"
             :placeholder="'{{ $placeholder ?? __('forms.select') }}'"
             @click="open = ! open"
             :value="displayText"
             readonly
         />
-        <svg
-            class="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            viewBox="0 0 24 24"
-        >
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
-        </svg>
+        <span
+            aria-hidden="true"
+            class="pointer-events-none absolute top-1/2 right-3 h-2 w-2 -translate-y-1/2 rotate-45 border-r-2 border-b-2 border-gray-500 dark:border-gray-400"
+        ></span>
 
         <div
             x-show="open"
