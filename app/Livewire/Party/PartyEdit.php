@@ -36,7 +36,7 @@ class PartyEdit extends AbstractEmployeeFormManager
         $this->partyId = $party->id;
         $this->pageTitle = __('forms.edit_personal_data') . ' - ' . ($party->fullName ?? '');
 
-        $employee = $party->registeredEmployeePositions($legalEntity->id)
+        $employee = $party->employees()->registeredActive($legalEntity->id)
             ->latest('start_date')
             ->latest('id')
             ->firstOrFail();
@@ -90,7 +90,7 @@ class PartyEdit extends AbstractEmployeeFormManager
      */
     protected function handleDraftPersistence(): EmployeeRequest
     {
-        $employee = $this->party->registeredEmployeePositions(legalEntity()->id)->find($this->partyEmployeeId);
+        $employee = $this->party->employees()->registeredActive(legalEntity()->id)->find($this->partyEmployeeId);
         if (!$employee instanceof Employee) {
             throw ValidationException::withMessages([
                 'form.documents' => __('employees.documents.position_unavailable'),

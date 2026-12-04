@@ -29,11 +29,22 @@ class EmployeeRequest extends EHealthRequest
     public const string ENDPOINT = '/api/v2/employee_requests';
 
     /**
-     * Submits a signed employee request to eHealth.
+     * Create Employee Request v2: submits a signed request to register a new employee or update an approved one.
+     *
+     * The payload is signed with the user's qualified electronic signature (TV 3.23.1.5, 3.23.1.8).
+     * eHealth creates the request with status NEW and sends an invitation to the employee e-mail (TV 3.23.1.6.1).
+     * The response is checked by validateCreate() when validate() is called on the returned response.
+     *
+     * @see https://e-health-ua.atlassian.net/wiki/spaces/ESOZ/pages/17570365551/DRAFT+REST+API+Create+Employee+Request+v2+API-005-024-0001
+     *
+     * @param  string  $signedContent  Base64-encoded signed employee request.
+     * @return EHealthResponse Response with the validateCreate() validator attached.
+     * @throws EHealthConnectionException When eHealth is unreachable.
+     * @throws EHealthResponseException When eHealth returns an error HTTP status.
      */
     public function create(string $signedContent): EHealthResponse
     {
-        $this->setValidator($this->validateCreateResponse(...));
+        $this->setValidator($this->validateCreate(...));
 
         return $this->post(self::ENDPOINT, [
             'signed_content' => $signedContent,
@@ -42,9 +53,17 @@ class EmployeeRequest extends EHealthRequest
     }
 
     /**
-     * Validates the response fields consumed by the employee request workflow.
+     * Validates the Create Employee Request v2 response before it is used by the employee request workflow.
+     *
+     * Checks the request id, status, position, employee type, dates and the related legal entity and division ids.
+     * A business error in a successful HTTP response is raised as a validation exception.
+     *
+     * @param  EHealthResponse  $response  Response of Create Employee Request v2.
+     * @return array{id: string, ehealth_response: array<string, mixed>} Request id and the validated response body.
+     * @throws EHealthValidationException When the response body contains an eHealth error.
+     * @throws EHealthResponseException When the body is not JSON or does not match the contract.
      */
-    protected function validateCreateResponse(EHealthResponse $response): array
+    protected function validateCreate(EHealthResponse $response): array
     {
         $body = $response->json();
         if (!is_array($body)) {

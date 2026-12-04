@@ -571,6 +571,28 @@ class EmployeeForm extends BaseForm
     }
 
     /**
+     * Checks that there is no identity document or a document lacks its type, number, issuer or issue date.
+     *
+     * @return bool
+     */
+    public function hasIncompleteDocuments(): bool
+    {
+        if ($this->documents === []) {
+            return true;
+        }
+
+        foreach ($this->documents as $document) {
+            foreach (['type', 'number', 'issuedBy', 'issuedAt'] as $field) {
+                if (blank($document[$field] ?? null)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Restores stored personal data and preserves the form e-mail.
      */
     public function restorePersonalData(Party $party): void

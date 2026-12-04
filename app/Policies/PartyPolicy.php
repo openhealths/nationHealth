@@ -51,7 +51,7 @@ class PartyPolicy
             return Response::deny(__('employees.policy.owner_personal_data'));
         }
 
-        if (!$party->registeredEmployeePositions($legalEntityId)->exists()) {
+        if (!$party->employees()->registeredActive($legalEntityId)->exists()) {
             return Response::deny(__('employees.documents.position_unavailable'));
         }
 

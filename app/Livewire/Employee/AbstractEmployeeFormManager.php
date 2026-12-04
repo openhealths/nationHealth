@@ -795,24 +795,6 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         $specificEmailError = __('validation.email_already_exists');
         $allMessages = $validator->errors()->all();
 
-        $positionEditor = $this instanceof EmployeeEdit || $this instanceof EmployeePositionAdd;
-        if ($positionEditor && $this->hasMissingDocumentFields($validator)) {
-            $partyId = $this->getRelevantPartyId();
-            $isOwner = $partyId !== null
-                && Employee::query()->forParty($partyId)->currentOwners(legalEntity()->id)->exists();
-            $hint = $isOwner
-                ? __('employees.documents.complete_in_legal_entity')
-                : __('employees.documents.complete_in_personal_data');
-
-            session()->flash('warning', $this->buildValidationFlashMessage($validator) . "\n" . $hint);
-            $this->setErrorBag($validator->errors());
-            $this->showSignatureModal = false;
-            $this->showRequestPreviewModal = false;
-            $this->dispatch('validation-failed-scroll', firstErrorKey: 'form.documents');
-
-            return;
-        }
-
         if (in_array($specificEmailError, $allMessages, true)) {
             $this->flashError($specificEmailError);
             $this->setErrorBag($validator->getMessageBag());
@@ -829,23 +811,6 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         if (!empty($validator->errors()->keys())) {
             $this->dispatch('validation-failed-scroll', firstErrorKey: $validator->errors()->keys()[0]);
         }
-    }
-
-    /**
-     * Checks for required document fields that failed form validation.
-     */
-    private function hasMissingDocumentFields(Validator $validator): bool
-    {
-        foreach ($validator->failed() as $attribute => $rules) {
-            if (isset($rules['Required']) && (
-                $attribute === 'form.documents'
-                || preg_match('/^form\.documents\.\d+\.(type|number|issuedBy|issuedAt)$/', $attribute)
-            )) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

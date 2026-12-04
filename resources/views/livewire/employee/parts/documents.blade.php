@@ -27,9 +27,6 @@
         </legend>
 
         @isset($documentParty)
-            @if (session()->has('warning'))
-                <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
-            @endif
             @can('updatePersonalData', $documentParty)
                 <a
                     href="{{ route('party.edit', ['legalEntity' => legalEntity(), 'party' => $documentParty]) }}"
