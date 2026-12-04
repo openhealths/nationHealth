@@ -6,7 +6,6 @@ namespace App\Models\Relations;
 
 use App\Models\User;
 use App\Casts\EHealthDateCast;
-use App\Enums\Status;
 use App\Models\Employee\Employee;
 use App\Traits\SyncsMorphManyRelations;
 use Database\Factories\Relations\PartyFactory;
@@ -109,17 +108,6 @@ class Party extends Model
     public function employees(): HasMany
     {
         return $this->hasMany(Employee::class, 'party_id');
-    }
-
-    /**
-     * Selects the party's approved positions registered in eHealth for the legal entity.
-     */
-    public function registeredEmployeePositions(int $legalEntityId): HasMany
-    {
-        return $this->employees()
-            ->filterByLegalEntityId($legalEntityId)
-            ->where('status', Status::APPROVED->value)
-            ->whereNotNull('uuid');
     }
 
     public function reorganizedEmployeeDeclarations(): HasMany
