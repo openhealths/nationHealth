@@ -90,7 +90,7 @@
                     </div>
                     <div>
                         <dt class="inline font-medium">{{ __('forms.region') . ': ' }}</dt>
-                        <dd class="inline" x-text="details.region"></dd>
+                        <dd class="inline" x-text="details.region ?? '-'"></dd>
                     </div>
                     <div x-show="details.koatuu">
                         <dt class="inline font-medium">{{ __('forms.atu_code')  . ': ' }}</dt>

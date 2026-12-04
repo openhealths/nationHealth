@@ -79,7 +79,7 @@ class LegalEntityDetailsLifecycleTest extends TestCase
         };
         $mappedFields = match ($apiMethod) {
             'getDistricts' => ['areaId' => null, 'area' => null],
-            'getSettlements' => ['settlementType' => null, 'region' => '-', 'areaId' => null, 'area' => null],
+            'getSettlements' => ['settlementType' => null, 'region' => null, 'areaId' => null, 'area' => null],
             'getStreets' => ['streetType' => 'STREET'],
         };
         $expectedResult = new Collection(array_merge($suggestions[0], $mappedFields));

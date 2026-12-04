@@ -65,6 +65,11 @@
                 return;
             }
 
+            // Older addresses may contain a dash saved as the district.
+            if (this.address.region === '-') {
+                this.address.region = null;
+            }
+
             this.$watch('address.area', value => {
                 if (this.selectionArea !== null && this.selectionArea === value) {
                     this.selectionArea = null;
@@ -228,7 +233,7 @@
         }"
     >
         <input
-            :value="districtQuery ?? address.region ?? ''"
+            :value="districtQuery ?? (address.region === '-' ? '' : address.region ?? '')"
             @input="showTo = false; districtQuery = $el.value"
             @input.debounce.400ms="searchDistricts($el)"
             @keydown.escape="showTo = false"
@@ -241,7 +246,7 @@
                 districtQuery = null;
             "
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressRRegion"
             autocomplete="off"
             aria-describedby="@error('receptionAddress.region') addressRRegionErrorHelp @enderror"
@@ -281,7 +286,7 @@
             </p>
         @enderror
 
-        <label for="addressRRegion" class="label z-10">
+        <label for="addressRRegion" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!">
             {{ __('forms.region') }}
         </label>
     </div>
@@ -398,7 +403,7 @@
                                 class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
                             >
                                 <span class="block" x-text="settlement.name"></span>
-                                <span class="block text-xs opacity-75" x-text="settlement.area + ', ' + settlement.region"></span>
+                                <span class="block text-xs opacity-75" x-text="settlement.area + ', ' + (settlement.region ?? '-')"></span>
                             </li>
                         </template>
 
@@ -438,14 +443,14 @@
     {{-- STREET_TYPE --}}
     <div class="form-group group !z-[14]">
         <select
-            x-model="address.streetType"
+            x-model.fill="address.streetType"
             id="addressRStreetType"
             @blur="selecting=false"
             aria-describedby="@error('receptionAddress.streetType') addressRStreetTypeErrorHelp @enderror"
             class="input-select text-gray-800 @error('receptionAddress.streetType') input-error border-red-500 focus:border-red-500 @enderror peer"
             :disabled="!address.settlement || readonly"
         >
-            <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+            <option value="">-</option>
 
             @if($dictionaries['STREET_TYPE'])
                 @foreach($dictionaries['STREET_TYPE'] as $key => $type)
@@ -521,7 +526,7 @@
             @change="showTo = false; streets = []"
             @blur="selecting = false"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressRStreet"
             autocomplete="off"
             aria-describedby="@error('receptionAddress.street') addressRStreetErrorHelp @enderror"
@@ -567,7 +572,7 @@
             </p>
         @enderror
 
-        <label for="addressRStreet" class="label z-10">
+        <label for="addressRStreet" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!">
             {{ __('forms.street') }}
         </label>
     </div>
@@ -577,7 +582,7 @@
         <input
             x-model="address.building"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressRBuilding"
             aria-describedby="@error('receptionAddress.building') addressRBuildingErrorHelp @enderror"
             class="input @error('receptionAddress.building') input-error border-red-500 focus:border-red-500 @enderror peer"
@@ -590,7 +595,7 @@
             </p>
         @enderror
 
-        <label for="addressRBuilding" class="label z-10">
+        <label for="addressRBuilding" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!">
             {{ __('forms.building') }}
         </label>
     </div>
@@ -600,7 +605,7 @@
         <input
             x-model="address.apartment"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressRApartment"
             aria-describedby="@error('receptionAddress.apartment') addressRApartmentErrorHelp @enderror"
             class="input @error('receptionAddress.apartment') input-error border-red-500 focus:border-red-500 @enderror peer"
@@ -613,7 +618,7 @@
             </p>
         @enderror
 
-        <label for="addressRApartment" class="label z-10">
+        <label for="addressRApartment" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!">
             {{ __('forms.apartment') }}
         </label>
     </div>
@@ -624,7 +629,7 @@
             x-model="address.zip"
             type="text"
             x-mask="99999"
-            placeholder=" "
+            placeholder="-"
             id="addressRZip"
             aria-describedby="@error('receptionAddress.zip') addressRZipErrorHelp @enderror"
             class="input @error('receptionAddress.zip') input-error border-red-500 focus:border-red-500 @enderror peer"
@@ -637,7 +642,7 @@
             </p>
         @enderror
 
-        <label for="addressRZip" class="label z-10">
+        <label for="addressRZip" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!">
             {{ __('forms.zip_code') }}
         </label>
     </div>

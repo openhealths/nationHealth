@@ -326,7 +326,7 @@ trait BaseAddress
             $query['region'] = $address['area'];
         }
 
-        // The form stores the district in region and uses '-' when the district is absent.
+        // Saved addresses may store '-' in region when the district is absent.
         if (!empty($address['region']) && $address['region'] !== '-') {
             $query['district'] = $address['region'];
         }

@@ -70,6 +70,11 @@
                 return;
             }
 
+            // Older addresses may contain a dash saved as the district.
+            if (this.address.region === '-') {
+                this.address.region = null;
+            }
+
             this.$watch('address.area', value => {
                 if (this.selectionArea !== null && this.selectionArea === value) {
                     this.selectionArea = null;
@@ -241,7 +246,7 @@
         }"
     >
         <input
-            :value="districtQuery ?? address.region ?? ''"
+            :value="districtQuery ?? (address.region === '-' ? '' : address.region ?? '')"
             @input="
                 showTo = false;
                 if (address.area === 'М.КИЇВ') {
@@ -261,7 +266,7 @@
                 districtQuery = null;
             "
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressRegion{{ $uid }}"
             autocomplete="off"
             aria-describedby="@error($property . '.region') addressRegionErrorHelp{{ $uid }} @enderror"
@@ -299,7 +304,7 @@
             <p id="addressRegionErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRegion{{ $uid }}" class="label z-10"> {{ __('forms.region') }} </label>
+        <label for="addressRegion{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.region') }} </label>
     </div>
 
     {{-- TYPE --}}
@@ -416,7 +421,7 @@
                                 class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
                             >
                                 <span class="block" x-text="settlement.name"></span>
-                                <span class="block text-xs opacity-75" x-text="settlement.area + ', ' + settlement.region"></span>
+                                <span class="block text-xs opacity-75" x-text="settlement.area + ', ' + (settlement.region ?? '-')"></span>
                             </li>
                         </template>
 
@@ -454,7 +459,7 @@
     {{-- STREET_TYPE --}}
     <div class="form-group group !z-[24]">
         <select
-            x-model="address.streetType"
+            x-model.fill="address.streetType"
             id="addressStreetType{{ $uid }}"
             @blur="selecting = false"
             aria-describedby="@error($property . '.streetType') addressStreetTypeErrorHelp{{ $uid }} @enderror"
@@ -463,7 +468,7 @@
             :disabled="readonly"
 
         >
-            <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+            <option value="">-</option>
 
             @if ($dictionaries['STREET_TYPE'])
                 @foreach ($dictionaries['STREET_TYPE'] as $key => $type)
@@ -546,7 +551,7 @@
             "
             @blur="selecting = false"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressStreet{{ $uid }}"
             autocomplete="off"
             aria-describedby="@error($property . '.street') addressStreetErrorHelp{{ $uid }} @enderror"
@@ -587,7 +592,7 @@
             <p id="addressStreetErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressStreet{{ $uid }}" class="label z-10"> {{ __('forms.street') }} </label>
+        <label for="addressStreet{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.street') }} </label>
     </div>
 
     {{-- BUILDING --}}
@@ -595,7 +600,7 @@
         <input
             x-model="address.building"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressBuilding{{ $uid }}"
             aria-describedby="@error($property . '.building') addressBuildingErrorHelp{{ $uid }} @enderror"
             class="input @error($property . '.building') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
@@ -607,7 +612,7 @@
             <p id="addressBuildingErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressBuilding{{ $uid }}" class="label z-10"> {{ __('forms.building') }} </label>
+        <label for="addressBuilding{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.building') }} </label>
     </div>
 
     {{-- APARTMENT --}}
@@ -615,7 +620,7 @@
         <input
             x-model="address.apartment"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressApartment{{ $uid }}"
             aria-describedby="@error($property . '.apartment') addressApartmentErrorHelp{{ $uid }} @enderror"
             class="input @error($property . '.apartment') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
@@ -627,7 +632,7 @@
             <p id="addressApartmentErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressApartment{{ $uid }}" class="label z-10"> {{ __('forms.apartment') }} </label>
+        <label for="addressApartment{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.apartment') }} </label>
     </div>
 
     {{-- ZIP --}}
@@ -636,7 +641,7 @@
             x-model="address.zip"
             type="text"
             x-mask="99999"
-            placeholder=" "
+            placeholder="-"
             id="addressZip{{ $uid }}"
             aria-describedby="@error($property . '.zip') addressZipErrorHelp{{ $uid }} @enderror"
             class="input @error($property . '.zip') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
@@ -648,6 +653,6 @@
             <p id="addressZipErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressZip{{ $uid }}" class="label z-10"> {{ __('forms.zip_code') }} </label>
+        <label for="addressZip{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.zip_code') }} </label>
     </div>
 </div>

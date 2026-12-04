@@ -23,9 +23,9 @@ class Settlement
     #[Map(target: '[settlementType]', if: new SourceClass(self::class))]
     public ?string $settlementType = null;
 
-    #[Map(source: '[district]', if: new SourceClass(SettlementDetails::class), transform: [self::class, 'districtName'])]
+    #[Map(source: '[district]', if: new SourceClass(SettlementDetails::class))]
     #[Map(target: '[region]', if: new SourceClass(self::class))]
-    public string $region = '-';
+    public ?string $region = null;
 
     #[Map(source: '[region_id]', if: new SourceClass(SettlementDetails::class))]
     #[Map(target: '[areaId]', if: new SourceClass(self::class))]
@@ -41,13 +41,5 @@ class Settlement
     public static function settlementName(?string $name, SettlementDetails $settlement): ?string
     {
         return $name ?? $settlement->get('settlement_name');
-    }
-
-    /**
-     * The address form displays a dash when the settlement has no district.
-     */
-    public static function districtName(?string $district): string
-    {
-        return $district ?: '-';
     }
 }
