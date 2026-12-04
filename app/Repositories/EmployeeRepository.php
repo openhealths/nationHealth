@@ -8,7 +8,10 @@ use Log;
 use Throwable;
 use UnexpectedValueException;
 use App\Core\Arr;
+use App\Dto\Employee\Model as EmployeeData;
+use App\Enums\JobStatus;
 use App\Enums\Status;
+use App\Models\Division;
 use App\Models\LegalEntity;
 use App\Models\User;
 use App\Models\Relations\Party;
@@ -20,6 +23,7 @@ use App\Enums\Employee\RequestStatus;
 use App\Models\Employee\EmployeeRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 
 readonly class EmployeeRepository
 {
@@ -189,50 +193,106 @@ readonly class EmployeeRepository
     }
 
     /**
+     * Upserts one validated page of Get Employees list for the legal entity by uuid.
+     *
+     * Party, professional and legal entity data are not written. Status ENTERED IN ERROR is stored as ENTERED_IN_ERROR.
+     * The division is resolved from division.uuid or division_id; an absent or unknown one keeps the stored value.
+     * Rows with different key sets are upserted separately.
+     *
+     * @param  list<array<string, mixed>>  $employees  Items validated by Employee::getMany(..., withIdentity: true).
+     * @param  LegalEntity  $legalEntity
+     */
+    public function upsertFromList(array $employees, LegalEntity $legalEntity): void
+    {
+        $divisionUuidOf = static fn (array $employee): mixed => Arr::get($employee, 'division.uuid')
+            ?? ($employee['division_id'] ?? null);
+
+        $divisionIds = Division::whereIn('uuid', collect($employees)->map($divisionUuidOf)->filter()->unique())
+            ->pluck('id', 'uuid');
+
+        $rows = array_map(static function (array $employee) use ($divisionIds, $divisionUuidOf, $legalEntity): array {
+            $divisionUuid = $divisionUuidOf($employee);
+            $row = Arr::except($employee, ['party', 'doctor', 'division', 'division_id']);
+            $row['status'] = str_replace(' ', '_', $row['status']);
+            $row['legal_entity_id'] = $legalEntity->id;
+            $row['sync_status'] = JobStatus::PARTIAL->value;
+
+            if (is_string($divisionUuid) && isset($divisionIds[$divisionUuid])) {
+                $row['division_id'] = $divisionIds[$divisionUuid];
+                $row['division_uuid'] = $divisionUuid;
+            }
+
+            ksort($row);
+
+            return $row;
+        }, $employees);
+
+        collect($rows)
+            ->groupBy(static fn (array $row): string => implode(',', array_keys($row)))
+            ->each(static fn (Collection $group) => Employee::upsert($group->all(), uniqueBy: ['uuid']));
+    }
+
+    /**
+     * Updates status, position, dates and is_active of the position from Get Employee details.
+     *
+     * The ENTERED IN ERROR status is stored as ENTERED_IN_ERROR.
+     * The row must match the details uuid and keep its loaded status and end_date.
+     *
+     * @param  Employee  $employee  Position to update.
+     * @param  EmployeeData  $data  Position data mapped from EmployeeDetails.
+     * @return Employee
+     * @throws UnexpectedValueException When the status is not an employee status.
+     * @throws Throwable When the row does not match or the transaction fails.
+     */
+    public function updateEmployeeData(Employee $employee, EmployeeData $data): Employee
+    {
+        return DB::transaction(static function () use ($employee, $data): Employee {
+            $status = Status::tryFrom(str_replace(' ', '_', $data->status));
+            if (!$status?->isEmploymentStatus()) {
+                throw new UnexpectedValueException('Невідомий статус посади у відповіді ЕСОЗ.');
+            }
+
+            $employee->newQuery()
+                ->whereKey($employee->id)
+                ->whereUuid(strtolower($data->uuid))
+                ->where('status', $employee->getRawOriginal('status'))
+                ->where('end_date', $employee->getRawOriginal('end_date'))
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            objectMapper()->map($data, $employee);
+            $employee->status = $status;
+            $employee->save();
+
+            return $employee;
+        });
+    }
+
+    /**
      * @param  Employee|EmployeeRequest  $employee  the model or identifier (ID or UUID) of the employee to update
      * @param  array  $party
-     * @param  array  $documents
-     * @param  array  $phones
+     * @param  array|null  $documents  null keeps the stored documents; [] removes them.
+     * @param  array|null  $phones  null keeps the stored phones; [] removes them.
      * @param  array|null  $educations
      * @param  array|null  $specialities
      * @param  array|null  $qualifications
-     * @param  array|null  $scienceDegree
-     * @param  array{uuid: string, status: string, end_date?: string|null}|null  $employment  Selected position from Get Employee details.
+     * @param  array|null  $scienceDegree  null keeps the stored degree; [] removes it.
      * @return Employee|EmployeeRequest Updated employee
      * @throws Throwable
      */
     public function updateDetails(
         Employee|EmployeeRequest $employee,
         array $party,
-        array $documents,
-        array $phones,
+        ?array $documents,
+        ?array $phones,
         ?array $educations = null,
         ?array $specialities = null,
         ?array $qualifications = null,
         ?array $scienceDegree = null,
-        ?array $employment = null,
     ): Employee|EmployeeRequest {
         $model = $employee;
 
-        DB::transaction(function () use ($model, $party, $documents, $phones, $educations, $specialities, $qualifications, $scienceDegree, $employment) {
-            if ($model instanceof Employee && $employment !== null) {
-                $status = Status::tryFrom(str_replace(' ', '_', $employment['status']));
-                if (!$status?->isEmploymentStatus()) {
-                    throw new UnexpectedValueException('Невідомий статус посади у відповіді ЕСОЗ.');
-                }
-
-                // Reject another position's details or a response overtaken by a concurrent employment update.
-                $model->newQuery()
-                    ->whereKey($model->id)
-                    ->whereUuid(strtolower($employment['uuid']))
-                    ->where('status', $model->getRawOriginal('status'))
-                    ->where('end_date', $model->getRawOriginal('end_date'))
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                $model->update(['status' => $status] + Arr::only($employment, ['end_date']));
-            }
-
+        DB::transaction(function () use ($model, $party, $documents, $phones, $educations, $specialities, $qualifications, $scienceDegree) {
             $partyAttributes = array_diff_key($party, array_flip(['documents', 'phones']));
 
             $this->updatePartyByUuid($model, $partyAttributes);
@@ -243,10 +303,10 @@ readonly class EmployeeRepository
             $model->syncMany('specialities', $specialities);
             $model->syncMany('qualifications', $qualifications);
 
-            if (!empty($scienceDegree)) {
-                $model->scienceDegree()->updateOrCreate([], $scienceDegree);
-            } else {
+            if ($scienceDegree === []) {
                 $model->scienceDegree()->delete();
+            } elseif ($scienceDegree !== null) {
+                $model->scienceDegree()->updateOrCreate([], $scienceDegree);
             }
         });
 

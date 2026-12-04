@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Livewire\Party;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Party\DracsDeathVerificationReason;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
+use App\Repositories\Repository;
 use App\Services\Party\PartyVerificationCache;
 use App\Traits\ProcessesPartyVerificationResponses;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -131,7 +135,7 @@ class PartyVerify extends Component
             return;
         }
 
-        if (!$this->party->uuid) {
+        if (!$this->party->uuid && !$this->resolveMissingPartyUuid()) {
             $this->dispatch('flashMessage', [
                 'message' => __('party_verification.messages.sync_one_missing_uuid'),
                 'type' => 'error',
@@ -180,6 +184,91 @@ class PartyVerify extends Component
             ]);
         } finally {
             $this->isSyncing = false;
+        }
+    }
+
+    /**
+     * Fills a missing party uuid from Get Employee details of the latest position in the legal entity,
+     * then from Get Employees list by tax_id when exactly one unused party uuid is found.
+     *
+     * @return bool True when the party uuid is filled.
+     */
+    protected function resolveMissingPartyUuid(): bool
+    {
+        try {
+            $employee = $this->party->employees()
+                ->filterByLegalEntityId($this->legalEntity->id)
+                ->latest('id')
+                ->first();
+
+            if ($employee) {
+                try {
+                    $details = EHealth::employee()->getDetails($employee->uuid, groupByEntities: true)->validate();
+
+                    DB::transaction(static function () use ($employee, $details): void {
+                        Repository::employee()->updateEmployeeData(
+                            $employee,
+                            objectMapper()->map($details['employee'], EmployeeData::class)
+                        );
+
+                        Repository::employee()->updateDetails(
+                            $employee,
+                            $details['party'],
+                            $details['documents'],
+                            $details['phones'],
+                            $details['educations'] ?? null,
+                            $details['specialities'] ?? null,
+                            $details['qualifications'] ?? null,
+                            $details['scienceDegree'] ?? null
+                        );
+                    });
+
+                    $this->party->refresh();
+
+                    if (filled($this->party->uuid)) {
+                        return true;
+                    }
+                } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException $e) {
+                    Log::warning('[PartyVerify SyncOne] Employee details lookup failed', [
+                        'party_id' => $this->party->id,
+                        'employee_uuid' => $employee->uuid,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            $taxId = $this->party->taxId;
+            if (blank($taxId)) {
+                return false;
+            }
+
+            $remote = EHealth::employee()
+                ->getMany(['tax_id' => $taxId, 'legal_entity_id' => $this->legalEntity->uuid])
+                ->validate();
+
+            $partyUuids = collect($remote)->pluck('party.uuid')->filter()->unique();
+
+            if ($partyUuids->count() !== 1 || Party::whereUuid($partyUuids->first())->exists()) {
+                return false;
+            }
+
+            $this->party->update(['uuid' => $partyUuids->first()]);
+
+            return true;
+        } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException $e) {
+            Log::warning('[PartyVerify SyncOne] Party UUID resolution failed in eHealth', [
+                'party_id' => $this->party->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        } catch (Throwable $e) {
+            Log::error('[PartyVerify SyncOne] Party UUID resolution failed', [
+                'party_id' => $this->party->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
         }
     }
 
