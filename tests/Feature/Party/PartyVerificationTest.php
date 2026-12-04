@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Party;
 
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\Api\Party as PartyApi;
 use App\Classes\eHealth\EHealthResponse;
@@ -433,10 +434,10 @@ class PartyVerificationTest extends TestCase
         // Get Employee Details of the linked position carries the party UUID that the local party lacks.
         $details = Mockery::mock(EHealthResponse::class);
         $details->shouldReceive('validate')->once()->andReturn([
-            'employee' => [
+            'employee' => new EmployeeDetails([
                 'uuid' => $employee->uuid, 'status' => 'APPROVED', 'is_active' => true,
                 'position' => $employee->position, 'start_date' => $employee->getRawOriginal('start_date'),
-            ],
+            ]),
             'party' => ['uuid' => $partyUuid, 'first_name' => 'John', 'last_name' => 'Doe', 'tax_id' => '1234567890', 'birth_date' => '1990-01-01'],
             'documents' => null, 'phones' => null, 'educations' => null, 'specialities' => null,
             'qualifications' => null, 'scienceDegree' => null, 'division' => null,
