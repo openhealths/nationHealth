@@ -16,6 +16,15 @@
         },
         readonly: {{ $readonly ? 'true' : 'false' }},
         selecting: false,
+        selectionArea: null,
+        selectedDistrict: null,
+        get districtId() {
+            if (this.selectedDistrict?.name === this.address.region && this.selectedDistrict?.area === this.address.area) {
+                return this.selectedDistrict?.id ?? null;
+            }
+
+            return null;
+        },
         clearStreet() {
             this.address.building = '';
             this.address.apartment = '';
@@ -33,16 +42,75 @@
             this.clearSettlement();
         },
         clearArea() {
+            this.selectedDistrict = null;
             this.address.region = '';
             this.clearRegion();
+        },
+        selectDistrict(district) {
+            if (district.area !== this.address.area) {
+                this.selectionArea = district.area;
+                this.address.area = district.area;
+            }
+
+            this.address.region = district.name;
+            this.selectedDistrict = { id: district.id, name: district.name, area: district.area };
+            this.clearRegion();
+        },
+        async selectSettlement(settlement) {
+            const needsType = this.districtId !== null && !settlement.settlementType;
+            this.selecting = false;
+
+            if (settlement.area !== this.address.area) {
+                this.selectionArea = settlement.area;
+                this.address.area = settlement.area;
+            }
+
+            this.address.region = settlement.region;
+            this.selectedDistrict = settlement.districtId
+                ? { id: settlement.districtId, name: settlement.region, area: settlement.area }
+                : null;
+            this.address.settlementType = settlement.settlementType ?? '';
+            this.address.settlement = settlement.name;
+            this.address.settlementId = settlement.id;
+            this.clearSettlement();
+
+            if (!needsType) {
+                return;
+            }
+
+            const details = await $wire.call('getSettlementDetails', settlement.id).catch(() => null);
+
+            if (details?.settlementType && this.address.settlementId === settlement.id && !this.address.settlementType) {
+                this.address.settlementType = details.settlementType;
+            }
+        },
+        setKyivSettlement() {
+            this.address.settlementType = 'CITY';
+            this.address.settlement = 'Київ';
+            this.address.settlementId = 'adaa4abf-f530-461c-bcbf-a0ac210d955b';
         },
         init() {
             if (this.readonly) {
                 return;
             }
 
+            // Older addresses may contain a dash saved as the district.
+            if (this.address.region === '-') {
+                this.address.region = null;
+            }
+
             this.$watch('address.area', value => {
+                if (this.selectionArea !== null && this.selectionArea === value) {
+                    this.selectionArea = null;
+
+                    return;
+                }
+
                 this.clearArea();
+
+                if (value?.toLocaleUpperCase('uk-UA') === 'М.КИЇВ') {
+                    this.setKyivSettlement();
+                }
             });
             this.$watch('address.region', value => {
                 if (! this.selecting) {
@@ -52,14 +120,6 @@
                 this.clearRegion();
             });
             this.$watch('address.settlement', value => {
-                if (this.address.area === 'М.КИЇВ') {
-                    this.address.settlementType = 'CITY';
-                    this.address.settlement = 'Київ';
-                    this.address.settlementId = 'adaa4abf-f530-461c-bcbf-a0ac210d955b';
-
-                    return;
-                }
-
                 if (! this.selecting) {
                     return;
                 }
@@ -75,7 +135,6 @@
             });
         }
     }"
-    x-init="init()"
     class="{{ $class }}"
 >
     {{-- COUNTRY --}}
@@ -159,32 +218,21 @@
 
 
     {{-- AREA --}}
-    <div class="form-group group !z-[28]">
-        <select
-            x-model.live="address.area"
-            required
-            id="addressArea{{ $uid }}"
-            @blur="selecting = false"
-            @change="address.settlement = null"
-            {{-- This need to properly set a Kyiv area --}}
-            aria-describedby="@error($property . '.area') addressAreaErrorHelp{{ $uid }} @enderror"
-            class="input-select text-gray-800 @error($property . '.area') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="readonly"
-        >
-            <option value="_placeholder_" hidden>-- {{ __('forms.select') }} --</option>
-
-            @forelse ($regions as $regionItem)
-                <option value="{{ $regionItem['name'] }}">{{ $regionItem['name'] }}</option>
-            @empty
-            @endforelse
-        </select>
-
-        @error($property . '.area')
-            <p id="addressAreaErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
-        @enderror
-
-        <label for="addressArea{{ $uid }}" class="label z-10"> {{ __('forms.area') }} </label>
-    </div>
+    <x-forms.combobox
+        :options="array_values($regions ?? [])"
+        :bind="$property . '.area'"
+        alpine-model="address.area"
+        search-action="searchAreas"
+        case-insensitive
+        bind-value="name"
+        bind-param="name"
+        :label="__('forms.area')"
+        :is-required="true"
+        :disabled="$readonly"
+        select-only
+        class="{{ $errors->has($property . '.area') ? 'scroll-to-error' : '' }}"
+        x-on:focusout="selecting = false"
+    />
 
     {{-- REGION --}}
     <div
@@ -192,66 +240,71 @@
         {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
         x-data="{
             showTo: false,
-            districtsState: $wire.entangle('districts{{ $suggestionsSuffix }}'),
-            {{-- The slot of an address that was just added holds nothing yet --}}
+            districtQuery: null,
+            districtsState: $wire.entangle('districts{{ $searchResultsSuffix }}'),
+            // The slot of an address that was just added holds nothing yet
             get districts() {
                 return this.districtsState ?? [];
             },
             set districts(value) {
                 this.districtsState = value;
             },
-            initialized: false,
-            init() {
-                if (this.readonly) {
+            areas: @js(array_values($regions ?? [])),
+            get districtOptions() {
+                return (this.districts ?? []).flatMap(district => {
+                    const area = this.areas.find(area => district.areaId && area.id === district.areaId)
+                        ?? this.areas.find(area => area.name.toLocaleLowerCase('uk-UA') === district.area?.toLocaleLowerCase('uk-UA'));
+
+                    return area ? [{ ...district, area: area.name }] : [];
+                });
+            },
+            async searchDistricts(input) {
+                const query = this.districtQuery?.trim() ?? '';
+
+                if (document.activeElement !== input || query.length < searchStartLength || this.address.area?.toLocaleUpperCase('uk-UA') === 'М.КИЇВ') {
                     return;
                 }
 
-                // tracking changes of region, but skip first time
-                this.$watch('address.region', value => {
-                    if (! this.initialized) {
-                        this.initialized = true;
+                const areaName = this.address.area;
+                const area = this.areas.find(area => area.name.toLocaleLowerCase('uk-UA') === areaName?.toLocaleLowerCase('uk-UA'));
 
-                        return; // do nothing at first time
-                    }
-
-                    if (this.selecting || address.area === 'М.КИЇВ') return;
-
-                    if (! value || value.length < searchStartLength) {
-                        this.showTo = false;
-                        return;
-                    }
-
-                    $wire.call('updateRegion', '{{ $property }}', 'districts{{ $suggestionsSuffix }}', value).then(() => this.showTo = true);
-                });
-
-                // when Livewire returned districts — decide to show dropdown or not
-                this.$watch('districts', value => {
-                    if (this.selecting) {
-                        return;
-                    }
-
-                    this.showTo = Array.isArray(value) && value.length > 0;
-                });
+                await $wire.call('updateRegion', '{{ $property }}', 'districts{{ $searchResultsSuffix }}', query, area?.id ?? null);
+                this.showTo = document.activeElement === input && this.districtQuery?.trim() === query && this.address.area === areaName;
             }
         }"
-        x-init="init()"
     >
         <input
-            x-model.debounce.400ms="address.region"
+            :value="districtQuery ?? (address.region === '-' ? '' : address.region ?? '')"
+            @input="
+                showTo = false;
+                if (address.area?.toLocaleUpperCase('uk-UA') === 'М.КИЇВ') {
+                    address.region = $el.value;
+                } else {
+                    districtQuery = $el.value;
+                }
+            "
+            @input.debounce.400ms="searchDistricts($el)"
             @keydown.escape="showTo = false"
             @change="showTo = false"
             @blur="
+                showTo = false;
                 selecting = false;
                 districts = [];
+                if (districtQuery !== null) {
+                    selectedDistrict = null;
+                    address.region = '';
+                }
+                districtQuery = null;
             "
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressRegion{{ $uid }}"
             autocomplete="off"
             aria-describedby="@error($property . '.region') addressRegionErrorHelp{{ $uid }} @enderror"
             class="input @error($property . '.region') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
             {{-- The registry holds no districts for Kyiv, so the field is filled by hand there instead of being closed --}}
-            :disabled="! address.area || readonly"
+            {{-- :disabled="!address.area||readonly" --}}
+            :disabled="readonly"
         />
 
         <div x-show="showTo" x-cloak>
@@ -261,21 +314,17 @@
                 class="absolute top-full right-0 left-0 rounded-br-md rounded-bl-md border border-gray-300 bg-white shadow-lg dark:border-gray-500 dark:bg-gray-800"
             >
                 <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
-                    <template x-for="district in districts" :key="district.id">
+                    <template x-for="district in districtOptions" :key="district.id">
                         <li
-                            x-on:mousedown.stop="
-                                selecting = true;
-                                showTo = false;
-
-                                address.region = district.name.replace(/'/g, '\'');
-                            "
+                            @mousedown.stop="districtQuery = null; showTo = false; selectDistrict(district)"
                             class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
                         >
-                            <span x-text="district.name"></span>
+                            <span class="block" x-text="district.name"></span>
+                            <span class="block text-xs opacity-75" x-text="district.area"></span>
                         </li>
                     </template>
 
-                    <div x-show="! districts || (Array.isArray(districts) && districts.length === 0)" x-cloak>
+                    <div x-show="districtOptions.length === 0" x-cloak>
                         <li class="cursor-default px-4 py-2">{{ __('forms.nothing_found') }}</li>
                     </div>
                 </ul>
@@ -286,7 +335,7 @@
             <p id="addressRegionErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRegion{{ $uid }}" class="label z-10"> {{ __('forms.region') }} </label>
+        <label for="addressRegion{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.region') }} </label>
     </div>
 
     {{-- TYPE --}}
@@ -298,9 +347,15 @@
             id="addressSettlementType{{ $uid }}"
             aria-describedby="@error($property . '.settlementType') addressSettlementTypeErrorHelp{{ $uid }} @enderror"
             class="input-select text-gray-800 @error($property . '.settlementType') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="! address.area || readonly"
+            {{-- :disabled="!address.area||readonly" --}}
+            :disabled="readonly"
         >
-            <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+            <option
+                value=""
+                selected
+                hidden
+                x-text="address.settlementId ? '-' : @js('-- ' . __('forms.select') . ' --')"
+            >-- {{ __('forms.select') }} --</option>
 
             @isset($dictionaries['SETTLEMENT_TYPE'])
                 @foreach ($dictionaries['SETTLEMENT_TYPE'] as $key => $type)
@@ -328,59 +383,100 @@
         {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
         x-data="{
             showTo: false,
-            settlementsState: $wire.entangle('settlements{{ $suggestionsSuffix }}'),
+            searchTimer: null,
+            backspaceStartValue: null,
+            settlementsState: $wire.entangle('settlements{{ $searchResultsSuffix }}'),
             get settlements() {
                 return this.settlementsState ?? [];
             },
             set settlements(value) {
                 this.settlementsState = value;
             },
-            initialized: false,
             exactSearch: $wire.entangle('exactSettlementMatch'),
-            init() {
-                if (this.readonly) {
+            areas: @js(array_values($regions ?? [])),
+            get needsDistrictSelection() {
+                const district = this.address.region?.trim();
+                const area = this.address.area?.trim() ?? '';
+
+                return district && district !== '-' && area.toLocaleUpperCase('uk-UA') !== 'М.КИЇВ'
+                    && (!this.districtId || !area);
+            },
+            get settlementOptions() {
+                return this.settlements.flatMap(settlement => {
+                    const area = this.areas.find(area => settlement.areaId && area.id === settlement.areaId)
+                        ?? this.areas.find(area => area.name.toLocaleLowerCase('uk-UA') === settlement.area?.toLocaleLowerCase('uk-UA'));
+
+                    return area ? [{ ...settlement, area: area.name }] : [];
+                });
+            },
+            scheduleSettlementSearch(input) {
+                clearTimeout(this.searchTimer);
+                const query = input.value.trim();
+
+                if (this.backspaceStartValue !== null || query.length < this.searchStartLength) {
                     return;
                 }
 
-                this.$watch('address.settlement', value => {
-                    // tracking changes of settlement, but skip first time
-                    if (! this.initialized) {
-                        this.initialized = true;
+                this.searchTimer = setTimeout(() => this.searchSettlements(input, query), 400);
+            },
+            finishSettlementBackspace(input) {
+                const startValue = this.backspaceStartValue;
+                this.backspaceStartValue = null;
 
-                        return; // do nothing at first time
-                    }
+                if (startValue !== null && input.value !== startValue) {
+                    this.scheduleSettlementSearch(input);
+                }
+            },
+            async searchSettlements(input, query) {
+                if (document.activeElement !== input || this.backspaceStartValue !== null || input.value.trim() !== query) {
+                    return;
+                }
 
-                    if (this.selecting || address.area === 'М.КИЇВ') return;
+                const { area, region } = this.address;
+                const districtId = this.districtId;
 
-                    if (! value || value.length < searchStartLength) {
-                        this.showTo = false;
-                        return;
-                    }
+                if (this.needsDistrictSelection) {
+                    this.settlements = [];
+                    this.showTo = true;
 
-                    $wire.call('updateSettlement', '{{ $property }}', 'settlements{{ $suggestionsSuffix }}', value).then(() =>  this.showTo = true);
-                });
+                    return;
+                }
 
-                // when Livewire returned settlements — decide to show dropdown or not
-                this.$watch('settlements', value => {
-                    if (this.selecting) {
-                        return;
-                    }
-
-                    this.showTo = Array.isArray(value) && value.length > 0;
-                });
+                await $wire.call('updateSettlement', '{{ $property }}', 'settlements{{ $searchResultsSuffix }}', query, districtId);
+                this.showTo = document.activeElement === input
+                    && this.backspaceStartValue === null
+                    && input.value.trim() === query
+                    && this.address.area === area
+                    && this.address.region === region
+                    && this.districtId === districtId;
             }
         }"
-        x-init="init()"
     >
-        <div class="relative">
+        <x-forms.settlement-details :settlement-types="$dictionaries['SETTLEMENT_TYPE'] ?? []">
             <input
-                x-model.debounce.400ms="address.settlement"
+                x-model="address.settlement"
+                @input="
+                    showTo = false;
+                    closeSettlementDetails();
+                    selecting = false;
+                    address.settlementId = '';
+                    clearSettlement();
+                    scheduleSettlementSearch($el);
+                "
+                @keydown.backspace="backspaceStartValue ??= $el.value"
+                @keyup.backspace="finishSettlementBackspace($el)"
                 @keydown.escape="showTo = false"
                 @change="
                     showTo = false;
                     settlements = [];
                 "
-                @blur="selecting = false"
+                @blur="
+                    clearTimeout(searchTimer);
+                    backspaceStartValue = null;
+                    showTo = false;
+                    selecting = false;
+                    settlements = [];
+                "
                 required
                 type="text"
                 placeholder=" "
@@ -388,33 +484,36 @@
                 autocomplete="off"
                 aria-describedby="@error($property . '.settlement') addressSettlementErrorHelp{{ $uid }} @enderror"
                 class="input @error($property . '.settlement') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-                :disabled="! address.settlementType || address.area === 'М.КИЇВ' || readonly"
+                :class="{ 'pe-12!': address.settlementId }"
+                :disabled="readonly"
             />
 
-            <div x-show="showTo && address.area !== 'М.КИЇВ'" x-cloak>
+            <div x-show="showTo" x-cloak>
                 <div
                     @click.away="showTo = false"
                     x-transition
                     class="absolute top-full right-0 left-0 !z-[25] origin-top rounded-br-md rounded-bl-md border border-gray-300 bg-white shadow-lg dark:border-gray-500 dark:bg-gray-800"
                 >
                     <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
-                        <template x-for="settlement in settlements" :key="settlement.id">
+                        <template x-for="settlement in settlementOptions" :key="settlement.id">
                             <li
-                                x-on:mousedown.stop="
-                                    selecting = true;
+                                @mousedown.prevent
+                                @click.stop="
                                     showTo = false;
-
-                                    address.settlement = settlement.name.replace(/'/g, '\'');
-                                    address.settlementId = settlement.id;
+                                    selectSettlement(settlement);
                                 "
                                 class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
                             >
-                                <span x-text="settlement.name"></span>
+                                <span class="block" x-text="settlement.name"></span>
+                                <span class="block text-xs opacity-75" x-text="settlement.area + ', ' + (settlement.region ?? '-')"></span>
                             </li>
                         </template>
 
-                        <div x-show="! settlements || (Array.isArray(settlements) && settlements.length === 0)" x-cloak>
-                            <li class="cursor-default px-4 py-2">{{ __('forms.nothing_found') }}</li>
+                        <div x-show="settlementOptions.length === 0" x-cloak>
+                            <li
+                                class="cursor-default px-4 py-2"
+                                x-text="needsDistrictSelection ? @js(__('forms.addresses.select_district_for_settlement_search')) : @js(__('forms.nothing_found'))"
+                            ></li>
                         </div>
                     </ul>
                 </div>
@@ -425,7 +524,7 @@
             @enderror
 
             <label for="addressSettlement{{ $uid }}" class="label z-10"> {{ __('forms.settlement') }} </label>
-        </div>
+        </x-forms.settlement-details>
 
         <div class="mt-2 flex items-center gap-2">
             <input
@@ -434,7 +533,8 @@
                 class="default-checkbox text-blue-500 focus:ring-blue-200"
                 x-model="exactSearch"
                 :checked="exactSearch"
-                :disabled="! address.settlementType || address.area === 'М.КИЇВ' || readonly"
+                {{-- :disabled="!address.settlementType||address.area==='М.КИЇВ'||readonly" --}}
+                :disabled="readonly"
             />
             <label
                 for="exactSettlementSearch{{ $uid }}"
@@ -446,14 +546,16 @@
     {{-- STREET_TYPE --}}
     <div class="form-group group !z-[24]">
         <select
-            x-model="address.streetType"
+            x-model.fill="address.streetType"
             id="addressStreetType{{ $uid }}"
             @blur="selecting = false"
             aria-describedby="@error($property . '.streetType') addressStreetTypeErrorHelp{{ $uid }} @enderror"
             class="input-select text-gray-800 @error($property . '.streetType') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="! address.settlement || readonly"
+            {{-- :disabled="! address.settlement || readonly" --}}
+            :disabled="readonly"
+
         >
-            <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+            <option value="">-</option>
 
             @if ($dictionaries['STREET_TYPE'])
                 @foreach ($dictionaries['STREET_TYPE'] as $key => $type)
@@ -481,51 +583,59 @@
         {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
         x-data="{
             showTo: false,
-            streetsState: $wire.entangle('streets{{ $suggestionsSuffix }}'),
+            streetsState: $wire.entangle('streets{{ $searchResultsSuffix }}'),
             get streets() {
                 return this.streetsState ?? [];
             },
             set streets(value) {
                 this.streetsState = value;
             },
-            initialized: false,
+            streetTypes: @js($dictionaries['STREET_TYPE']),
+            streetOptions: [],
+            streetRequest: 0,
             init() {
                 if (this.readonly) {
                     return;
                 }
 
-                this.$watch('address.street', value => {
-                    // tracking changes of settlement, but skip first time
-                    if (! this.initialized) {
-                        this.initialized = true;
-
-                        return; // at first time do nothing
-                    }
-
-                    // skip when selecting from dropdown
-                    if (this.selecting) {
-                        return;
-                    }
-
-                    if (! value || value.length < searchStartLength) {
-                        this.showTo = false;
-                        return;
-                    }
-
-                    $wire.call('updateStreet', '{{ $property }}', 'streets{{ $suggestionsSuffix }}', value).then(() => this.showTo = true);
+                this.$watch('address.street', () => this.searchStreets());
+                this.$watch('address.streetType', () => this.searchStreets());
+                this.$watch('address.settlementId', () => {
+                    this.streetRequest++;
+                    this.streetOptions = [];
+                    this.showTo = false;
                 });
+            },
+            async searchStreets() {
+                const request = ++this.streetRequest;
+                this.showTo = false;
+                this.streetOptions = [];
 
-                // when Livewire returned streets — decide to show dropdown or not
-                this.$watch('streets', value => {
-                    if (this.selecting) {
-                        return;
-                    }
+                if (this.selecting) {
+                    return;
+                }
 
-                    this.showTo = Array.isArray(value) && value.length > 0;
-                });
+                const query = this.address.street?.trim() ?? '';
+                const type = this.address.streetType;
+                const settlementId = this.address.settlementId;
+
+                if (query.length < searchStartLength || !settlementId) {
+                    return;
+                }
+
+                await $wire.call('updateStreet', '{{ $property }}', 'streets{{ $searchResultsSuffix }}', query);
+
+                if (request !== this.streetRequest || this.selecting
+                    || query !== this.address.street?.trim()
+                    || type !== this.address.streetType
+                    || settlementId !== this.address.settlementId) {
+                    return;
+                }
+
+                this.streetOptions = this.streets ?? [];
+                this.showTo = true;
             }
         }"
-        x-init="init()"
     >
         <input
             x-model.debounce.400ms="address.street"
@@ -536,12 +646,13 @@
             "
             @blur="selecting = false"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressStreet{{ $uid }}"
             autocomplete="off"
             aria-describedby="@error($property . '.street') addressStreetErrorHelp{{ $uid }} @enderror"
             class="input @error($property . '.street') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="(! address.settlementType && ! selecting) || readonly"
+            {{-- :disabled="(! address.settlementType && ! selecting) || readonly" --}}
+            :disabled="readonly"
         />
 
         <div
@@ -552,20 +663,22 @@
             class="absolute top-full right-0 left-0 origin-top rounded-br-md rounded-bl-md border border-gray-300 bg-white shadow-lg dark:border-gray-500 dark:bg-gray-800"
         >
             <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
-                <template x-for="street in streets" :key="street.id">
+                <template x-for="street in streetOptions" :key="street.id">
                     <li
                         x-on:mousedown.stop="
                             selecting = true;
                             showTo = false;
-                            address.street = street.name.replace(/'/g, '\'');
+                            address.street = street.name;
+                            address.streetType = street.streetType ?? '';
                         "
                         class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
                     >
-                        <span x-text="street.name"></span>
+                        <span class="block" x-text="street.name"></span>
+                        <span class="block text-xs opacity-75" x-text="streetTypes[street.streetType] ?? street.streetType ?? '-'"></span>
                     </li>
                 </template>
 
-                <div x-show="! streets || (Array.isArray(streets) && streets.length === 0)" x-cloak>
+                <div x-show="streetOptions.length === 0" x-cloak>
                     <li class="cursor-default px-4 py-2">{{ __('forms.nothing_found') }}</li>
                 </div>
             </ul>
@@ -575,7 +688,7 @@
             <p id="addressStreetErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressStreet{{ $uid }}" class="label z-10"> {{ __('forms.street') }} </label>
+        <label for="addressStreet{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.street') }} </label>
     </div>
 
     {{-- BUILDING --}}
@@ -583,18 +696,19 @@
         <input
             x-model="address.building"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressBuilding{{ $uid }}"
             aria-describedby="@error($property . '.building') addressBuildingErrorHelp{{ $uid }} @enderror"
             class="input @error($property . '.building') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="! address.street || readonly"
+            {{-- :disabled="! address.street || readonly" --}}
+            :disabled="readonly"
         />
 
         @error($property . '.building')
             <p id="addressBuildingErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressBuilding{{ $uid }}" class="label z-10"> {{ __('forms.building') }} </label>
+        <label for="addressBuilding{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.building') }} </label>
     </div>
 
     {{-- APARTMENT --}}
@@ -602,18 +716,19 @@
         <input
             x-model="address.apartment"
             type="text"
-            placeholder=" "
+            placeholder="-"
             id="addressApartment{{ $uid }}"
             aria-describedby="@error($property . '.apartment') addressApartmentErrorHelp{{ $uid }} @enderror"
             class="input @error($property . '.apartment') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="! address.street || readonly"
+            {{-- :disabled="! address.street || readonly" --}}
+            :disabled="readonly"
         />
 
         @error($property . '.apartment')
             <p id="addressApartmentErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressApartment{{ $uid }}" class="label z-10"> {{ __('forms.apartment') }} </label>
+        <label for="addressApartment{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.apartment') }} </label>
     </div>
 
     {{-- ZIP --}}
@@ -622,17 +737,18 @@
             x-model="address.zip"
             type="text"
             x-mask="99999"
-            placeholder=" "
+            placeholder="-"
             id="addressZip{{ $uid }}"
             aria-describedby="@error($property . '.zip') addressZipErrorHelp{{ $uid }} @enderror"
             class="input @error($property . '.zip') input-error border-red-500 focus:border-red-500 scroll-to-error @enderror peer"
-            :disabled="! address.street || readonly"
+            {{-- :disabled="! address.street || readonly" --}}
+            :disabled="readonly"
         />
 
         @error($property . '.zip')
             <p id="addressZipErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressZip{{ $uid }}" class="label z-10"> {{ __('forms.zip_code') }} </label>
+        <label for="addressZip{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.zip_code') }} </label>
     </div>
 </div>

@@ -5,8 +5,17 @@ declare(strict_types=1);
 namespace App\Traits\Addresses;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\Address\Form\Area as AreaForm;
+use App\Dto\Address\Form\District as DistrictForm;
+use App\Dto\Address\Form\Settlement as SettlementForm;
+use App\Dto\Address\Form\SettlementInfo;
+use App\Dto\Address\Form\Street as StreetForm;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Exceptions\EHealth\EHealthValidationException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Renderless;
 
 trait BaseAddress
 {
@@ -21,7 +30,7 @@ trait BaseAddress
     public bool $exactSettlementReceptionMatch = false;
 
     /**
-     * Keyed state storage for suggestion lists per address context.
+     * Keyed state storage for search results per address context.
      * Example keys: 'address', 'receptionAddress'
      */
     protected array $addressesState = [
@@ -99,7 +108,7 @@ trait BaseAddress
      */
     protected function isAddressKey(string $property): bool
     {
-        return in_array($property, [
+        return \in_array($property, [
             'address',
             'receptionAddress',
             'districts',
@@ -138,15 +147,14 @@ trait BaseAddress
      * @param  string  $property  // The property name to update
      * @param  string  $districts
      * @param  string  $value
+     * @param  string|null  $areaId  The selected area's UUID from the already loaded region options.
      * @return void
      */
-    public function updateRegion(string $property, string $districts, string $value): void
+    public function updateRegion(string $property, string $districts, string $value, ?string $areaId = null): void
     {
-        $this->setSuggestions($districts, []);
+        $this->setSearchResults($districts, []);
 
-        if (mb_strlen($value) >= 2) {
-            $this->getDistricts($property, $districts);
-        }
+        $this->getDistricts($property, $districts, $value, $areaId);
     }
 
     /**
@@ -159,10 +167,10 @@ trait BaseAddress
      */
     public function updateStreet(string $property, string $streets, string $value): void
     {
-        $this->setSuggestions($streets, []);
+        $this->setSearchResults($streets, []);
 
-        if (mb_strlen($value) >= 2) {
-            $this->getStreets($property, $streets);
+        if (mb_strlen(trim($value)) >= 2) {
+            $this->getStreets($property, $streets, $value);
         }
     }
 
@@ -172,19 +180,19 @@ trait BaseAddress
      * @param  string  $property  // The property name to update
      * @param  string  $settlements
      * @param  string  $value
+     * @param  string|null  $districtId  The UUID of the district selected in the form.
      * @return void
      */
-    public function updateSettlement(string $property, string $settlements, string $value): void
+    public function updateSettlement(string $property, string $settlements, string $value, ?string $districtId = null): void
     {
-        $this->setSuggestions($settlements, []);
+        $this->setSearchResults($settlements, []);
 
-        if (mb_strlen($value) >= 2) {
-            $this->getSettlements($property, $settlements);
-        }
+        $this->getSettlements($property, $settlements, $value, $districtId);
     }
 
     /**
-     * Read the address the given property points at. A dotted path addresses one address of a list, for example 'addresses.1'.
+     * Read the address the given property points at.
+     * A dotted path represents one address of a list, for example 'addresses.1'.
      *
      * @param  string  $property
      * @return array
@@ -199,90 +207,249 @@ trait BaseAddress
     }
 
     /**
-     * Fill the suggestion list the given property points at. A dotted path addresses the slot of one
+     * Set the search results for the given property. A dotted path represents the slot of one
      * address of a list, for example 'districts.1', so that each address searches the registry on its own.
      *
      * @param  string  $property
-     * @param  array  $suggestions
+     * @param  array  $searchResults
      * @return void
      */
-    protected function setSuggestions(string $property, array $suggestions): void
+    protected function setSearchResults(string $property, array $searchResults): void
     {
         [$name, $index] = array_pad(explode('.', $property, 2), 2, null);
 
         if ($index === null) {
-            $this->{$name} = $suggestions;
+            $this->{$name} = $searchResults;
 
             return;
         }
 
         $lists = (array)$this->{$name};
-        $lists[$index] = $suggestions;
+        $lists[$index] = $searchResults;
 
         $this->{$name} = $lists;
     }
 
-    public function getDistricts(string $property, string $districts): void
+    /**
+     * Search the eHealth address registry and map matching regions to area options.
+     *
+     * The combobox receives the options directly and renders them in Alpine.
+     *
+     * #[Renderless] tells Livewire to skip re-rendering the component after this action.
+     * Livewire still processes the server request and sends the return value to the browser.
+     * When searchAreas() runs on its own, the response omits updated component HTML.
+     *
+     * @param  string  $name  Search query for the region (partial or full name) entered in the combobox.
+     * @return list<array{id: string, name: string}>|null Options, an empty list for blank input or no matches, or null if the search fails.
+     */
+    #[Renderless]
+    public function searchAreas(string $name): ?array
+    {
+        $name = trim($name);
+
+        if ($name === '') {
+            return [];
+        }
+
+        try {
+            $regionsData = EHealth::address()->getRegions(['name' => $name])->validate();
+        } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
+            $exception->handle(logMessage: 'Error when searching for regions');
+
+            return null;
+        }
+
+        $mapper = objectMapper();
+        $areas = [];
+
+        foreach ($regionsData as $region) {
+            $area = $mapper->map($region, AreaForm::class);
+
+            if (mb_stripos($area->name, $name) !== false) {
+                $areas[] = $mapper->map($area, Collection::class)->all();
+            }
+        }
+
+        return $areas;
+    }
+
+    /**
+     * Search eHealth districts and store the results mapped through DistrictForm.
+     *
+     * The form stores the area in area and the district in region. The browser supplies
+     * the selected area's UUID from the already loaded region options for Districts by Region.
+     * Without an area, the search uses 'List Of Districts By Search Params' endpoint.
+     * The selected area gives the fields omitted by the scoped response.
+     * Queries shorter than two characters return before making a request.
+     * eHealth request and validation errors are handled here.
+     *
+     * @param  string  $property  Address property or indexed path, for example 'address' or 'addresses.1'.
+     * @param  string  $districts  Search results property or indexed path, for example 'districts.1'.
+     * @param  string|null  $name  Partial or full district name. Null uses the address's region field.
+     * @param  string|null  $areaId  The selected area's UUID. Required when the address has an area.
+     * @return void
+     */
+    public function getDistricts(string $property, string $districts, ?string $name = null, ?string $areaId = null): void
     {
         $address = $this->resolveAddress($property);
 
-        $area = $address['area'] ?? null;
+        $name = trim($name ?? $address['region'] ?? '');
 
-        if (empty($area)) {
+        if (mb_strlen($name) < 2) {
             return;
         }
 
-        $region = $address['region'] ?? null;
+        $area = ($address['area'] ?? '') ?: null;
 
         try {
-            $this->setSuggestions(
-                $districts,
-                EHealth::address()->getDistricts(['region' => $area, 'name' => $region])->getData()
-            );
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when searching for districts');
+            $mapper = objectMapper();
 
-            return;
+            $districtsData = $area
+                ? EHealth::address()->getDistrictsByRegion($areaId, ['name' => $name], $area)->validate()
+                : EHealth::address()->getDistricts(['name' => $name])->validate();
+
+            $districtSearchResults = [];
+
+            foreach ($districtsData as $district) {
+                $districtResult = $mapper->map($district, DistrictForm::class);
+
+                if ($districtResult->id && $districtResult->name) {
+                    $districtSearchResults[] = $mapper->map($districtResult, Collection::class);
+                }
+            }
+
+            $this->setSearchResults($districts, $districtSearchResults);
+        } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
+            $exception->handle(logMessage: 'Error when searching for districts');
         }
     }
 
-    public function getSettlements(string $property, string $settlements): void
+    /**
+     * Search eHealth settlements and store the results mapped through SettlementForm.
+     *
+     * Use Settlements by district when a registry district has been selected.
+     * The district and area already in the form supply context for its records.
+     * Without a district, the general search uses the area filter when set.
+     * A saved district name requires a registry selection before a scoped search can run.
+     * Exact matching uses the flag for the current address form.
+     * Queries shorter than two characters return before making an API request.
+     *
+     * @param  string  $property  Address property or indexed path, for example 'receptionAddress' or 'addresses.1'.
+     * @param  string  $settlements  Search results property or indexed path, for example 'settlements.1'.
+     * @param  string|null  $name  Partial or full settlement name. Null uses the address's settlement field.
+     * @param  string|null  $districtId  The UUID of the district selected in the form.
+     * @return void
+     */
+    public function getSettlements(string $property, string $settlements, ?string $name = null, ?string $districtId = null): void
     {
         $address = $this->resolveAddress($property);
 
-        $region = $address['region'] ?? null;
+        $name = trim($name ?? $address['settlement'] ?? '');
 
-        $area = $address['area'] ?? null;
-        $settlement = $address['settlement'] ?? null; // Name of the settlement to search for
+        if (mb_strlen($name) < 2) {
+            return;
+        }
+
+        $area = trim($address['area'] ?? '');
+        $district = trim($address['region'] ?? '');
+
+        // Treat blank names, legacy dashes and Kyiv districts as absent for registry search.
+        if ($district === '' || $district === '-' || mb_strtoupper($area) === 'М.КИЇВ') {
+            $district = null;
+        }
+
+        if ($district !== null && ($districtId === null || $area === '')) {
+            return;
+        }
 
         try {
-            $settlementsData = EHealth::address()->getSettlements(
-                ['region' => $area, 'district' => $region, 'name' => $settlement]
-            )->getData();
+            $mapper = objectMapper();
 
-            // Check if we need to perform an exact match for settlements based on the property being searched
+            $query = ['name' => $name];
+
+            if ($district !== null) {
+                // The district UUID in the URL limits the search to that district.
+                $settlementsData = EHealth::address()->getSettlementsByDistrict($districtId, $query)->validate()
+                    ->withDistrict($districtId, $district, $area);
+            } else {
+                // Limit the general search to the selected area when set.
+                if ($area !== '') {
+                    $query['region'] = $area;
+                }
+
+                $settlementsData = EHealth::address()->getSettlements($query)->validate();
+            }
+
             $exactMatch = $property === 'receptionAddress'
                 ? $this->exactSettlementReceptionMatch
                 : $this->exactSettlementMatch;
 
-            // If exact match is required, filter the settlements data to only include those that match the settlement name exactly (case-insensitive)
-            $this->setSuggestions(
-                $settlements,
-                $exactMatch
-                    ? array_values(array_filter(
-                        $settlementsData,
-                        static fn (array $founded): bool => mb_strtolower($founded['name']) === mb_strtolower($settlement)
-                    ))
-                    : $settlementsData
-            );
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when searching for settlements');
+            $settlementSearchResults = [];
 
-            return;
+            foreach ($settlementsData as $settlement) {
+                $settlementResult = $mapper->map($settlement, SettlementForm::class);
+
+                if (!$settlementResult->id || !$settlementResult->name) {
+                    continue;
+                }
+
+                if ($exactMatch && mb_strtolower($settlementResult->name) !== mb_strtolower($name)) {
+                    continue;
+                }
+
+                $settlementSearchResults[] = $mapper->map($settlementResult, Collection::class);
+            }
+
+            $this->setSearchResults($settlements, $settlementSearchResults);
+        } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
+            $exception->handle(logMessage: 'Error when searching for settlements');
         }
     }
 
-    public function getStreets(string $property, string $streets): void
+    /**
+     * Load validated settlement details for the address form's details popover.
+     *
+     * The SettlementInfo DTO maps the response to the fields used by Alpine.
+     * With #[Renderless], Livewire can return the array to Alpine without re-rendering the form.
+     *
+     * @param  string  $id  The settlement's eHealth UUID
+     * @return array Details, or null for an invalid UUID or a handled eHealth error.
+     */
+    #[Renderless]
+    public function getSettlementDetails(string $id): ?array
+    {
+        if (!Str::isUuid($id)) {
+            return null;
+        }
+
+        try {
+            $settlement = EHealth::address()->getSettlementDetails(strtolower($id))->validate();
+        } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
+            $exception->handle(logMessage: 'Error when loading settlement details');
+
+            return null;
+        }
+
+        $mapper = objectMapper();
+        $details = $mapper->map($settlement, SettlementInfo::class);
+
+        return $mapper->map($details, Collection::class)->all();
+    }
+
+    /**
+     * Search eHealth streets within the selected settlement and store the results mapped through StreetForm.
+     *
+     * The address's settlementId is required for the request. A selected streetType
+     * restricts the search to that type. An empty type omits the API type filter,
+     * allowing results of all street types. eHealth request and validation errors
+     * are handled here.
+     *
+     * @param  string  $property  Address property or indexed path, for example 'address' or 'addresses.1'.
+     * @param  string  $streets  Search results property or indexed path, for example 'receptionStreets' or 'streets.1'.
+     * @param  string|null  $name  Partial or full street name. Null uses the address's street field.
+     * @return void
+     */
+    public function getStreets(string $property, string $streets, ?string $name = null): void
     {
         $address = $this->resolveAddress($property);
 
@@ -292,20 +459,33 @@ trait BaseAddress
             return;
         }
 
-        $streetType = $address['streetType'] ?? null;
-        $street = $address['street'] ?? null;
+        $query = [
+            'settlement_id' => $settlementId,
+            'name' => trim($name ?? $address['street'] ?? ''),
+        ];
+
+        $streetType = trim($address['streetType'] ?? '');
+
+        if ($streetType !== '') {
+            $query['type'] = $streetType;
+        }
 
         try {
-            $this->setSuggestions(
-                $streets,
-                EHealth::address()->getStreets(
-                    ['settlement_id' => $settlementId, 'type' => $streetType, 'name' => $street]
-                )->getData()
-            );
-        } catch (EHealthException|EHealthConnectionException $exception) {
+            $streetsData = EHealth::address()->getStreets($query)->validate();
+        } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
             $exception->handle('Error when searching for streets');
 
             return;
         }
+
+        $mapper = objectMapper();
+        $streetSearchResults = [];
+
+        foreach ($streetsData as $streetDetails) {
+            $streetResult = $mapper->map($streetDetails, StreetForm::class);
+            $streetSearchResults[] = $mapper->map($streetResult, Collection::class);
+        }
+
+        $this->setSearchResults($streets, $streetSearchResults);
     }
 }

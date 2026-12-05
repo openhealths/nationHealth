@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\View\Components\Forms;
 
+use App\Rules\ExcludeEmptyAddressRegion;
 use App\Rules\Zip;
 use Illuminate\Contracts\View\View;
 
@@ -32,8 +33,8 @@ class AddressesSearch extends Addresses
             'address.type' => ['required', 'string'],
             'address.country' => ['required', 'string'],
             'address.area' => ['required', 'string'],
-            'address.region' => ['nullable', 'string'],
-            'address.settlementType' => ['required', 'string'],
+            'address.region' => [new ExcludeEmptyAddressRegion($address['region'] ?? null), 'nullable', 'string'],
+            'address.settlementType' => ['required', 'string', 'not_in:-'],
             'address.settlement' => ['required', 'string'],
             'address.settlementId' => ['required', 'string'],
             'address.streetType' => ['nullable', 'string'],

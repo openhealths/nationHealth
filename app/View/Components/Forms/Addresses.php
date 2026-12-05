@@ -6,9 +6,13 @@ namespace App\View\Components\Forms;
 
 use App\Traits\FormTrait;
 use Illuminate\View\Component;
+use App\Classes\eHealth\Api\Responses\Collections\RegionDetails;
+use App\Exceptions\EHealth\EHealthValidationException;
 use App\Classes\eHealth\EHealth;
+use App\Dto\Address\Form\Area as AreaForm;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\EHealth\EHealthConnectionException;
+use Illuminate\Support\Collection;
 
 abstract class Addresses extends Component
 {
@@ -51,12 +55,11 @@ abstract class Addresses extends Component
     public string $uid = '';
 
     /**
-     * Suffix that points the suggestion lists at the slot of this address, so that a page holding several
-     * of them searches the registry for each one on its own.
+     * Suffix for the search results of this address in a form with multiple addresses.
      *
      * @var string
      */
-    public string $suggestionsSuffix = '';
+    public string $searchResultsSuffix = '';
 
     public bool $enableType = false;
 
@@ -82,17 +85,13 @@ abstract class Addresses extends Component
 
         $this->property = $property;
 
-        // The default property keeps the ids and the suggestion lists the way they were before an address
+        // The default property keeps the ids and the search result lists the way they were before an address
         // could be bound elsewhere
         $this->uid = $property === 'address' ? '' : '-' . str_replace('.', '-', $property);
 
-        $this->suggestionsSuffix = str_contains($property, '.') ? strstr($property, '.') : '';
+        $this->searchResultsSuffix = str_contains($property, '.') ? strstr($property, '.') : '';
 
-        try {
-            $this->regions = self::regions();
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when searching for regions');
-        }
+        $this->regions = self::regions();
 
         $this->districts = $districts;
 
@@ -110,12 +109,32 @@ abstract class Addresses extends Component
     }
 
     /**
+     * Load and map region options, returning an empty list on an eHealth error.
+     *
      * @return array
-     * @throws EHealthException|EHealthConnectionException
      */
     protected static function regions(): array
     {
-        return self::$fetchedRegions ??= EHealth::address()->getRegions()->getData();
+        if (self::$fetchedRegions !== null) {
+            return self::$fetchedRegions;
+        }
+
+        try {
+            $regions = EHealth::address()->getRegions()->validate();
+        } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
+            $exception->handle(logMessage: 'Error when loading regions');
+
+            return [];
+        }
+
+        $mapper = objectMapper();
+
+        return self::$fetchedRegions = $regions->toBase()->map(
+            static fn(RegionDetails $region): array => $mapper->map(
+                $mapper->map($region, AreaForm::class),
+                Collection::class,
+            )->all(),
+        )->all();
     }
 
     abstract public static function getAddressRules(array $address): array;
