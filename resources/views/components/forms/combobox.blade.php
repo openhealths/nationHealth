@@ -78,6 +78,12 @@
         Set the bound value when an option is selected and clear it when the input is emptied.
         Restore the selected label on blur.
 
+    - caseInsensitive (boolean, optional):
+        Match string option values without regard to letter case when restoring the
+        selected label and navigating from the selected option. Defaults to false.
+        The bound value retains its original spelling until an option is selected.
+        Example: case-insensitive
+
     - searchAction (string, optional)
         Name of a public action on the owning Livewire component that accepts the
         search query as its only argument. The action (request to the API) returns a list
@@ -163,6 +169,7 @@
     'showChevron' => false,
     'disabled' => false,
     'selectOnly' => false,
+    'caseInsensitive' => false,
     'searchAction' => null,
     'searchErrorMessage' => __('errors.ehealth.messages.request_error'),
 ])
@@ -190,6 +197,7 @@
          showChevron: @js((bool) $showChevron),
          usesAlpineModel: @js((bool) $alpineModel),
          selectOnly: @js((bool) $selectOnly),
+         caseInsensitive: @js((bool) $caseInsensitive),
          fetchOptions: @if ($searchAction) query => $wire.call(@js($searchAction), query) @else null @endif
      })"
      @unless ($disabled)
@@ -329,7 +337,7 @@
 
 @assets
     <script>
-        function combobox({ options, entangled, model, modelKey, value, param, limit, allowCustom = false, showChevron = false, usesAlpineModel = false, selectOnly = false, fetchOptions = null }) {
+        function combobox({ options, entangled, model, modelKey, value, param, limit, allowCustom = false, showChevron = false, usesAlpineModel = false, selectOnly = false, caseInsensitive = false, fetchOptions = null }) {
             const usesModel = model !== null && model !== undefined;
 
             return {
@@ -380,14 +388,20 @@
                     });
                 },
 
+                matchesValue(optionValue) {
+                    return optionValue === this.value
+                        || (caseInsensitive && typeof optionValue === 'string' && typeof this.value === 'string'
+                            && optionValue.toLowerCase() === this.value.toLowerCase());
+                },
+
                 get selectedLabel() {
-                    const selected = this.options.find((option) => option[this.valueName] === this.value);
+                    const selected = this.options.find((option) => this.matchesValue(option[this.valueName]));
 
                     if (selected) {
                         return selected[this.param];
                     }
 
-                    if (this.selectedSearchOption && this.selectedSearchOption[this.valueName] === this.value) {
+                    if (this.selectedSearchOption && this.matchesValue(this.selectedSearchOption[this.valueName])) {
                         return this.selectedSearchOption[this.param];
                     }
 
@@ -529,7 +543,7 @@
 
                     const currentIndex = options.findIndex((option) => {
                         if (this.activeOptionIndex === null && !this.typing) {
-                            return this.activeOptions[option.index][this.valueName] === this.value;
+                            return this.matchesValue(this.activeOptions[option.index][this.valueName]);
                         }
 
                         return option.index === this.activeOptionIndex;

@@ -103,7 +103,7 @@
 
                 this.clearArea();
 
-                if (value === 'М.КИЇВ') {
+                if (value?.toLocaleUpperCase('uk-UA') === 'М.КИЇВ') {
                     this.setKyivSettlement();
                 }
             });
@@ -218,6 +218,7 @@
         bind="receptionAddress.area"
         alpine-model="address.area"
         search-action="searchAreas"
+        case-insensitive
         bind-value="name"
         bind-param="name"
         :label="__('forms.area')"
@@ -247,7 +248,7 @@
             async searchDistricts(input) {
                 const query = this.districtQuery?.trim() ?? '';
 
-                if (document.activeElement !== input || query.length < searchStartLength || this.address.area === 'М.КИЇВ') {
+                if (document.activeElement !== input || query.length < searchStartLength || this.address.area?.toLocaleUpperCase('uk-UA') === 'М.КИЇВ') {
                     return;
                 }
 
@@ -263,7 +264,7 @@
             :value="districtQuery ?? (address.region === '-' ? '' : address.region ?? '')"
             @input="
                 showTo = false;
-                if (address.area === 'М.КИЇВ') {
+                if (address.area?.toLocaleUpperCase('uk-UA') === 'М.КИЇВ') {
                     address.region = $el.value;
                 } else {
                     districtQuery = $el.value;
