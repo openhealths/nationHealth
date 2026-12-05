@@ -15,6 +15,7 @@ use App\Models\Person\Person;
 use App\Models\Relations\AuthenticationMethod as AuthenticationMethodModel;
 use App\Rules\AlphaNumericWithSymbols;
 use App\Rules\EightDigitsHyphenFiveDigits;
+use App\Rules\ExcludeEmptyAddressRegion;
 use App\Rules\InDictionary;
 use App\Rules\NameFields;
 use App\Rules\PhoneNumber;
@@ -367,7 +368,10 @@ class PersonForm extends BaseForm
             "person.addresses.$index.type" => ['required', new InDictionary('ADDRESS_TYPE')],
             "person.addresses.$index.country" => ['required', new InDictionary('COUNTRY')],
             "person.addresses.$index.area" => [$registryField, 'string', 'max:255', $textPattern],
-            "person.addresses.$index.region" => ['nullable', 'string', 'max:255', $textPattern],
+            "person.addresses.$index.region" => [
+                new ExcludeEmptyAddressRegion($this->person['addresses'][$index]['region'] ?? null),
+                'nullable', 'string', 'max:255', $textPattern
+            ],
             "person.addresses.$index.settlement" => [$registryField, 'string', 'max:255', $textPattern],
             "person.addresses.$index.street" => ['nullable', 'string', 'max:255', $textPattern],
             "person.addresses.$index.settlementId" => $isUkraineAddress

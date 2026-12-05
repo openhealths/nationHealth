@@ -104,8 +104,6 @@ class DivisionForm extends Form
 
         $errors = [];
 
-        $this->prepareAddresses();
-
         try {
             $errors = $this->component->addressValidation();
 
@@ -114,6 +112,7 @@ class DivisionForm extends Form
                 $errors = \array_merge($errors, $receptionErrors);
             }
 
+            $this->prepareAddresses();
             $this->validate();
 
             if (!empty($errors)) {

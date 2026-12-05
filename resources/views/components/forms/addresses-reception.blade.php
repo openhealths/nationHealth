@@ -261,7 +261,14 @@
     >
         <input
             :value="districtQuery ?? (address.region === '-' ? '' : address.region ?? '')"
-            @input="showTo = false; districtQuery = $el.value"
+            @input="
+                showTo = false;
+                if (address.area === 'М.КИЇВ') {
+                    address.region = $el.value;
+                } else {
+                    districtQuery = $el.value;
+                }
+            "
             @input.debounce.400ms="searchDistricts($el)"
             @keydown.escape="showTo = false"
             @change="showTo = false"
@@ -281,7 +288,7 @@
             autocomplete="off"
             aria-describedby="@error('receptionAddress.region') addressRRegionErrorHelp @enderror"
             class="input @error('receptionAddress.region') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="address.area === 'М.КИЇВ' || readonly"
+            :disabled="readonly"
         />
 
         <div x-show="showTo" x-cloak>

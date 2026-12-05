@@ -28,7 +28,11 @@ trait ReceptionAddressSearch
         $errors = [];
 
         try {
-            $this->validate(AddressesReception::getAddressRules($this->receptionAddress), AddressesReception::getAddressMessages());
+            $validated = $this->validate(AddressesReception::getAddressRules($this->receptionAddress), AddressesReception::getAddressMessages());
+
+            if (!\array_key_exists('region', $validated['receptionAddress'])) {
+                unset($this->receptionAddress['region']);
+            }
         } catch (ValidationException $err) {
             $errors = $err->validator->errors()->toArray();
         }

@@ -28,7 +28,11 @@ trait AddressSearch
         $errors = [];
 
         try {
-            $this->validate(AddressesSearch::getAddressRules($this->address), AddressesSearch::getAddressMessages());
+            $validated = $this->validate(AddressesSearch::getAddressRules($this->address), AddressesSearch::getAddressMessages());
+
+            if (!\array_key_exists('region', $validated['address'])) {
+                unset($this->address['region']);
+            }
         } catch (ValidationException $err) {
             $errors = $err->validator->errors()->toArray();
         }
