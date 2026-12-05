@@ -17,6 +17,14 @@
         readonly: {{ $readonly ? 'true' : 'false' }},
         selecting: false,
         selectionArea: null,
+        selectedDistrict: null,
+        get districtId() {
+            if (this.selectedDistrict?.name === this.address.region && this.selectedDistrict?.area === this.address.area) {
+                return this.selectedDistrict?.id ?? null;
+            }
+
+            return null;
+        },
         clearStreet() {
             this.address.building = '';
             this.address.apartment = '';
@@ -34,6 +42,7 @@
             this.clearSettlement();
         },
         clearArea() {
+            this.selectedDistrict = null;
             this.address.region = '';
             this.clearRegion();
         },
@@ -44,9 +53,11 @@
             }
 
             this.address.region = district.name;
+            this.selectedDistrict = { id: district.id, name: district.name, area: district.area };
             this.clearRegion();
         },
-        selectSettlement(settlement) {
+        async selectSettlement(settlement) {
+            const needsType = this.districtId !== null && !settlement.settlementType;
             this.selecting = false;
 
             if (settlement.area !== this.address.area) {
@@ -55,10 +66,23 @@
             }
 
             this.address.region = settlement.region;
-            this.address.settlementType = settlement.settlementType;
+            this.selectedDistrict = settlement.districtId
+                ? { id: settlement.districtId, name: settlement.region, area: settlement.area }
+                : null;
+            this.address.settlementType = settlement.settlementType ?? '';
             this.address.settlement = settlement.name;
             this.address.settlementId = settlement.id;
             this.clearSettlement();
+
+            if (!needsType) {
+                return;
+            }
+
+            const details = await $wire.call('getSettlementDetails', settlement.id).catch(() => null);
+
+            if (details?.settlementType && this.address.settlementId === settlement.id && !this.address.settlementType) {
+                this.address.settlementType = details.settlementType;
+            }
         },
         setKyivSettlement() {
             this.address.settlementType = 'CITY';
@@ -265,7 +289,10 @@
                 showTo = false;
                 selecting = false;
                 districts = [];
-                if (districtQuery !== null) address.region = '';
+                if (districtQuery !== null) {
+                    selectedDistrict = null;
+                    address.region = '';
+                }
                 districtQuery = null;
             "
             type="text"
@@ -322,7 +349,12 @@
             {{-- :disabled="!address.area||readonly" --}}
             :disabled="readonly"
         >
-            <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
+            <option
+                value=""
+                selected
+                hidden
+                x-text="address.settlementId ? '-' : @js('-- ' . __('forms.select') . ' --')"
+            >-- {{ __('forms.select') }} --</option>
 
             @isset($dictionaries['SETTLEMENT_TYPE'])
                 @foreach ($dictionaries['SETTLEMENT_TYPE'] as $key => $type)
@@ -350,6 +382,8 @@
         {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
         x-data="{
             showTo: false,
+            searchTimer: null,
+            backspaceStartValue: null,
             settlementsState: $wire.entangle('settlements{{ $searchResultsSuffix }}'),
             get settlements() {
                 return this.settlementsState ?? [];
@@ -359,6 +393,13 @@
             },
             exactSearch: $wire.entangle('exactSettlementMatch'),
             areas: @js(array_values($regions ?? [])),
+            get needsDistrictSelection() {
+                const district = this.address.region?.trim();
+                const area = this.address.area?.trim() ?? '';
+
+                return district && district !== '-' && area.toLocaleUpperCase('uk-UA') !== 'М.КИЇВ'
+                    && (!this.districtId || !area);
+            },
             get settlementOptions() {
                 return this.settlements.flatMap(settlement => {
                     const area = this.areas.find(area => settlement.areaId && area.id === settlement.areaId)
@@ -367,15 +408,46 @@
                     return area ? [{ ...settlement, area: area.name }] : [];
                 });
             },
-            async searchSettlements(input) {
+            scheduleSettlementSearch(input) {
+                clearTimeout(this.searchTimer);
                 const query = input.value.trim();
 
-                if (document.activeElement !== input || query.length < searchStartLength) {
+                if (this.backspaceStartValue !== null || query.length < this.searchStartLength) {
                     return;
                 }
 
-                await $wire.call('updateSettlement', '{{ $property }}', 'settlements{{ $searchResultsSuffix }}', query);
-                this.showTo = document.activeElement === input && input.value.trim() === query;
+                this.searchTimer = setTimeout(() => this.searchSettlements(input, query), 400);
+            },
+            finishSettlementBackspace(input) {
+                const startValue = this.backspaceStartValue;
+                this.backspaceStartValue = null;
+
+                if (startValue !== null && input.value !== startValue) {
+                    this.scheduleSettlementSearch(input);
+                }
+            },
+            async searchSettlements(input, query) {
+                if (document.activeElement !== input || this.backspaceStartValue !== null || input.value.trim() !== query) {
+                    return;
+                }
+
+                const { area, region } = this.address;
+                const districtId = this.districtId;
+
+                if (this.needsDistrictSelection) {
+                    this.settlements = [];
+                    this.showTo = true;
+
+                    return;
+                }
+
+                await $wire.call('updateSettlement', '{{ $property }}', 'settlements{{ $searchResultsSuffix }}', query, districtId);
+                this.showTo = document.activeElement === input
+                    && this.backspaceStartValue === null
+                    && input.value.trim() === query
+                    && this.address.area === area
+                    && this.address.region === region
+                    && this.districtId === districtId;
             }
         }"
     >
@@ -388,14 +460,22 @@
                     selecting = false;
                     address.settlementId = '';
                     clearSettlement();
+                    scheduleSettlementSearch($el);
                 "
-                @input.debounce.400ms="searchSettlements($el)"
+                @keydown.backspace="backspaceStartValue ??= $el.value"
+                @keyup.backspace="finishSettlementBackspace($el)"
                 @keydown.escape="showTo = false"
                 @change="
                     showTo = false;
                     settlements = [];
                 "
-                @blur="showTo = false; selecting = false; settlements = []"
+                @blur="
+                    clearTimeout(searchTimer);
+                    backspaceStartValue = null;
+                    showTo = false;
+                    selecting = false;
+                    settlements = [];
+                "
                 required
                 type="text"
                 placeholder=" "
@@ -429,7 +509,10 @@
                         </template>
 
                         <div x-show="settlementOptions.length === 0" x-cloak>
-                            <li class="cursor-default px-4 py-2">{{ __('forms.nothing_found') }}</li>
+                            <li
+                                class="cursor-default px-4 py-2"
+                                x-text="needsDistrictSelection ? @js(__('forms.addresses.select_district_for_settlement_search')) : @js(__('forms.nothing_found'))"
+                            ></li>
                         </div>
                     </ul>
                 </div>

@@ -23,6 +23,10 @@ class Settlement
     #[Map(target: '[settlementType]', if: new SourceClass(self::class))]
     public ?string $settlementType = null;
 
+    #[Map(source: '[district_id]', if: new SourceClass(SettlementDetails::class))]
+    #[Map(target: '[districtId]', if: new SourceClass(self::class))]
+    public ?string $districtId = null;
+
     #[Map(source: '[district]', if: new SourceClass(SettlementDetails::class))]
     #[Map(target: '[region]', if: new SourceClass(self::class))]
     public ?string $region = null;
@@ -36,7 +40,7 @@ class Settlement
     public ?string $area = null;
 
     /**
-     * The API returns `name`, while the published response example uses `settlement_name`.
+     * The general search and detail responses use `name`. The district list uses `settlement_name`.
      */
     public static function settlementName(?string $name, SettlementDetails $settlement): ?string
     {

@@ -13,6 +13,7 @@ use App\Livewire\LegalEntity\LegalEntityDetails;
 use App\Models\LegalEntity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -79,7 +80,7 @@ class LegalEntityDetailsLifecycleTest extends TestCase
         };
         $mappedFields = match ($apiMethod) {
             'getDistricts' => ['areaId' => null, 'area' => null],
-            'getSettlements' => ['settlementType' => null, 'region' => null, 'areaId' => null, 'area' => null],
+            'getSettlements' => ['settlementType' => null, 'districtId' => null, 'region' => null, 'areaId' => null, 'area' => null],
             'getStreets' => ['streetType' => 'STREET'],
         };
         $expectedResult = new Collection(array_merge($suggestions[0], $mappedFields));
@@ -91,6 +92,7 @@ class LegalEntityDetailsLifecycleTest extends TestCase
 
         Livewire::test(LegalEntityDetailsLifecycleComponent::class)
             ->set('address.area', '')
+            ->set('address.region', '')
             ->call($action, 'address', $suggestionsProperty, 'Новий запис')
             ->assertSet($suggestionsProperty, [$expectedResult])
             ->assertSee($this->legalEntity->uuid);
@@ -143,7 +145,11 @@ class LegalEntityDetailsLifecycleTest extends TestCase
     }
 
     #[DataProvider('settlementGeographicFilters')]
-    public function test_settlement_search_filters_by_selected_area_and_district(array $address, array $query): void
+    public function test_general_settlement_search_applies_geographic_filters(
+        array $address,
+        array $query,
+        ?string $districtId = null,
+    ): void
     {
         $response = Mockery::mock(EHealthResponse::class);
         $response->shouldReceive('validate')->once()->andReturn(new Settlements());
@@ -153,8 +159,9 @@ class LegalEntityDetailsLifecycleTest extends TestCase
 
         Livewire::test(LegalEntityDetailsLifecycleComponent::class)
             ->set('address', $address)
-            ->call('updateSettlement', 'address', 'settlements', 'Ірп')
+            ->call('updateSettlement', 'address', 'settlements', 'Ірп', $districtId)
             ->assertSet('settlements', [])
+            ->assertSet('address', $address)
             ->assertSee($this->legalEntity->uuid);
     }
 
@@ -162,11 +169,15 @@ class LegalEntityDetailsLifecycleTest extends TestCase
     {
         return [
             'no area or district' => [[], ['name' => 'Ірп']],
-            'district only' => [['region' => 'БУЧАНСЬКИЙ'], ['name' => 'Ірп', 'district' => 'БУЧАНСЬКИЙ']],
             'area only' => [['area' => 'КИЇВСЬКА'], ['name' => 'Ірп', 'region' => 'КИЇВСЬКА']],
-            'area and district' => [
-                ['area' => 'КИЇВСЬКА', 'region' => 'БУЧАНСЬКИЙ'],
-                ['name' => 'Ірп', 'region' => 'КИЇВСЬКА', 'district' => 'БУЧАНСЬКИЙ'],
+            'manual Kyiv district' => [
+                ['area' => 'М.КИЇВ', 'region' => 'Шевченківський'],
+                ['name' => 'Ірп', 'region' => 'М.КИЇВ'],
+            ],
+            'Kyiv with a supplied district UUID' => [
+                ['area' => 'М.Київ', 'region' => 'Шевченківський'],
+                ['name' => 'Ірп', 'region' => 'М.Київ'],
+                'b9c32aa4-deb8-4823-aa63-b8e4c9740413',
             ],
             'empty area and district' => [['area' => '', 'region' => ''], ['name' => 'Ірп']],
             'null area and district' => [['area' => null, 'region' => null], ['name' => 'Ірп']],
@@ -175,6 +186,83 @@ class LegalEntityDetailsLifecycleTest extends TestCase
                 ['area' => 'КИЇВСЬКА', 'region' => '-'],
                 ['name' => 'Ірп', 'region' => 'КИЇВСЬКА'],
             ],
+        ];
+    }
+
+    public function test_settlement_search_waits_for_registry_selection_of_saved_district(): void
+    {
+        $api = Mockery::mock(AddressApi::class);
+        $api->shouldNotReceive('getSettlements', 'getSettlementsByDistrict', 'getSettlementDetails');
+        $this->instance(AddressApi::class, $api);
+
+        $address = ['area' => 'КИЇВСЬКА', 'region' => 'Бучанський'];
+        Livewire::test(LegalEntityDetailsLifecycleComponent::class)
+            ->set('address', $address)
+            ->call('updateSettlement', 'address', 'settlements', 'Ірп')
+            ->assertSet('settlements', [])
+            ->assertSet('address', $address);
+    }
+
+    #[DataProvider('settlementDistrictNameMatches')]
+    public function test_settlement_search_uses_only_the_district_endpoint(bool $exactMatch): void
+    {
+        $districtId = 'b9c32aa4-deb8-4823-aa63-b8e4c9740413';
+        $settlementId = '72d0f81a-f456-4928-af42-dd61a41eb8d2';
+        $otherSettlementId = (string) Str::uuid();
+        $area = 'ДНІПРОПЕТРОВСЬКА';
+        $district = 'ДНІПРОВСЬКИЙ';
+        config(['ehealth.api.domain' => 'https://addresses.test']);
+        $scopedPath = "/api/uaddresses/districts/$districtId/settlements";
+        $responses = [
+            $scopedPath => [
+                ['id' => $settlementId, 'settlement_name' => 'СТАРОДНІПРОВСЬКЕ'],
+                ['id' => $otherSettlementId, 'settlement_name' => 'СТАРОДНІПРОВСЬКЕ-ДРУГЕ', 'type' => 'VILLAGE'],
+            ],
+        ];
+        $requests = [];
+        $api = new AddressApi();
+        $api->preventStrayRequests()->stub(function (Request $request) use ($responses, &$requests) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            parse_str(parse_url($request->url(), PHP_URL_QUERY) ?? '', $query);
+            $requests[] = [$path, $query];
+
+            $this->assertArrayHasKey($path, $responses);
+
+            return Http::response(['data' => $responses[$path]]);
+        });
+        $this->instance(AddressApi::class, $api);
+
+        $resultContext = [
+            'settlementType' => null,
+            'districtId' => $districtId,
+            'region' => $district,
+            'areaId' => null,
+            'area' => $area,
+        ];
+        $expectedResults = [new Collection(['id' => $settlementId, 'name' => 'СТАРОДНІПРОВСЬКЕ'] + $resultContext)];
+        if (!$exactMatch) {
+            $expectedResults[] = new Collection([
+                'id' => $otherSettlementId,
+                'name' => 'СТАРОДНІПРОВСЬКЕ-ДРУГЕ',
+                'settlementType' => 'VILLAGE',
+            ] + $resultContext);
+        }
+
+        Livewire::test(LegalEntityDetailsLifecycleComponent::class)
+            ->set('address', ['area' => $area, 'region' => $district])
+            ->set('exactSettlementMatch', $exactMatch)
+            ->call('updateSettlement', 'address', 'settlements', 'Стародніпровське', $districtId)
+            ->assertSet('settlements', $expectedResults);
+
+        $searchRequest = [$scopedPath, ['page' => '1', 'page_size' => '10', 'name' => 'Стародніпровське']];
+        $this->assertSame([$searchRequest], $requests);
+    }
+
+    public static function settlementDistrictNameMatches(): array
+    {
+        return [
+            'full name' => [true],
+            'partial name' => [false],
         ];
     }
 

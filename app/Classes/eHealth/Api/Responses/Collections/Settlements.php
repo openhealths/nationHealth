@@ -24,4 +24,19 @@ class Settlements extends Collection
             $this->items,
         );
     }
+
+    /**
+     * Add the selected district and region to the records returned by Settlements by district.
+     */
+    public function withDistrict(string $districtId, string $district, string $region): self
+    {
+        return $this->map(
+            static fn(SettlementDetails $settlement): SettlementDetails => new SettlementDetails([
+                ...$settlement->all(),
+                'district_id' => $districtId,
+                'district' => $district,
+                'region' => $region,
+            ]),
+        );
+    }
 }

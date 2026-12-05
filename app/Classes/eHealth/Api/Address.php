@@ -227,6 +227,53 @@ class Address extends Request
     }
 
     /**
+     * Search settlements belonging to the district identified by its eHealth UUID.
+     *
+     * @param  string  $districtId  The selected district's eHealth UUID.
+     * @param  array{name?: string, koatuu?: string, page?: int, page_size?: int}  $query
+     * @return PromiseInterface|EHealthResponse
+     * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://e-health-ua.atlassian.net/wiki/spaces/ESOZ/pages/17570693121
+     */
+    public function getSettlementsByDistrict(string $districtId, array $query = []): PromiseInterface|EHealthResponse
+    {
+        $this->setValidator($this->validateSettlementsByDistrict(...));
+
+        $mergedQuery = array_merge(
+            $this->options['query'] ?? [],
+            ['page' => 1, 'page_size' => 10],
+            $query,
+        );
+
+        return $this->get(self::URL . '/districts/' . rawurlencode($districtId) . '/settlements', $mergedQuery);
+    }
+
+    /**
+     * Validate the settlement IDs and names returned by the district endpoint.
+     *
+     * @throws EHealthValidationException
+     */
+    protected function validateSettlementsByDistrict(EHealthResponse $response): Settlements
+    {
+        $validator = Validator::make(['data' => $response->json(EHealthResponse::DATA_PATH)], [
+            'data' => 'present|array|list',
+            'data.*.id' => 'required|uuid',
+            'data.*.settlement_name' => 'required|string',
+            'data.*.type' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            throw new EHealthValidationException(
+                ['error' => ['message' => implode(', ', $validator->errors()->all())]],
+                $response->errorTranslator(),
+            );
+        }
+
+        return new Settlements($validator->validated()['data']);
+    }
+
+    /**
      * Get settlement details by ID.
      *
      * @param  string  $id  The settlement's eHealth UUID
@@ -243,7 +290,8 @@ class Address extends Request
     }
 
     /**
-     * Validate only the settlement response fields and wrap each record for DTO mapping.
+     * Validate the settlement details and wrap the record for DTO mapping.
+     *
      * @param  EHealthResponse  $response
      * @param  string  $id  The settlement's eHealth UUID
      * @throws EHealthValidationException

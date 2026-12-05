@@ -30,7 +30,7 @@ class AddressesReception extends Addresses
             'receptionAddress.country' => ['required', 'string'],
             'receptionAddress.area' => ['required', 'string'],
             'receptionAddress.region' => ['nullable', 'string'],
-            'receptionAddress.settlementType' => ['required', 'string'],
+            'receptionAddress.settlementType' => ['required', 'string', 'not_in:-'],
             'receptionAddress.settlement' => ['required', 'string'],
             'receptionAddress.settlementId' => ['required', 'string'],
             'receptionAddress.streetType' => ['nullable', 'string'],

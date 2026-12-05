@@ -33,7 +33,7 @@ class AddressesSearch extends Addresses
             'address.country' => ['required', 'string'],
             'address.area' => ['required', 'string'],
             'address.region' => ['nullable', 'string'],
-            'address.settlementType' => ['required', 'string'],
+            'address.settlementType' => ['required', 'string', 'not_in:-'],
             'address.settlement' => ['required', 'string'],
             'address.settlementId' => ['required', 'string'],
             'address.streetType' => ['nullable', 'string'],
