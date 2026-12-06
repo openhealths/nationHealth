@@ -23,7 +23,8 @@ class PersonRepository
         'phones',
         'authentication_methods',
         'addresses',
-        'confidant_person'
+        'confidant_person',
+        'confidant_person_relationship'
     ];
 
     public function getById(int $personId): Person
