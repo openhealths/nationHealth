@@ -83,6 +83,96 @@ class LegalEntityOwnerEmailReuseTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_confirming_edrpou_keeps_the_last_confirmed_owner_on_reload_and_for_signing(): void
+    {
+        $component = $this->registration(false, '1234567890', false);
+        $component->legalEntityForm->edrpou = '12345678';
+        $this->assertTrue($component->nextStep(1));
+        $this->assertTrue($component->nextStep(2));
+
+        $component->legalEntityForm->owner['lastName'] = 'Петренко';
+        $component->legalEntityForm->edrpou = '87654321';
+        $this->assertTrue($component->nextStep(1));
+
+        $reloaded = new CreateLegalEntity();
+        $reloaded->legalEntityForm = new LegalEntitiesForms($reloaded, 'legalEntityForm');
+        $reloaded->boot(Repository::address(), Repository::phone());
+        $reloaded->mount();
+
+        $this->assertSame('87654321', $reloaded->legalEntityForm->edrpou);
+        $this->assertSame('Керівник', $reloaded->legalEntityForm->owner['lastName']);
+
+        $component->legalEntityForm->knedp = 'test';
+        $component->legalEntityForm->publicOffer = ['consent' => false];
+
+        try {
+            $component->createLegalEntity('test-key', 'test-password');
+            $this->fail('The form must require consent before signing.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(['legalEntityForm.publicOffer.consent'], array_keys($exception->errors()));
+        }
+
+        $this->assertSame('Керівник', $component->legalEntityForm->owner['lastName']);
+        Http::assertNothingSent();
+    }
+
+    public function test_license_type_follows_the_confirmed_legal_entity_type(): void
+    {
+        $component = $this->registration(false, '1234567890', false);
+        $component->legalEntityForm->edrpou = '12345678';
+        $this->assertTrue($component->nextStep(1));
+        $this->assertSame('MSP', $component->legalEntityForm->license['type'] ?? null);
+
+        $component->legalEntityForm->type = LegalEntity::TYPE_PHARMACY;
+        $component->legalEntityForm->license['issuedBy'] = 'Непідтверджений запис';
+        $this->assertTrue($component->nextStep(1));
+        $this->assertSame('PHARMACY', $component->legalEntityForm->license['type'] ?? null);
+
+        $reloaded = new CreateLegalEntity();
+        $reloaded->legalEntityForm = new LegalEntitiesForms($reloaded, 'legalEntityForm');
+        $reloaded->boot(Repository::address(), Repository::phone());
+        $reloaded->mount();
+
+        $this->assertSame(['type' => 'PHARMACY'], $reloaded->legalEntityForm->license);
+    }
+
+    #[DataProvider('invalidIssueDates')]
+    public function test_invalid_document_issue_date_does_not_enter_the_draft(string $invalidDate, bool $confirmed): void
+    {
+        $component = $this->registration(false, '1234567890', false);
+        $component->legalEntityForm->edrpou = '12345678';
+        $this->assertTrue($component->nextStep(1));
+
+        if ($confirmed) {
+            $this->assertTrue($component->nextStep(2));
+        }
+
+        $component->legalEntityForm->owner['documents'][0]['issuedAt'] = $invalidDate;
+        try {
+            $component->nextStep(2);
+            $this->fail('The invalid issue date was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('legalEntityForm.owner.documents.0.issuedAt', $exception->errors());
+        }
+
+        $reloaded = new CreateLegalEntity();
+        $reloaded->legalEntityForm = new LegalEntitiesForms($reloaded, 'legalEntityForm');
+        $reloaded->boot(Repository::address(), Repository::phone());
+        $reloaded->mount();
+
+        $this->assertSame($confirmed ? '01.01.2020' : null, $reloaded->legalEntityForm->owner['documents'][0]['issuedAt'] ?? null);
+        Http::assertNothingSent();
+    }
+
+    public static function invalidIssueDates(): array
+    {
+        return [
+            'future date in existing draft' => ['01.01.2099', true],
+            'date before the minimum age in existing draft' => ['01.01.1990', true],
+            'invalid calendar date in new draft' => ['31.02.2020', false],
+        ];
+    }
+
     public static function existingOwners(): array
     {
         $cases = [];

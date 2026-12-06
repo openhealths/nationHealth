@@ -19,10 +19,14 @@ use Exception;
 
 class CreateLegalEntity extends LegalEntity
 {
+    protected const int MAX_STEP = 7;
+
+    protected const int DRAFT_CACHE_DAYS = 90;
+
     protected bool $isNew = false;
 
     /**
-     * @var int The current step of the process
+     * @var array The current step of the process
      */
     protected array $steps = [
         'index' => 1,
@@ -41,7 +45,7 @@ class CreateLegalEntity extends LegalEntity
     ): void {
         parent::boot($addressRepository, $phoneRepository);
 
-        $this->setLegalEntity();
+        $this->legalEntity = $this->getLegalEntity() ?? new LegalEntityModel();
 
         $this->getCurrentStepFromCache();
     }
@@ -54,7 +58,7 @@ class CreateLegalEntity extends LegalEntity
      *
      * @return array
      */
-    private function setInitialOwnerValues(array $initials): array
+    protected function setInitialOwnerValues(array $initials): array
     {
         foreach ($initials as $key => $value) {
             $this->legalEntityForm->owner[$key] ??= $value;
@@ -65,14 +69,20 @@ class CreateLegalEntity extends LegalEntity
 
     public function mount(?string $legalEntityId = null): void
     {
-        parent::mount();
+        // Use the default legal entity type when there is no saved registration draft.
+        $this->isNew = ! parent::setLegalEntity();
 
-        // parent::setLegalEntity() return false if previous legal entity is not set, so we can determine that we are creating new legal entity
-        $this->isNew = !parent::setLegalEntity();
+        parent::mount();
 
         $this->getOwnerFields();
 
         $this->setOwnerFromCache();
+
+        $this->restoreStepOptions();
+
+        if (! $this->isNew) {
+            $this->setLicenseTypeFromLegalEntity();
+        }
     }
 
     /**
@@ -87,8 +97,10 @@ class CreateLegalEntity extends LegalEntity
 
     /**
      * Set the owner information from the cache if available.
+     *
+     * @return void
      */
-    private function setOwnerFromCache(): void
+    protected function setOwnerFromCache(): void
     {
         // Check if the owner information is available in the cache and the user is not a legal entity
         $this->legalEntityForm->owner = Cache::get($this->ownerCacheKey) ?? $this->setInitialOwnerValues([
@@ -101,44 +113,91 @@ class CreateLegalEntity extends LegalEntity
 
     /**
      * Set the currentStep information from the cache if available.
+     *
+     * @return void
      */
-    private function getCurrentStepFromCache(): void
+    protected function getCurrentStepFromCache(): void
     {
         // Check if the information about step state is available in the cache
         if (Cache::has($this->stepCacheKey)) {
             $this->steps = Cache::get($this->stepCacheKey); // Get the current steps information from cache
-
-            $this->legalEntityForm->accreditationShow = $this->steps['accreditationShow'];
-            $this->legalEntityForm->archivationShow = $this->steps['archivationShow'];
         }
     }
 
     /**
-     * Set the currentStep information from the cache if available.
+     * Restore accreditation and archive toggles from the saved step state and
+     * set the other toggles from the saved beneficiary and receiver funds code.
+     *
+     * @return void
      */
-    private function putCurrentStepToCache(): void
+    protected function restoreStepOptions(): void
     {
-        $this->steps['accreditationShow'] = $this->legalEntityForm->accreditationShow;
-        $this->steps['archivationShow'] = $this->legalEntityForm->archivationShow;
+        $this->legalEntityForm->accreditationShow = $this->steps['accreditationShow'];
+        $this->legalEntityForm->archivationShow = $this->steps['archivationShow'];
 
-        // Check if the information about step state is available in the cache or step data has been changed
-        Cache::put($this->stepCacheKey, $this->steps, now()->days(90));
+        $this->legalEntityForm->onBeneficiaryUpdated($this->legalEntityForm->beneficiary ?? '');
+        $this->legalEntityForm->onReceiverFundsCodeUpdated($this->legalEntityForm->receiverFundsCode ?? '');
     }
 
-    private function saveFormRawData(): void
+    /**
+     * Save the current step information to the cache.
+     */
+    protected function putCurrentStepToCache(): void
     {
-        if ($this->checkOwnerChanges()) {
-            Cache::put($this->ownerCacheKey, $this->legalEntityForm->owner, now()->days(90));
+        // Check if the information about step state is available in the cache or step data has been changed
+        Cache::put($this->stepCacheKey, $this->steps, now()->addDays(self::DRAFT_CACHE_DAYS));
+    }
+
+    /**
+     * Only the "Next" button will save the entered data, so everything changed in the fields
+     * after the last "Next" click is dropped and the form is restored from the cache.
+     *
+     * @return bool Whether the saved draft was restored
+     */
+    protected function discardUnsavedChanges(): bool
+    {
+        $draft = $this->getLegalEntityFromCache();
+
+        if ($draft === null) {
+            return false;
         }
 
-        if ($this->checkLegalEntityTypeChanges()) {
-            // Set the license type based on the legal entity type for the license step
-            $this->legalEntityForm->license['type'] = $this->getLicenseTypesByLegalEntityType($this->legalEntityForm->type);
+        $this->legalEntityForm->reset([
+            'type',
+            'edrpou',
+            'owner',
+            'phones',
+            'website',
+            'email',
+            'accreditation',
+            'license',
+            'archive',
+            'beneficiary',
+            'receiverFundsCode',
+            'residenceAddress'
+        ]);
+
+        $this->legalEntity = $draft;
+        $this->fillLegalEntityForm();
+
+        $this->address = [
+            'country' => Address::DEFAULT_COUNTRY,
+            'type' => Address::DEFAULT_TYPE
+        ];
+
+        $this->mergeAddress($this->convertArrayKeysToCamelCase($this->legalEntity->toArray())['address'] ?? []);
+
+        $this->setOwnerFromCache();
+
+        $this->getCurrentStepFromCache();
+
+        $this->restoreStepOptions();
+
+        if (! empty($this->legalEntityForm->license)) {
+            $this->setLicenseTypeFromLegalEntity();
         }
 
-        $this->putLegalEntityInCache();
-
-        $this->putCurrentStepToCache();
+        return true;
     }
 
     /**
@@ -147,41 +206,40 @@ class CreateLegalEntity extends LegalEntity
      * and ensures the current step does not exceed the total steps.
      * This will automatically switches to the step's form on the web page.
      *
+     * @param  int  $activeStep  The current active step of the process
+     * @return bool Whether the step was successfully advanced
      * @throws ValidationException
      */
-    public function nextStep($activeStep): bool
+    public function nextStep(int $activeStep): bool
     {
-        $this->saveFormRawData();
+        if ($activeStep < 1 || $activeStep > self::MAX_STEP) {
+            return false;
+        }
 
         $this->resetErrorBag();
 
         $this->validateData($activeStep);
 
-        // If we're on the last uncompleted step but not on the previous (already filled with data)
+        $this->saveStep($activeStep);
+
+        // Shift to the next step only when the user completes the next unfinished step.
         if ($activeStep === $this->steps['index']) {
-            $this->increaseStep();
+            $this->steps['index']++;
         }
+
+        $this->putCurrentStepToCache();
 
         return true;
     }
 
     /**
-     * Increase step number and save it to the $this->currentStep array
-     * Also appropriate step's key will saved also
+     * Validate the specified step, or the next unfinished step if none is specified.
      *
+     * @param  int|null  $activeStep  The step to validate, or null to validate the next unfinished step.
      * @return void
+     * @throws ValidationException If the step data is invalid.
      */
-    protected function increaseStep(): void
-    {
-        $this->steps['index']++;
-
-        $this->putCurrentStepToCache();
-    }
-
-    /**
-     * @throws ValidationException
-     */
-    protected function validateData($activeStep = null): void
+    protected function validateData(?int $activeStep = null): void
     {
         $stepNumber = $activeStep ?? $this->steps['index'];
 
@@ -203,7 +261,7 @@ class CreateLegalEntity extends LegalEntity
     {
         $normalizedData = [];
 
-        if (!empty($data)) {
+        if (! empty($data)) {
             foreach ($data as $key => $value) {
                 switch ($key) {
                     case 'id':
@@ -227,69 +285,91 @@ class CreateLegalEntity extends LegalEntity
 
             $this->legalEntityForm->fill($normalizedData);
 
-            if (!Cache::has($this->entityCacheKey) || $this->checkChanges()) {
-                Cache::put($this->entityCacheKey, $this->legalEntity, now()->days(90));
+            if (! Cache::has($this->entityCacheKey) || $this->checkChanges()) {
+                Cache::put($this->entityCacheKey, $this->legalEntity, now()->addDays(self::DRAFT_CACHE_DAYS));
             }
         }
     }
 
     /**
-     * Update the legal entity in the cache if changes are detected or it doesn't exist already.
+     * Update only the confirmed step in the cached registration draft.
+     *
+     * @param  int  $step  The step number to save
+     * @return void
      */
-    private function putLegalEntityInCache(): void
+    protected function saveStep(int $step): void
     {
-        // Convert all camelCase keys to snake_case because the Legal Entity model uses snake_case
-        $formData = $this->convertArrayKeysToSnakeCase($this->legalEntityForm->toArray());
+        $form = $this->legalEntityForm;
 
-        $fillableData = array_intersect_key($formData, array_flip([
-            'accreditation',
-            'archive',
-            'beneficiary',
-            'edrpou',
-            'email',
-            'receiver_funds_code',
-            'residence_address',
-            'website'
-        ]));
+        $draft = $this->legalEntity; // draft here saved LegalEntity data in cache for the current user
 
-        // Fill the legal entity model with data from the form
-        $this->legalEntity->fill($fillableData);
+        // Calculate the expiration time for the cache entry
+        $expiresAt = now()->addDays(self::DRAFT_CACHE_DAYS);
 
-        $type = LegalEntityType::firstWhere('name', $formData['type']);
-        $this->legalEntity->type()->associate($type);
+        switch ($step) {
+            case 1:
+                $draft->edrpou = $form->edrpou;
 
-        // Create the new Address (rely on $this->address)
-        $address = new Address();
-        $address->fill($this->address);
+                $draft->type()->associate(LegalEntityType::firstWhere('name', $form->type));
 
-        // Associate the legal entity with the address
-        $this->legalEntity->setRelation('address', $address);
+                $this->setLicenseTypeFromLegalEntity();
 
-        // Create the new License model based on the form data
-        $license = new License();
+                break;
+            case 2:
+                // Saving the owner doing in a separate cache so skip rewriting the legal entity draft.
+                Cache::put($this->ownerCacheKey, $form->owner, $expiresAt);
 
-        $license->fill($formData['license']);
+                return;
+            case 3:
+                $draft->fill([
+                    'email' => $form->email,
+                    'website' => $form->website
+                ]);
 
-        // Attach the newly created License model to the current LegalEntity model
-        $this->legalEntity->setRelation('licenses', $license);
+                // Associate the legal entity with the phones
+                $phones = collect($form->phones)->map(
+                    fn (array $phone) => new Phone($this->convertArrayKeysToSnakeCase($phone))
+                );
 
-        // Associate the legal entity with the phones
-        if (!empty($formData['phones'])) {
-            $phoneCollection = collect($formData['phones'])->map(function ($phone) {
-                $instance = new Phone();
-                $instance->fill($phone);
+                $draft->setRelation('phones', $phones);
 
-                return $instance;
-            });
+                break;
+            case 4:
+                // Create the new Address (rely on $this->address)
+                $address = new Address($this->address);
 
-            $this->legalEntity->setRelation('phones', $phoneCollection);
+                // Associate the legal entity with the address
+                $draft->setRelation('address', $address);
+
+                break;
+            case 5:
+                $draft->accreditation = $this->convertArrayKeysToSnakeCase($form->accreditation ?? []);
+
+                $this->steps['accreditationShow'] = $form->accreditationShow;
+
+                break;
+            case 6:
+                // Create the new License model based on the form data
+                $license = new License($this->convertArrayKeysToSnakeCase($form->license));
+
+                // Attach the newly created License model to the current LegalEntity model
+                $draft->setRelation('licenses', $license);
+
+                break;
+            case 7:
+                $draft->fill([
+                    'archive' => $this->convertArrayKeysToSnakeCase($form->archive ?? []),
+                    'beneficiary' => $form->beneficiary,
+                    'receiver_funds_code' => $form->receiverFundsCode,
+                ]);
+
+                $this->steps['archivationShow'] = $form->archivationShow;
+
+                break;
         }
 
-        // Check if the entity is not in the cache or if changes are detected
-        if (!Cache::has($this->entityCacheKey) || $this->checkChanges()) {
-            // Put the legal entity in the cache with a 90-day expiration
-            Cache::put($this->entityCacheKey, $this->legalEntity, now()->days(90));
-        }
+        // Put the legal entity in the cache with a 90-day expiration
+        Cache::put($this->entityCacheKey, $draft, $expiresAt);
     }
 
     /**
@@ -297,7 +377,7 @@ class CreateLegalEntity extends LegalEntity
      *
      * @return bool Returns true if Legal Entity attributes have changed, false otherwise.
      */
-    private function checkChanges(): bool
+    protected function checkChanges(): bool
     {
         // Check if entity cache exists
         if (Cache::has($this->entityCacheKey)) {
@@ -308,8 +388,8 @@ class CreateLegalEntity extends LegalEntity
             $cachedLegalEntity = $this->flattenArray($this->getAllAttributes(Cache::get($this->entityCacheKey)));
 
             // If the Legal Entity has not changed, return false
-            if (!empty(array_diff_assoc($legalEntity, $cachedLegalEntity)) ||
-                !empty(array_diff_assoc($cachedLegalEntity, $legalEntity))
+            if (! empty(array_diff_assoc($legalEntity, $cachedLegalEntity)) ||
+                ! empty(array_diff_assoc($cachedLegalEntity, $legalEntity))
             ) {
                 return true; // Legal Entity has changed
             }
@@ -320,32 +400,20 @@ class CreateLegalEntity extends LegalEntity
         return true; // Legal Entity has changed
     }
 
-    /**
-     * Check if the legal entity type has changed and validate the change.
-     * (true if LegalEntity type has changed, false otherwise)
-     *
-     * @return bool
-     */
-    protected function checkLegalEntityTypeChanges(): bool
+    protected function setLicenseTypeFromLegalEntity(): void
     {
-        $cachedLegalEntity = Cache::get($this->entityCacheKey);
+        // Set the license type based on the saved legal entity type for the license step
+        $type = $this->legalEntity->type?->name ?? $this->legalEntityForm->type;
 
-        if (!$cachedLegalEntity) {
-            return !empty($this->legalEntityForm->type); // No cached Legal Entity to compare with
-        }
-
-        $currentType = $cachedLegalEntity ? LegalEntityType::firstWhere('name', $this->legalEntityForm->type) : '';
-        $cachedType = $cachedLegalEntity ? LegalEntityType::find($cachedLegalEntity->type_id) : '';
-
-        return $currentType !== $cachedType;
+        $this->legalEntityForm->license['type'] = $this->getLicenseTypesByLegalEntityType($type) ?: LicenseType::MSP->value;
     }
 
     /**
-     * Check if the LegalEntity owner has changed.
+     * Clear the tax ID when the owner has none and remove empty document and phone rows after the first row.
      *
-     * @return bool Returns true if the LegalEntity owner has changed, false otherwise.
+     * @return void
      */
-    private function checkOwnerChanges(): bool
+    protected function normalizeOwnerFields(): void
     {
         // If no_tax_id=true set related fields to empty
         if (Arr::boolean($this->legalEntityForm->owner, 'noTaxId')) {
@@ -354,67 +422,55 @@ class CreateLegalEntity extends LegalEntity
 
         // Remove empty documents and phones records from the owner array
         foreach (['documents', 'phones'] as $field) {
-            if (!empty($this->legalEntityForm->owner[$field])) {
+            if (! empty($this->legalEntityForm->owner[$field])) {
                 $this->legalEntityForm->owner[$field] = array_values(
                     array_filter(
                         $this->legalEntityForm->owner[$field],
-                        fn($item, $index) => $index === 0 || !empty(array_filter($item)),
+                        fn ($item, $index) => $index === 0 || ! empty(array_filter($item)),
                         ARRAY_FILTER_USE_BOTH
                     )
                 );
             }
         }
-
-        // Check if the owner information is cached
-        if (Cache::has($this->ownerCacheKey)) {
-            $cachedOwner = Cache::get($this->ownerCacheKey);
-
-            $legalEntityOwner = $this->legalEntityForm->owner;
-
-            // Compare the cached owner with the current owner
-            if (serialize($cachedOwner) === serialize($legalEntityOwner)) {
-                return false; // No change in Legal Entity owner
-            }
-        }
-
-        return true; // Return true if the Legal Entity owner has changed
     }
 
     /* - STEPS - */
 
     // Step #1 set EDRPOU number
-    private function stepEdrpou(): void
+    protected function stepEdrpou(): void
     {
         $this->legalEntityForm->rulesForEdrpou();
 
         //TODO: Метод для перевірки ЕДРПОУ getLegalEntity
         $getLegalEntity = [];
 
-        if (!empty($getLegalEntity)) {
+        if (! empty($getLegalEntity)) {
             $this->saveLegalEntityFromExistingData($getLegalEntity);
         }
     }
 
     // Step #2 Create Owner
-    private function stepOwner(): void
+    protected function stepOwner(): void
     {
+        $this->normalizeOwnerFields();
+
         $this->legalEntityForm->rulesForOwner();
     }
 
-    // Step #3 Create/Update Contact[Phones, Email,beneficiary,receiver_funds_code]
-    private function stepContact(): void
+    // Step #3 Create/Update Contact [Phones, Email, Website]
+    protected function stepContact(): void
     {
         $this->legalEntityForm->rulesForContact();
     }
 
     // Step #4 Create/Update Address
-    private function stepAddress(): void
+    protected function stepAddress(): void
     {
         $this->legalEntityForm->rulesForAddresses();
     }
 
     // Step #5 Create/Update Accreditation
-    private function stepAccreditation(): void
+    protected function stepAccreditation(): void
     {
         if ($this->legalEntityForm->accreditationShow) {
             $this->legalEntityForm->rulesForAccreditation();
@@ -422,15 +478,15 @@ class CreateLegalEntity extends LegalEntity
     }
 
     // Step #6 Create/Update License
-    private function stepLicense(): void
+    protected function stepLicense(): void
     {
-        $this->legalEntityForm->license['type'] = LicenseType::tryFrom($this->legalEntityForm->license['type'])?->value ?? LicenseType::MSP->value;
+        $this->setLicenseTypeFromLegalEntity();
 
         $this->legalEntityForm->rulesForLicense();
     }
 
     // Step #7 Create/Update Additional Information
-    private function stepAdditionalInformation(): void
+    protected function stepAdditionalInformation(): void
     {
         if ($this->legalEntityForm->archivationShow) {
             $this->legalEntityForm->rulesForAdditionalInformation();
@@ -438,7 +494,7 @@ class CreateLegalEntity extends LegalEntity
     }
 
     // Step #8 KEP Significancy (called on creating new Legal Entity only)
-    private function stepSignificancy(): void
+    protected function stepSignificancy(): void
     {
         $this->legalEntityForm->rulesForSignificancy();
     }
@@ -478,7 +534,7 @@ class CreateLegalEntity extends LegalEntity
                 $_step = $stepGroup[0];
                 $field = $stepGroup[count($stepGroup) - 1];
 
-                $step = match($_step) {
+                $step = match ($_step) {
                     'owner', 'accreditation', 'license' => $_step,
                     'significancy' => 'significancy',
                     'edrpou', 'type' => 'edrpou',
@@ -494,7 +550,7 @@ class CreateLegalEntity extends LegalEntity
                 $step = 'address';
             }
 
-            if (!$step) {
+            if (! $step) {
                 $step = 'undefined';
             }
 
@@ -508,8 +564,22 @@ class CreateLegalEntity extends LegalEntity
         return true;
     }
 
+    /**
+     * Restore and validate the saved draft, then sign and submit it for registration.
+     *
+     * @param  string  $keyContainer  The signing key container.
+     * @param  string  $password  The password for the signing key.
+     * @return void
+     * @throws ValidationException If the signing fields or public offer consent are invalid.
+     */
     public function createLegalEntity(string $keyContainer = '', string $password = '')
     {
+        if (! $this->discardUnsavedChanges()) {
+            $this->dispatchErrorMessage(__('legal-entity.errors.draft_missing'));
+
+            return;
+        }
+
         $this->legalEntityForm->useSigningSecrets($keyContainer, $password);
         $this->stepSignificancy();
 

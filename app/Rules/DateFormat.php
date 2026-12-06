@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Rules;
 
 use Closure;
-use Exception;
 use Carbon\Carbon;
+use ValueError;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 class DateFormat implements ValidationRule
@@ -20,10 +21,18 @@ class DateFormat implements ValidationRule
     {
         $format = config('app.date_format');
 
-        try {
-            Carbon::createFromFormat($format, $value);
-        } catch (Exception $err) {
-            $fail(__('validation.date_format', ['format' => $format]));
+        if (\is_string($value)) {
+            try {
+                $date = Carbon::createFromFormat('!'.$format, $value);
+
+                if ($date?->format($format) === $value) {
+                    return;
+                }
+            } catch (InvalidFormatException | ValueError) {
+                // Report parsing errors through the same validation message.
+            }
         }
+
+        $fail(__('validation.date_format', ['format' => $format]));
     }
 }

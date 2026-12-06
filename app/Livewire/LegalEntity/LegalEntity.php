@@ -138,9 +138,9 @@ abstract class LegalEntity extends Component
         $this->addressRepository = $addressRepository;
         $this->phoneRepository = $phoneRepository;
 
-        $this->entityCacheKey = self::CACHE_PREFIX . '-' . Auth::id() . '-' . LegalEntityModel::class;
-        $this->ownerCacheKey = self::CACHE_PREFIX . '-' . Auth::id() . '-' . Employee::class;
-        $this->stepCacheKey = self::CACHE_PREFIX . '-' . Auth::id() . '-' . 'steps';
+        $this->entityCacheKey = self::CACHE_PREFIX.'-'.Auth::id().'-'.LegalEntityModel::class;
+        $this->ownerCacheKey = self::CACHE_PREFIX.'-'.Auth::id().'-'.Employee::class;
+        $this->stepCacheKey = self::CACHE_PREFIX.'-'.Auth::id().'-'.'steps';
     }
 
     protected function mount(): void
@@ -197,27 +197,32 @@ abstract class LegalEntity extends Component
 
         // If a LegalEntity is found, fill the form with its data
         if ($this->legalEntity) {
-            $modelData = $this->convertArrayKeysToCamelCase($this->legalEntity->toArray());
-            $modelData['license'] = [];
-
-            $modelData['type'] = $this->legalEntity->type?->name ?: '';
-
-            if (!empty($modelData['licenses'])) {
-                $modelData['license'] = $modelData['licenses'] ?? [];
-                unset($modelData['licenses']);
-            }
-
-            $modelData['website'] ??= '';
-            $modelData['accreditation'] = ($modelData['accreditation'] ?? []) + $this->legalEntityForm->accreditation;
-
-            $this->legalEntityForm->fill($modelData);
+            $this->fillLegalEntityForm();
 
             return true;
         }
+
         $this->legalEntity = new LegalEntityModel();
 
         return false;
+    }
 
+    protected function fillLegalEntityForm(): void
+    {
+        $modelData = $this->convertArrayKeysToCamelCase($this->legalEntity->toArray());
+        $modelData['license'] = [];
+
+        $modelData['type'] = $this->legalEntity->type?->name ?: '';
+
+        if (! empty($modelData['licenses'])) {
+            $modelData['license'] = $modelData['licenses'] ?? [];
+            unset($modelData['licenses']);
+        }
+
+        $modelData['website'] ??= '';
+        $modelData['accreditation'] = ($modelData['accreditation'] ?? []) + $this->legalEntityForm->accreditation;
+
+        $this->legalEntityForm->fill($modelData);
     }
 
     protected function mergeAddress(array $address): void
@@ -270,7 +275,7 @@ abstract class LegalEntity extends Component
     protected function signLegalEntity(): array|null
     {
         // TODO: remove this after MVP (if not needed)
-        if (!$this->legalEntityForm->customRulesValidation()) {
+        if (! $this->legalEntityForm->customRulesValidation()) {
             return null;
         }
 
@@ -290,7 +295,9 @@ abstract class LegalEntity extends Component
             ['knedp', 'keyContainer', 'password']
         ));
 
-        Log::info('Legal Entity Success SOURCE DATA', $data);
+        if (app()->isLocal()) {
+            Log::info('Legal Entity Success SOURCE DATA', $data);
+        }
 
         try {
             $base64Data = signatureService()->signData(
@@ -303,7 +310,7 @@ abstract class LegalEntity extends Component
             );
         } catch (Throwable $exception) {
             // Signing fields are kept, so after a failed signature the KNEDP and key do not have to be chosen again
-            $this->dispatchErrorMessage('Сайфер: ' . $exception->getMessage());
+            $this->dispatchErrorMessage('Сайфер: '.$exception->getMessage());
 
             throw new Exception();
         }
@@ -315,7 +322,7 @@ abstract class LegalEntity extends Component
                 'signed_content_encoding' => 'base64',
             ]);
         } catch (Throwable $exception) {
-            $this->dispatchErrorMessage('ЕСОЗ: ' . $exception->getMessage());
+            $this->dispatchErrorMessage('ЕСОЗ: '.$exception->getMessage());
 
             throw new Exception();
         }
@@ -331,7 +338,9 @@ abstract class LegalEntity extends Component
             $data['employee_id'] = $this->legalEntityForm->owner['employee_id'];
         }
 
-        Log::info('Legal Entity Success RESPONSE', $response); // TODO: Important! Delete after testing!!!
+        if (app()->isLocal()) {
+            Log::info('Legal Entity Success RESPONSE', $response);
+        }
 
         try {
             $response = $this->validateResponse($response);
@@ -341,7 +350,7 @@ abstract class LegalEntity extends Component
             throw new Exception();
         }
 
-        if (empty($response) || !is_array($response)) {
+        if (empty($response) || ! is_array($response)) {
             $this->dispatchErrorMessage(__('auth.login.error.server.response'));
 
             throw new Exception();
@@ -461,11 +470,11 @@ abstract class LegalEntity extends Component
             'required_unless:data.accreditation.category,NO_ACCREDITATION|string',
             fn ($input) => isset(
                 $input->data['accreditation']) &&
-                    is_array($input->data['accreditation']) &&
-                    array_key_exists(
-                        'category',
-                        $input->data['accreditation']
-                    )
+                is_array($input->data['accreditation']) &&
+                array_key_exists(
+                    'category',
+                    $input->data['accreditation']
+                )
         );
 
         if ($validator->fails()) {
@@ -542,7 +551,7 @@ abstract class LegalEntity extends Component
      */
     public function getLicenseTypesByLegalEntityType(?string $type = null): string
     {
-        if (empty($type) || !\array_key_exists($type, self::LICENSE_TYPE_MAP)) {
+        if (empty($type) || ! \array_key_exists($type, self::LICENSE_TYPE_MAP)) {
             return '';
         }
 
@@ -573,7 +582,7 @@ abstract class LegalEntity extends Component
         if (Arr::has($data, 'license.uuid')) {
             $uuid = Arr::pull($data, 'license.uuid');
 
-            if (!$this->isLicenseChanged($data['license'], $uuid)) {
+            if (! $this->isLicenseChanged($data['license'], $uuid)) {
                 $data['license'] = ['id' => $uuid];
             }
         }
@@ -592,7 +601,7 @@ abstract class LegalEntity extends Component
         $data = $this->dateReformat($data, $dateReformatArray);
 
         // If employee_uuid is present, set employee_id to the same value
-        if (Arr::has($data, 'owner.employee_uuid') && !$this->isOwnerChanged) {
+        if (Arr::has($data, 'owner.employee_uuid') && ! $this->isOwnerChanged) {
             Arr::set($data, 'owner.employee_id', Arr::get($data, 'owner.employee_uuid'));
         } else {
             Arr::forget($data, ['owner.employee_id']);
@@ -648,10 +657,10 @@ abstract class LegalEntity extends Component
         Arr::forget(
             $data,
             [
-            'archivation_show',
-            'accreditation_show',
-            'beneficiary_show',
-            'receiver_funds_code_show'
+                'archivation_show',
+                'accreditation_show',
+                'beneficiary_show',
+                'receiver_funds_code_show'
             ]
         );
 
@@ -812,7 +821,7 @@ abstract class LegalEntity extends Component
          * Only way to determine if it's present is to check if it's not empty.
          * This mainly concerns the editing of the legal entity.
          */
-        if (!isset($requestData['accreditation']) || !$requestData['accreditation'] ['category']) {
+        if (! isset($requestData['accreditation']) || ! $requestData['accreditation']['category']) {
             unset($response['data']['accreditation']);
         }
 
@@ -821,7 +830,7 @@ abstract class LegalEntity extends Component
          * Only way to determine if it's present is to check if it's not empty.
          * This mainly concerns the editing of the legal entity.
          */
-        if (!isset($requestData['archive']) || empty($requestData['archive'])) {
+        if (! isset($requestData['archive']) || empty($requestData['archive'])) {
             unset($response['data']['archive']);
         }
 
@@ -882,7 +891,7 @@ abstract class LegalEntity extends Component
     protected function mapEmployeeRequestResponse(array $employeeData, string $legalEntityUUID, string $employeeRequestId): array
     {
         return [
-           "id" => $employeeRequestId,
+            "id" => $employeeRequestId,
             "ehealth_response" => [
                 "data" => [
                     "employee_type" => $employeeData['employee_type'],
@@ -905,7 +914,7 @@ abstract class LegalEntity extends Component
                     ],
                     "position" => $employeeData['position'],
                     "start_date" => $employeeData['start_date'],
-                    "status" => RequestStatus::NEW->value,
+                    "status" => RequestStatus::NEW ->value,
                     "updated_at" => Carbon::now()->format('Y-m-d')
                 ],
                 "meta" => [
@@ -962,12 +971,12 @@ abstract class LegalEntity extends Component
                 $this->legalEntity->archive = null;
             }
 
-            if (empty($data['data']['beneficiary']) || !$this->legalEntityForm->beneficiaryShow) {
+            if (empty($data['data']['beneficiary']) || ! $this->legalEntityForm->beneficiaryShow) {
                 $this->legalEntity->beneficiary = null;
                 unset($data['data']['beneficiary']);
             }
 
-            if (empty($data['data']['receiver_funds_code']) || !$this->legalEntityForm->receiverFundsCodeShow) {
+            if (empty($data['data']['receiver_funds_code']) || ! $this->legalEntityForm->receiverFundsCodeShow) {
                 $this->legalEntity->receiverFundsCode = null;
                 unset($data['data']['receiver_funds_code']);
             }
@@ -995,7 +1004,7 @@ abstract class LegalEntity extends Component
             $this->legalEntity->save();
 
         } catch (Exception $err) {
-            throw new Exception('LegalEntity Store Error: ' . $err->getMessage());
+            throw new Exception('LegalEntity Store Error: '.$err->getMessage());
         }
 
         return ['addressData' => $addressData, 'phones' => $phones];
@@ -1012,7 +1021,7 @@ abstract class LegalEntity extends Component
 
             $this->legalEntity->refresh();
         } catch (Exception $err) {
-            throw new Exception('LegalEntity Create Error: ' . $err->getMessage());
+            throw new Exception('LegalEntity Create Error: '.$err->getMessage());
         }
 
         return $this->legalEntity;
@@ -1031,7 +1040,7 @@ abstract class LegalEntity extends Component
 
             Repository::legalEntity()->saveLicense($data['data']['license'], $this->legalEntity, $preserveEmptyActivity);
         } catch (Exception $err) {
-            throw new Exception('LegalEntity Create Error: ' . $err->getMessage());
+            throw new Exception('LegalEntity Create Error: '.$err->getMessage());
         }
 
         return $this->legalEntity;
@@ -1055,9 +1064,9 @@ abstract class LegalEntity extends Component
 
         // Check if a user with the provided email already exists
         $owner = User::where('email', $ownerEmail)->first() ?? User::create([
-                'email' => $ownerEmail,
-                'password' => Hash::make($password)
-            ]);
+            'email' => $ownerEmail,
+            'password' => Hash::make($password)
+        ]);
 
         try {
             if ($owner->wasRecentlyCreated) {
@@ -1118,7 +1127,7 @@ abstract class LegalEntity extends Component
                     'position', 'start_date', 'end_date', 'employee_type', 'division_id', 'email', 'party_id'
                 ]);
 
-                if (!empty($this->preparedData['employee_id'])) {
+                if (! empty($this->preparedData['employee_id'])) {
                     $employeeRequestData['employee_id'] = $this->preparedData['employee_id'];
                 }
 
@@ -1175,7 +1184,7 @@ abstract class LegalEntity extends Component
                 }
             });
 
-            if (!$this->isOwnerChanged) {
+            if (! $this->isOwnerChanged) {
                 Log::info("LegalEntity: New OWNER has been successfully registered!");
 
                 return app(Logout::class)(message: __('forms.le_create_successfully'));
@@ -1185,7 +1194,7 @@ abstract class LegalEntity extends Component
         } catch (Exception $err) {
             Log::error(__('Сталася помилка під час обробки запиту'), ['error' => $err->getMessage()]);
 
-            throw new Exception(__('Сталася помилка під час обробки запиту.' .  ($err->getCode() !== 0 ? ' Код помилки: ' . $err->getCode() : '')));
+            throw new Exception(__('Сталася помилка під час обробки запиту.'.($err->getCode() !== 0 ? ' Код помилки: '.$err->getCode() : '')));
         }
 
         return null;
@@ -1203,7 +1212,7 @@ abstract class LegalEntity extends Component
             // Handle successful API response
             $this->handleSuccessResponse($response, $requestData);
         } catch (Throwable $err) {
-            if (!empty($err->getMessage())) {
+            if (! empty($err->getMessage())) {
                 // Dispatch error message for possible errors
                 $this->dispatchErrorMessage($err->getMessage());
             }
