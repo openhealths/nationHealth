@@ -711,7 +711,10 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Restores stored personal data for locked pages and current owners.
+     * Restores the locked personal data of an open draft, otherwise the stored personal data for locked pages
+     * and current owners. The e-mail is the locked one or, when it may be entered, the submitted one.
+     *
+     * @return void
      */
     protected function restoreLockedPersonalData(): void
     {
