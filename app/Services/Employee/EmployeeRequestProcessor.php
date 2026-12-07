@@ -147,6 +147,7 @@ class EmployeeRequestProcessor
         $applyPayload['employee_id'] = $employeeUuid;
         $applyPayload['status'] = $remoteEmployee['status'] ?? Status::APPROVED->value;
         $applyPayload['legal_entity_id'] = $applyPayload['legal_entity_id'] ?? $legalEntity->uuid;
+        $applyPayload['party_uuid'] = data_get($remoteEmployee, 'party.uuid');
 
         $this->applyApprovedRequest($request, $applyPayload);
 
@@ -165,9 +166,11 @@ class EmployeeRequestProcessor
      * legal_entity_uuid of the employee is filled from the request legal entity.
      * The request gets applied_at in the application timezone and the COMPLETED sync status;
      * its inserted_at keeps the creation time.
+     * A party without UUID in the revision gets the party UUID of the matched eHealth employee.
      *
      * @param  EmployeeRequest  $request  The local request entity.
-     * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation).
+     * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation);
+     *                              party_uuid is the party UUID of the validated eHealth employee.
      * @throws \Throwable
      */
     public function applyApprovedRequest(EmployeeRequest $request, array $eHealthData): void
@@ -193,10 +196,15 @@ class EmployeeRequestProcessor
                 throw new \RuntimeException('Cannot apply approved request: Tax ID is missing.');
             }
 
-            // 2. Resolve Employee UUID (from eHealth request details or Tax ID search)
-            $employeeUuid = $eHealthData['employee_id']
-                ?? $eHealthData['employee_uuid']
-                ?? $this->resolveEmployeeUuid($request, $taxId);
+            // 2. Resolve Employee and Party UUIDs (from eHealth request details or Tax ID search)
+            $employeeUuid = $eHealthData['employee_id'] ?? $eHealthData['employee_uuid'] ?? null;
+            $partyUuid = $eHealthData['party_uuid'] ?? null;
+
+            if (!$employeeUuid) {
+                $remoteEmployee = $this->resolveRemoteEmployee($request, $taxId);
+                $employeeUuid = $remoteEmployee['uuid'] ?? null;
+                $partyUuid = data_get($remoteEmployee, 'party.uuid');
+            }
 
             if (!$employeeUuid) {
                 throw new \RuntimeException(
@@ -286,6 +294,8 @@ class EmployeeRequestProcessor
             if (!$isNew && $employee->partyId) {
                 // A revision UUID may predate a confirmed canonical-party relink.
                 unset($partyData['uuid']);
+            } elseif (blank($partyData['uuid'] ?? null) && filled($partyUuid)) {
+                $partyData['uuid'] = $partyUuid;
             }
 
             Repository::employee()->updateDetails(
@@ -371,16 +381,19 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Resolves the Employee UUID by searching eHealth using Tax ID.
+     * Resolves the approved eHealth employee by searching eHealth using Tax ID.
      * Since User Token endpoints do not return the created ID, we must find it
      * by matching Tax ID + Position + Start Date within the legal entity of the request.
+     *
+     * @param  EmployeeRequest  $request
+     * @param  string  $taxId
+     * @return array|null Validated eHealth employee with uuid and party.uuid.
      */
-    private function resolveEmployeeUuid(EmployeeRequest $request, string $taxId): ?string
+    private function resolveRemoteEmployee(EmployeeRequest $request, string $taxId): ?array
     {
         $legalEntityUuid = $request->loadMissing('legalEntity')->legalEntity->uuid;
-        $remote = $this->matcher->findApprovedForRequest($request, $taxId, $legalEntityUuid, $this->token);
 
-        return $remote['uuid'] ?? null;
+        return $this->matcher->findApprovedForRequest($request, $taxId, $legalEntityUuid, $this->token);
     }
 
     /**
