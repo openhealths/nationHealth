@@ -59,6 +59,7 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
             $this->isPersonalDataLocked = true;
             $this->form->restorePersonalData($party);
             $this->canEnterEmail = blank($this->form->party['email'] ?? null);
+            $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
         }
     }
 
