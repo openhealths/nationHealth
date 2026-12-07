@@ -101,6 +101,7 @@ class EmployeeIndexSearchTest extends TestCase
         $doctor->shouldReceive('hasAllowedRole')
             ->with([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
             ->andReturn(false);
+        $doctor->shouldReceive('hasRole')->andReturn(false);
         \Illuminate\Support\Facades\Auth::setUser($doctor);
 
         $restrictedQuery = Party::query();
@@ -118,6 +119,18 @@ class EmployeeIndexSearchTest extends TestCase
         $method->invoke($component, $elevatedQuery);
         $this->assertStringContainsString('verification_status', $elevatedQuery->toSql());
         $this->assertStringContainsString('tax_id', $elevatedQuery->toSql());
+
+        $assignedHr = \Mockery::mock(User::class)->makePartial();
+        $assignedHr->shouldReceive('hasAllowedRole')
+            ->with([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
+            ->andReturn(false);
+        $assignedHr->shouldReceive('hasRole')->andReturn(true);
+        \Illuminate\Support\Facades\Auth::setUser($assignedHr);
+
+        $assignedRoleQuery = Party::query();
+        $method->invoke($component, $assignedRoleQuery);
+        $this->assertStringContainsString('verification_status', $assignedRoleQuery->toSql());
+        $this->assertStringContainsString('tax_id', $assignedRoleQuery->toSql());
     }
 
     #[Test]
@@ -197,6 +210,15 @@ class EmployeeIndexSearchTest extends TestCase
         $component->status = [Status::NEW->value, Status::STOPPED->value, Status::DISMISSED->value, 'VERIFIED'];
 
         $this->assertSame([Status::STOPPED->value, Status::DISMISSED->value], $component->statusesForQuery());
+    }
+
+    #[Test]
+    public function deactivated_status_also_selects_autodeactivated_positions(): void
+    {
+        $component = new EmployeeIndex();
+        $component->status = [Status::DEACTIVATED->value];
+
+        $this->assertSame([Status::DEACTIVATED->value, Status::AUTODEACTIVATED->value], $component->statusesForQuery());
     }
 
     #[Test]

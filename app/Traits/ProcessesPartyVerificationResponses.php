@@ -79,7 +79,7 @@ trait ProcessesPartyVerificationResponses
             return [];
         }
 
-        $localParties = $localParties->only(array_keys($eHealthStatuses));
+        $localParties = $localParties->intersectByKeys($eHealthStatuses);
 
         $upsertData = [];
 
