@@ -198,6 +198,52 @@ class EmployeeRequest extends EHealthRequest
     }
 
     /**
+     * Get Employee ID by Employee Request ID with the MIS token: employee_id of the position created by the approval.
+     *
+     * Uses the MIS token and MIS API key instead of the user token (scope event:read).
+     * The MIS token may be missing or expired, so callers must handle its errors and use their fallback matching.
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/GET/api/mis/employee_requests/{id}
+     *
+     * @param  string  $uuid  Employee request id in eHealth.
+     * @return PromiseInterface|EHealthResponse Response with the validateEmployeeId() validator attached.
+     * @throws RuntimeException When the MIS token or MIS API key is not configured.
+     * @throws EHealthConnectionException When eHealth is unreachable.
+     * @throws EHealthResponseException When eHealth rejects the MIS token or returns an error status.
+     */
+    public function getEmployeeIdWithMisToken(string $uuid): PromiseInterface|EHealthResponse
+    {
+        $this->setValidator($this->validateEmployeeId(...));
+
+        return $this->asMis()->get('/api/mis/employee_requests/' . $uuid);
+    }
+
+    /**
+     * Validates the Get Employee ID by Employee Request ID response.
+     *
+     * @param  EHealthResponse  $response  The response from the eHealth API.
+     * @return array The validated data.
+     */
+    protected function validateEmployeeId(EHealthResponse $response): array
+    {
+        $validator = Validator::make(self::replaceEHealthPropNames($response->getData()), [
+            'uuid' => 'required|uuid',
+            'employee_id' => 'nullable|uuid',
+            'status' => 'required|string|in:NEW,REJECTED,APPROVED,EXPIRED',
+            'updated_at' => 'nullable|date',
+        ]);
+
+        if ($validator->fails()) {
+            Log::channel('e_health_errors')->error(
+                'EHealth EmployeeRequest employee id validation failed: ' . implode(', ', $validator->errors()->all())
+            );
+            $validator->validate();
+        }
+
+        return $validator->validated();
+    }
+
+    /**
      * Validates the response for a list of employee requests.
      *
      * @param  EHealthResponse  $response  The response from the eHealth API.
