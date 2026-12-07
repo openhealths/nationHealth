@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Continues the search of a missing party uuid in Get Employees list by tax_id from the second page.
- * Each page job carries the party uuids found on the previous pages and stops on the second distinct uuid.
- * A single unused uuid is filled after the last page and the party verification is synced by PartyVerificationDetailsUpsert.
+ * Each page job carries the searched tax_id and the party uuids found on the previous pages and stops on the second distinct uuid.
+ * After the last page a single unused uuid is filled when the party tax_id is unchanged, and the party verification
+ * is synced by PartyVerificationDetailsUpsert, also on a retry that finds the same uuid already filled.
  */
 class PartyUuidSync extends EHealthJob
 {
@@ -33,12 +34,14 @@ class PartyUuidSync extends EHealthJob
     /**
      * @param  Party  $party
      * @param  LegalEntity|null  $legalEntity
+     * @param  string  $taxId  Tax id searched on the first page.
      * @param  list<string>  $partyUuids  Party uuids found on the previous pages.
      * @param  int  $page
      */
     public function __construct(
         public Party $party,
         public ?LegalEntity $legalEntity,
+        public string $taxId,
         public array $partyUuids = [],
         int $page = 2,
     ) {
@@ -71,7 +74,7 @@ class PartyUuidSync extends EHealthJob
     {
         return EHealth::employee()
             ->withToken($token)
-            ->getMany(['tax_id' => $this->party->taxId, 'legal_entity_id' => $this->legalEntity->uuid], $this->page);
+            ->getMany(['tax_id' => $this->taxId, 'legal_entity_id' => $this->legalEntity->uuid], $this->page);
     }
 
     /**
@@ -91,7 +94,7 @@ class PartyUuidSync extends EHealthJob
 
         if ($partyUuids->count() <= 1 && $response->isNotLast()) {
             $this->batch()->add([
-                new self($this->party, $this->legalEntity, $partyUuids->all(), $this->page + 1)
+                new self($this->party, $this->legalEntity, $this->taxId, $partyUuids->all(), $this->page + 1)
                     ->delay(now()->addSeconds(self::RATE_LIMIT_DELAY)),
             ]);
 
@@ -99,13 +102,18 @@ class PartyUuidSync extends EHealthJob
         }
 
         $this->party->refresh();
+        $partyUuid = $partyUuids->count() === 1 ? $partyUuids->first() : null;
 
         if (filled($this->party->uuid)) {
+            if ($this->party->uuid === $partyUuid) {
+                $this->batch()->add([new PartyVerificationDetailsUpsert($this->party, $this->legalEntity, standalone: true)]);
+            }
+
             return;
         }
 
-        if ($partyUuids->count() !== 1 || Party::whereUuid($partyUuids->first())->exists()) {
-            Log::warning('[PartyUuidSync] Party uuid is ambiguous or already used', [
+        if ($partyUuid === null || $this->party->taxId !== $this->taxId || Party::whereUuid($partyUuid)->exists()) {
+            Log::warning('[PartyUuidSync] Party uuid is ambiguous, already used or the party tax_id changed', [
                 'party_id' => $this->party->id,
                 'legal_entity_id' => $this->legalEntity->id,
                 'party_uuids' => $partyUuids->count(),
@@ -116,7 +124,7 @@ class PartyUuidSync extends EHealthJob
             return;
         }
 
-        $this->party->update(['uuid' => $partyUuids->first()]);
+        $this->party->update(['uuid' => $partyUuid]);
 
         $this->batch()->add([new PartyVerificationDetailsUpsert($this->party, $this->legalEntity, standalone: true)]);
     }

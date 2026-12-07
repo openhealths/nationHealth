@@ -266,7 +266,7 @@ class PartyVerify extends Component
             $partyUuids = collect($response->validate())->pluck('party.uuid')->filter()->unique()->values();
 
             if ($partyUuids->count() <= 1 && $response->isNotLast()) {
-                Bus::batch([new PartyUuidSync($this->party, $this->legalEntity, $partyUuids->all())])
+                Bus::batch([new PartyUuidSync($this->party, $this->legalEntity, $taxId, $partyUuids->all())])
                     ->name(PartyUuidSync::BATCH_NAME)
                     ->withOption('legal_entity_id', $this->legalEntity->id)
                     ->withOption('token', Crypt::encryptString(session()->get(config('ehealth.api.oauth.bearer_token'))))
