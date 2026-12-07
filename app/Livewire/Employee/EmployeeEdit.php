@@ -20,7 +20,12 @@ class EmployeeEdit extends AbstractEmployeeFormManager
     public ?int $employeeId = null;
 
     /**
-     * Loads the position or its open draft and restores locked personal data from the party.
+     * Loads the position or its open draft and locks personal data: the data of an open draft of a party
+     * that is not a current owner, otherwise the stored party data.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  Employee  $employee
+     * @return void
      */
     public function mount(LegalEntity $legalEntity, Employee $employee): void
     {
@@ -45,7 +50,16 @@ class EmployeeEdit extends AbstractEmployeeFormManager
             session()->flash('info', __('forms.draft_loaded_automatically'));
         }
 
+        $draftPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
         $this->form->restorePersonalData($employee->party);
+
+        if ($existingDraft && !$employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
+            $email = $this->form->party['email'] ?? null;
+            $this->form->fill($draftPersonalData);
+            $this->form->party['email'] = $email;
+            $this->lockedPersonalData = $draftPersonalData;
+        }
+
         $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
     }
