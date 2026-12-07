@@ -711,14 +711,19 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Restores the locked personal data of an open draft, otherwise the stored personal data for locked pages
-     * and current owners. The e-mail is the locked one or, when it may be entered, the submitted one.
+     * Restores the stored personal data for current owners, otherwise the locked personal data of an open draft,
+     * otherwise the stored personal data for locked pages. The e-mail is the locked one or, when it may be entered,
+     * the submitted one.
      *
      * @return void
      */
     protected function restoreLockedPersonalData(): void
     {
-        if ($this->lockedPersonalData !== []) {
+        $partyId = $this->getRelevantPartyId();
+        $party = $partyId ? Party::find($partyId) : null;
+        $isOwner = $party && $party->employees()->currentOwners(legalEntity()->id)->exists();
+
+        if (!$isOwner && $this->lockedPersonalData !== []) {
             $email = $this->lockedEmail ?? ($this->form->party['email'] ?? null);
             $this->form->fill($this->lockedPersonalData);
             $this->form->party['email'] = $email;
@@ -726,10 +731,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             return;
         }
 
-        $partyId = $this->getRelevantPartyId();
-        $party = $partyId ? Party::find($partyId) : null;
-
-        if ($party && ($this->isPersonalDataLocked || $party->employees()->currentOwners(legalEntity()->id)->exists())) {
+        if ($party && ($this->isPersonalDataLocked || $isOwner)) {
             $this->form->restorePersonalData($party, $this->lockedEmail);
         }
     }
