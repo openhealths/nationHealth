@@ -136,7 +136,6 @@ class EmployeeIndexAdminActionsTest extends TestCase
         $this->instance('legalEntity', $legalEntity);
         $editUrl = route('employee.edit', ['legalEntity' => $legalEntity->id, 'employee' => $employee->id]);
 
-        // TV 3.23.1.7: only an active (APPROVED) position can be updated.
         foreach ($this->inactivePositionStatuses() as $status) {
             $employee->status = $status;
             $html = view('livewire.employee.parts.actions-dropdown', [
@@ -171,7 +170,6 @@ class EmployeeIndexAdminActionsTest extends TestCase
     {
         $route = app('router')->getRoutes()->getByName('employee.edit');
 
-        // A denied edit (TV 3.23.1.7) answers 403 with the translated policy reason.
         $this->assertContains('can:update,employee', $route->gatherMiddleware());
     }
 

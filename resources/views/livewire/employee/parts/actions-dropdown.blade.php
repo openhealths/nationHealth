@@ -20,7 +20,6 @@
     $showView = $canView;
 
     // EmployeeRequest edit/delete: Policy (isLocalDraft + scopes). Employee: elevated write rules.
-    // Like EmployeePolicy::update(), only an active (APPROVED) position can be updated (TV 3.23.1.7).
     $showEdit = $isEmployee
         ? ($canWrite && !$isOwner && $status === Status::APPROVED->value)
         : ($isRequest && auth()->user()->can('update', $position));
