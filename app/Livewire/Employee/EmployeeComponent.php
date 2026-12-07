@@ -44,6 +44,10 @@ abstract class EmployeeComponent extends Component
     /** Locked personal data still allows entering an e-mail missing from the party users and requests. */
     #[Locked]
     public bool $canEnterEmail = false;
+
+    /** E-mail shown in the disabled field of locked personal data, restored instead of the submitted one. */
+    #[Locked]
+    public ?string $lockedEmail = null;
     public bool $isPositionDataLocked = false;
 
     // Locks only IMMUTABLE fields (Position, Type, StartDate)
