@@ -711,19 +711,28 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Restores the stored personal data for current owners, otherwise the locked personal data of an open draft,
-     * otherwise the stored personal data for locked pages. The e-mail is the locked one or, when it may be entered,
-     * the submitted one.
+     * Locks the personal data and documents shown in the form, which replace the submitted ones on save.
+     * The e-mail may be entered when the shown data has none.
+     *
+     * @return void
+     */
+    protected function lockPersonalData(): void
+    {
+        $this->isPersonalDataLocked = true;
+        $this->lockedPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
+        $this->canEnterEmail = blank($this->form->party['email'] ?? null);
+        $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
+    }
+
+    /**
+     * Replaces the submitted personal data with the locked data, keeping the locked e-mail or, when it may be
+     * entered, the submitted one. Without locked data, a party that is a current owner keeps its stored data.
      *
      * @return void
      */
     protected function restoreLockedPersonalData(): void
     {
-        $partyId = $this->getRelevantPartyId();
-        $party = $partyId ? Party::find($partyId) : null;
-        $isOwner = $party && $party->employees()->currentOwners(legalEntity()->id)->exists();
-
-        if (!$isOwner && $this->lockedPersonalData !== []) {
+        if ($this->lockedPersonalData !== []) {
             $email = $this->lockedEmail ?? ($this->form->party['email'] ?? null);
             $this->form->fill($this->lockedPersonalData);
             $this->form->party['email'] = $email;
@@ -731,8 +740,11 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             return;
         }
 
-        if ($party && ($this->isPersonalDataLocked || $isOwner)) {
-            $this->form->restorePersonalData($party, $this->lockedEmail);
+        $partyId = $this->getRelevantPartyId();
+        $party = $partyId ? Party::find($partyId) : null;
+
+        if ($party?->employees()->currentOwners(legalEntity()->id)->exists()) {
+            $this->form->restorePersonalData($party);
         }
     }
 

@@ -20,8 +20,8 @@ class EmployeeEdit extends AbstractEmployeeFormManager
     public ?int $employeeId = null;
 
     /**
-     * Loads the position or its open draft and locks personal data: the data of an open draft of a party
-     * that is not a current owner, otherwise the stored party data.
+     * Loads the position or its open draft and locks the shown personal data. A draft of a current owner
+     * shows the stored party data.
      *
      * @param  LegalEntity  $legalEntity
      * @param  Employee  $employee
@@ -35,7 +35,6 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         $this->employee = $employee;
         $this->employeeId = $employee->id;
 
-        $this->isPersonalDataLocked = true;
         $this->loadDivisions($legalEntity);
         $this->applyImmutableFieldLocks();
 
@@ -50,18 +49,11 @@ class EmployeeEdit extends AbstractEmployeeFormManager
             session()->flash('info', __('forms.draft_loaded_automatically'));
         }
 
-        $draftPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
-        $this->form->restorePersonalData($employee->party);
-
-        if ($existingDraft && !$employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
-            $email = $this->form->party['email'] ?? null;
-            $this->form->fill($draftPersonalData);
-            $this->form->party['email'] = $email;
-            $this->lockedPersonalData = $draftPersonalData;
+        if ($existingDraft && $employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
+            $this->form->restorePersonalData($employee->party);
         }
 
-        $this->canEnterEmail = blank($this->form->party['email'] ?? null);
-        $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
+        $this->lockPersonalData();
         $this->warnAboutIncompleteDocuments($employee->party, $legalEntity->id);
     }
 

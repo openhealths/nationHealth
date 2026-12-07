@@ -593,21 +593,18 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Restores stored personal data. The e-mail is the locked one when given, otherwise the stored one,
-     * and the form e-mail only when the party has no stored e-mail.
+     * Restores stored personal data, keeping the form e-mail when the party has no stored e-mail.
      *
      * @param  Party  $party
-     * @param  string|null  $lockedEmail
      * @return void
      */
-    public function restorePersonalData(Party $party, ?string $lockedEmail = null): void
+    public function restorePersonalData(Party $party): void
     {
         $email = $this->party['email'] ?? null;
 
         $this->reset('party', 'documents');
         $this->populatePartyData($party);
-        $this->party['email'] = $lockedEmail
-            ?? (filled($this->party['email'] ?? null) ? $this->party['email'] : $email);
+        $this->party['email'] = filled($this->party['email'] ?? null) ? $this->party['email'] : $email;
     }
 
     /**

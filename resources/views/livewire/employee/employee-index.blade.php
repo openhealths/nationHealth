@@ -406,7 +406,6 @@
 
                                         $hasUserLinked = $latestEmployee && !empty($latestEmployee->userId);
 
-                                        // The policy checks every position of the party: the list above may be filtered.
                                         $canEditParty = $latestEmployee
                                             && $latestEmployee->status !== Status::DISMISSED
                                             && $currentUser->can('updatePersonalData', $party);

@@ -56,10 +56,8 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
         $party = $employee_request->party ?? $employee_request->employee?->party;
 
         if ($party && $party->employees()->currentOwners($legalEntity->id)->exists()) {
-            $this->isPersonalDataLocked = true;
             $this->form->restorePersonalData($party);
-            $this->canEnterEmail = blank($this->form->party['email'] ?? null);
-            $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
+            $this->lockPersonalData();
         }
     }
 
