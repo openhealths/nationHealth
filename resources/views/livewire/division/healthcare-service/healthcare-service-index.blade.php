@@ -2,18 +2,19 @@
 @use('App\Enums\Status')
 @use('App\Models\HealthcareService')
 
-<div
-    x-data="{
-        serviceId: 0,
-        actionType: '',
-    }"
->
+<div x-data="{ serviceId: 0, actionType: '' }">
     <livewire:components.x-message :key="now()->timestamp" />
     <x-forms.loading />
 
     <x-header-navigation :title="__('forms.services')">
         @can('create', HealthcareService::class)
-            @include('livewire.division.healthcare-service.parts.choose-division')
+            <x-forms.checkbox-dropdown
+                :options="$this->divisionOptions"
+                option-text="healthcare-services.for_division"
+                :button="__('healthcare-services.add')"
+                :submit="__('healthcare-services.create_service')"
+                x-on:submit-selection="$wire.openCreatePage($event.detail)"
+            />
         @endcan
 
         @can('sync', HealthcareService::class)

@@ -54,7 +54,7 @@ class PatientDeviceRequests extends DeviceRequestIndex
 
         app(DeviceRequestLifecycleService::class)->authorizeAction($this->legalEntity, 'device_request:write');
         $this->drafts = Repository::deviceRequest()->draftsForPatientUser($this->personId, Auth::user(), $this->legalEntity)
-            ->map(static fn (DeviceRequestRequest $draft): array => array_merge($draft->requestPayload, [
+            ->map(static fn(DeviceRequestRequest $draft): array => array_merge($draft->requestPayload, [
                 'uuid' => $draft->uuid, 'status' => 'draft', 'isDraft' => true,
                 'authored_on' => $draft->createdAt->toIso8601String(),
             ]))
@@ -91,6 +91,6 @@ class PatientDeviceRequests extends DeviceRequestIndex
             'deviceTypes' => $this->deviceTypes,
             'programs' => $this->programs,
             'canReadRequests' => $this->canReadRequests,
-        ])->layout('layouts.app');
+        ]);
     }
 }

@@ -1,5 +1,4 @@
-<!-- resources/views/layouts/base.blade.php -->
-<!doctype html>
+<!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8" />
@@ -41,7 +40,6 @@
     <link rel="apple-touch-icon" sizes="152x152" href="{{ Vite::asset('resources/images/logo-152x152.png') }}" />
     <link rel="apple-touch-icon" sizes="167x167" href="{{ Vite::asset('resources/images/logo-167x167.png') }}" />
     @vite('resources/css/style.css')
-    {{--    @stack('styles')--}}
 </head>
 <body id="body">
     <x-forms.loading :global="true" />

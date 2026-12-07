@@ -21,7 +21,12 @@ use Livewire\Form;
 
 class HealthcareServiceForm extends Form
 {
-    public string $divisionId;
+    /**
+     * Uuids of the divisions the service is created in: a service belongs to one division, so each of them gets its own.
+     *
+     * @var array
+     */
+    public array $divisionIds = [];
 
     public string $categoryCode = '';
 
@@ -57,55 +62,57 @@ class HealthcareServiceForm extends Form
         $isSpecialityRequiredForCategory = in_array(
             $categoryCode,
             config('ehealth.healthcare_service.speciality_type_field_required_for_categories', []),
-            true
+            true,
         );
 
         $isProvidingConditionRequiredForCategory = in_array(
             $categoryCode,
             config('ehealth.healthcare_service.providing_condition_field_required_for_categories', []),
-            true
+            true,
         );
 
         $isTypeRequiredForCategory = in_array(
             $categoryCode,
             config('ehealth.healthcare_service.type_field_required_for_categories', []),
-            true
+            true,
         );
 
         $typeDictionary = "HEALTHCARE_SERVICE_{$categoryCode}_TYPES";
 
         return array_merge([
-            'divisionId' => [
+            'divisionIds' => ['required', 'array'],
+            'divisionIds.*' => [
                 'required',
                 'uuid',
+                'distinct',
                 Rule::exists('divisions', 'uuid')
-                    ->where('id', $this->getComponent()->divisionId)
-                    ->where('status', Status::ACTIVE)
+                    ->where('legal_entity_id', legalEntity()->id)
+                    ->where('status', Status::ACTIVE),
             ],
             'categoryCode' => [
                 'required',
                 'string',
                 new InDictionary('HEALTHCARE_SERVICE_CATEGORIES'),
-                Rule::in(config('ehealth.healthcare_service.categories.' . legalEntity()->type->name, []))
+                Rule::in(config('ehealth.healthcare_service.categories.' . legalEntity()->type->name, [])),
             ],
             'specialityType' => [
                 'nullable',
                 'string',
                 new InDictionary('SPECIALITY_TYPE'),
-                $isSpecialityRequiredForCategory ? 'required' : 'prohibited'
+                $isSpecialityRequiredForCategory ? 'required' : 'prohibited',
             ],
             'providingCondition' => [
                 'nullable',
                 'string',
                 new InDictionary('PROVIDING_CONDITION'),
                 Rule::in(config("ehealth.$providingConditionConfigKey", [])),
-                $isProvidingConditionRequiredForCategory ? 'required' : 'prohibited'
+                $isProvidingConditionRequiredForCategory ? 'required' : 'prohibited',
             ],
             'typeCode' => [
                 'nullable',
                 'string',
                 $isTypeRequiredForCategory ? 'required' : 'prohibited',
-                new InDictionary($typeDictionary)
+                new InDictionary($typeDictionary),
             ],
             'licenseId' => [
                 'nullable',
@@ -116,8 +123,8 @@ class HealthcareServiceForm extends Form
                     ->where('is_active', true)
                     ->where(function (QueryBuilder $query) {
                         $query->where('expiry_date', '>=', now())->orWhereNull('expiry_date');
-                    })->when($isLicenseRequiredForType, fn (Exists $rule) => $rule->where('type', $licenseType))
-            ]
+                    })->when($isLicenseRequiredForType, fn(Exists $rule) => $rule->where('type', $licenseType)),
+            ],
         ], $this->rulesForUpdating());
     }
 
@@ -137,14 +144,14 @@ class HealthcareServiceForm extends Form
                 'nullable',
                 'required_unless:availableTime.*.allDay,true',
                 'prohibited_if:availableTime.*.allDay,true',
-                'date_format:H:i:s'
+                'date_format:H:i:s',
             ],
             'availableTime.*.availableEndTime' => [
                 'nullable',
                 'required_unless:availableTime.*.allDay,true',
                 'prohibited_if:availableTime.*.allDay,true',
                 'date_format:H:i:s',
-                'after:availableTime.*.availableStartTime'
+                'after:availableTime.*.availableStartTime',
             ],
             'notAvailable' => ['array', 'nullable'],
             'notAvailable.*.during.startDate' => ['required', 'date_format:' . config('app.date_format')],
@@ -152,10 +159,10 @@ class HealthcareServiceForm extends Form
             'notAvailable.*.during.endDate' => [
                 'required',
                 'date_format:' . config('app.date_format'),
-                'after_or_equal:notAvailable.*.during.startDate'
+                'after_or_equal:notAvailable.*.during.startDate',
             ],
             'notAvailable.*.during.endTime' => ['required', 'date_format:H:i'],
-            'notAvailable.*.description' => ['required', 'string']
+            'notAvailable.*.description' => ['required', 'string'],
         ];
     }
 
@@ -167,7 +174,8 @@ class HealthcareServiceForm extends Form
     protected function validationAttributes(): array
     {
         return [
-            'divisionId' => __('forms.division_name'),
+            'divisionIds' => __('forms.division_name'),
+            'divisionIds.*' => __('forms.division_name'),
             'categoryCode' => mb_lcfirst(__('healthcare-services.category')),
             'typeCode' => mb_lcfirst(__('healthcare-services.type')),
             'availableTime.*.availableStartTime' => __('healthcare-services.available_time_attributes.start_time'),
@@ -197,7 +205,7 @@ class HealthcareServiceForm extends Form
             'licenseId.required' => __('healthcare-services.validation.license_id.required_if'),
             'licenseId.prohibited' => __('healthcare-services.validation.license_id.prohibited_if'),
             'availableTime.*.availableEndTime.after' => __('healthcare-services.validation.available_time.end_after_start'),
-            'notAvailable.*.during.endDate.after_or_equal' => __('healthcare-services.validation.not_available.end_date_after_start_date')
+            'notAvailable.*.during.endDate.after_or_equal' => __('healthcare-services.validation.not_available.end_date_after_start_date'),
         ];
     }
 
@@ -218,13 +226,13 @@ class HealthcareServiceForm extends Form
         return match ($field) {
             'availableTime' => __('healthcare-services.available_time_error', [
                 'day' => __('healthcare-services.available_time_days')[$this->availableTime[$index]['daysOfWeek'][0] ?? ''] ?? '',
-                'message' => mb_lcfirst($message)
+                'message' => mb_lcfirst($message),
             ]),
             'notAvailable' => __('healthcare-services.not_available_error', [
                 'position' => (int) $index + 1,
-                'message' => mb_lcfirst($message)
+                'message' => mb_lcfirst($message),
             ]),
-            default => $message
+            default => $message,
         };
     }
 
@@ -237,7 +245,7 @@ class HealthcareServiceForm extends Form
     public function doValidation(): void
     {
         $this->withValidator(
-            fn (Validator $validator): Validator => $validator->after($this->validateNotAvailablePeriods(...))
+            fn(Validator $validator): Validator => $validator->after($this->validateNotAvailablePeriods(...)),
         )->validate();
 
         $this->validateConstraint();
@@ -252,7 +260,7 @@ class HealthcareServiceForm extends Form
     public function doUpdateValidation(): void
     {
         $this->withValidator(
-            fn (Validator $validator): Validator => $validator->after($this->validateNotAvailablePeriods(...))
+            fn(Validator $validator): Validator => $validator->after($this->validateNotAvailablePeriods(...)),
         )->validate($this->rulesForUpdating());
     }
 
@@ -280,7 +288,7 @@ class HealthcareServiceForm extends Form
             if ($end->lessThanOrEqualTo($start)) {
                 $validator->errors()->add(
                     "notAvailable.$index.during.endTime",
-                    __('healthcare-services.validation.not_available.end_after_start')
+                    __('healthcare-services.validation.not_available.end_after_start'),
                 );
             }
         }
@@ -293,60 +301,62 @@ class HealthcareServiceForm extends Form
      */
     protected function validateConstraint(): void
     {
-        $divisionId = Division::whereUuid($this->divisionId)->value('id');
         $categoryCode = $this->categoryCode;
         $typeCode = $this->typeCode;
         $component = $this->getComponent();
 
-        if (!empty($this->specialityType) && !empty($this->providingCondition)) {
-            $firstCheck = HealthcareService::whereDivisionId($divisionId)
-                ->whereSpecialityType($this->specialityType)
-                ->whereProvidingCondition($this->providingCondition)
-                ->whereNotNull('uuid')
-                ->exists();
+        // The service is created in each chosen division, so the combination must be free in each of them
+        foreach (Division::whereIn('uuid', $this->divisionIds)->get(['id', 'name']) as $division) {
+            if (!empty($this->specialityType) && !empty($this->providingCondition)) {
+                $firstCheck = HealthcareService::whereDivisionId($division->id)
+                    ->whereSpecialityType($this->specialityType)
+                    ->whereProvidingCondition($this->providingCondition)
+                    ->whereNotNull('uuid')
+                    ->exists();
 
-            if ($firstCheck) {
-                throw ValidationException::withMessages([
-                    'unique_combination' => __('validation.attributes.healthcareService.constraint.typeAndCondition', [
-                        'division' => $component->divisionName,
-                        'speciality' => $component->dictionaries['SPECIALITY_TYPE'][$this->specialityType],
-                        'condition' => $component->dictionaries['PROVIDING_CONDITION'][$this->providingCondition]
-                    ])
-                ]);
+                if ($firstCheck) {
+                    throw ValidationException::withMessages([
+                        'unique_combination' => __('validation.attributes.healthcareService.constraint.typeAndCondition', [
+                            'division' => $division->name,
+                            'speciality' => $component->dictionaries['SPECIALITY_TYPE'][$this->specialityType],
+                            'condition' => $component->dictionaries['PROVIDING_CONDITION'][$this->providingCondition],
+                        ]),
+                    ]);
+                }
             }
-        }
 
-        if (!empty($categoryCode) && !empty($typeCode)) {
-            $secondCheck = HealthcareService::whereDivisionId($divisionId)
-                ->whereHas('category.coding', fn (EloquentBuilder $query) => $query->where('code', $categoryCode))
-                ->whereHas('type.coding', fn (EloquentBuilder $query) => $query->where('code', $typeCode))
-                ->whereNotNull('uuid')
-                ->exists();
+            if (!empty($categoryCode) && !empty($typeCode)) {
+                $secondCheck = HealthcareService::whereDivisionId($division->id)
+                    ->whereHas('category.coding', fn(EloquentBuilder $query) => $query->where('code', $categoryCode))
+                    ->whereHas('type.coding', fn(EloquentBuilder $query) => $query->where('code', $typeCode))
+                    ->whereNotNull('uuid')
+                    ->exists();
 
-            if ($secondCheck) {
-                throw ValidationException::withMessages([
-                    'unique_combination' => __('validation.attributes.healthcareService.constraint.categoryAndType', [
-                        'division' => $component->divisionName,
-                        'category' => $component->dictionaries['HEALTHCARE_SERVICE_CATEGORIES'][$categoryCode],
-                        'type' => $component->dictionaries["HEALTHCARE_SERVICE_{$categoryCode}_TYPES"][$typeCode]
-                    ])
-                ]);
+                if ($secondCheck) {
+                    throw ValidationException::withMessages([
+                        'unique_combination' => __('validation.attributes.healthcareService.constraint.categoryAndType', [
+                            'division' => $division->name,
+                            'category' => $component->dictionaries['HEALTHCARE_SERVICE_CATEGORIES'][$categoryCode],
+                            'type' => $component->dictionaries["HEALTHCARE_SERVICE_{$categoryCode}_TYPES"][$typeCode],
+                        ]),
+                    ]);
+                }
             }
-        }
 
-        if ($categoryCode === Type::PHARMACY->value) {
-            $thirdCheck = HealthcareService::whereDivisionId($divisionId)
-                ->whereHas('category.coding', fn (EloquentBuilder $query) => $query->where('code', Type::PHARMACY->value))
-                ->whereNotNull('uuid')
-                ->exists();
+            if ($categoryCode === Type::PHARMACY->value) {
+                $thirdCheck = HealthcareService::whereDivisionId($division->id)
+                    ->whereHas('category.coding', fn(EloquentBuilder $query) => $query->where('code', Type::PHARMACY->value))
+                    ->whereNotNull('uuid')
+                    ->exists();
 
-            if ($thirdCheck) {
-                throw ValidationException::withMessages([
-                    'unique_combination' => __('validation.attributes.healthcareService.constraint.categoryPharmacy', [
-                        'division' => $component->divisionName,
-                        'category' => $component->dictionaries['HEALTHCARE_SERVICE_CATEGORIES'][$categoryCode]
-                    ])
-                ]);
+                if ($thirdCheck) {
+                    throw ValidationException::withMessages([
+                        'unique_combination' => __('validation.attributes.healthcareService.constraint.categoryPharmacy', [
+                            'division' => $division->name,
+                            'category' => $component->dictionaries['HEALTHCARE_SERVICE_CATEGORIES'][$categoryCode],
+                        ]),
+                    ]);
+                }
             }
         }
     }

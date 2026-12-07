@@ -187,7 +187,7 @@ class DeviceRequestIndex extends Component
         if (Auth::user()->can('create', DeviceRequestRequest::class)) {
             app(DeviceRequestLifecycleService::class)->authorizeAction($this->legalEntity, 'device_request:write');
             $this->drafts = MedicalEventsRepository::deviceRequest()->draftsForPatientUser($this->personId, Auth::user(), $this->legalEntity)
-                ->map(fn (DeviceRequestRequest $draft): array => [
+                ->map(fn(DeviceRequestRequest $draft): array => [
                     'uuid' => $draft->uuid, 'device' => $draft->deviceId, 'updatedAt' => $draft->updatedAt->format('d.m.Y H:i'),
                 ])->all();
         }
@@ -219,7 +219,7 @@ class DeviceRequestIndex extends Component
             'reasonText',
             'phone',
             'phoneConfirmed',
-            'showSignatureModal'
+            'showSignatureModal',
         );
         $this->resetValidation();
     }
@@ -237,7 +237,7 @@ class DeviceRequestIndex extends Component
             $this->filters->parameters['requester_legal_entity'] = $entitySearch;
         } else {
             $matches = collect($this->legalEntityOptions)->filter(
-                fn (array $entity): bool => mb_strtolower($entity['name']) === mb_strtolower($entitySearch)
+                fn(array $entity): bool => mb_strtolower($entity['name']) === mb_strtolower($entitySearch),
             );
             if ($matches->count() !== 1) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
@@ -315,7 +315,7 @@ class DeviceRequestIndex extends Component
             } else {
                 foreach ($this->selected['code']['coding'] ?? [] as $coding) {
                     $labels = $service->dictionary($coding['system']);
-                    $models = $loadCatalog ? $service->collectPages(fn (int $page) => EHealth::deviceDefinition()->getMany([
+                    $models = $loadCatalog ? $service->collectPages(fn(int $page) => EHealth::deviceDefinition()->getMany([
                         'classification_type_system' => $coding['system'], 'classification_type_code' => $coding['code'], 'is_active' => true, 'page' => $page,
                     ])) : [];
 
@@ -342,7 +342,7 @@ class DeviceRequestIndex extends Component
     {
         abort_unless($this->selectedId !== null && $this->person?->exists && in_array($action, ['revoke', 'mark_in_error'], true), 404);
         $service = app(DeviceRequestLifecycleService::class);
-        if (!$this->canPerform('device_request:'.$action)) {
+        if (!$this->canPerform('device_request:' . $action)) {
             return;
         }
 
@@ -424,7 +424,7 @@ class DeviceRequestIndex extends Component
         $this->dispensesLoaded = false;
 
         try {
-            $this->dispenses = $service->collectPages(fn (int $page) => EHealth::deviceRequest()->getDispenses($this->person->uuid, ['based_on' => $this->selectedId, 'page' => $page]));
+            $this->dispenses = $service->collectPages(fn(int $page) => EHealth::deviceRequest()->getDispenses($this->person->uuid, ['based_on' => $this->selectedId, 'page' => $page]));
             $this->dispensesLoaded = true;
         } catch (Throwable $exception) {
             $this->error($exception);
@@ -445,7 +445,7 @@ class DeviceRequestIndex extends Component
 
         try {
             $record = EHealth::deviceRequest()->getDispense($this->person->uuid, $id)->getData();
-            abort_unless(data_get($record, 'based_on.identifier.value') === $this->selectedId || collect($record['based_on'] ?? [])->contains(fn ($reference) => data_get($reference, 'identifier.value') === $this->selectedId), 404);
+            abort_unless(data_get($record, 'based_on.identifier.value') === $this->selectedId || collect($record['based_on'] ?? [])->contains(fn($reference) => data_get($reference, 'identifier.value') === $this->selectedId), 404);
             $this->dispenseDetails = $record;
         } catch (Throwable $exception) {
             $this->error($exception);
@@ -503,6 +503,6 @@ class DeviceRequestIndex extends Component
             'legalEntity' => $this->legalEntity,
             'person' => $this->person,
             'legalEntityNames' => collect($this->legalEntityOptions)->pluck('name', 'uuid')->all(),
-        ])->layout('layouts.app');
+        ]);
     }
 }

@@ -40,11 +40,16 @@ class HealthcareServiceEdit extends HealthcareServiceComponent
             return;
         }
 
+        $divisionUuid = $this->healthcareService->division->uuid;
+
+        // The draft is sent to its own division, so the checks of the division run for it, whatever the form holds
+        $this->form->divisionIds = [$divisionUuid];
+
         if (!$this->validateForm()) {
             return;
         }
 
-        $response = $this->createInEHealth();
+        $response = $this->createInEHealth($divisionUuid);
         if (!$response) {
             return;
         }

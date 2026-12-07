@@ -114,7 +114,7 @@ class DeviceRequestForm extends Component
             'confirmed_phone' => '', 'reason_reference' => [], 'parameter_values' => [],
         ];
         $this->encounters = MedicalEventsRepository::deviceRequest()->eligibleEncounters($person, Auth::user(), $legalEntity)
-            ->map(fn ($encounter): array => ['id' => $encounter->id, 'uuid' => $encounter->uuid, 'employee_uuid' => $encounter->performer->value, 'label' => $encounter->period->end.' · №'.$encounter->id])->all();
+            ->map(fn($encounter): array => ['id' => $encounter->id, 'uuid' => $encounter->uuid, 'employee_uuid' => $encounter->performer->value, 'label' => $encounter->period->end . ' · №' . $encounter->id])->all();
         $this->request['encounter_uuid'] = $this->encounters[0]['uuid'] ?? '';
 
         try {
@@ -183,7 +183,7 @@ class DeviceRequestForm extends Component
                 }
 
                 $this->request['reason_reference'] = collect($detail['reason_reference'] ?? $detail['reason_references'] ?? [])
-                    ->map(fn (array $reference): array => ['uuid' => data_get($reference, 'identifier.value'), 'type' => data_get($reference, 'identifier.type.coding.0.code')])->all();
+                    ->map(fn(array $reference): array => ['uuid' => data_get($reference, 'identifier.value'), 'type' => data_get($reference, 'identifier.type.coding.0.code')])->all();
             }
 
             $this->types = $service->permittedTypes(!empty($this->request['program_id']));
@@ -211,7 +211,7 @@ class DeviceRequestForm extends Component
     public function updatedRequest(mixed $value, string $key): void
     {
         $this->showSignatureModal = false;
-        $this->resetErrorBag('request.'.$key);
+        $this->resetErrorBag('request.' . $key);
 
         if (preg_match('/^reason_reference\.(\d+)\.type$/D', $key, $matches)) {
             $this->request['reason_reference'][(int) $matches[1]]['uuid'] = '';
@@ -271,7 +271,7 @@ class DeviceRequestForm extends Component
         try {
             $this->modelSearch = trim($this->modelSearch);
             $this->validate(['modelSearch' => 'required|string|min:2'], [], ['modelSearch' => __('device-requests.form.model_name')]);
-            $this->models = app(DeviceRequestLifecycleService::class)->collectPages(fn (int $page) => EHealth::deviceDefinition()->getMany([
+            $this->models = app(DeviceRequestLifecycleService::class)->collectPages(fn(int $page) => EHealth::deviceDefinition()->getMany([
                 'name' => $this->modelSearch, 'medical_program_id' => $this->request['program_id'] ?: null, 'is_active' => true, 'page' => $page,
             ]));
         } catch (Throwable $exception) {
@@ -336,7 +336,7 @@ class DeviceRequestForm extends Component
                         break;
                     }
 
-                    $this->quantityOptions[$package['unit'].'|'.$quantity] = ['quantity' => $quantity, 'unit' => $package['unit']];
+                    $this->quantityOptions[$package['unit'] . '|' . $quantity] = ['quantity' => $quantity, 'unit' => $package['unit']];
                 }
             }
         } catch (Throwable $exception) {
@@ -455,7 +455,7 @@ class DeviceRequestForm extends Component
     {
         $this->form->useSigningSecrets($keyContainer, $password);
         $validated = $this->form->validate($this->form->signingRules());
-        $lock = Cache::lock('device-request-sign:'.$this->person->uuid.':'.($this->activityUuid ?? $this->requestUuid), 600);
+        $lock = Cache::lock('device-request-sign:' . $this->person->uuid . ':' . ($this->activityUuid ?? $this->requestUuid), 600);
 
         try {
             if (!$lock->get()) {
@@ -500,7 +500,7 @@ class DeviceRequestForm extends Component
 
             foreach ($exception->errors() as $field => $messages) {
                 $field = $field === 'encounter' ? 'encounter_uuid' : $field;
-                $errors[str_starts_with($field, 'form.') || $field === 'modelSearch' ? $field : 'request.'.$field] = $messages;
+                $errors[str_starts_with($field, 'form.') || $field === 'modelSearch' ? $field : 'request.' . $field] = $messages;
             }
 
             $this->setErrorBag($errors);
@@ -516,6 +516,6 @@ class DeviceRequestForm extends Component
         return view('livewire.device-request.device-request-form', [
             'legalEntity' => $this->legalEntity,
             'person' => $this->person,
-        ])->layout('layouts.app');
+        ]);
     }
 }

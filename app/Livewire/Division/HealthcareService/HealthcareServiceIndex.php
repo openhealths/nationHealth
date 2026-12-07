@@ -153,6 +153,17 @@ class HealthcareServiceIndex extends Component
     }
 
     /**
+     * Active divisions of the current legal entity to create a service in, by id.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function divisionOptions(): array
+    {
+        return legalEntity()->divisions()->active()->whereNotNull('uuid')->pluck('name', 'id')->all();
+    }
+
+    /**
      * Stored records of the services found in eHealth, by uuid: the row actions work on them.
      *
      * @return Collection
@@ -230,6 +241,37 @@ class HealthcareServiceIndex extends Component
             'isSearching',
         );
         $this->resetPage();
+    }
+
+    /**
+     * Open the create page with the divisions chosen in the header, so the service is created in each of them.
+     *
+     * @param  array  $divisionIds
+     * @return void
+     */
+    public function openCreatePage(array $divisionIds): void
+    {
+        if (Auth::user()->cannot('create', HealthcareService::class)) {
+            Session::flash('error', __('healthcare-services.policy.create'));
+
+            return;
+        }
+
+        $availableDivisionIds = legalEntity()->divisions()
+            ->active()
+            ->whereNotNull('uuid')
+            ->whereIn('id', array_map(intval(...), $divisionIds))
+            ->pluck('id');
+        if ($availableDivisionIds->isEmpty()) {
+            return;
+        }
+
+        // The ids are appended as they are, since route() would encode the commas between them
+        $this->redirect(
+            route('healthcare-services.create', [legalEntity(), $availableDivisionIds->first()])
+                . '?divisions=' . $availableDivisionIds->implode(','),
+            navigate: true,
+        );
     }
 
     /**

@@ -83,7 +83,7 @@ class HealthcareServiceComponent extends Component
         );
 
         $this->divisionName = $division->name;
-        $this->form->divisionId = $division->uuid;
+        $this->form->divisionIds = [$division->uuid];
         $this->divisionId = $division->id;
 
         $this->licenses = $legalEntity->licenses()->get(['id', 'uuid', 'type']);
@@ -159,16 +159,18 @@ class HealthcareServiceComponent extends Component
     }
 
     /**
-     * Send a request to the API; if successful, return it; otherwise, show and log errors.
+     * Send a request to create the service in the division to the API
      *
+     * @param  string  $divisionUuid
      * @return EHealthResponse|PromiseInterface|null
      */
-    protected function createInEHealth(): EHealthResponse|PromiseInterface|null
+    protected function createInEHealth(string $divisionUuid): EHealthResponse|PromiseInterface|null
     {
-        $healthcareServiceEhealthMapped = objectMapper()->map($this->form, EhealthData::class)->toArray();
+        $healthcareServiceEhealthMapped = objectMapper()->map($this->form, EhealthData::class);
+        $healthcareServiceEhealthMapped->divisionId = $divisionUuid;
 
         try {
-            return EHealth::healthcareService()->create($healthcareServiceEhealthMapped);
+            return EHealth::healthcareService()->create($healthcareServiceEhealthMapped->toArray());
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when creating a healthcare service');
 
