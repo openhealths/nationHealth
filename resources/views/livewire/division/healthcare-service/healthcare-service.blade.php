@@ -52,14 +52,20 @@
             @unless ($isDisabled)
                 <div class="form-row-2 form-row-aligned">
                     @if ($healthcareServiceId === null)
-                        @include('livewire.division.healthcare-service.parts.choose-division', ['fieldId' => 'divisionName'])
+                        <x-forms.checkbox-dropdown
+                            wire:model="form.divisionIds"
+                            :options="$this->divisionOptions"
+                            option-text="healthcare-services.for_division"
+                            :label="__('forms.division_name')"
+                            :is-required="true"
+                        />
                     @else
                         <div class="form-group group">
                             <select id="divisionName" class="input-select" disabled>
                                 <option selected>{{ $divisionName }}</option>
                             </select>
                             <label for="divisionName" class="label"> {{ __('forms.division_name') }} </label>
-                            @error('form.divisionId')
+                            @error('form.divisionIds')
                                 <p class="text-error">{{ $message }}</p>
                             @enderror
                         </div>

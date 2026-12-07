@@ -67,7 +67,7 @@ class PatientDeviceRequestView extends DeviceRequestIndex
 
     public function startAction(string $action): void
     {
-        if (!$this->canPerform('device_request:'.$action)) {
+        if (!$this->canPerform('device_request:' . $action)) {
             return;
         }
 
@@ -90,6 +90,6 @@ class PatientDeviceRequestView extends DeviceRequestIndex
         return view('livewire.person.records.device-request-view', [
             'person' => $this->person,
             'parameterNames' => dictionary()->basics()->byName('device_request_code_parameter')->flattenedChildValues()->toArray(),
-        ])->layout('layouts.app');
+        ]);
     }
 }

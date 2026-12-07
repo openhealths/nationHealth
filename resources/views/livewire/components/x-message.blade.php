@@ -12,7 +12,7 @@
 
                 destroy() {
                     clearTimeout(this.alertTimeout);
-                }
+                },
             }"
             class="alert-message fixed top-6 right-2 left-2 z-99999 flex max-w-xl flex-col sm:left-auto"
             x-show="showAlertMessage"
@@ -33,15 +33,11 @@
                     @if ($notification['errors'] !== [])
                         <ul class="list-inside list-disc space-y-1">
                             @foreach ($notification['errors'] as $error)
-                                <li>
-                                    {{ $error }}
-                                </li>
+                                <li>{{ $error }}</li>
                             @endforeach
                         </ul>
                     @else
-                        <span class="block font-medium">
-                            {!! nl2br(e($notification['message'])) !!}
-                        </span>
+                        <span class="block font-medium"> {!! nl2br(e($notification['message'])) !!} </span>
                     @endif
                 </div>
             @endforeach
@@ -50,7 +46,7 @@
                 type="button"
                 @click.stop="showAlertMessage = false"
                 aria-label="Close"
-                class="absolute -top-2 -right-1 z-[100000] inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-red-300 bg-white/90 text-gray-600 shadow-lg drop-shadow-sm transition-all hover:border-2 hover:border-red-400 hover:bg-white hover:text-gray-800 active:border-red-600"
+                class="absolute -top-2 -right-1 z-100000 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-red-300 bg-white/90 text-gray-600 shadow-lg drop-shadow-sm transition-all hover:border-2 hover:border-red-400 hover:bg-white hover:text-gray-800 active:border-red-600"
             >
                 @icon('close', 'w-3.5 h-3.5')
             </button>
