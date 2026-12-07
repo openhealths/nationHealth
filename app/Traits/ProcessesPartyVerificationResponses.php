@@ -17,6 +17,7 @@ trait ProcessesPartyVerificationResponses
      * Processes a page of party verification statuses from GET /parties/verifications (list).
      * Used by PartyVerificationSync and PartyVerificationIndex bulk (:read) path.
      * An item is matched to the local party by employee_id within the legal entity, or by party_id.
+     * A local party without UUID is not matched.
      * An item whose party_id differs from the party of its local employee is skipped.
      *
      * @param  EHealthResponse  $response  The API response object.
@@ -43,6 +44,7 @@ trait ProcessesPartyVerificationResponses
                 ->orWhereHas('employees', $employeesInLegalEntity))
             ->with(['users', 'employees' => $employeesInLegalEntity])
             ->get()
+            ->filter(fn (Party $party): bool => filled($party->uuid))
             ->keyBy('uuid');
 
         if ($localParties->isEmpty()) {
@@ -68,7 +70,7 @@ trait ProcessesPartyVerificationResponses
                 continue;
             }
 
-            $party = $employeeParty ?? $localParties->get($item['party_id'] ?? '');
+            $party = $employeeParty ?? (filled($item['party_id'] ?? null) ? $localParties->get($item['party_id']) : null);
 
             if ($party) {
                 $eHealthStatuses[$party->uuid] = $item;
