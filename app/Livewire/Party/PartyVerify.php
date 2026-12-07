@@ -10,12 +10,17 @@ use App\Enums\Party\DracsDeathVerificationReason;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Jobs\PartyUuidSync;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
+use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
 use App\Services\Party\PartyVerificationCache;
 use App\Traits\ProcessesPartyVerificationResponses;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -138,7 +143,18 @@ class PartyVerify extends Component
             return;
         }
 
-        if (!$this->party->uuid && !$this->resolveMissingPartyUuid()) {
+        $resolved = $this->party->uuid ? true : $this->resolveMissingPartyUuid();
+
+        if ($resolved === null) {
+            $this->dispatch('flashMessage', [
+                'message' => __('party_verification.messages.sync_one_uuid_queued'),
+                'type' => 'info',
+            ]);
+
+            return;
+        }
+
+        if (!$resolved) {
             $this->dispatch('flashMessage', [
                 'message' => __('party_verification.messages.sync_one_missing_uuid'),
                 'type' => 'error',
@@ -192,11 +208,12 @@ class PartyVerify extends Component
 
     /**
      * Fills a missing party uuid from Get Employee details of the latest position in the legal entity,
-     * then from Get Employees list by tax_id when all its pages contain exactly one unused party uuid.
+     * then from the first page of Get Employees list by tax_id when it is the last page and contains exactly
+     * one unused party uuid. The remaining pages are searched by PartyUuidSync in the background.
      *
-     * @return bool True when the party uuid is filled.
+     * @return bool|null True when the party uuid is filled, null when the search continues in the background.
      */
-    protected function resolveMissingPartyUuid(): bool
+    protected function resolveMissingPartyUuid(): ?bool
     {
         try {
             $employee = $this->party->employees()
@@ -245,14 +262,23 @@ class PartyVerify extends Component
                 return false;
             }
 
-            $partyUuids = collect();
-            $page = 1;
+            $response = EHealth::employee()->getMany(['tax_id' => $taxId, 'legal_entity_id' => $this->legalEntity->uuid], 1);
+            $partyUuids = collect($response->validate())->pluck('party.uuid')->filter()->unique()->values();
 
-            do {
-                $response = EHealth::employee()
-                    ->getMany(['tax_id' => $taxId, 'legal_entity_id' => $this->legalEntity->uuid], $page++);
-                $partyUuids = $partyUuids->merge(collect($response->validate())->pluck('party.uuid')->filter())->unique();
-            } while ($partyUuids->count() <= 1 && $response->isNotLast());
+            if ($partyUuids->count() <= 1 && $response->isNotLast()) {
+                Bus::batch([new PartyUuidSync($this->party, $this->legalEntity, $partyUuids->all())])
+                    ->name(PartyUuidSync::BATCH_NAME)
+                    ->withOption('legal_entity_id', $this->legalEntity->id)
+                    ->withOption('token', Crypt::encryptString(session()->get(config('ehealth.api.oauth.bearer_token'))))
+                    ->withOption('user', Auth::user())
+                    ->withOption('sync_entity', LegalEntity::ENTITY_PARTY_VERIFICATION)
+                    ->onQueue('sync')
+                    ->dispatch();
+
+                Auth::user()->notify(new SyncNotification(LegalEntity::ENTITY_PARTY_VERIFICATION, 'started'));
+
+                return null;
+            }
 
             if ($partyUuids->count() !== 1 || Party::whereUuid($partyUuids->first())->exists()) {
                 return false;

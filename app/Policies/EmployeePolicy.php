@@ -87,13 +87,17 @@ class EmployeePolicy
 
     /**
      * Determine whether the user can sync the employee with eHealth.
-     * Requires no local user, party or employee request.
+     * Requires the eHealth uuid of the position, but no local user, party or employee request.
      */
     public function syncEmployee(User $user, Employee $employee): Response
     {
         // 1. Verification of affiliation with the current institution
         if ((int) $employee->legalEntityId !== (int) legalEntity()->id) {
             return Response::denyWithStatus(404);
+        }
+
+        if (blank($employee->uuid)) {
+            return Response::deny(__('employees.policy.sync_missing_uuid'));
         }
 
         // 2. PERMISSIONS
