@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Spatie\Permission\Guard;
 
 class EmployeeRequestProcessor
 {
@@ -672,8 +673,8 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Assigns the employee type role to the users of the employee party for every auth guard that has this role
-     * globally or in the legal entity of the request
+     * Assigns the employee type role to the users of the employee party for every guard of the user model that has
+     * this role globally or in the legal entity of the request
      * and restores the default guard and the permissions team afterwards.
      */
     private function assignUserRoles(Employee $employee, int $legalEntityId, ?int $requestUserId = null): void
@@ -728,7 +729,7 @@ class EmployeeRequestProcessor
 
                 setPermissionsTeamId($legalEntityId);
 
-                foreach ($guards as $guard) {
+                foreach (array_intersect($guards, Guard::getNames($user)->all()) as $guard) {
                     if ($user->unsetRelation('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
                         continue;
                     }
