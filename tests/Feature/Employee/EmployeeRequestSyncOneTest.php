@@ -275,6 +275,7 @@ class EmployeeRequestSyncOneTest extends TestCase
 
         $processor = Mockery::mock(EmployeeRequestProcessor::class, [$matcher])->makePartial();
         $processor->shouldAllowMockingProtectedMethods();
+        $processor->shouldReceive('employeeIdByRequest')->once()->andReturnNull();
         $processor->shouldReceive('applyApprovedRequest')->once()->withArgs(
             function (EmployeeRequest $req, array $payload) use ($request, $employeeUuid, $updatedAt): bool {
                 return $req->is($request)
@@ -315,6 +316,7 @@ class EmployeeRequestSyncOneTest extends TestCase
 
         $processor = Mockery::mock(EmployeeRequestProcessor::class, [$matcher])->makePartial();
         $processor->shouldAllowMockingProtectedMethods();
+        $processor->shouldReceive('employeeIdByRequest')->once()->andReturnNull();
         $processor->shouldNotReceive('applyApprovedRequest');
 
         $result = $processor->syncSinglePendingRequest($request, $legalEntity);
