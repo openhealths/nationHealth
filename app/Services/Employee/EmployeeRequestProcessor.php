@@ -10,6 +10,9 @@ use App\Enums\Employee\RequestStatus as LocalStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\JobStatus;
 use App\Enums\Status;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthResponseException;
+use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
@@ -21,6 +24,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class EmployeeRequestProcessor
 {
@@ -127,6 +132,8 @@ class EmployeeRequestProcessor
             $employeeUuid = Employee::whereKey($request->employeeId)->value('uuid');
         }
 
+        $employeeUuid ??= $this->employeeIdByRequest($request);
+
         if ($employeeUuid === null && is_string($taxId) && $taxId !== '') {
             $remoteEmployee = $this->matcher->findApprovedForRequest(
                 $request,
@@ -166,6 +173,9 @@ class EmployeeRequestProcessor
      * legal_entity_uuid of the employee is filled from the request legal entity.
      * The request gets applied_at in the application timezone and the COMPLETED sync status;
      * its inserted_at keeps the creation time.
+     * The employee UUID is taken from Get Employee ID by Employee Request ID (MIS token), then from the Tax ID search.
+     * Party, documents, phones, educations, specialities, qualifications and science degree are taken
+     * from Get Employee details; the revision is used when the details are unavailable.
      * A party without UUID in the revision gets the party UUID of the matched eHealth employee.
      *
      * @param  EmployeeRequest  $request  The local request entity.
@@ -196,8 +206,10 @@ class EmployeeRequestProcessor
                 throw new \RuntimeException('Cannot apply approved request: Tax ID is missing.');
             }
 
-            // 2. Resolve Employee and Party UUIDs (from eHealth request details or Tax ID search)
-            $employeeUuid = $eHealthData['employee_id'] ?? $eHealthData['employee_uuid'] ?? null;
+            // 2. Resolve Employee and Party UUIDs (from eHealth request details, MIS lookup or Tax ID search)
+            $employeeUuid = $eHealthData['employee_id']
+                ?? $eHealthData['employee_uuid']
+                ?? $this->employeeIdByRequest($request);
             $partyUuid = $eHealthData['party_uuid'] ?? null;
 
             if (!$employeeUuid) {
@@ -289,7 +301,7 @@ class EmployeeRequestProcessor
                                  ]);
             }
 
-            // 9. Update Details (Party, Documents, Phones...)
+            // 9. Update Details (Party, Documents, Phones...) from Get Employee details, or from the revision
             $partyData = $mappedLocalData['party'];
             if (!$isNew && $employee->partyId) {
                 // A revision UUID may predate a confirmed canonical-party relink.
@@ -298,15 +310,25 @@ class EmployeeRequestProcessor
                 $partyData['uuid'] = $partyUuid;
             }
 
+            $details = $this->employeeDetails($employeeUuid) ?? [
+                'party' => $partyData,
+                'documents' => $mappedLocalData['documents'],
+                'phones' => $mappedLocalData['phones'],
+                'educations' => $mappedLocalData['educations'] ?? null,
+                'specialities' => $mappedLocalData['specialities'] ?? null,
+                'qualifications' => $mappedLocalData['qualifications'] ?? null,
+                'scienceDegree' => $mappedLocalData['science_degree'] ?? [],
+            ];
+
             Repository::employee()->updateDetails(
                 $employee,
-                $partyData,
-                $mappedLocalData['documents'],
-                $mappedLocalData['phones'],
-                $mappedLocalData['educations'] ?? null,
-                $mappedLocalData['specialities'] ?? null,
-                $mappedLocalData['qualifications'] ?? null,
-                $mappedLocalData['science_degree'] ?? []
+                $details['party'],
+                $details['documents'],
+                $details['phones'],
+                $details['educations'],
+                $details['specialities'],
+                $details['qualifications'],
+                $details['scienceDegree']
             );
 
             // 10. Assign Roles to User
@@ -378,6 +400,56 @@ class EmployeeRequestProcessor
         return filled($remoteData['updated_at'] ?? null)
             ? Carbon::parse($remoteData['updated_at'])->setTimezone(config('app.timezone'))
             : now();
+    }
+
+    /**
+     * Returns employee_id of the approved request from Get Employee ID by Employee Request ID with the MIS token.
+     *
+     * @param  EmployeeRequest  $request
+     * @return string|null Null when the request has no UUID, the MIS token is unavailable or the position is not linked yet.
+     */
+    protected function employeeIdByRequest(EmployeeRequest $request): ?string
+    {
+        if (blank($request->uuid)) {
+            return null;
+        }
+
+        try {
+            return EHealth::employeeRequest()->getEmployeeIdWithMisToken($request->uuid)->validate()['employee_id'] ?? null;
+        } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException|ValidationException $exception) {
+            Log::warning('[EmployeeRequestProcessor] Employee id lookup with the MIS token failed', [
+                'employee_request_id' => $request->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
+     * Returns Get Employee details grouped by entities and validated against the eHealth contract.
+     *
+     * @param  string  $employeeUuid
+     * @return array|null Null when the details are unavailable.
+     */
+    protected function employeeDetails(string $employeeUuid): ?array
+    {
+        try {
+            $client = EHealth::employee();
+
+            if ($this->token !== null) {
+                $client->withToken($this->token);
+            }
+
+            return $client->getDetails($employeeUuid, groupByEntities: true)->validate();
+        } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|ValidationException $exception) {
+            Log::warning('[EmployeeRequestProcessor] Get Employee details failed, the revision is applied', [
+                'employee_uuid' => $employeeUuid,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 
     /**
