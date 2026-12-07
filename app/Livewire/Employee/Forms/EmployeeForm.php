@@ -566,7 +566,10 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Restores stored personal data and preserves the form e-mail.
+     * Restores stored personal data. The form e-mail is kept only when the party has no stored e-mail.
+     *
+     * @param  Party  $party
+     * @return void
      */
     public function restorePersonalData(Party $party): void
     {
@@ -574,7 +577,7 @@ class EmployeeForm extends BaseForm
 
         $this->reset('party', 'documents');
         $this->populatePartyData($party);
-        $this->party['email'] = $email;
+        $this->party['email'] = filled($this->party['email'] ?? null) ? $this->party['email'] : $email;
     }
 
     /**
