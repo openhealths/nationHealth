@@ -99,12 +99,14 @@ class EmployeeRequestMatcher
     /**
      * Search eHealth APPROVED employees by tax_id and pick a match for the request.
      *
+     * @param  string|null  $token  Access token; null uses the session token.
      * @return array<string, mixed>|null
      */
     public function findApprovedForRequest(
         EmployeeRequest $request,
         string $taxId,
-        string $legalEntityUuid
+        string $legalEntityUuid,
+        ?string $token = null
     ): ?array {
         Log::info("[EmployeeRequestMatcher] Searching eHealth for Employee by TaxID: {$taxId}");
 
@@ -127,7 +129,12 @@ class EmployeeRequestMatcher
                 $params['employee_type'] = $employeeType;
             }
 
-            $employeesList = EHealth::employee()->getMany($params, withIdentity: true)->validate();
+            $client = EHealth::employee();
+            if ($token !== null) {
+                $client->withToken($token);
+            }
+
+            $employeesList = $client->getMany($params, withIdentity: true)->validate();
 
             if (empty($employeesList)) {
                 Log::warning(

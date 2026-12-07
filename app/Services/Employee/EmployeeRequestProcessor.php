@@ -14,12 +14,16 @@ use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
+use App\Models\Role;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Spatie\Permission\Guard;
 
 class EmployeeRequestProcessor
 {
@@ -30,6 +34,11 @@ class EmployeeRequestProcessor
     public const string OUTCOME_EXPIRED = 'expired';
     public const string OUTCOME_PENDING = 'pending';
     public const string OUTCOME_FAILED = 'failed';
+
+    /**
+     * Access token of the current batch for the Employee search; null uses the session token.
+     */
+    protected ?string $token = null;
 
     public function __construct(private EmployeeRequestMatcher $matcher)
     {
@@ -141,6 +150,7 @@ class EmployeeRequestProcessor
         $applyPayload['employee_id'] = $employeeUuid;
         $applyPayload['status'] = $remoteEmployee['status'] ?? Status::APPROVED->value;
         $applyPayload['legal_entity_id'] = $applyPayload['legal_entity_id'] ?? $legalEntity->uuid;
+        $applyPayload['party_uuid'] = data_get($remoteEmployee, 'party.uuid');
 
         $this->applyApprovedRequest($request, $applyPayload);
 
@@ -154,9 +164,15 @@ class EmployeeRequestProcessor
      * Applies data from an APPROVED eHealth request to the local Employee entity.
      * Since the User Token response does not contain the created 'employee_id',
      * this method resolves the UUID by searching eHealth via Tax ID.
+     * party_id of the request is filled from the employee.
+     * legal_entity_uuid of the employee is filled from the request legal entity.
+     * The request gets applied_at in the application timezone and the COMPLETED sync status;
+     * its inserted_at keeps the creation time.
+     * A party without UUID in the revision gets the party UUID of the matched eHealth employee.
      *
      * @param  EmployeeRequest  $request  The local request entity.
-     * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation).
+     * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation);
+     *                              party_uuid is the party UUID of the validated eHealth employee.
      * @throws \Throwable
      */
     public function applyApprovedRequest(EmployeeRequest $request, array $eHealthData): void
@@ -182,10 +198,15 @@ class EmployeeRequestProcessor
                 throw new \RuntimeException('Cannot apply approved request: Tax ID is missing.');
             }
 
-            // 2. Resolve Employee UUID (from eHealth request details or Tax ID search)
-            $employeeUuid = $eHealthData['employee_id']
-                ?? $eHealthData['employee_uuid']
-                ?? $this->resolveEmployeeUuid($request, $taxId);
+            // 2. Resolve Employee and Party UUIDs (from eHealth request details or Tax ID search)
+            $employeeUuid = $eHealthData['employee_id'] ?? $eHealthData['employee_uuid'] ?? null;
+            $partyUuid = $eHealthData['party_uuid'] ?? null;
+
+            if (!$employeeUuid) {
+                $remoteEmployee = $this->resolveRemoteEmployee($request, $taxId);
+                $employeeUuid = $remoteEmployee['uuid'] ?? null;
+                $partyUuid = data_get($remoteEmployee, 'party.uuid') ?? $partyUuid;
+            }
 
             if (!$employeeUuid) {
                 throw new \RuntimeException(
@@ -255,6 +276,8 @@ class EmployeeRequestProcessor
                 }
             }
 
+            $employee->legalEntityUuid ??= $request->loadMissing('legalEntity')->legalEntity?->uuid;
+
             // 7. Save to DB
             $employee->save();
 
@@ -273,6 +296,8 @@ class EmployeeRequestProcessor
             if (!$isNew && $employee->partyId) {
                 // A revision UUID may predate a confirmed canonical-party relink.
                 unset($partyData['uuid']);
+            } elseif (blank($partyData['uuid'] ?? null) && filled($partyUuid)) {
+                $partyData['uuid'] = $partyUuid;
             }
 
             Repository::employee()->updateDetails(
@@ -289,7 +314,7 @@ class EmployeeRequestProcessor
             // 10. Assign Roles to User
             $this->assignUserRoles($employee, $request->legalEntityId, $request->userId);
 
-            // 11. Finalize Request Status (applied_at/inserted_at = remote updated_at for role windows)
+            // 11. Finalize Request Status (applied_at = remote updated_at; inserted_at keeps the creation time)
             $appliedAt = $this->remoteAppliedAt($eHealthData);
             if (blank($employee->insertedAt)) {
                 $employee->insertedAt = $appliedAt;
@@ -298,8 +323,10 @@ class EmployeeRequestProcessor
 
             $request->update([
                 'status' => LocalStatus::APPROVED,
+                'party_id' => $employee->partyId ?? $request->partyId,
                 'applied_at' => $appliedAt,
-                'inserted_at' => $appliedAt,
+                'inserted_at' => $request->insertedAt ?? $appliedAt,
+                'sync_status' => JobStatus::COMPLETED->value,
             ]);
 
             if ($request->revision) {
@@ -346,25 +373,29 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * eHealth request updated_at is the authoritative applied_at for terminal statuses.
+     * eHealth request updated_at in the application timezone is the authoritative applied_at for terminal statuses.
      */
     private function remoteAppliedAt(array $remoteData): Carbon
     {
         return filled($remoteData['updated_at'] ?? null)
-            ? Carbon::parse($remoteData['updated_at'])
+            ? Carbon::parse($remoteData['updated_at'])->setTimezone(config('app.timezone'))
             : now();
     }
 
     /**
-     * Resolves the Employee UUID by searching eHealth using Tax ID.
+     * Resolves the approved eHealth employee by searching eHealth using Tax ID.
      * Since User Token endpoints do not return the created ID, we must find it
-     * by matching Tax ID + Position + Start Date within the current Legal Entity.
+     * by matching Tax ID + Position + Start Date within the legal entity of the request.
+     *
+     * @param  EmployeeRequest  $request
+     * @param  string  $taxId
+     * @return array|null Validated eHealth employee with uuid and party.uuid.
      */
-    private function resolveEmployeeUuid(EmployeeRequest $request, string $taxId): ?string
+    private function resolveRemoteEmployee(EmployeeRequest $request, string $taxId): ?array
     {
-        $remote = $this->matcher->findApprovedForRequest($request, $taxId, legalEntity()->uuid);
+        $legalEntityUuid = $request->loadMissing('legalEntity')->legalEntity->uuid;
 
-        return $remote['uuid'] ?? null;
+        return $this->matcher->findApprovedForRequest($request, $taxId, $legalEntityUuid, $this->token);
     }
 
     /**
@@ -406,9 +437,34 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Processes a batch of remote Employee Request data from eHealth.
+     * Processes a batch of remote Employee Request data from eHealth with the batch access token
+     * and restores the previous token afterwards.
+     *
+     * @param  array  $eHealthData
+     * @param  LegalEntity  $legalEntity
+     * @param  string|null  $token  Batch access token; null uses the session token.
+     * @return void
      */
-    public function processBatch(array $eHealthData, LegalEntity $legalEntity): void
+    public function processBatch(array $eHealthData, LegalEntity $legalEntity, ?string $token = null): void
+    {
+        $previousToken = $this->token;
+        $this->token = $token;
+
+        try {
+            $this->processBatchData($eHealthData, $legalEntity);
+        } finally {
+            $this->token = $previousToken;
+        }
+    }
+
+    /**
+     * Processes a batch of remote Employee Request data from eHealth with the current access token.
+     *
+     * @param  array  $eHealthData
+     * @param  LegalEntity  $legalEntity
+     * @return void
+     */
+    protected function processBatchData(array $eHealthData, LegalEntity $legalEntity): void
     {
         // Fix for single object response vs array response
         // If eHealth returns a single associative array (has 'uuid' or 'id'), wrap it in a list.
@@ -526,7 +582,7 @@ class EmployeeRequestProcessor
 
             // Check if 'inserted_at' exists, otherwise use current time
             $insertedAt = isset($ehealthEmployeeRequest['inserted_at'])
-                ? Carbon::parse($ehealthEmployeeRequest['inserted_at'])->format('Y-m-d H:i:s')
+                ? Carbon::parse($ehealthEmployeeRequest['inserted_at'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s')
                 : now();
 
             $employeeRequestsUpsertData[] = [
@@ -544,7 +600,9 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Assigns roles to the user associated with the employee.
+     * Assigns the employee type role to the users of the employee party for every guard of the user model that has
+     * this role globally or in the legal entity of the request
+     * and restores the default guard and the permissions team afterwards.
      */
     private function assignUserRoles(Employee $employee, int $legalEntityId, ?int $requestUserId = null): void
     {
@@ -572,20 +630,44 @@ class EmployeeRequestProcessor
         }
 
         $roleName = $employee->employeeType;
+        $guards = $roleName
+            ? Role::whereName($roleName)
+                ->whereIn('guard_name', array_keys((array) config('auth.guards')))
+                ->where(static fn (Builder $query) => $query->whereNull('legal_entity_id')->orWhere('legal_entity_id', $legalEntityId))
+                ->pluck('guard_name')
+                ->unique()
+                ->all()
+            : [];
+        $savedGuard = Auth::getDefaultDriver();
+        $savedTeamId = getPermissionsTeamId();
 
-        foreach ($users as $user) {
-            $employee->users()->syncWithoutDetaching([$user->id]);
+        try {
+            foreach ($users as $user) {
+                $employee->users()->syncWithoutDetaching([$user->id]);
 
-            if (!$user->partyId && $employee->partyId) {
-                $user->partyId = $employee->partyId;
-                $user->save();
-            }
+                if (!$user->partyId && $employee->partyId) {
+                    $user->partyId = $employee->partyId;
+                    $user->save();
+                }
 
-            // Assign Role based on Employee Type
-            if ($roleName && !$user->hasRole($roleName)) {
+                if (!$roleName) {
+                    continue;
+                }
+
                 setPermissionsTeamId($legalEntityId);
-                $user->assignRole($roleName);
+
+                foreach (array_intersect($guards, Guard::getNames($user)->all()) as $guard) {
+                    if ($user->unsetRelation('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
+                        continue;
+                    }
+
+                    Auth::shouldUse($guard);
+                    $user->assignRole($roleName);
+                }
             }
+        } finally {
+            Auth::shouldUse($savedGuard);
+            setPermissionsTeamId($savedTeamId);
         }
     }
 }
