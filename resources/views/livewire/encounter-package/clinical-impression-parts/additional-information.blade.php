@@ -22,17 +22,54 @@
     {{-- Effective type: a moment or a period --}}
     <div class="form-row-3">
         <div class="form-group group">
-            <select
-                x-model="modalClinicalImpression.effectiveType"
-                @change="setEffectiveType($event.target.value)"
-                id="clinicalImpressionEffectiveType"
-                class="input-select peer"
-                required
+            <div
+                x-listbox
+                x-data="{
+                    choices: @js(['period' => __('clinical-impressions.effective_period'), 'date_time' => __('clinical-impressions.effective_date_time')]),
+
+                    get choice() {
+                        return modalClinicalImpression.effectiveType;
+                    },
+
+                    set choice(value) {
+                        if (value === modalClinicalImpression.effectiveType) return;
+                        modalClinicalImpression.effectiveType = value;
+                        $nextTick(() => {
+                            setEffectiveType(value)
+                        });
+                    }
+                }"
+                x-model="choice"
+                class="encounter-listbox"
+                :class="{ 'z-50': $listbox.isOpen }"
             >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                <option value="period">{{ __('clinical-impressions.effective_period') }}</option>
-                <option value="date_time">{{ __('clinical-impressions.effective_date_time') }}</option>
-            </select>
+                <button
+                    x-listbox:button
+                    type="button"
+                    :id="'clinicalImpressionEffectiveType'"
+                    :aria-labelledby="null"
+                    class="input-select peer has-clear"
+                    x-text="choices[modalClinicalImpression.effectiveType] ?? @js(__('forms.select'))"
+                ></button>
+                <button
+                    type="button"
+                    x-cloak
+                    x-show="modalClinicalImpression.effectiveType != null && modalClinicalImpression.effectiveType !== ''"
+                    @click="choice = ''; $el.previousElementSibling.focus()"
+                    aria-label="{{ __('forms.clear_selection') }}"
+                    class="dropdown-clear"
+                >
+                    @icon('close', 'size-4')
+                </button>
+                <ul x-listbox:options x-cloak :aria-labelledby="'clinicalImpressionEffectiveType'" x-required-choice="true" class="dropdown-panel">
+                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                        {{ __('forms.select') }}
+                    </li>
+                    <template x-for="[key, text] in Object.entries(choices)" :key="key">
+                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                    </template>
+                </ul>
+            </div>
 
             <label for="clinicalImpressionEffectiveType" class="label">
                 {{ __('clinical-impressions.effective_type') }}

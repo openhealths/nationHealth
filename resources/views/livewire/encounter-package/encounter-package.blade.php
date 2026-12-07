@@ -145,7 +145,10 @@
         <div
             @scroll-to-error.window="
                 setTimeout(() => {
-                    const errorElement = Array.from($el.querySelectorAll('.text-error, .is-invalid, [aria-invalid=\'true\']')).find(element => {
+                    const dialog = Array.from(document.querySelectorAll('[role=dialog]')).reverse().find(element =>
+                        element.getClientRects().length && !element.closest('[aria-hidden=true], [inert]')
+                    );
+                    const errorElement = Array.from((dialog ?? $el).querySelectorAll('.text-error, .is-invalid, [aria-invalid=\'true\']')).find(element => {
                         const hidden = element.closest('[hidden], [x-cloak], [style*=\'display: none\']');
                         return ! hidden || (hidden.hasAttribute('data-section-content') && hidden.parentElement.getClientRects().length);
                     });
@@ -223,6 +226,34 @@
                         }));
 
                     this.coAuthors = this.sortEncounterParticipants(participants);
+                },
+
+                bindDraftChoiceValidation(section) {
+                    const form = section.closest('form');
+                    const save = Array.from(form?.elements ?? []).find(control =>
+                        control.matches('button[type=submit], button:not([type])') && control.closest('fieldset') === section.parentElement
+                    );
+                    save?.setAttribute('x-check-required-choices', '');
+                },
+
+                validatePackageChoices(event) {
+                    const page = event.currentTarget.closest('[data-required-choice-message]');
+                    for (const panel of page.querySelectorAll('[data-package-choice][aria-required=true]')) {
+                        const field = panel.parentElement;
+                        const input = field.querySelector('input[data-required-choice]');
+                        const section = panel.closest('[data-section-content]')?.parentElement;
+                        if (! input || input.value || field.querySelector('button').matches(':disabled') || ! section?.getClientRects().length) continue;
+
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                        const id = section.id.slice('block-'.length);
+                        if (! this.activeSections.includes(id)) this.activeSections.push(id);
+                        this.$nextTick(() => requestAnimationFrame(() => {
+                            input.required = true;
+                            input.reportValidity();
+                        }));
+                        return;
+                    }
                 },
 
                 syncLocalEncounterParticipants(source, performers = []) {
@@ -430,6 +461,7 @@
 
                         @unless ($isReadonly)
                             <button
+                                @click.capture="validatePackageChoices($event)"
                                 wire:click.prevent="save"
                                 type="submit"
                                 class="button-primary-outline flex items-center gap-2"
@@ -440,6 +472,7 @@
 
                             <button
                                 type="submit"
+                                @click.capture="validatePackageChoices($event)"
                                 @click="
                                     $wire.set('actionType', null, false);
                                     $wire.showSignatureModal = true;
