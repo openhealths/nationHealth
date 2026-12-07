@@ -711,10 +711,21 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Restores stored personal data for locked pages and current owners.
+     * Restores the locked personal data of an open draft, otherwise the stored personal data for locked pages
+     * and current owners. The e-mail is the locked one or, when it may be entered, the submitted one.
+     *
+     * @return void
      */
     protected function restoreLockedPersonalData(): void
     {
+        if ($this->lockedPersonalData !== []) {
+            $email = $this->lockedEmail ?? ($this->form->party['email'] ?? null);
+            $this->form->fill($this->lockedPersonalData);
+            $this->form->party['email'] = $email;
+
+            return;
+        }
+
         $partyId = $this->getRelevantPartyId();
         $party = $partyId ? Party::find($partyId) : null;
 

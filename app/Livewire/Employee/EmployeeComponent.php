@@ -48,6 +48,10 @@ abstract class EmployeeComponent extends Component
     /** E-mail shown in the disabled field of locked personal data, restored instead of the submitted one. */
     #[Locked]
     public ?string $lockedEmail = null;
+
+    /** Personal data and documents of an open draft shown in the disabled fields, restored instead of the submitted ones. */
+    #[Locked]
+    public array $lockedPersonalData = [];
     public bool $isPositionDataLocked = false;
 
     // Locks only IMMUTABLE fields (Position, Type, StartDate)
