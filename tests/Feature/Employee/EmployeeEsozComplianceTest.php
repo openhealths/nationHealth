@@ -206,7 +206,6 @@ class EmployeeEsozComplianceTest extends TestCase
         ]);
 
         $calls = [];
-        // The request status is closed first; the details read afterwards must be the last write.
         $requestApi = new EmployeeRequestApi(app(Factory::class));
         $requestApi->preventStrayRequests()->stub([function () use (&$calls, $request) {
             $calls[] = 'pending request';

@@ -41,7 +41,6 @@ class EmployeeSyncContractTest extends TestCase
             $this->listItem(['status' => 'ENTERED IN ERROR', 'end_date' => '2025-03-02T10:45:16.000Z', 'division' => ['id' => $divisionUuid]]),
         ]);
 
-        // The documented enum value is kept as sent; upsertFromList() stores it as ENTERED_IN_ERROR.
         $this->assertSame('ENTERED IN ERROR', $rows[0]['status']);
         $this->assertSame('2024-03-02', $rows[0]['start_date']);
         $this->assertSame('2025-03-02', $rows[0]['end_date']);
@@ -60,7 +59,7 @@ class EmployeeSyncContractTest extends TestCase
     {
         $details = $this->validateDetails($this->detailsItem());
 
-        $this->assertSame('1991-08-19', $details['party']['birth_date']);
+        $this->assertSame('1991-08-19T00:00:00.000Z', $details['party']['birth_date']);
         $this->assertSame('2030-01-01', $details['documents'][0]['expiration_date']);
         $this->assertSame('2027-02-28', $details['specialities'][0]['valid_to_date']);
         $this->assertTrue($details['employee']['is_active']);
@@ -98,9 +97,7 @@ class EmployeeSyncContractTest extends TestCase
         $newUuid = (string) Str::uuid();
 
         $rows = $this->validateList([
-            // Division not synced locally: the stored one must survive.
             $this->listItem(['id' => $known->uuid, 'status' => 'STOPPED', 'end_date' => '2025-01-31T00:00:00.000Z', 'division' => ['id' => (string) Str::uuid()]]),
-            // No end_date and a known division: written in a separate statement.
             $this->listItem(['id' => $newUuid, 'division' => ['id' => $division->uuid]]),
         ]);
 
@@ -214,7 +211,6 @@ class EmployeeSyncContractTest extends TestCase
 
         app(EmployeeRequestProcessor::class)->applyApprovedRequest($request, ['employee_id' => $employee->uuid, 'status' => 'APPROVED']);
 
-        // The revision is the full requested state: no degree there means none on the employee.
         $this->assertNull($employee->fresh()->scienceDegree);
     }
 

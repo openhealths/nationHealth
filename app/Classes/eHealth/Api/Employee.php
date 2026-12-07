@@ -152,7 +152,7 @@ class Employee extends EHealthRequest
     /**
      * Validates the response for a single employee.
      *
-     * start_date, end_date and party.birth_date are returned as Y-m-d.
+     * start_date and end_date are returned as Y-m-d.
      * Grouped result: a section absent in the response is null, an explicit null or empty list is [].
      *
      * @param  EHealthResponse  $response  The response from the eHealth API.
@@ -259,7 +259,6 @@ class Employee extends EHealthRequest
         if (isset($validated['end_date'])) {
             $validated['end_date'] = Carbon::parse($validated['end_date'])->toDateString();
         }
-        $validated['party']['birth_date'] = Carbon::parse($validated['party']['birth_date'])->toDateString();
 
         if (!$this->groupByEntities) {
             return $validated;

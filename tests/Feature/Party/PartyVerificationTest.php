@@ -432,7 +432,6 @@ class PartyVerificationTest extends TestCase
         $employee = Employee::where('party_id', $party->id)->sole();
         $partyUuid = (string) Str::uuid();
 
-        // Get Employee Details of the linked position carries the party UUID that the local party lacks.
         $details = Mockery::mock(EHealthResponse::class);
         $details->shouldReceive('validate')->once()->andReturn([
             'employee' => new EmployeeDetails([
@@ -474,7 +473,6 @@ class PartyVerificationTest extends TestCase
         $party->forceFill(['uuid' => null])->save();
         $partyUuid = (string) Str::uuid();
 
-        // The local position is unknown in eHealth: its details return 404, the list by tax_id still finds the party.
         $list = Mockery::mock(EHealthResponse::class);
         $list->shouldReceive('validate')->once()->andReturn([['party' => ['uuid' => $partyUuid]]]);
         $list->shouldReceive('isNotLast')->once()->andReturnFalse();
