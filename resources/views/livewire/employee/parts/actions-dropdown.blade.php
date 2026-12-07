@@ -1,4 +1,5 @@
 @php
+    use App\Enums\Status;
     use App\Enums\User\Role;
 
     $user = auth()->user();
@@ -20,7 +21,7 @@
 
     // EmployeeRequest edit/delete: Policy (isLocalDraft + scopes). Employee: elevated write rules.
     $showEdit = $isEmployee
-        ? ($canWrite && !$isOwner && $status !== 'DISMISSED')
+        ? ($canWrite && !$isOwner && $status === Status::APPROVED->value)
         : ($isRequest && auth()->user()->can('update', $position));
 
     $showSync = !$linksOnly && $canWrite && (
@@ -35,7 +36,7 @@
         && auth()->user()->can('delete', $position);
 
     // We also prohibit the dismissal of the owner through the interface, if necessary
-    $showDismiss = !$linksOnly && $isEmployee && !$isOwner && $status === 'APPROVED' && ($permissions['employee_deactivate'] ?? false);
+    $showDismiss = !$linksOnly && $isEmployee && !$isOwner && $status === Status::APPROVED->value && ($permissions['employee_deactivate'] ?? false);
 
     $hasActions = $showView || $showEdit || $showSync || $showDelete || $showDismiss;
 @endphp
