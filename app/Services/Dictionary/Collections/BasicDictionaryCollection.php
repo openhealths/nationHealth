@@ -41,6 +41,7 @@ class BasicDictionaryCollection extends Collection
     /**
      * Get multiple dictionaries by names with code => description mapping.
      * Retrieves multiple dictionaries and formats them as code-description pairs, filtering out empty dictionaries.
+     * Names missing from the catalog are skipped, so one unknown name does not break the whole set.
      *
      * @param  array  $names  Array of dictionary names to retrieve
      * @param  bool  $onlyActive  Keep only values still offered for selection; false resolves stored labels
@@ -49,6 +50,7 @@ class BasicDictionaryCollection extends Collection
     public function getMultipleFormatted(array $names, bool $onlyActive = true): Collection
     {
         return collect($names)
+            ->intersect($this->pluck('name'))
             ->mapWithKeys(fn (string $name) => [
                 $name => $this->byName($name, $onlyActive)->asCodeDescription()
             ])
