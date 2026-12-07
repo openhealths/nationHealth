@@ -215,7 +215,7 @@ class EmployeeRequestProcessor
             if (!$employeeUuid) {
                 $remoteEmployee = $this->resolveRemoteEmployee($request, $taxId);
                 $employeeUuid = $remoteEmployee['uuid'] ?? null;
-                $partyUuid = data_get($remoteEmployee, 'party.uuid');
+                $partyUuid = data_get($remoteEmployee, 'party.uuid') ?? $partyUuid;
             }
 
             if (!$employeeUuid) {
