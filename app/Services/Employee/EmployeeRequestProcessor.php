@@ -17,6 +17,7 @@ use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
+use App\Models\Role;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use Illuminate\Support\Carbon;
@@ -670,7 +671,7 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Assigns the employee type role to the users of the employee party for every auth guard.
+     * Assigns the employee type role to the users of the employee party for every auth guard that has this role.
      */
     private function assignUserRoles(Employee $employee, int $legalEntityId, ?int $requestUserId = null): void
     {
@@ -698,7 +699,9 @@ class EmployeeRequestProcessor
         }
 
         $roleName = $employee->employeeType;
-        $guards = array_keys((array) config('auth.guards'));
+        $guards = $roleName
+            ? Role::whereName($roleName)->whereIn('guard_name', array_keys((array) config('auth.guards')))->pluck('guard_name')->unique()->all()
+            : [];
         $savedGuard = Auth::getDefaultDriver();
 
         try {
