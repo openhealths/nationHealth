@@ -20,6 +20,7 @@ use App\Models\LegalEntity;
 use App\Models\Role;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -672,6 +673,7 @@ class EmployeeRequestProcessor
 
     /**
      * Assigns the employee type role to the users of the employee party for every auth guard that has this role
+     * globally or in the legal entity of the request
      * and restores the default guard and the permissions team afterwards.
      */
     private function assignUserRoles(Employee $employee, int $legalEntityId, ?int $requestUserId = null): void
@@ -701,7 +703,12 @@ class EmployeeRequestProcessor
 
         $roleName = $employee->employeeType;
         $guards = $roleName
-            ? Role::whereName($roleName)->whereIn('guard_name', array_keys((array) config('auth.guards')))->pluck('guard_name')->unique()->all()
+            ? Role::whereName($roleName)
+                ->whereIn('guard_name', array_keys((array) config('auth.guards')))
+                ->where(static fn (Builder $query) => $query->whereNull('legal_entity_id')->orWhere('legal_entity_id', $legalEntityId))
+                ->pluck('guard_name')
+                ->unique()
+                ->all()
             : [];
         $savedGuard = Auth::getDefaultDriver();
         $savedTeamId = getPermissionsTeamId();
