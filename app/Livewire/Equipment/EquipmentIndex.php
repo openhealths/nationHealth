@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Livewire\Equipment;
 
+use App\Classes\eHealth\Api\Responses\Collections\EquipmentGetMany;
 use App\Classes\eHealth\EHealth;
 use App\Enums\Equipment\AvailabilityStatus;
 use App\Enums\Equipment\Status;
 use App\Enums\JobStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
 use App\Jobs\EquipmentSync;
 use App\Livewire\Equipment\Traits\StatusTrait;
 use App\Models\Equipment;
@@ -29,16 +32,14 @@ use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
-use App\Exceptions\EHealth\EHealthConnectionException;
-use App\Exceptions\EHealth\EHealthException;
 use Throwable;
 
 class EquipmentIndex extends Component
 {
     use BatchLegalEntityQueries;
-    use WithPagination;
-    use StatusTrait;
     use FormTrait;
+    use StatusTrait;
+    use WithPagination;
 
     protected const string BATCH_NAME = 'EquipmentSync';
 
@@ -146,11 +147,11 @@ class EquipmentIndex extends Component
         $employeeSync = $employeeSyncStatus !== JobStatus::COMPLETED->value;
 
         // Return true if either sync is in progress
-        return $equipmentSync ||
-            $legalEntitySync ||
-            $divisionSync ||
-            $healthCareServiceSync ||
-            $employeeSync;
+        return $equipmentSync
+            || $legalEntitySync
+            || $divisionSync
+            || $healthCareServiceSync
+            || $employeeSync;
     }
 
     public function boot(): void
@@ -182,7 +183,7 @@ class EquipmentIndex extends Component
             'searchByName',
             'typeFilter',
             'divisionFilter',
-            'isFiltersApplied'
+            'isFiltersApplied',
         ]);
 
         $this->statusFilter = Status::values();
@@ -233,15 +234,16 @@ class EquipmentIndex extends Component
         }
 
         try {
-            $validated = $this->normalizeDate($response->validate());
+            $legalEntity = legalEntity();
 
-            Repository::equipment()->sync($response->map($validated));
+            /** @var EquipmentGetMany $equipmentData */
+            $equipmentData = $response->validate();
+
+            $mappedEquipment = new EquipmentGetMany($response->map($equipmentData->all(), $legalEntity), );
+
+            Repository::equipment()->sync($legalEntity, $mappedEquipment);
         } catch (Throwable $exception) {
-            $this->handleDatabaseErrors(
-                $exception,
-                'Error while synchronizing equipments with eHealth: ',
-                __('equipments.errors.sync_failed')
-            );
+            $this->handleDatabaseErrors($exception, 'Error while synchronizing equipments with eHealth: ', __('equipments.errors.sync_failed'), );
 
             return;
         }
@@ -290,7 +292,7 @@ class EquipmentIndex extends Component
                     $user,
                     $encryptedToken,
                     legalEntity(),
-                    fn () => legalEntity()?->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EQUIPMENT)
+                    fn() => legalEntity()?->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EQUIPMENT),
                 )) {
                     return true;
                 }
@@ -356,7 +358,7 @@ class EquipmentIndex extends Component
             ->catch(function (Batch $batch, Throwable $exception) use ($user) {
                 Log::error('Equipment sync batch failed.', [
                     'batch_id' => $batch->id,
-                    'exception' => $exception
+                    'exception' => $exception,
                 ]);
 
                 $user->notify(new SyncNotification('equipment', 'failed'));
