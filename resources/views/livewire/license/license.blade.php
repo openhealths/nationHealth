@@ -179,5 +179,4 @@
     @yield('action-buttons')
 
     <livewire:components.x-message :key="time()" />
-    <x-forms.loading />
 </div>

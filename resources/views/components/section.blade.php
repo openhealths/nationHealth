@@ -7,4 +7,3 @@
         </div>
     </div>
 </div>
-<x-forms.loading/>

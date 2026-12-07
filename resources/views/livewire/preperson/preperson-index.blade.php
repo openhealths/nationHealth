@@ -311,5 +311,4 @@
     @include('livewire.preperson.modals.register-death-date')
 
     <livewire:components.x-message :key="now()->timestamp" />
-    <x-forms.loading />
 </div>

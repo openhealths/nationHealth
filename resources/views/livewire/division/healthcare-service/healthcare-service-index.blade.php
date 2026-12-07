@@ -4,7 +4,6 @@
 
 <div x-data="{ serviceId: 0, actionType: '' }">
     <livewire:components.x-message :key="now()->timestamp" />
-    <x-forms.loading />
 
     <x-header-navigation :title="__('forms.services')">
         @can('create', HealthcareService::class)

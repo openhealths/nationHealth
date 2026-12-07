@@ -260,6 +260,4 @@
             </template>
         </div>
     @endif
-
-    <x-forms.loading />
 </x-layouts.patient>

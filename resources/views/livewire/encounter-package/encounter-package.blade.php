@@ -502,8 +502,6 @@
 
     @if ($this instanceof EncounterPackageEdit)
     @endif
-
-    <x-forms.loading />
 </x-layouts.patient>
 
 {{-- The services reach the page once through an @script instead of travelling with the component state. Livewire

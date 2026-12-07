@@ -11,7 +11,6 @@
          }"
 >
     <livewire:components.x-message :key="time()" />
-    <x-forms.loading />
 
     <x-header-navigation class="breadcrumb-form">
         <x-slot name="title">

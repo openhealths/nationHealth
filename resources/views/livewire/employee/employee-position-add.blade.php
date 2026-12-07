@@ -49,6 +49,5 @@
 
         @include('livewire.employee.parts.modals.request-preview-modal')
         <x-signature-modal method="sign" />
-        <x-forms.loading />
     </div>
 </div>

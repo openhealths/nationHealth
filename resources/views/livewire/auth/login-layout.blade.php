@@ -100,6 +100,5 @@
         </form>
     </x-authentication-card>
 
-    <x-forms.loading />
     <livewire:components.x-message :key="now()->timestamp" />
 </div>

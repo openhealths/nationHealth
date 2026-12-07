@@ -32,7 +32,6 @@
             <script src="{{ asset('js/print-sandboxed.js') }}"></script>
         @endassets
         <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
-        <x-forms.loading />
 
         @if ($errors->any())
             <div role="alert" class="rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-gray-800 dark:text-red-400">

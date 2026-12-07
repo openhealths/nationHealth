@@ -58,62 +58,52 @@
         @endif
     </div>
 
-    <div class="relative">
-        <div
-            wire:loading.flex
-            wire:target="recordType, filterEpisodeId, search"
-            class="absolute inset-0 z-10 items-center justify-center bg-white/70 dark:bg-gray-800/70"
-        >
-            <x-forms.loading />
-        </div>
-
-        <div class="table-scroll">
-        <table class="table-input w-inherit">
-            <thead class="thead-input">
-                <tr>
-                    <th scope="col" class="th-input">{{ __('forms.date') }}</th>
-                    <th scope="col" class="th-input">{{ __('medical-events.code_and_name') }}</th>
-                    <th scope="col" class="th-input text-center">{{ __('forms.action') }}</th>
+    <div class="table-scroll">
+    <table class="table-input w-inherit">
+        <thead class="thead-input">
+            <tr>
+                <th scope="col" class="th-input">{{ __('forms.date') }}</th>
+                <th scope="col" class="th-input">{{ __('medical-events.code_and_name') }}</th>
+                <th scope="col" class="th-input text-center">{{ __('forms.action') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($records as $record)
+                <tr
+                    wire:key="supporting-info-{{ $record['type'] }}-{{ $record['uuid'] }}"
+                    class="border-b border-gray-200 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/40"
+                >
+                    <td class="td-input text-[14px] text-gray-900 dark:text-gray-300">
+                        {{ $record['ehealthInsertedAt'] ?: '—' }}
+                    </td>
+                    <td
+                        class="td-input text-[14px] text-gray-900 dark:text-white"
+                        x-text="recordName($wire.records[{{ $loop->index }}]?.code)"
+                    ></td>
+                    <td class="td-input text-center">
+                        <template x-if="! {{ $isAddedCheck }}('{{ $record['uuid'] }}')">
+                            <button
+                                type="button"
+                                wire:click="select('{{ $record['uuid'] }}')"
+                                class="inline-flex cursor-pointer items-center justify-center text-sm font-medium text-gray-900 transition-colors hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                            >
+                                @icon('plus', 'w-5 h-5')
+                            </button>
+                        </template>
+                        <template x-if="{{ $isAddedCheck }}('{{ $record['uuid'] }}')">
+                            <span class="inline-flex items-center text-sm font-medium text-green-600 dark:text-green-400">
+                                @icon('check-circle', 'w-5 h-5')
+                                {{ __('medical-events.added') }}
+                            </span>
+                        </template>
+                    </td>
                 </tr>
-            </thead>
-            <tbody>
-                @foreach ($records as $record)
-                    <tr
-                        wire:key="supporting-info-{{ $record['type'] }}-{{ $record['uuid'] }}"
-                        class="border-b border-gray-200 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/40"
-                    >
-                        <td class="td-input text-[14px] text-gray-900 dark:text-gray-300">
-                            {{ $record['ehealthInsertedAt'] ?: '—' }}
-                        </td>
-                        <td
-                            class="td-input text-[14px] text-gray-900 dark:text-white"
-                            x-text="recordName($wire.records[{{ $loop->index }}]?.code)"
-                        ></td>
-                        <td class="td-input text-center">
-                            <template x-if="! {{ $isAddedCheck }}('{{ $record['uuid'] }}')">
-                                <button
-                                    type="button"
-                                    wire:click="select('{{ $record['uuid'] }}')"
-                                    class="inline-flex cursor-pointer items-center justify-center text-sm font-medium text-gray-900 transition-colors hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
-                                >
-                                    @icon('plus', 'w-5 h-5')
-                                </button>
-                            </template>
-                            <template x-if="{{ $isAddedCheck }}('{{ $record['uuid'] }}')">
-                                <span class="inline-flex items-center text-sm font-medium text-green-600 dark:text-green-400">
-                                    @icon('check-circle', 'w-5 h-5')
-                                    {{ __('medical-events.added') }}
-                                </span>
-                            </template>
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-        </div>
-
-        @if ($records === [])
-            <div class="py-8 text-center text-gray-500 dark:text-gray-400">{{ __('forms.nothing_found') }}</div>
-        @endif
+            @endforeach
+        </tbody>
+    </table>
     </div>
+
+    @if ($records === [])
+        <div class="py-8 text-center text-gray-500 dark:text-gray-400">{{ __('forms.nothing_found') }}</div>
+    @endif
 </div>

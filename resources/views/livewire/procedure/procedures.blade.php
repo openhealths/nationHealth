@@ -440,5 +440,4 @@
         </div>
     </div>
     @include('livewire.procedure.procedure-cancellation')
-    <x-forms.loading />
 </x-layouts.patient>

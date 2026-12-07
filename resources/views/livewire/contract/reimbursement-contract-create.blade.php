@@ -1,7 +1,6 @@
 <div>
     <x-header-navigation class="breadcrumb-form" title="{{ __('contracts.new') }}"></x-header-navigation>
 
-    <x-forms.loading />
     <livewire:components.x-message :key="time()" />
 
     <div class="form shift-content" wire:key="{{ time() }}">

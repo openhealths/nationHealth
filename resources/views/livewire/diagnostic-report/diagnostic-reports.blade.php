@@ -451,5 +451,4 @@
         </div>
     </div>
     @include('livewire.diagnostic-report.diagnostic-report-cancellation')
-    <x-forms.loading />
 </x-layouts.patient>

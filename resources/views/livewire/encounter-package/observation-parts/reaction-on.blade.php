@@ -108,65 +108,55 @@
         </div>
     </div>
 
-    <div class="relative">
-        <div
-            x-show="reactionLoading"
-            x-cloak
-            class="absolute inset-0 z-10 flex items-center justify-center bg-white/70 dark:bg-gray-800/70"
-        >
-            <x-forms.loading />
-        </div>
+    <div class="table-scroll">
+    <table class="table-input w-inherit">
+        <thead class="thead-input">
+            <tr>
+                <th scope="col" class="th-input w-[15%] uppercase">{{ __('forms.date') }}</th>
+                <th scope="col" class="th-input w-[20%] uppercase">{{ __('forms.type') }}</th>
+                <th scope="col" class="th-input w-[55%] uppercase">{{ __('forms.name') }}</th>
+                <th scope="col" class="th-input w-[10%] text-center uppercase">{{ __('forms.action') }}</th>
+            </tr>
+        </thead>
 
-        <div class="table-scroll">
-        <table class="table-input w-inherit">
-            <thead class="thead-input">
-                <tr>
-                    <th scope="col" class="th-input w-[15%] uppercase">{{ __('forms.date') }}</th>
-                    <th scope="col" class="th-input w-[20%] uppercase">{{ __('forms.type') }}</th>
-                    <th scope="col" class="th-input w-[55%] uppercase">{{ __('forms.name') }}</th>
-                    <th scope="col" class="th-input w-[10%] text-center uppercase">{{ __('forms.action') }}</th>
+        <tbody>
+            <template x-for="immunization in reactionCandidates()" :key="immunization.uuid">
+                <tr class="border-b border-gray-200 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/40">
+                    <td
+                        class="td-input text-[14px] text-gray-900 dark:text-gray-300"
+                        x-text="immunization.date || '—'"
+                    ></td>
+
+                    <td class="td-input text-[14px] text-gray-900 dark:text-gray-300">
+                        {{ __('immunizations.label') }}
+                    </td>
+
+                    <td
+                        class="td-input text-[14px] text-gray-900 dark:text-white"
+                        x-text="reactionImmunizationName(immunization)"
+                    ></td>
+
+                    <td class="td-input text-center">
+                        <button
+                            type="button"
+                            @click.prevent="selectReactionImmunization(immunization)"
+                            class="inline-flex cursor-pointer items-center justify-center p-1 text-gray-900 transition-colors hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                        >
+                            @icon('plus-circle', 'w-6 h-6')
+                        </button>
+                    </td>
                 </tr>
-            </thead>
+            </template>
+        </tbody>
+    </table>
+    </div>
 
-            <tbody>
-                <template x-for="immunization in reactionCandidates()" :key="immunization.uuid">
-                    <tr class="border-b border-gray-200 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/40">
-                        <td
-                            class="td-input text-[14px] text-gray-900 dark:text-gray-300"
-                            x-text="immunization.date || '—'"
-                        ></td>
-
-                        <td class="td-input text-[14px] text-gray-900 dark:text-gray-300">
-                            {{ __('immunizations.label') }}
-                        </td>
-
-                        <td
-                            class="td-input text-[14px] text-gray-900 dark:text-white"
-                            x-text="reactionImmunizationName(immunization)"
-                        ></td>
-
-                        <td class="td-input text-center">
-                            <button
-                                type="button"
-                                @click.prevent="selectReactionImmunization(immunization)"
-                                class="inline-flex cursor-pointer items-center justify-center p-1 text-gray-900 transition-colors hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
-                            >
-                                @icon('plus-circle', 'w-6 h-6')
-                            </button>
-                        </td>
-                    </tr>
-                </template>
-            </tbody>
-        </table>
-        </div>
-
-        <div
-            x-show="reactionHasSearched && ! reactionLoading && reactionCandidates().length === 0"
-            x-cloak
-            class="py-8 text-center text-gray-500 dark:text-gray-400"
-        >
-            {{ __('forms.nothing_found') }}
-        </div>
+    <div
+        x-show="reactionHasSearched && ! reactionLoading && reactionCandidates().length === 0"
+        x-cloak
+        class="py-8 text-center text-gray-500 dark:text-gray-400"
+    >
+        {{ __('forms.nothing_found') }}
     </div>
 
     <div class="mt-8 flex justify-start">

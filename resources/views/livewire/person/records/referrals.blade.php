@@ -491,5 +491,4 @@
             @endif
         </x-slot:customFields>
     </x-signature-modal>
-    <x-forms.loading />
 </x-layouts.patient>

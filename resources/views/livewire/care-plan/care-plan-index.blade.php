@@ -332,7 +332,5 @@
                 @endforelse
             </div>
         </div>
-
-        <x-forms.loading />
     </section>
 </div>

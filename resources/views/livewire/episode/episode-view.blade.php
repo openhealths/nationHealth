@@ -402,6 +402,4 @@
             </div>
         </fieldset>
     </div>
-
-    <x-forms.loading />
 </x-layouts.patient>

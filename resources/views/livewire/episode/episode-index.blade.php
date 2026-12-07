@@ -289,6 +289,4 @@
 
     @include('livewire.person.records.parts.episode-cancellation-modal')
     @include('livewire.person.records.parts.episode-closing-modal')
-
-    <x-forms.loading />
 </x-layouts.patient>

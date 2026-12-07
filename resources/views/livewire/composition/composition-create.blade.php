@@ -552,6 +552,4 @@
                                 'modalId' => 'modal-nb-print',
                                 'iframeId' => 'nb-print-iframe',
                             ])
-
-    <x-forms.loading />
 </x-layouts.patient>

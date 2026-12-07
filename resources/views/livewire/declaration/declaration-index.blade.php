@@ -295,6 +295,4 @@
             @endif
         </div>
     </div>
-
-    <x-forms.loading />
 </div>

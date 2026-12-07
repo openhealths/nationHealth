@@ -120,6 +120,7 @@
                     type="search"
                     x-model="search"
                     x-ref="search"
+                    @keydown.enter.prevent
                     class="h-9 w-full rounded-lg border border-blue-400 bg-white ps-10 pe-3 text-sm text-gray-900 focus:border-blue-600 focus:ring-blue-600 dark:bg-gray-700 dark:text-white"
                     aria-label="{{ __('forms.search_placeholder') }}"
                     placeholder="{{ __('forms.search_placeholder') }}"

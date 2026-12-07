@@ -140,7 +140,7 @@
     @endif
 
     <div class="form-row-2 mt-6">
-        <div class="form-group group" x-effect="if (! modalSpecimen.parentIds.length) modalSpecimen.parentIds.push('');">
+        <div class="form-group group">
             <p class="label-modal mb-2 block">{{ __('specimens.parent_specimen') }}</p>
 
             <template x-for="(parentId, parentIndex) in modalSpecimen.parentIds" :key="parentIndex">

@@ -20,6 +20,13 @@
         })();
     </script>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap"
+    />
+
     @once
         @livewireStyles
     @endonce
@@ -29,7 +36,7 @@
 
 <body class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100">
     <div class="min-h-screen bg-white antialiased dark:bg-gray-800">
-        <x-forms.loading :global="true" />
+        <x-forms.loading />
 
         @livewire('components.header')
 

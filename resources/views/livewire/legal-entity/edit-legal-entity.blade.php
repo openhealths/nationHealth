@@ -85,6 +85,5 @@
                 </div>
             </form>
         </div>
-        <x-forms.loading />
     </section>
 </div>

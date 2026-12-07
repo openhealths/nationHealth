@@ -373,7 +373,5 @@
         </div>
 
         @include('livewire.division.modal.confirmation-modal')
-
-        <x-forms.loading />
     </div>
 </div>

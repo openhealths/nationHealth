@@ -52,6 +52,5 @@
         </template>
     </section>
 
-    <x-forms.loading />
     <livewire:components.x-message :key="time()" />
 </div>

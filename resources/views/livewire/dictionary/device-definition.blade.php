@@ -287,6 +287,5 @@
         </x-dialog-drawer>
     @endif
 
-    <x-forms.loading />
     <livewire:components.x-message :key="time()" />
 </div>

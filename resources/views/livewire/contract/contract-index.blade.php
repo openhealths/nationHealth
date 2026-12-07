@@ -6,7 +6,6 @@
 
 <div>
     <livewire:components.x-message :key="time()"/>
-    <x-forms.loading/>
 
     <x-header-navigation class="items-start">
         <x-slot name="title">{{ __('forms.contracts') }}</x-slot>

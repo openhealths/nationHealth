@@ -370,6 +370,4 @@
             </button>
         </x-slot>
     </x-dialog-modal>
-
-    <x-forms.loading />
 </x-layouts.patient>

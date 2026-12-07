@@ -585,8 +585,6 @@
             </div>
         </fieldset>
 
-        <x-forms.loading/>
-
         {{-- BUTTONS --}}
         <div class="flex gap-2 items-center additional-actions">
             <a role="button"
