@@ -725,26 +725,26 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Replaces the submitted personal data with the locked data, keeping the locked e-mail or, when it may be
-     * entered, the submitted one. Without locked data, a party that is a current owner keeps its stored data.
+     * Replaces the submitted personal data with the stored data of a party that is a current owner, otherwise
+     * with the locked data, keeping the locked e-mail or, when it may be entered, the submitted one.
      *
      * @return void
      */
     protected function restoreLockedPersonalData(): void
     {
-        if ($this->lockedPersonalData !== []) {
-            $email = $this->lockedEmail ?? ($this->form->party['email'] ?? null);
-            $this->form->fill($this->lockedPersonalData);
-            $this->form->party['email'] = $email;
-
-            return;
-        }
-
         $partyId = $this->getRelevantPartyId();
         $party = $partyId ? Party::find($partyId) : null;
 
         if ($party?->employees()->currentOwners(legalEntity()->id)->exists()) {
             $this->form->restorePersonalData($party);
+
+            return;
+        }
+
+        if ($this->lockedPersonalData !== []) {
+            $email = $this->lockedEmail ?? ($this->form->party['email'] ?? null);
+            $this->form->fill($this->lockedPersonalData);
+            $this->form->party['email'] = $email;
         }
     }
 
