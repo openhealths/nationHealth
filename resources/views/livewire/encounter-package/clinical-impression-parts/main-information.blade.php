@@ -1,4 +1,4 @@
-<fieldset class="fieldset">
+<fieldset class="fieldset" x-init="$nextTick(() => bindDraftChoiceValidation($el))">
     <legend class="legend">{{ __('forms.main_information') }}</legend>
 
     <div class="form-row-modal">
@@ -28,14 +28,41 @@
     <div class="form-row-modal" x-data="{ openModal: false }">
         <div class="form-group group">
             <label for="code" class="sr-only">{{ __('clinical-impressions.code') }}</label>
-            <select x-model="modalClinicalImpression.codeCode" id="code" class="input-select peer" type="text" required>
-                <option value="" selected>
-                    {{ __('forms.select') }} {{ mb_strtolower(__('clinical-impressions.code')) }} *
-                </option>
-                @foreach ($this->dictionaries['eHealth/clinical_impression_patient_categories'] as $key => $clinicalImpressionPatientCategory)
-                    <option value="{{ $key }}">{{ $clinicalImpressionPatientCategory }}</option>
-                @endforeach
-            </select>
+            <div
+                x-listbox
+                x-data="{ optionsMounted: false, choices: @js($this->dictionaries['eHealth/clinical_impression_patient_categories']) }"
+                x-model="modalClinicalImpression.codeCode"
+                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                class="encounter-listbox"
+                :class="{ 'z-50': $listbox.isOpen }"
+            >
+                <button
+                    x-listbox:button
+                    type="button"
+                    :id="'code'"
+                    :aria-labelledby="null"
+                    class="input-select peer has-clear"
+                    x-text="choices[modalClinicalImpression.codeCode] ?? @js(__('forms.select') . ' ' . mb_strtolower(__('clinical-impressions.code')) . ' *')"
+                ></button>
+                <button
+                    type="button"
+                    x-cloak
+                    x-show="modalClinicalImpression.codeCode != null && modalClinicalImpression.codeCode !== ''"
+                    @click="modalClinicalImpression.codeCode = ''; $el.previousElementSibling.focus()"
+                    aria-label="{{ __('forms.clear_selection') }}"
+                    class="dropdown-clear"
+                >
+                    @icon('close', 'size-4')
+                </button>
+                <ul x-listbox:options x-cloak :aria-labelledby="'code'" x-required-choice="true" class="dropdown-panel">
+                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                        {{ __('forms.select') . ' ' . mb_strtolower(__('clinical-impressions.code')) . ' *' }}
+                    </li>
+                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                    </template>
+                </ul>
+            </div>
         </div>
 
         {{-- Rule engine rules --}}

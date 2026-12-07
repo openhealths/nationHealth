@@ -366,19 +366,56 @@
                     <div class="form-row-2">
                         {{-- Subject device --}}
                         <div class="form-group group">
-                            <select
-                                x-model="modalDetectedIssue.subjectId"
-                                @change="loadPreviousIssues()"
-                                id="detectedIssueSubject"
-                                class="input-select peer"
-                                required
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
+                            <div
+                                x-listbox
+                                x-data="{
+                                    optionsMounted: false,
+                                    get choices() { return (Object.fromEntries((availableDevices() ?? []).map(device => [device.uuid, device.name]))) ?? {}; },
 
-                                <template x-for="device in availableDevices()" :key="device.uuid">
-                                    <option :value="device.uuid" x-text="device.name"></option>
-                                </template>
-                            </select>
+                                    get choice() {
+                                        return modalDetectedIssue.subjectId;
+                                    },
+
+                                    set choice(value) {
+                                        if (value === modalDetectedIssue.subjectId) return;
+                                        modalDetectedIssue.subjectId = value;
+                                        $nextTick(() => {
+                                            loadPreviousIssues()
+                                        });
+                                    }
+                                }"
+                                x-model="choice"
+                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                class="encounter-listbox"
+                                :class="{ 'z-50': $listbox.isOpen }"
+                            >
+                                <button
+                                    x-listbox:button
+                                    type="button"
+                                    :id="'detectedIssueSubject'"
+                                    :aria-labelledby="null"
+                                    class="input-select peer has-clear"
+                                    x-text="choices[modalDetectedIssue.subjectId] ?? @js(__('forms.select'))"
+                                ></button>
+                                <button
+                                    type="button"
+                                    x-cloak
+                                    x-show="modalDetectedIssue.subjectId != null && modalDetectedIssue.subjectId !== ''"
+                                    @click="choice = ''; $el.previousElementSibling.focus()"
+                                    aria-label="{{ __('forms.clear_selection') }}"
+                                    class="dropdown-clear"
+                                >
+                                    @icon('close', 'size-4')
+                                </button>
+                                <ul x-listbox:options x-cloak :aria-labelledby="'detectedIssueSubject'" x-required-choice="true" class="dropdown-panel">
+                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                        {{ __('forms.select') }}
+                                    </li>
+                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                    </template>
+                                </ul>
+                            </div>
 
                             <label for="detectedIssueSubject" class="label"> {{ __('detected-issues.device') }} </label>
                         </div>
@@ -492,21 +529,43 @@
                         </div>
 
                         <div class="form-group group">
-                            <select
+                            <div
+                                x-listbox
+                                x-data="{ optionsMounted: false, get choices() { return (Object.fromEntries((previousIssueOptions() ?? []).map(issue => [issue.uuid, previousIssueLabel(issue)]))) ?? {}; } }"
                                 x-model="modalDetectedIssue.basedOnId"
-                                id="detectedIssueBasedOn"
-                                class="input-select peer"
-                                :class="! modalDetectedIssue.subjectId
-                                    ? 'cursor-not-allowed text-gray-400 dark:text-gray-500'
-                                    : ''"
-                                :disabled="! modalDetectedIssue.subjectId"
+                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                class="encounter-listbox"
+                                :class="{ 'z-50': $listbox.isOpen }"
                             >
-                                <option value="">{{ __('forms.select') }}</option>
-
-                                <template x-for="issue in previousIssueOptions()" :key="issue.uuid">
-                                    <option :value="issue.uuid" x-text="previousIssueLabel(issue)"></option>
-                                </template>
-                            </select>
+                                <button
+                                    x-listbox:button
+                                    type="button"
+                                    :id="'detectedIssueBasedOn'"
+                                    :aria-labelledby="null"
+                                    :disabled="! modalDetectedIssue.subjectId"
+                                    class="input-select peer has-clear"
+                                    x-text="choices[modalDetectedIssue.basedOnId] ?? @js(__('forms.select'))"
+                                ></button>
+                                <button
+                                    type="button"
+                                    x-cloak
+                                    x-show="modalDetectedIssue.basedOnId != null && modalDetectedIssue.basedOnId !== ''"
+                                    :disabled="! modalDetectedIssue.subjectId"
+                                    @click="modalDetectedIssue.basedOnId = ''; $el.previousElementSibling.focus()"
+                                    aria-label="{{ __('forms.clear_selection') }}"
+                                    class="dropdown-clear"
+                                >
+                                    @icon('close', 'size-4')
+                                </button>
+                                <ul x-listbox:options x-cloak :aria-labelledby="'detectedIssueBasedOn'" class="dropdown-panel">
+                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                        {{ __('forms.select') }}
+                                    </li>
+                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                    </template>
+                                </ul>
+                            </div>
 
                             <label for="detectedIssueBasedOn" class="label">
                                 {{ __('detected-issues.based_on') }}
@@ -607,6 +666,7 @@
                     @unless ($isReadonly ?? false)
                         <button
                             type="button"
+                            x-check-required-choices
                             @click.prevent="saveDetectedIssue()"
                             :disabled="! canSaveDetectedIssue()"
                             class="button-primary"

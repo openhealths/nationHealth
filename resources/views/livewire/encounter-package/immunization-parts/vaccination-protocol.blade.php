@@ -236,11 +236,10 @@
                     <div
                         x-show="openModal"
                         x-transition
-                        @click="openModal = false"
+                        @click.self="openModal = false"
                         class="relative flex min-h-screen items-center justify-center p-4"
                     >
                         <div
-                            @click.stop
                             x-trap.noscroll.inert="openModal"
                             class="modal-content h-fit w-full lg:max-w-4xl"
                         >
@@ -260,30 +259,48 @@
                                             <label :for="'vaccinationTargetDisease-' + index" class="label-modal">
                                                 {{ __('immunizations.target_diseases') }}
                                             </label>
-                                            <select
+                                            <div
+                                                x-listbox
+                                                x-data="{ optionsMounted: false, get choices() { return (Object.fromEntries((allowedTargetDiseases() ?? []).map(targetDisease => [targetDisease.code, targetDisease.name]))) ?? {}; } }"
                                                 x-model="modalVaccinationProtocol.targetDiseaseCodes[index]"
-                                                :id="'vaccinationTargetDisease-' + index"
-                                                class="input-modal"
-                                                required
+                                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                                class="encounter-listbox"
+                                                :class="{ 'z-50': $listbox.isOpen }"
                                             >
-                                                <option value="">{{ __('forms.select') }}</option>
-
-                                                <template
-                                                    x-for="targetDisease in allowedTargetDiseases()"
-                                                    :key="targetDisease.code"
+                                                <button
+                                                    x-listbox:button
+                                                    type="button"
+                                                    :id="'vaccinationTargetDisease-' + index"
+                                                    :aria-labelledby="null"
+                                                    class="input-modal peer has-clear"
+                                                    x-text="choices[modalVaccinationProtocol.targetDiseaseCodes[index]] ?? @js(__('forms.select'))"
+                                                ></button>
+                                                <button
+                                                    type="button"
+                                                    x-cloak
+                                                    x-show="modalVaccinationProtocol.targetDiseaseCodes[index] != null && modalVaccinationProtocol.targetDiseaseCodes[index] !== ''"
+                                                    @click="modalVaccinationProtocol.targetDiseaseCodes[index] = ''; $el.previousElementSibling.focus()"
+                                                    aria-label="{{ __('forms.clear_selection') }}"
+                                                    class="dropdown-clear"
                                                 >
-                                                    <option
-                                                        :value="targetDisease.code"
-                                                        :selected="targetDisease.code ===
-                                                        modalVaccinationProtocol.targetDiseaseCodes[index]"
-                                                        :disabled="isTargetDiseaseAlreadySelected(
-                                                            targetDisease.code,
-                                                            index,
-                                                        )"
-                                                        x-text="targetDisease.name"
-                                                    ></option>
-                                                </template>
-                                            </select>
+                                                    @icon('close', 'size-4')
+                                                </button>
+                                                <ul x-listbox:options x-cloak :aria-labelledby="'vaccinationTargetDisease-' + index" x-required-choice="true" class="dropdown-panel">
+                                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                        {{ __('forms.select') }}
+                                                    </li>
+                                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="JSON.stringify([key, isTargetDiseaseAlreadySelected(key, index)])">
+                                                        <li
+                                                            x-listbox:option
+                                                            :value="key"
+                                                            :disabled="isTargetDiseaseAlreadySelected(key, index)"
+                                                            :aria-disabled="isTargetDiseaseAlreadySelected(key, index)"
+                                                            :class="{ active: $listboxOption.isActive }"
+                                                            x-text="text"
+                                                        ></li>
+                                                    </template>
+                                                </ul>
+                                            </div>
 
                                             <p
                                                 class="text-error text-xs"
@@ -498,6 +515,7 @@
 
                                     <button
                                         @click.prevent
+                                        x-check-required-choices
                                         @click="
                                             newVaccinationProtocol !== false
                                                 ? modalImmunization.vaccinationProtocols.push(modalVaccinationProtocol)

@@ -274,19 +274,56 @@
 
                     <div class="form-row-2">
                         <div class="form-group group">
-                            <select
-                                x-model="modalDevice.typeCode"
-                                {{-- A definition belongs to its own types, so the chosen one no longer fits a new type --}}
-                                @change="modalDevice.definitionId = ''"
-                                id="deviceTypeCode"
-                                class="input-select peer"
-                                required
+                            <div
+                                x-listbox
+                                x-data="{
+                                    optionsMounted: false,
+                                    choices: @js($this->dictionaries['device_definition_classification_type']),
+
+                                    get choice() {
+                                        return modalDevice.typeCode;
+                                    },
+
+                                    set choice(value) {
+                                        if (value === modalDevice.typeCode) return;
+                                        modalDevice.typeCode = value;
+                                        $nextTick(() => {
+                                            modalDevice.definitionId = ''
+                                        });
+                                    }
+                                }"
+                                x-model="choice"
+                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                class="encounter-listbox"
+                                :class="{ 'z-50': $listbox.isOpen }"
                             >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['device_definition_classification_type'] as $code => $classificationType)
-                                    <option value="{{ $code }}">{{ $classificationType }}</option>
-                                @endforeach
-                            </select>
+                                <button
+                                    x-listbox:button
+                                    type="button"
+                                    :id="'deviceTypeCode'"
+                                    :aria-labelledby="null"
+                                    class="input-select peer has-clear"
+                                    x-text="choices[modalDevice.typeCode] ?? @js(__('forms.select'))"
+                                ></button>
+                                <button
+                                    type="button"
+                                    x-cloak
+                                    x-show="modalDevice.typeCode != null && modalDevice.typeCode !== ''"
+                                    @click="choice = ''; $el.previousElementSibling.focus()"
+                                    aria-label="{{ __('forms.clear_selection') }}"
+                                    class="dropdown-clear"
+                                >
+                                    @icon('close', 'size-4')
+                                </button>
+                                <ul x-listbox:options x-cloak :aria-labelledby="'deviceTypeCode'" x-required-choice="true" class="dropdown-panel">
+                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                        {{ __('forms.select') }}
+                                    </li>
+                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                    </template>
+                                </ul>
+                            </div>
                             <label for="deviceTypeCode" class="label">{{ __('devices.type') }}</label>
                         </div>
                     </div>
@@ -373,20 +410,43 @@
                                 <label for="deviceModelNumber" class="label"> {{ __('devices.model_number') }} </label>
                             </div>
                             <div class="form-group group">
-                                <select
+                                <div
+                                    x-listbox
+                                    x-data="{ optionsMounted: false, get choices() { return (Object.fromEntries((definitionsForSelectedType() ?? []).map(deviceDefinition => [deviceDefinition.id, deviceDefinition.name]))) ?? {}; } }"
                                     x-model="modalDevice.definitionId"
-                                    :disabled="! modalDevice.typeCode"
-                                    id="deviceDefinition"
-                                    class="input-select peer"
+                                    x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                    class="encounter-listbox"
+                                    :class="{ 'z-50': $listbox.isOpen }"
                                 >
-                                    <option value="" selected>{{ __('forms.select') }}</option>
-                                    <template
-                                        x-for="deviceDefinition in definitionsForSelectedType()"
-                                        :key="deviceDefinition.id"
+                                    <button
+                                        x-listbox:button
+                                        type="button"
+                                        :id="'deviceDefinition'"
+                                        :aria-labelledby="null"
+                                        :disabled="! modalDevice.typeCode"
+                                        class="input-select peer has-clear"
+                                        x-text="choices[modalDevice.definitionId] ?? @js(__('forms.select'))"
+                                    ></button>
+                                    <button
+                                        type="button"
+                                        x-cloak
+                                        x-show="modalDevice.definitionId != null && modalDevice.definitionId !== ''"
+                                        :disabled="! modalDevice.typeCode"
+                                        @click="modalDevice.definitionId = ''; $el.previousElementSibling.focus()"
+                                        aria-label="{{ __('forms.clear_selection') }}"
+                                        class="dropdown-clear"
                                     >
-                                        <option :value="deviceDefinition.id" x-text="deviceDefinition.name"></option>
-                                    </template>
-                                </select>
+                                        @icon('close', 'size-4')
+                                    </button>
+                                    <ul x-listbox:options x-cloak :aria-labelledby="'deviceDefinition'" class="dropdown-panel">
+                                        <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                            {{ __('forms.select') }}
+                                        </li>
+                                        <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                            <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                        </template>
+                                    </ul>
+                                </div>
                                 <label for="deviceDefinition" class="label"> {{ __('devices.definition') }} </label>
                             </div>
                         </div>
@@ -539,17 +599,56 @@
                                         </label>
                                     </div>
                                     <div class="form-group group">
-                                        <select
-                                            :value="property.valueType"
-                                            @change="setPropertyValueType(property, $event.target.value)"
-                                            :id="`devicePropertyValueType-${propertyIndex}`"
-                                            class="input-select peer"
+                                        <div
+                                            x-listbox
+                                            x-data="{
+                                                optionsMounted: false,
+                                                choices: @js(__('devices.value_types')),
+
+                                                get choice() {
+                                                    return property.valueType;
+                                                },
+
+                                                set choice(value) {
+                                                    if (value === property.valueType) return;
+                                                    property.valueType = value;
+                                                    $nextTick(() => {
+                                                        setPropertyValueType(property, value)
+                                                    });
+                                                }
+                                            }"
+                                            x-model="choice"
+                                            x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                            class="encounter-listbox"
+                                            :class="{ 'z-50': $listbox.isOpen }"
                                         >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach (__('devices.value_types') as $valueType => $valueTypeLabel)
-                                                <option value="{{ $valueType }}">{{ $valueTypeLabel }}</option>
-                                            @endforeach
-                                        </select>
+                                            <button
+                                                x-listbox:button
+                                                type="button"
+                                                :id="`devicePropertyValueType-${propertyIndex}`"
+                                                :aria-labelledby="null"
+                                                class="input-select peer has-clear"
+                                                x-text="choices[property.valueType] ?? @js(__('forms.select'))"
+                                            ></button>
+                                            <button
+                                                type="button"
+                                                x-cloak
+                                                x-show="property.valueType != null && property.valueType !== ''"
+                                                @click="choice = ''; $el.previousElementSibling.focus()"
+                                                aria-label="{{ __('forms.clear_selection') }}"
+                                                class="dropdown-clear"
+                                            >
+                                                @icon('close', 'size-4')
+                                            </button>
+                                            <ul x-listbox:options x-cloak :aria-labelledby="`devicePropertyValueType-${propertyIndex}`" class="dropdown-panel">
+                                                <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                    {{ __('forms.select') }}
+                                                </li>
+                                                <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                                    <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                                </template>
+                                            </ul>
+                                        </div>
                                         <label :for="`devicePropertyValueType-${propertyIndex}`" class="label">
                                             {{ __('devices.property_value_type') }}
                                         </label>
@@ -597,31 +696,81 @@
                                         </label>
                                     </div>
                                     <div class="form-group group">
-                                        <select
+                                        <div
+                                            x-listbox
+                                            x-data="{ optionsMounted: false, choices: @js(collect(['>', '>=', '=', '<=', '<'])->keyBy(fn (string $value) => $value)->all()) }"
                                             x-model="property.valueQuantityComparator"
-                                            :id="`devicePropertyQuantityComparator-${propertyIndex}`"
-                                            class="input-select peer"
+                                            x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                            class="encounter-listbox"
+                                            :class="{ 'z-50': $listbox.isOpen }"
                                         >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach (['>', '>=', '=', '<=', '<'] as $comparator)
-                                                <option value="{{ $comparator }}">{{ $comparator }}</option>
-                                            @endforeach
-                                        </select>
+                                            <button
+                                                x-listbox:button
+                                                type="button"
+                                                :id="`devicePropertyQuantityComparator-${propertyIndex}`"
+                                                :aria-labelledby="null"
+                                                class="input-select peer has-clear"
+                                                x-text="choices[property.valueQuantityComparator] ?? @js(__('forms.select'))"
+                                            ></button>
+                                            <button
+                                                type="button"
+                                                x-cloak
+                                                x-show="property.valueQuantityComparator != null && property.valueQuantityComparator !== ''"
+                                                @click="property.valueQuantityComparator = ''; $el.previousElementSibling.focus()"
+                                                aria-label="{{ __('forms.clear_selection') }}"
+                                                class="dropdown-clear"
+                                            >
+                                                @icon('close', 'size-4')
+                                            </button>
+                                            <ul x-listbox:options x-cloak :aria-labelledby="`devicePropertyQuantityComparator-${propertyIndex}`" class="dropdown-panel">
+                                                <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                    {{ __('forms.select') }}
+                                                </li>
+                                                <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                                    <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                                </template>
+                                            </ul>
+                                        </div>
                                         <label :for="`devicePropertyQuantityComparator-${propertyIndex}`" class="label">
                                             {{ __('devices.value_comparator') }}
                                         </label>
                                     </div>
                                     <div class="form-group group">
-                                        <select
+                                        <div
+                                            x-listbox
+                                            x-data="{ optionsMounted: false, choices: @js($this->dictionaries['eHealth/ucum/units']) }"
                                             x-model="property.valueQuantityUnit"
-                                            :id="`devicePropertyQuantityUnit-${propertyIndex}`"
-                                            class="input-select peer"
+                                            x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                            class="encounter-listbox"
+                                            :class="{ 'z-50': $listbox.isOpen }"
                                         >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                                                <option value="{{ $code }}">{{ $unit }}</option>
-                                            @endforeach
-                                        </select>
+                                            <button
+                                                x-listbox:button
+                                                type="button"
+                                                :id="`devicePropertyQuantityUnit-${propertyIndex}`"
+                                                :aria-labelledby="null"
+                                                class="input-select peer has-clear"
+                                                x-text="choices[property.valueQuantityUnit] ?? @js(__('forms.select'))"
+                                            ></button>
+                                            <button
+                                                type="button"
+                                                x-cloak
+                                                x-show="property.valueQuantityUnit != null && property.valueQuantityUnit !== ''"
+                                                @click="property.valueQuantityUnit = ''; $el.previousElementSibling.focus()"
+                                                aria-label="{{ __('forms.clear_selection') }}"
+                                                class="dropdown-clear"
+                                            >
+                                                @icon('close', 'size-4')
+                                            </button>
+                                            <ul x-listbox:options x-cloak :aria-labelledby="`devicePropertyQuantityUnit-${propertyIndex}`" class="dropdown-panel">
+                                                <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                    {{ __('forms.select') }}
+                                                </li>
+                                                <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                                    <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                                </template>
+                                            </ul>
+                                        </div>
                                         <label :for="`devicePropertyQuantityUnit-${propertyIndex}`" class="label">
                                             {{ __('devices.value_unit') }}
                                         </label>
@@ -643,16 +792,41 @@
                                             </label>
                                         </div>
                                         <div class="form-group group">
-                                            <select
+                                            <div
+                                                x-listbox
+                                                x-data="{ optionsMounted: false, choices: @js($this->dictionaries['eHealth/ucum/units']) }"
                                                 x-model="property.valueRangeLowUnit"
-                                                :id="`devicePropertyRangeLowUnit-${propertyIndex}`"
-                                                class="input-select peer"
+                                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                                class="encounter-listbox"
+                                                :class="{ 'z-50': $listbox.isOpen }"
                                             >
-                                                <option value="" selected>{{ __('forms.select') }}</option>
-                                                @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                                                    <option value="{{ $code }}">{{ $unit }}</option>
-                                                @endforeach
-                                            </select>
+                                                <button
+                                                    x-listbox:button
+                                                    type="button"
+                                                    :id="`devicePropertyRangeLowUnit-${propertyIndex}`"
+                                                    :aria-labelledby="null"
+                                                    class="input-select peer has-clear"
+                                                    x-text="choices[property.valueRangeLowUnit] ?? @js(__('forms.select'))"
+                                                ></button>
+                                                <button
+                                                    type="button"
+                                                    x-cloak
+                                                    x-show="property.valueRangeLowUnit != null && property.valueRangeLowUnit !== ''"
+                                                    @click="property.valueRangeLowUnit = ''; $el.previousElementSibling.focus()"
+                                                    aria-label="{{ __('forms.clear_selection') }}"
+                                                    class="dropdown-clear"
+                                                >
+                                                    @icon('close', 'size-4')
+                                                </button>
+                                                <ul x-listbox:options x-cloak :aria-labelledby="`devicePropertyRangeLowUnit-${propertyIndex}`" class="dropdown-panel">
+                                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                        {{ __('forms.select') }}
+                                                    </li>
+                                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                                    </template>
+                                                </ul>
+                                            </div>
                                             <label :for="`devicePropertyRangeLowUnit-${propertyIndex}`" class="label">
                                                 {{ __('devices.value_unit') }}
                                             </label>
@@ -672,16 +846,41 @@
                                             </label>
                                         </div>
                                         <div class="form-group group">
-                                            <select
+                                            <div
+                                                x-listbox
+                                                x-data="{ optionsMounted: false, choices: @js($this->dictionaries['eHealth/ucum/units']) }"
                                                 x-model="property.valueRangeHighUnit"
-                                                :id="`devicePropertyRangeHighUnit-${propertyIndex}`"
-                                                class="input-select peer"
+                                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                                class="encounter-listbox"
+                                                :class="{ 'z-50': $listbox.isOpen }"
                                             >
-                                                <option value="" selected>{{ __('forms.select') }}</option>
-                                                @foreach ($this->dictionaries['eHealth/ucum/units'] as $code => $unit)
-                                                    <option value="{{ $code }}">{{ $unit }}</option>
-                                                @endforeach
-                                            </select>
+                                                <button
+                                                    x-listbox:button
+                                                    type="button"
+                                                    :id="`devicePropertyRangeHighUnit-${propertyIndex}`"
+                                                    :aria-labelledby="null"
+                                                    class="input-select peer has-clear"
+                                                    x-text="choices[property.valueRangeHighUnit] ?? @js(__('forms.select'))"
+                                                ></button>
+                                                <button
+                                                    type="button"
+                                                    x-cloak
+                                                    x-show="property.valueRangeHighUnit != null && property.valueRangeHighUnit !== ''"
+                                                    @click="property.valueRangeHighUnit = ''; $el.previousElementSibling.focus()"
+                                                    aria-label="{{ __('forms.clear_selection') }}"
+                                                    class="dropdown-clear"
+                                                >
+                                                    @icon('close', 'size-4')
+                                                </button>
+                                                <ul x-listbox:options x-cloak :aria-labelledby="`devicePropertyRangeHighUnit-${propertyIndex}`" class="dropdown-panel">
+                                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                        {{ __('forms.select') }}
+                                                    </li>
+                                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                                    </template>
+                                                </ul>
+                                            </div>
                                             <label :for="`devicePropertyRangeHighUnit-${propertyIndex}`" class="label">
                                                 {{ __('devices.value_unit') }}
                                             </label>
@@ -691,14 +890,27 @@
 
                                 <div class="form-row-2" x-show="property.valueType === 'boolean'" x-cloak>
                                     <div class="form-group group">
-                                        <select
-                                            x-model.boolean="property.valueBoolean"
-                                            :id="`devicePropertyBoolean-${propertyIndex}`"
-                                            class="input-select peer"
+                                        <div
+                                            x-listbox
+                                            x-data="{ choices: @js(['false' => __('forms.no'), 'true' => __('forms.yes')]) }"
+                                            x-model="property.valueBoolean"
+                                            class="encounter-listbox"
+                                            :class="{ 'z-50': $listbox.isOpen }"
                                         >
-                                            <option value="false" selected>{{ __('forms.no') }}</option>
-                                            <option value="true">{{ __('forms.yes') }}</option>
-                                        </select>
+                                            <button
+                                                x-listbox:button
+                                                type="button"
+                                                :id="`devicePropertyBoolean-${propertyIndex}`"
+                                                :aria-labelledby="null"
+                                                class="input-select peer"
+                                                x-text="choices[property.valueBoolean] ?? @js(__('forms.select'))"
+                                            ></button>
+                                            <ul x-listbox:options x-cloak :aria-labelledby="`devicePropertyBoolean-${propertyIndex}`" class="dropdown-panel">
+                                                <template x-for="[key, text] in Object.entries(choices)" :key="key">
+                                                    <li x-listbox:option :value="key === 'true'" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                                </template>
+                                            </ul>
+                                        </div>
                                         <label :for="`devicePropertyBoolean-${propertyIndex}`" class="label">
                                             {{ __('devices.value') }}
                                         </label>
@@ -838,6 +1050,7 @@
                     @unless ($isReadonly ?? false)
                         <button
                             type="button"
+                            x-check-required-choices
                             @click.prevent="
                                 {{-- The empty property row is only offered to fill in, it is not a property of the device --}}
                                 modalDevice.properties = modalDevice.properties.filter(

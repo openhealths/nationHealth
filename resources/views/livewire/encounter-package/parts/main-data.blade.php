@@ -44,49 +44,55 @@
             },
         }"
     >
-        <div class="form-group group">
-            <select
-                wire:model="form.encounter.classCode"
-                @change="
-                    syncTypeWithClass($event.target.value);
-                    syncEpisodeWithClass($event.target.value);
-                "
-                id="interactionClass"
-                class="input-select peer @error('form.encounter.classCode') input-error @enderror"
-                required
-                @disabled($this->isDischarge || $this->isHospitalizationRefusal)
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/encounter_classes'] as $key => $encounterClass)
-                    <option value="{{ $key }}">{{ $encounterClass }}</option>
-                @endforeach
-            </select>
-            <label for="interactionClass" class="label required"> {{ __('encounters.interaction_class') }} </label>
-
-            @error('form.encounter.classCode')
-                <p class="text-error">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-forms.listbox
+            :options="$this->dictionaries['eHealth/encounter_classes']"
+            bind="form.encounter.classCode"
+            :label="__('encounters.interaction_class')"
+            :is-required="true"
+            :is-disabled="($this->isDischarge || $this->isHospitalizationRefusal) ? 'true' : 'false'"
+            x-init="$watch('selectedValue', value => { syncTypeWithClass(value); syncEpisodeWithClass(value) })"
+            :is-clearable="true"
+        />
 
         <div class="form-group group">
-            <select
-                wire:model="form.encounter.typeCode"
-                id="interactionType"
-                class="input-select peer @error('form.encounter.typeCode') input-error @enderror"
-                required
-                @disabled($this->isDischarge || $this->isHospitalizationRefusal)
+            <div
+                x-listbox
+                x-data="{ optionsMounted: false, choices: @js($this->dictionaries['eHealth/encounter_types']) }"
+                x-model="$wire.form.encounter.typeCode"
+                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                class="encounter-listbox"
+                :class="{ 'z-50': $listbox.isOpen }"
             >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/encounter_types'] as $key => $encounterType)
-                    <option
-                        value="{{ $key }}"
-                        x-show="allowedTypes().includes('{{ $key }}')"
-                        :disabled="! allowedTypes().includes('{{ $key }}')"
-                    >
-                        {{ $encounterType }}
-                    </option>
-                @endforeach
-            </select>
+                <button
+                    x-listbox:button
+                    type="button"
+                    :id="'interactionType'"
+                    :aria-labelledby="null"
+                    :disabled="{{ $this->isDischarge || $this->isHospitalizationRefusal ? 'true' : 'false' }}"
+                    :aria-invalid="@js($errors->has('form.encounter.typeCode'))"
+                    class="input-select peer has-clear @error('form.encounter.typeCode') input-error @enderror"
+                    x-text="choices[$wire.form.encounter.typeCode] ?? @js(__('forms.select'))"
+                ></button>
+                <button
+                    type="button"
+                    x-cloak
+                    x-show="$wire.form.encounter.typeCode != null && $wire.form.encounter.typeCode !== ''"
+                    :disabled="{{ $this->isDischarge || $this->isHospitalizationRefusal ? 'true' : 'false' }}"
+                    @click="$wire.form.encounter.typeCode = ''; $el.previousElementSibling.focus()"
+                    aria-label="{{ __('forms.clear_selection') }}"
+                    class="dropdown-clear"
+                >
+                    @icon('close', 'size-4')
+                </button>
+                <ul x-listbox:options x-cloak :aria-labelledby="'interactionType'" data-package-choice x-required-choice="true" class="dropdown-panel">
+                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                        {{ __('forms.select') }}
+                    </li>
+                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices).filter(([key]) => allowedTypes().includes(key)) : [])" :key="key">
+                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                    </template>
+                </ul>
+            </div>
             <label for="interactionType" class="label required"> {{ __('encounters.interaction_type') }} </label>
 
             @error('form.encounter.typeCode')
@@ -169,23 +175,42 @@
                 </div>
 
                 <div class="form-group group">
-                    <select
-                        wire:model="form.episode.typeCode"
-                        id="episodeType"
-                        class="input-select peer @error('form.episode.typeCode') input-error @enderror"
-                        required
+                    <div
+                        x-listbox
+                        x-data="{ optionsMounted: false, choices: @js($this->dictionaries['eHealth/episode_types']) }"
+                        x-model="$wire.form.episode.typeCode"
+                        x-effect="if ($listbox.isOpen) optionsMounted = true"
+                        class="encounter-listbox"
+                        :class="{ 'z-50': $listbox.isOpen }"
                     >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/episode_types'] as $key => $episodeType)
-                            <option
-                                value="{{ $key }}"
-                                x-show="isEpisodeTypeAllowed($el.value)"
-                                :disabled="! isEpisodeTypeAllowed($el.value)"
-                            >
-                                {{ $episodeType }}
-                            </option>
-                        @endforeach
-                    </select>
+                        <button
+                            x-listbox:button
+                            type="button"
+                            :id="'episodeType'"
+                            :aria-labelledby="null"
+                            :aria-invalid="@js($errors->has('form.episode.typeCode'))"
+                            class="input-select peer has-clear @error('form.episode.typeCode') input-error @enderror"
+                            x-text="choices[$wire.form.episode.typeCode] ?? @js(__('forms.select'))"
+                        ></button>
+                        <button
+                            type="button"
+                            x-cloak
+                            x-show="$wire.form.episode.typeCode != null && $wire.form.episode.typeCode !== ''"
+                            @click="$wire.form.episode.typeCode = ''; $el.previousElementSibling.focus()"
+                            aria-label="{{ __('forms.clear_selection') }}"
+                            class="dropdown-clear"
+                        >
+                            @icon('close', 'size-4')
+                        </button>
+                        <ul x-listbox:options x-cloak :aria-labelledby="'episodeType'" data-package-choice x-required-choice="episodeType === 'new'" class="dropdown-panel">
+                            <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                {{ __('forms.select') }}
+                            </li>
+                            <template x-for="[key, text] in (optionsMounted ? Object.entries(choices).filter(([key]) => isEpisodeTypeAllowed(key)) : [])" :key="key">
+                                <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                            </template>
+                        </ul>
+                    </div>
                     <label for="episodeType" class="label required"> {{ __('encounters.episode_type') }} </label>
 
                     @error('form.episode.typeCode')
@@ -199,23 +224,57 @@
         <template x-if="episodeType === 'existing'">
             <div class="form-row-2" x-transition>
                 <div class="form-group group">
-                    <select
-                        wire:model.live="form.episode.id"
-                        id="existingEpisodeId"
-                        class="input-select peer @error('form.episode.id') input-error @enderror"
+                    <div
+                        x-listbox
+                        x-data="{
+                            optionsMounted: false,
+                            get choices() { return (Object.fromEntries($wire.episodes.filter(episode => isEpisodeTypeAllowed(episode.type?.code)).map(episode => [episode.uuid, episode.name]))) ?? {}; },
+
+                            get choice() {
+                                return $wire.form.episode.id;
+                            },
+
+                            set choice(value) {
+                                if (value === $wire.form.episode.id) return;
+                                $wire.form.episode.id = value;
+                                $nextTick(() => {
+                                    $wire.$commit()
+                                });
+                            }
+                        }"
+                        x-model="choice"
+                        x-effect="if ($listbox.isOpen) optionsMounted = true"
+                        class="encounter-listbox"
+                        :class="{ 'z-50': $listbox.isOpen }"
                     >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($episodes as $key => $episode)
-                            <option
-                                value="{{ $episode['uuid'] }}"
-                                data-episode-type="{{ data_get($episode, 'type.code') }}"
-                                x-show="isEpisodeTypeAllowed($el.dataset.episodeType)"
-                                :disabled="! isEpisodeTypeAllowed($el.dataset.episodeType)"
-                            >
-                                {{ $episode['name'] }}
-                            </option>
-                        @endforeach
-                    </select>
+                        <button
+                            x-listbox:button
+                            type="button"
+                            :id="'existingEpisodeId'"
+                            :aria-labelledby="null"
+                            :aria-invalid="@js($errors->has('form.episode.id'))"
+                            class="input-select peer has-clear @error('form.episode.id') input-error @enderror"
+                            x-text="choices[$wire.form.episode.id] ?? @js(__('forms.select'))"
+                        ></button>
+                        <button
+                            type="button"
+                            x-cloak
+                            x-show="$wire.form.episode.id != null && $wire.form.episode.id !== ''"
+                            @click="choice = ''; $el.previousElementSibling.focus()"
+                            aria-label="{{ __('forms.clear_selection') }}"
+                            class="dropdown-clear"
+                        >
+                            @icon('close', 'size-4')
+                        </button>
+                        <ul x-listbox:options x-cloak :aria-labelledby="'existingEpisodeId'" class="dropdown-panel">
+                            <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                {{ __('forms.select') }}
+                            </li>
+                            <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                            </template>
+                        </ul>
+                    </div>
                     <label for="existingEpisodeId" class="label required">
                         {{ __('encounters.episode_existing') }}
                     </label>

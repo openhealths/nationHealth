@@ -52,22 +52,98 @@
             <label for="observationDevice" class="label-modal"> {{ __('equipments.label') }} </label>
 
             <template x-if="! divisionId">
-                <select x-model="modalObservation.deviceId" id="observationDevice" class="input-modal">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($equipmentOptions as $equipment)
-                        <option value="{{ $equipment['uuid'] }}">{{ $equipment['name'] }}</option>
-                    @endforeach
-                </select>
+                @if (($context ?? 'encounter') === 'encounter')
+                    <div
+                        x-listbox
+                        x-data="{ optionsMounted: false, choices: @js(array_column($equipmentOptions, 'name', 'uuid')) }"
+                        x-model="modalObservation.deviceId"
+                        x-effect="if ($listbox.isOpen) optionsMounted = true"
+                        class="encounter-listbox"
+                        :class="{ 'z-50': $listbox.isOpen }"
+                    >
+                        <button
+                            x-listbox:button
+                            type="button"
+                            :id="'observationDevice'"
+                            :aria-labelledby="null"
+                            class="input-modal peer has-clear"
+                            x-text="choices[modalObservation.deviceId] ?? @js(__('forms.select'))"
+                        ></button>
+                        <button
+                            type="button"
+                            x-cloak
+                            x-show="modalObservation.deviceId != null && modalObservation.deviceId !== ''"
+                            @click="modalObservation.deviceId = ''; $el.previousElementSibling.focus()"
+                            aria-label="{{ __('forms.clear_selection') }}"
+                            class="dropdown-clear"
+                        >
+                            @icon('close', 'size-4')
+                        </button>
+                        <ul x-listbox:options x-cloak :aria-labelledby="'observationDevice'" class="dropdown-panel">
+                            <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                {{ __('forms.select') }}
+                            </li>
+                            <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                            </template>
+                        </ul>
+                    </div>
+                @else
+                    <select x-model="modalObservation.deviceId" id="observationDevice" class="input-modal">
+                        <option value="" selected>{{ __('forms.select') }}</option>
+                        @foreach ($equipmentOptions as $equipment)
+                            <option value="{{ $equipment['uuid'] }}">{{ $equipment['name'] }}</option>
+                        @endforeach
+                    </select>
+                @endif
             </template>
 
             @foreach ($divisions as $division)
                 <template x-if="divisionId === @js($division['uuid'])">
-                    <select x-model="modalObservation.deviceId" id="observationDevice" class="input-modal">
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($equipmentOptionsByDivision[$division['uuid']] ?? [] as $equipment)
-                            <option value="{{ $equipment['uuid'] }}">{{ $equipment['name'] }}</option>
-                        @endforeach
-                    </select>
+                    @if (($context ?? 'encounter') === 'encounter')
+                        <div
+                            x-listbox
+                            x-data="{ optionsMounted: false, choices: @js(array_column($equipmentOptionsByDivision[$division['uuid']] ?? [], 'name', 'uuid')) }"
+                            x-model="modalObservation.deviceId"
+                            x-effect="if ($listbox.isOpen) optionsMounted = true"
+                            class="encounter-listbox"
+                            :class="{ 'z-50': $listbox.isOpen }"
+                        >
+                            <button
+                                x-listbox:button
+                                type="button"
+                                :id="'observationDevice'"
+                                :aria-labelledby="null"
+                                class="input-modal peer has-clear"
+                                x-text="choices[modalObservation.deviceId] ?? @js(__('forms.select'))"
+                            ></button>
+                            <button
+                                type="button"
+                                x-cloak
+                                x-show="modalObservation.deviceId != null && modalObservation.deviceId !== ''"
+                                @click="modalObservation.deviceId = ''; $el.previousElementSibling.focus()"
+                                aria-label="{{ __('forms.clear_selection') }}"
+                                class="dropdown-clear"
+                            >
+                                @icon('close', 'size-4')
+                            </button>
+                            <ul x-listbox:options x-cloak :aria-labelledby="'observationDevice'" class="dropdown-panel">
+                                <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                    {{ __('forms.select') }}
+                                </li>
+                                <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                    <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                </template>
+                            </ul>
+                        </div>
+                    @else
+                        <select x-model="modalObservation.deviceId" id="observationDevice" class="input-modal">
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($equipmentOptionsByDivision[$division['uuid']] ?? [] as $equipment)
+                                <option value="{{ $equipment['uuid'] }}">{{ $equipment['name'] }}</option>
+                            @endforeach
+                        </select>
+                    @endif
                 </template>
             @endforeach
         </div>

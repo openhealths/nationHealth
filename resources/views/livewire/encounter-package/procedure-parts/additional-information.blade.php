@@ -110,16 +110,54 @@
     <div class="form-row-2" x-show="modalProcedure.status === 'completed'" x-cloak>
         <div class="form-group group">
             <label for="procedurePerformedType" class="sr-only">{{ __('procedures.performed_type') }}</label>
-            <select
-                x-model="modalProcedure.performedType"
-                @change="setPerformedType($event.target.value)"
-                id="procedurePerformedType"
-                class="input-select peer"
-            >
-                <option value="date_time">{{ __('procedures.performed_date_time') }}</option>
+            @if (($context ?? 'encounter') === 'encounter')
+                <div
+                    x-listbox
+                    x-data="{
+                        choices: @js(['date_time' => __('procedures.performed_date_time'), 'period' => __('procedures.performed_period')]),
 
-                <option value="period">{{ __('procedures.performed_period') }}</option>
-            </select>
+                        get choice() {
+                            return modalProcedure.performedType;
+                        },
+
+                        set choice(value) {
+                            if (value === modalProcedure.performedType) return;
+                            modalProcedure.performedType = value;
+                            $nextTick(() => {
+                                setPerformedType(value)
+                            });
+                        }
+                    }"
+                    x-model="choice"
+                    class="encounter-listbox"
+                    :class="{ 'z-50': $listbox.isOpen }"
+                >
+                    <button
+                        x-listbox:button
+                        type="button"
+                        :id="'procedurePerformedType'"
+                        :aria-labelledby="null"
+                        class="input-select peer"
+                        x-text="choices[modalProcedure.performedType] ?? @js(__('forms.select'))"
+                    ></button>
+                    <ul x-listbox:options x-cloak :aria-labelledby="'procedurePerformedType'" class="dropdown-panel">
+                        <template x-for="[key, text] in Object.entries(choices)" :key="key">
+                            <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                        </template>
+                    </ul>
+                </div>
+            @else
+                <select
+                    x-model="modalProcedure.performedType"
+                    @change="setPerformedType($event.target.value)"
+                    id="procedurePerformedType"
+                    class="input-select peer"
+                >
+                    <option value="date_time">{{ __('procedures.performed_date_time') }}</option>
+
+                    <option value="period">{{ __('procedures.performed_period') }}</option>
+                </select>
+            @endif
 
             @error($procedureErrorPath . '.performedType')
                 <p class="text-error">{{ $message }}</p>
