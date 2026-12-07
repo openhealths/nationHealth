@@ -60,18 +60,13 @@
                         <label for="observationPerformerEmployee" class="label-modal">
                             {{ __('medical-events.performer_employee') }}
                         </label>
-                        <select
-                            class="input-modal"
+                        <x-forms.listbox
                             x-model="modalObservation.performerEmployeeId"
                             id="observationPerformerEmployee"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($employees as $employee)
-                                <option value="{{ $employee['uuid'] }}">
-                                    {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                                </option>
-                            @endforeach
-                        </select>
+                            options-expression="employeeListboxOptions($wire.employees)"
+                            modal
+                            :is-clearable="true"
+                        />
 
                         <p class="text-error text-xs" x-show="! modalObservation.performerEmployeeId">
                             {{ __('forms.field_empty') }}
@@ -87,18 +82,29 @@
                     <label for="observationReportOrigin" class="label-modal">
                         {{ __('medical-events.source_link') }}
                     </label>
-                    <select
-                        class="input-modal"
-                        x-model="modalObservation.reportOriginCode"
-                        id="observationReportOrigin"
-                        type="text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
-                            <option value="{{ $key }}">{{ $reportOrigin }}</option>
-                        @endforeach
-                    </select>
+                    @if ($isEncounterContext)
+                        <x-forms.listbox
+                            x-model="modalObservation.reportOriginCode"
+                            id="observationReportOrigin"
+                            :options="$this->dictionaries['eHealth/report_origins']"
+                            modal
+                            :is-clearable="true"
+                            required-when="true"
+                        />
+                    @else
+                        <select
+                            class="input-modal"
+                            x-model="modalObservation.reportOriginCode"
+                            id="observationReportOrigin"
+                            type="text"
+                            required
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
+                                <option value="{{ $key }}">{{ $reportOrigin }}</option>
+                            @endforeach
+                        </select>
+                    @endif
 
                     <p
                         class="text-error text-xs"

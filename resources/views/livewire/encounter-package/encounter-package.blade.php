@@ -136,7 +136,7 @@
         </div>
     </x-slot>
 
-    <div class="breadcrumb-form shift-content p-4">
+    <div class="breadcrumb-form shift-content align-field-rows p-4" data-required-choice-message="{{ __('forms.field_empty') }}">
         @php
             $allBlockIds = array_column($mainGroups, 'id');
             $initialActiveSections = isset($encounterId) ? [] : $allBlockIds;
@@ -145,7 +145,10 @@
         <div
             @scroll-to-error.window="
                 setTimeout(() => {
-                    const errorElement = $el.querySelector('.text-error, .is-invalid, [aria-invalid=\'true\']');
+                    const errorElement = Array.from($el.querySelectorAll('.text-error, .is-invalid, [aria-invalid=\'true\']')).find(element => {
+                        const hidden = element.closest('[hidden], [x-cloak], [style*=\'display: none\']');
+                        return ! hidden || (hidden.hasAttribute('data-section-content') && hidden.parentElement.getClientRects().length);
+                    });
                     if (! errorElement) return;
                     const block = errorElement.closest('[id^=\'block-\']');
                     if (block) {
@@ -154,15 +157,15 @@
                             activeSections.push(sectionId);
                         }
                     }
-                    $nextTick(() => {
+                    $nextTick(() => requestAnimationFrame(() => {
                         errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        const input =
-                            errorElement.previousElementSibling ||
-                            errorElement.closest('div')?.querySelector('input, select, textarea');
-                        if (input && typeof input.focus === 'function') {
-                            input.focus();
-                        }
-                    });
+                        const controls = 'button[aria-haspopup]:enabled, input:not([type=hidden]):not([tabindex=\'-1\']):enabled, select:enabled, textarea:enabled';
+                        const previous = errorElement.previousElementSibling;
+                        const field = errorElement.closest('.form-group') ?? errorElement.parentElement;
+                        const input = errorElement.matches(controls) ? errorElement :
+                            (previous?.matches(controls) ? previous : previous?.querySelector(controls)) ?? field?.querySelector(controls);
+                        input?.focus({ preventScroll: true });
+                    }));
                 }, 50)
             "
             x-data="{
@@ -184,6 +187,14 @@
                 },
 
                 participantEmployeeNames: {!! $escapeForAlpineAttribute($participantEmployeeNames) !!},
+
+                employeeListboxOptions(employees) {
+                    const positions = this.$wire.dictionaries.POSITION;
+                    return Object.fromEntries(employees.map(({ uuid, name, position }) => [
+                        uuid,
+                        name + ' — ' + (positions?.[position] ?? position),
+                    ]));
+                },
 
                 participantName(participant) {
                     const uuid = participant?.uuid ?? '';
@@ -372,6 +383,7 @@
                             </button>
 
                             <div
+                                data-section-content
                                 x-show="activeSections.includes('{{ $item['id'] }}')"
                                 x-cloak
                                 class="px-5 pb-5"
@@ -500,8 +512,92 @@
         ])
     @endif
 
-    @if ($this instanceof EncounterPackageEdit)
-    @endif
+    <script data-navigate-once>
+        {
+            const registerEncounterValidation = () => {
+                Alpine.directive('required-choice', (panel, { expression }, { effect, evaluateLater, cleanup }) => {
+                    const field = panel.parentElement;
+                    const trigger = field.querySelector('button');
+                    const input = document.createElement('input');
+                    const error = document.createElement('span');
+                    const read = evaluateLater(`[$listbox.value, ${expression}]`);
+                    let required = false;
+                    let touched = false;
+
+                    input.className = 'sr-only pointer-events-none';
+                    input.tabIndex = -1;
+                    input.setAttribute('aria-hidden', 'true');
+                    input.dataset.requiredChoice = '';
+                    error.className = 'text-error text-xs';
+                    error.id = Alpine.evaluate(field, "$id('choice-error')");
+                    error.hidden = true;
+                    field.append(input);
+                    field.after(error);
+
+                    function refresh() {
+                        input.required = required && !trigger.matches(':disabled') && Boolean(trigger.getClientRects().length);
+                        panel.setAttribute('aria-required', String(required));
+                        const invalid = touched && input.validity.valueMissing;
+                        error.hidden = !invalid;
+
+                        if (invalid) {
+                            error.textContent = document.querySelector('[data-required-choice-message]')?.dataset.requiredChoiceMessage || input.validationMessage;
+                            trigger.setAttribute('aria-invalid', 'true');
+                            trigger.setAttribute('aria-describedby', error.id);
+                        } else if (trigger.getAttribute('aria-describedby') === error.id) {
+                            trigger.removeAttribute('aria-invalid');
+                            trigger.removeAttribute('aria-describedby');
+                        }
+                    }
+
+                    effect(() => read(([value, isRequired]) => {
+                        const next = String(value ?? '');
+                        if (input.value && !next) touched = true;
+                        input.value = next;
+                        required = isRequired;
+                        refresh();
+                    }));
+
+                    input.addEventListener('invalid', event => {
+                        event.preventDefault();
+                        touched = true;
+                        refresh();
+                        trigger.focus();
+                    });
+
+                    const observer = new ResizeObserver(refresh);
+                    observer.observe(trigger);
+                    cleanup(() => {
+                        observer.disconnect();
+                        input.remove();
+                        error.remove();
+                    });
+                });
+
+                Alpine.directive('check-required-choices', (button, _, { cleanup }) => {
+                    const validate = event => {
+                        const scope = button.form ?? button.closest('fieldset');
+                        for (const input of scope?.querySelectorAll('input[data-required-choice]') ?? []) {
+                            if (input.closest('.encounter-listbox')?.getClientRects().length && !input.reportValidity()) {
+                                event.preventDefault();
+                                event.stopImmediatePropagation();
+                                break;
+                            }
+                        }
+                    };
+
+                    button.addEventListener('click', validate, true);
+                    cleanup(() => button.removeEventListener('click', validate, true));
+                });
+            };
+
+            if (window.Alpine) {
+                registerEncounterValidation();
+            } else {
+                document.addEventListener('alpine:init', registerEncounterValidation, { once: true });
+            }
+        }
+    </script>
 </x-layouts.patient>
 
 {{-- The services reach the page once through an @script instead of travelling with the component state. Livewire

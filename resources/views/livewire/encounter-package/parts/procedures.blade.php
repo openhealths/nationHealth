@@ -429,6 +429,7 @@
 
                         @unless ($isReadonly)
                             <button
+                                x-check-required-choices
                                 @click.prevent="
                                     clearWrongComplicationDetails();
                                     newProcedure !== false
@@ -468,6 +469,7 @@
                     lazy
                     :legal-entity="legalEntity()"
                     :selection-mode="true"
+                    data-listbox-filters="true"
                     selection-event="procedure-service-selected"
                     :allowed-categories="array_keys($this->dictionaries['eHealth/procedure_categories'] ?? [])"
                     :key="'encounter-procedure-service-catalog'"

@@ -98,21 +98,30 @@
                     >
                         <div class="flex items-end gap-3">
                             <div class="form-group group flex-1">
-                                <select
-                                    x-model="modalDiagnosticReport.specimenIds[specimenIndex]"
-                                    :id="`diagnosticReportSpecimen${specimenIndex}`"
-                                    class="input-select peer"
-                                >
-                                    <option value="">{{ __('forms.select') }}</option>
+                                @if ($isEncounterContext)
+                                    <x-forms.listbox
+                                        x-model="modalDiagnosticReport.specimenIds[specimenIndex]"
+                                        ::id="`diagnosticReportSpecimen${specimenIndex}`"
+                                        options-expression="Object.fromEntries((specimenOptions() ?? []).map(specimen => [specimen.uuid, specimen.name]))"
+                                        :is-clearable="true"
+                                    />
+                                @else
+                                    <select
+                                        x-model="modalDiagnosticReport.specimenIds[specimenIndex]"
+                                        :id="`diagnosticReportSpecimen${specimenIndex}`"
+                                        class="input-select peer"
+                                    >
+                                        <option value="">{{ __('forms.select') }}</option>
 
-                                    <template x-for="specimen in specimenOptions()" :key="specimen.uuid">
-                                        <option
-                                            :value="specimen.uuid"
-                                            :selected="String(specimen.uuid) === String(specimenId)"
-                                            x-text="specimen.name"
-                                        ></option>
-                                    </template>
-                                </select>
+                                        <template x-for="specimen in specimenOptions()" :key="specimen.uuid">
+                                            <option
+                                                :value="specimen.uuid"
+                                                :selected="String(specimen.uuid) === String(specimenId)"
+                                                x-text="specimen.name"
+                                            ></option>
+                                        </template>
+                                    </select>
+                                @endif
                                 <label :for="`diagnosticReportSpecimen${specimenIndex}`" class="label">
                                     {{ __('diagnostic-reports.select_specimen') }}
                                 </label>
@@ -192,18 +201,13 @@
                     <label for="diagnosticReportOrigin" class="label-modal">
                         {{ __('medical-events.source_link') }}
                     </label>
-                    <select
+                    <x-forms.listbox
                         x-model="modalDiagnosticReport.reportOriginCode"
-                        class="input-select peer"
                         id="diagnosticReportOrigin"
-                        type="text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
-                            <option value="{{ $key }}">{{ $reportOrigin }}</option>
-                        @endforeach
-                    </select>
+                        :options="$this->dictionaries['eHealth/report_origins']"
+                        :is-clearable="true"
+                        required-when="modalDiagnosticReport.primarySource === false"
+                    />
 
                     <p
                         class="text-error text-xs"

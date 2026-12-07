@@ -1,46 +1,33 @@
-<div class="space-y-8">
+<div
+    class="space-y-8"
+    x-init="
+        $wire.form.encounter.hospitalization = {
+            admitSource: '',
+            reAdmission: '',
+            destination: '',
+            dischargeDisposition: '',
+            dischargeDepartment: '',
+            ...$wire.form.encounter.hospitalization,
+        }
+    "
+>
     <div class="form-row-2">
-        <div class="form-group group">
-            <select
-                wire:model="form.encounter.hospitalization.admitSource"
-                id="hospitalizationAdmitSource"
-                class="input-select peer @error('form.encounter.hospitalization.admitSource') input-error @enderror"
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/encounter_admit_source'] as $key => $admitSource)
-                    <option value="{{ $key }}">{{ $admitSource }}</option>
-                @endforeach
-            </select>
-            <label
-                for="hospitalizationAdmitSource"
-                class="label"
-                :class="$wire.form.encounter.typeCode === 'discharge' && 'required'"
-            >
-                {{ __('encounters.hospitalization.admit_source') }}
-            </label>
-            @error('form.encounter.hospitalization.admitSource')
-                <p class="text-error">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-forms.listbox
+            :options="$this->dictionaries['eHealth/encounter_admit_source']"
+            bind="form.encounter.hospitalization.admitSource"
+            :is-clearable="true"
+        >
+            <x-slot:label>
+                {{ __('encounters.hospitalization.admit_source') }}<span x-cloak x-show="$wire.form.encounter.typeCode === 'discharge'" aria-hidden="true"> *</span>
+            </x-slot:label>
+        </x-forms.listbox>
 
-        <div class="form-group group">
-            <select
-                wire:model="form.encounter.hospitalization.reAdmission"
-                id="hospitalizationReAdmission"
-                class="input-select peer @error('form.encounter.hospitalization.reAdmission') input-error @enderror"
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/encounter_re_admission'] as $key => $reAdmission)
-                    <option value="{{ $key }}">{{ $reAdmission }}</option>
-                @endforeach
-            </select>
-            <label for="hospitalizationReAdmission" class="label">
-                {{ __('encounters.hospitalization.re_admission') }}
-            </label>
-            @error('form.encounter.hospitalization.reAdmission')
-                <p class="text-error">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-forms.listbox
+            :options="$this->dictionaries['eHealth/encounter_re_admission']"
+            bind="form.encounter.hospitalization.reAdmission"
+            :label="__('encounters.hospitalization.re_admission')"
+            :is-clearable="true"
+        />
     </div>
 
     <div class="form-row-2">
@@ -64,75 +51,36 @@
             @enderror
         </div>
 
-        <div class="form-group group">
-            <select
-                wire:model="form.encounter.hospitalization.destination"
-                id="hospitalizationDestination"
-                class="input-select peer @error('form.encounter.hospitalization.destination') input-error @enderror"
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($destinationLegalEntities as $key => $destination)
-                    <option value="{{ $key }}">{{ $destination }}</option>
-                @endforeach
-            </select>
-            <label
-                for="hospitalizationDestination"
-                class="label"
-                :class="$wire.form.encounter.hospitalization.dischargeDisposition === 'transfer_general' && 'required'"
-            >
-                {{ __('encounters.hospitalization.destination') }}
-            </label>
-            @error('form.encounter.hospitalization.destination')
-                <p class="text-error">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-forms.listbox
+            :options="$destinationLegalEntities"
+            bind="form.encounter.hospitalization.destination"
+            :is-clearable="true"
+        >
+            <x-slot:label>
+                {{ __('encounters.hospitalization.destination') }}<span x-cloak x-show="$wire.form.encounter.hospitalization.dischargeDisposition === 'transfer_general'" aria-hidden="true"> *</span>
+            </x-slot:label>
+        </x-forms.listbox>
     </div>
 
     <div class="form-row-2">
-        <div class="form-group group">
-            <select
-                wire:model="form.encounter.hospitalization.dischargeDisposition"
-                id="hospitalizationDischargeDisposition"
-                class="input-select peer @error('form.encounter.hospitalization.dischargeDisposition') input-error @enderror"
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/encounter_discharge_disposition'] as $key => $dischargeDisposition)
-                    <option value="{{ $key }}">{{ $dischargeDisposition }}</option>
-                @endforeach
-            </select>
-            <label
-                for="hospitalizationDischargeDisposition"
-                class="label"
-                :class="$wire.form.encounter.typeCode === 'discharge' && 'required'"
-            >
-                {{ __('encounters.hospitalization.discharge_disposition') }}
-            </label>
-            @error('form.encounter.hospitalization.dischargeDisposition')
-                <p class="text-error">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-forms.listbox
+            :options="$this->dictionaries['eHealth/encounter_discharge_disposition']"
+            bind="form.encounter.hospitalization.dischargeDisposition"
+            :is-clearable="true"
+        >
+            <x-slot:label>
+                {{ __('encounters.hospitalization.discharge_disposition') }}<span x-cloak x-show="$wire.form.encounter.typeCode === 'discharge'" aria-hidden="true"> *</span>
+            </x-slot:label>
+        </x-forms.listbox>
 
-        <div class="form-group group">
-            <select
-                wire:model="form.encounter.hospitalization.dischargeDepartment"
-                id="hospitalizationDischargeDepartment"
-                class="input-select peer @error('form.encounter.hospitalization.dischargeDepartment') input-error @enderror"
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/encounter_discharge_department'] as $key => $dischargeDepartment)
-                    <option value="{{ $key }}">{{ $dischargeDepartment }}</option>
-                @endforeach
-            </select>
-            <label
-                for="hospitalizationDischargeDepartment"
-                class="label"
-                :class="$wire.form.encounter.typeCode === 'discharge' && 'required'"
-            >
-                {{ __('encounters.hospitalization.discharge_department') }}
-            </label>
-            @error('form.encounter.hospitalization.dischargeDepartment')
-                <p class="text-error">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-forms.listbox
+            :options="$this->dictionaries['eHealth/encounter_discharge_department']"
+            bind="form.encounter.hospitalization.dischargeDepartment"
+            :is-clearable="true"
+        >
+            <x-slot:label>
+                {{ __('encounters.hospitalization.discharge_department') }}<span x-cloak x-show="$wire.form.encounter.typeCode === 'discharge'" aria-hidden="true"> *</span>
+            </x-slot:label>
+        </x-forms.listbox>
     </div>
 </div>

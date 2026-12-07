@@ -4,36 +4,58 @@
     <div class="form-row-modal">
         <div>
             <label for="observationMethod" class="label-modal"> {{ __('observations.method') }} </label>
-            <select
-                x-model="modalObservation.methodCode"
-                id="observationMethod"
-                class="input-modal"
-                type="text"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/observation_methods'] as $key => $observationMethod)
-                    <option value="{{ $key }}">{{ $observationMethod }}</option>
-                @endforeach
-            </select>
+            @if ($isEncounterContext)
+                <x-forms.listbox
+                    x-model="modalObservation.methodCode"
+                    id="observationMethod"
+                    :options="$this->dictionaries['eHealth/observation_methods']"
+                    modal
+                    :is-clearable="true"
+                    required-when="true"
+                />
+            @else
+                <select
+                    x-model="modalObservation.methodCode"
+                    id="observationMethod"
+                    class="input-modal"
+                    type="text"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['eHealth/observation_methods'] as $key => $observationMethod)
+                        <option value="{{ $key }}">{{ $observationMethod }}</option>
+                    @endforeach
+                </select>
+            @endif
         </div>
 
         <div>
             <label for="observationInterpretation" class="label-modal">
                 {{ __('observations.interpretation_of_observation') }}
             </label>
-            <select
-                x-model="modalObservation.interpretationCode"
-                id="observationInterpretation"
-                class="input-modal"
-                type="text"
-                required
-            >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $observationInterpretation)
-                    <option value="{{ $key }}">{{ $observationInterpretation }}</option>
-                @endforeach
-            </select>
+            @if ($isEncounterContext)
+                <x-forms.listbox
+                    x-model="modalObservation.interpretationCode"
+                    id="observationInterpretation"
+                    :options="$this->dictionaries['eHealth/observation_interpretations']"
+                    modal
+                    :is-clearable="true"
+                    required-when="true"
+                />
+            @else
+                <select
+                    x-model="modalObservation.interpretationCode"
+                    id="observationInterpretation"
+                    class="input-modal"
+                    type="text"
+                    required
+                >
+                    <option value="" selected>{{ __('forms.select') }}</option>
+                    @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $observationInterpretation)
+                        <option value="{{ $key }}">{{ $observationInterpretation }}</option>
+                    @endforeach
+                </select>
+            @endif
         </div>
     </div>
 
@@ -77,12 +99,13 @@
         <div class="form-row-modal">
             <div>
                 <label for="observationSpecimen" class="label-modal">{{ __('specimens.label') }}</label>
-                <select x-model="modalObservation.specimenId" id="observationSpecimen" class="input-modal">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    <template x-for="specimen in specimenOptions()" :key="specimen.uuid">
-                        <option :value="specimen.uuid" x-text="specimen.name"></option>
-                    </template>
-                </select>
+                <x-forms.listbox
+                    x-model="modalObservation.specimenId"
+                    id="observationSpecimen"
+                    options-expression="Object.fromEntries((specimenOptions() ?? []).map(specimen => [specimen.uuid, specimen.name]))"
+                    modal
+                    :is-clearable="true"
+                />
             </div>
         </div>
     @endif

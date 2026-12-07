@@ -236,11 +236,10 @@
                     <div
                         x-show="openModal"
                         x-transition
-                        @click="openModal = false"
+                        @click.self="openModal = false"
                         class="relative flex min-h-screen items-center justify-center p-4"
                     >
                         <div
-                            @click.stop
                             x-trap.noscroll.inert="openModal"
                             class="modal-content h-fit w-full lg:max-w-4xl"
                         >
@@ -359,18 +358,14 @@
                                         <label for="authority" class="label-modal">
                                             {{ __('immunizations.protocol_author') }}
                                         </label>
-                                        <select
+                                        <x-forms.listbox
                                             x-model="modalVaccinationProtocol.authorityCode"
                                             id="authority"
-                                            class="input-modal"
-                                            type="text"
-                                            required
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach ($this->dictionaries['eHealth/vaccination_authorities'] as $key => $vaccinationAuthority)
-                                                <option value="{{ $key }}">{{ $vaccinationAuthority }}</option>
-                                            @endforeach
-                                        </select>
+                                            :options="$this->dictionaries['eHealth/vaccination_authorities']"
+                                            modal
+                                            :is-clearable="true"
+                                            :is-required="true"
+                                        />
 
                                         {{-- Check if the picked value is the one from the dictionary --}}
                                         <p

@@ -572,14 +572,24 @@
         <div class="form-row-modal">
             <div class="form-group group">
                 <label for="outcome" class="sr-only">{{ __('procedures.outcome_result') }}</label>
-                <select x-model="modalProcedure.outcomeCode" id="outcome" class="input-select peer" type="text">
-                    <option selected value="">
-                        {{ __('forms.select') }} {{ mb_strtolower(__('procedures.outcome_result')) }}
-                    </option>
-                    @foreach ($this->dictionaries['eHealth/procedure_outcomes'] as $key => $outcome)
-                        <option value="{{ $key }}">{{ $outcome }}</option>
-                    @endforeach
-                </select>
+                @if (($context ?? 'encounter') === 'encounter')
+                    <x-forms.listbox
+                        x-model="modalProcedure.outcomeCode"
+                        id="outcome"
+                        :options="$this->dictionaries['eHealth/procedure_outcomes']"
+                        :is-clearable="true"
+                        :placeholder="__('forms.select') . ' ' . mb_strtolower(__('procedures.outcome_result'))"
+                    />
+                @else
+                    <select x-model="modalProcedure.outcomeCode" id="outcome" class="input-select peer" type="text">
+                        <option selected value="">
+                            {{ __('forms.select') }} {{ mb_strtolower(__('procedures.outcome_result')) }}
+                        </option>
+                        @foreach ($this->dictionaries['eHealth/procedure_outcomes'] as $key => $outcome)
+                            <option value="{{ $key }}">{{ $outcome }}</option>
+                        @endforeach
+                    </select>
+                @endif
 
                 @error($procedureErrorPath . '.outcomeCode')
                     <p class="text-error">{{ $message }}</p>

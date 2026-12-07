@@ -1,6 +1,7 @@
 @php
-    // A page opens the catalog once per picker, so every field carries the id of its own component
     $componentId = $this->getId();
+    $categoryOptions = collect($this->dictionaries['SERVICE_CATEGORY'] ?? [])->only($allowedCategories ?: null)->all();
+    $yesNo = ['1' => __('forms.yes'), '0' => __('forms.no')];
 @endphp
 
 <div class="-my-4 flex flex-col" x-data="{ showFilter: false }">
@@ -74,75 +75,127 @@
         x-transition
         class="mt-4 mb-9 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 md:mb-5 md:gap-6"
     >
-        <div class="form-group group">
-            <select
-                wire:model="filterCategory"
+        @if ($selectionMode && $attributes->has('data-listbox-filters'))
+            <x-forms.listbox
+                bind="filterCategory"
                 id="filterServiceCategory{{ $componentId }}"
-                class="peer input-select w-full"
-            >
-                <option value="">{{ __('forms.select') }}</option>
+                :label="__('dictionaries.service_catalog.service_category')"
+                :options="$categoryOptions"
+                :is-clearable="true"
+            />
 
-                @foreach ($this->dictionaries['SERVICE_CATEGORY'] ?? [] as $key => $value)
-                    @if ($allowedCategories === [] || in_array($key, $allowedCategories, true))
-                        <option value="{{ $key }}">{{ $value }}</option>
-                    @endif
-                @endforeach
-            </select>
-
-            <label for="filterServiceCategory{{ $componentId }}" class="label">
-                {{ __('dictionaries.service_catalog.service_category') }}
-            </label>
-        </div>
-
-        <div class="form-group group">
-            <select
-                wire:model="filterGroupIsActive"
+            <x-forms.listbox
+                bind="filterGroupIsActive"
                 id="filterServiceGroupActive{{ $componentId }}"
-                class="peer input-select w-full"
-            >
-                <option value="">{{ __('forms.select') }}</option>
-                <option value="1">{{ __('forms.yes') }}</option>
-                <option value="0">{{ __('forms.no') }}</option>
-            </select>
+                :label="__('dictionaries.service_catalog.service_group_active')"
+                :options="$yesNo"
+                :is-clearable="true"
+            />
 
-            <label for="filterServiceGroupActive{{ $componentId }}" class="label">
-                {{ __('dictionaries.service_catalog.service_group_active') }}
-            </label>
-        </div>
-
-        <div class="form-group group">
-            <select
-                wire:model="filterServiceIsActive"
+            <x-forms.listbox
+                bind="filterServiceIsActive"
                 id="filterServiceActive{{ $componentId }}"
-                class="peer input-select w-full"
-            >
-                <option value="">{{ __('forms.select') }}</option>
-                <option value="1">{{ __('forms.yes') }}</option>
-                <option value="0">{{ __('forms.no') }}</option>
-            </select>
+                :label="__('dictionaries.service_catalog.service_active')"
+                :options="$yesNo"
+                :is-clearable="true"
+            />
 
-            <label for="filterServiceActive{{ $componentId }}" class="label">
-                {{ __('dictionaries.service_catalog.service_active') }}
-            </label>
-        </div>
-
-        {{-- Picking a service for a referral already keeps only the services allowed in it --}}
-        @unless ($requestAllowedOnly)
+            @unless ($requestAllowedOnly)
+                <x-forms.listbox
+                    bind="filterRequestAllowed"
+                    id="filterAllowedForEn{{ $componentId }}"
+                    :label="__('dictionaries.service_catalog.allowed_for_en')"
+                    :options="$yesNo"
+                    :is-clearable="true"
+                />
+            @endunless
+        @else
             <div class="form-group group">
                 <select
-                    wire:model="filterRequestAllowed"
-                    id="filterAllowedForEn{{ $componentId }}"
+                    wire:model="filterCategory"
+                    id="filterServiceCategory{{ $componentId }}"
                     class="peer input-select w-full"
                 >
-                    <option value="">{{ __('forms.select') }}</option>
-                    <option value="1">{{ __('forms.yes') }}</option>
-                    <option value="0">{{ __('forms.no') }}</option>
+                    <option value="">
+                        {{ __('forms.select') }}
+                    </option>
+
+                    @foreach ($categoryOptions as $value => $label)
+                        <option value="{{ $value }}">
+                            {{ $label }}
+                        </option>
+                    @endforeach
                 </select>
 
-                <label for="filterAllowedForEn{{ $componentId }}" class="label">
-                    {{ __('dictionaries.service_catalog.allowed_for_en') }}
+                <label for="filterServiceCategory{{ $componentId }}" class="label">
+                    {{ __('dictionaries.service_catalog.service_category') }}
                 </label>
             </div>
-        @endunless
+
+            <div class="form-group group">
+                <select
+                    wire:model="filterGroupIsActive"
+                    id="filterServiceGroupActive{{ $componentId }}"
+                    class="peer input-select w-full"
+                >
+                    <option value="">
+                        {{ __('forms.select') }}
+                    </option>
+                    @foreach ($yesNo as $value => $label)
+                        <option value="{{ $value }}">
+                            {{ $label }}
+                        </option>
+                    @endforeach
+                </select>
+
+                <label for="filterServiceGroupActive{{ $componentId }}" class="label">
+                    {{ __('dictionaries.service_catalog.service_group_active') }}
+                </label>
+            </div>
+
+            <div class="form-group group">
+                <select
+                    wire:model="filterServiceIsActive"
+                    id="filterServiceActive{{ $componentId }}"
+                    class="peer input-select w-full"
+                >
+                    <option value="">
+                        {{ __('forms.select') }}
+                    </option>
+                    @foreach ($yesNo as $value => $label)
+                        <option value="{{ $value }}">
+                            {{ $label }}
+                        </option>
+                    @endforeach
+                </select>
+
+                <label for="filterServiceActive{{ $componentId }}" class="label">
+                    {{ __('dictionaries.service_catalog.service_active') }}
+                </label>
+            </div>
+
+            @unless ($requestAllowedOnly)
+                <div class="form-group group">
+                    <select
+                        wire:model="filterRequestAllowed"
+                        id="filterAllowedForEn{{ $componentId }}"
+                        class="peer input-select w-full"
+                    >
+                        <option value="">
+                            {{ __('forms.select') }}
+                        </option>
+                        @foreach ($yesNo as $value => $label)
+                            <option value="{{ $value }}">
+                                {{ $label }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    <label for="filterAllowedForEn{{ $componentId }}" class="label">
+                        {{ __('dictionaries.service_catalog.allowed_for_en') }}
+                    </label>
+                </div>
+            @endunless
+        @endif
     </div>
 </div>

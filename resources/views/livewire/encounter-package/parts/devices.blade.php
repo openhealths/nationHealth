@@ -295,17 +295,13 @@
                         <div class="relative pr-10">
                             <div class="form-row-2">
                                 <div class="form-group group">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="name.type"
-                                        :id="`deviceNameType-${nameIndex}`"
-                                        class="input-select peer"
-                                        required
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['device_name_type'] as $code => $nameType)
-                                            <option value="{{ $code }}">{{ $nameType }}</option>
-                                        @endforeach
-                                    </select>
+                                        ::id="`deviceNameType-${nameIndex}`"
+                                        :options="$this->dictionaries['device_name_type']"
+                                        :is-clearable="true"
+                                        required-when="true"
+                                    />
                                     <label :for="`deviceNameType-${nameIndex}`" class="label">
                                         {{ __('devices.name_type') }}
                                     </label>
@@ -347,11 +343,12 @@
 
                     <div class="form-row-2">
                         <div class="form-group group">
-                            <select x-model="modalDevice.status" id="deviceStatus" class="input-select peer" required>
-                                <option value="{{ DeviceStatus::ACTIVE->value }}" selected>
-                                    {{ __('devices.status.active') }}
-                                </option>
-                            </select>
+                            <x-forms.listbox
+                                x-model="modalDevice.status"
+                                id="deviceStatus"
+                                :options="[DeviceStatus::ACTIVE->value => __('devices.status.active')]"
+                                :is-required="true"
+                            />
                             <label for="deviceStatus" class="label">{{ __('forms.status.label') }}</label>
                         </div>
                     </div>
@@ -451,14 +448,12 @@
 
                         <div class="form-row-2">
                             <div class="form-group group">
-                                <select x-model="modalDevice.parentId" id="deviceParent" class="input-select peer">
-                                    <option value="" selected>{{ __('forms.select') }}</option>
-                                    {{-- A device cannot be its own parent, the rest of the package and the
-                                         devices the patient already carries are fair game --}}
-                                    <template x-for="parentDevice in parentOptions()" :key="parentDevice.uuid">
-                                        <option :value="parentDevice.uuid" x-text="parentDevice.name"></option>
-                                    </template>
-                                </select>
+                                <x-forms.listbox
+                                    x-model="modalDevice.parentId"
+                                    id="deviceParent"
+                                    options-expression="Object.fromEntries((parentOptions() ?? []).map(parentDevice => [parentDevice.uuid, parentDevice.name]))"
+                                    :is-clearable="true"
+                                />
                                 <label for="deviceParent" class="label"> {{ __('devices.parent') }} </label>
                             </div>
                         </div>
@@ -470,16 +465,12 @@
                             <div class="relative pr-10">
                                 <div class="form-row-2">
                                     <div class="form-group group">
-                                        <select
+                                        <x-forms.listbox
                                             x-model="identifier.code"
-                                            :id="`deviceIdentifierCode-${identifierIndex}`"
-                                            class="input-select peer"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach ($this->dictionaries['external_system'] as $code => $externalSystem)
-                                                <option value="{{ $code }}">{{ $externalSystem }}</option>
-                                            @endforeach
-                                        </select>
+                                            ::id="`deviceIdentifierCode-${identifierIndex}`"
+                                            :options="$this->dictionaries['external_system']"
+                                            :is-clearable="true"
+                                        />
                                         <label :for="`deviceIdentifierCode-${identifierIndex}`" class="label">
                                             {{ __('devices.external_system') }}
                                         </label>
@@ -524,16 +515,12 @@
                             <div class="relative pr-10">
                                 <div class="form-row-2">
                                     <div class="form-group group">
-                                        <select
+                                        <x-forms.listbox
                                             x-model="property.code"
-                                            :id="`devicePropertyCode-${propertyIndex}`"
-                                            class="input-select peer"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach ($this->dictionaries['device_properties'] as $code => $deviceProperty)
-                                                <option value="{{ $code }}">{{ $deviceProperty }}</option>
-                                            @endforeach
-                                        </select>
+                                            ::id="`devicePropertyCode-${propertyIndex}`"
+                                            :options="$this->dictionaries['device_properties']"
+                                            :is-clearable="true"
+                                        />
                                         <label :for="`devicePropertyCode-${propertyIndex}`" class="label">
                                             {{ __('devices.property') }}
                                         </label>
@@ -795,17 +782,13 @@
 
                         <div class="form-row-2" x-show="modalDevice.primarySource === false" x-cloak>
                             <div class="form-group group">
-                                <select
+                                <x-forms.listbox
                                     x-model="modalDevice.reportOriginCode"
                                     id="deviceReportOrigin"
-                                    class="input-select peer"
-                                    required
-                                >
-                                    <option value="" selected>{{ __('forms.select') }}</option>
-                                    @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $reportOrigin)
-                                        <option value="{{ $code }}">{{ $reportOrigin }}</option>
-                                    @endforeach
-                                </select>
+                                    :options="$this->dictionaries['eHealth/report_origins']"
+                                    :is-clearable="true"
+                                    required-when="true"
+                                />
                                 <label
                                     for="deviceReportOrigin"
                                     class="label"
@@ -838,6 +821,7 @@
                     @unless ($isReadonly ?? false)
                         <button
                             type="button"
+                            x-check-required-choices
                             @click.prevent="
                                 {{-- The empty property row is only offered to fill in, it is not a property of the device --}}
                                 modalDevice.properties = modalDevice.properties.filter(

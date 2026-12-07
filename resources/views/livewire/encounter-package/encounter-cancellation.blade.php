@@ -24,7 +24,6 @@
             <div class="modal-wrapper">
                 <div
                     class="modal-content mx-auto w-full max-w-4xl bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100"
-                    @click.stop
                     x-transition
                     x-trap.inert="showCancellationModal"
                 >
@@ -41,36 +40,14 @@
                     @endisset
 
                     <form class="space-y-4">
-                        <div>
-                            <label for="encounterCancellationReason" class="label-modal">
-                                {{ __('medical-events.cancel_modal.reason_label') }} *
-                            </label>
-
-                            <select
-                                class="input-modal"
-                                wire:model="{{ $formPath }}.cancellationReason"
-                                name="encounterCancellationReason"
-                                id="encounterCancellationReason"
-                            >
-                                <option value="" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
-                                    {{ __('medical-events.cancel_modal.reason_placeholder') }}
-                                </option>
-
-                                @foreach (data_get($this->dictionaries, 'eHealth/cancellation_reasons', []) as $code => $label)
-                                    <option
-                                        value="{{ $code }}"
-                                        class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white"
-                                        wire:key="encounter-cancel-reason-{{ $code }}"
-                                    >
-                                        {{ $label }}
-                                    </option>
-                                @endforeach
-                            </select>
-
-                            @error($formPath . '.cancellationReason')
-                                <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                            @enderror
-                        </div>
+                        <x-forms.listbox
+                            :options="data_get($this->dictionaries, 'eHealth/cancellation_reasons', [])"
+                            :bind="$formPath . '.cancellationReason'"
+                            :label="__('medical-events.cancel_modal.reason_label')"
+                            :is-required="true"
+                            :is-clearable="true"
+                            :placeholder="__('medical-events.cancel_modal.reason_placeholder')"
+                        />
 
                         <div>
                             <label for="encounterExplanatoryLetter" class="label-modal">

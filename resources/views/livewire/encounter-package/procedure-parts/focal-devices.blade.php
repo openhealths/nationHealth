@@ -90,16 +90,25 @@
                         </div>
 
                         <div class="form-group group">
-                            <select
-                                x-model="focalDevice.actionCode"
-                                :id="`procedureFocalDeviceAction${index}`"
-                                class="input-select peer"
-                            >
-                                <option value="">{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['procedure_focal_device_actions'] as $code => $action)
-                                    <option value="{{ $code }}">{{ $action }}</option>
-                                @endforeach
-                            </select>
+                            @if (($context ?? 'encounter') === 'encounter')
+                                <x-forms.listbox
+                                    x-model="focalDevice.actionCode"
+                                    ::id="`procedureFocalDeviceAction${index}`"
+                                    :options="$this->dictionaries['procedure_focal_device_actions']"
+                                    :is-clearable="true"
+                                />
+                            @else
+                                <select
+                                    x-model="focalDevice.actionCode"
+                                    :id="`procedureFocalDeviceAction${index}`"
+                                    class="input-select peer"
+                                >
+                                    <option value="">{{ __('forms.select') }}</option>
+                                    @foreach ($this->dictionaries['procedure_focal_device_actions'] as $code => $action)
+                                        <option value="{{ $code }}">{{ $action }}</option>
+                                    @endforeach
+                                </select>
+                            @endif
                             <label :for="`procedureFocalDeviceAction${index}`" class="label">
                                 {{ __('procedures.medical_device_action') }}
                             </label>

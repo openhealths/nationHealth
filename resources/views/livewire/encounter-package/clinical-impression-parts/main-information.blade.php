@@ -6,21 +6,14 @@
             <label for="clinicalImpressionAssessorEmployee" class="sr-only">
                 {{ __('medical-events.performer_employee') }}
             </label>
-            <select
+            <x-forms.listbox
                 x-model="modalClinicalImpression.assessorEmployeeId"
                 id="clinicalImpressionAssessorEmployee"
-                class="input-select peer"
-                required
-            >
-                <option value="" selected>
-                    {{ __('forms.select') }} {{ mb_strtolower(__('medical-events.performer_employee')) }} *
-                </option>
-                @foreach ($assessorEmployees as $employee)
-                    <option value="{{ $employee['uuid'] }}">
-                        {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                    </option>
-                @endforeach
-            </select>
+                options-expression="employeeListboxOptions($wire.assessorEmployees)"
+                :is-clearable="true"
+                :is-required="true"
+                :placeholder="__('forms.select') . ' ' . mb_strtolower(__('medical-events.performer_employee')) . ' *'"
+            />
         </div>
     </div>
 
