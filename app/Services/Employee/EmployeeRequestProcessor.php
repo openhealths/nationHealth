@@ -680,30 +680,32 @@ class EmployeeRequestProcessor
         $guards = array_keys((array) config('auth.guards'));
         $savedGuard = Auth::getDefaultDriver();
 
-        foreach ($users as $user) {
-            $employee->users()->syncWithoutDetaching([$user->id]);
+        try {
+            foreach ($users as $user) {
+                $employee->users()->syncWithoutDetaching([$user->id]);
 
-            if (!$user->partyId && $employee->partyId) {
-                $user->partyId = $employee->partyId;
-                $user->save();
-            }
+                if (!$user->partyId && $employee->partyId) {
+                    $user->partyId = $employee->partyId;
+                    $user->save();
+                }
 
-            if (!$roleName) {
-                continue;
-            }
-
-            setPermissionsTeamId($legalEntityId);
-
-            foreach ($guards as $guard) {
-                if ($user->unsetRelation('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
+                if (!$roleName) {
                     continue;
                 }
 
-                Auth::shouldUse($guard);
-                $user->assignRole($roleName);
-            }
-        }
+                setPermissionsTeamId($legalEntityId);
 
-        Auth::shouldUse($savedGuard);
+                foreach ($guards as $guard) {
+                    if ($user->unsetRelation('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
+                        continue;
+                    }
+
+                    Auth::shouldUse($guard);
+                    $user->assignRole($roleName);
+                }
+            }
+        } finally {
+            Auth::shouldUse($savedGuard);
+        }
     }
 }
