@@ -12,6 +12,7 @@ use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -102,7 +103,7 @@ class EmployeeIndexSearchTest extends TestCase
             ->with([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
             ->andReturn(false);
         $doctor->shouldReceive('hasRole')->andReturn(false);
-        \Illuminate\Support\Facades\Auth::setUser($doctor);
+        Auth::setUser($doctor);
 
         $restrictedQuery = Party::query();
         $method->invoke($component, $restrictedQuery);
@@ -113,7 +114,7 @@ class EmployeeIndexSearchTest extends TestCase
         $admin->shouldReceive('hasAllowedRole')
             ->with([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
             ->andReturn(true);
-        \Illuminate\Support\Facades\Auth::setUser($admin);
+        Auth::setUser($admin);
 
         $elevatedQuery = Party::query();
         $method->invoke($component, $elevatedQuery);
@@ -125,7 +126,7 @@ class EmployeeIndexSearchTest extends TestCase
             ->with([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
             ->andReturn(false);
         $assignedHr->shouldReceive('hasRole')->andReturn(true);
-        \Illuminate\Support\Facades\Auth::setUser($assignedHr);
+        Auth::setUser($assignedHr);
 
         $assignedRoleQuery = Party::query();
         $method->invoke($component, $assignedRoleQuery);
@@ -189,7 +190,6 @@ class EmployeeIndexSearchTest extends TestCase
         $options = (new EmployeeIndex())->statusFilterOptions();
         $blade = file_get_contents(resource_path('views/livewire/employee/employee-index.blade.php'));
 
-        // TV 3.23.3.1.1: filter by the position status codes of the eHealth EMPLOYEE_STATUS dictionary.
         $this->assertSame([
             Status::APPROVED->value => 'Активний',
             Status::REORGANIZED->value => 'Реорганізований',

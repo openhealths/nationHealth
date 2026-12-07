@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 return [
-    // Descriptions of the eHealth EMPLOYEE_STATUS dictionary.
     'employment_status' => [
         'approved' => 'Активний',
         'reorganized' => 'Реорганізований',
