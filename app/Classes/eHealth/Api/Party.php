@@ -51,21 +51,14 @@ class Party extends EHealthRequest
     }
 
     /**
-     * Maps (transforms) the validated data.
-     * It now returns [party_uuid=>{full_item_object}]
+     * Returns the validated verification items as a list.
      *
      * @param  array  $validatedData  The data that has passed validation.
      * @return array
      */
     protected function mapMany(array $validatedData): array
     {
-        return collect($validatedData)->mapWithKeys(function ($item) {
-            if (empty($item['party_id'])) {
-                return [];
-            }
-
-            return [$item['party_id'] => $item];
-        })->filter()->all();
+        return array_values($validatedData);
     }
 
     /**
@@ -151,7 +144,7 @@ class Party extends EHealthRequest
 
     /**
      * Validates the response for a list of party verification statuses.
-     * UPDATED: Added rules for 'details'
+     * employee_id is required by prod and preprod; party_id is required by preprod only.
      *
      * @param  EHealthResponse  $response  The response from the eHealth API.
      * @return array The extracted 'data' array from the response.
@@ -163,7 +156,8 @@ class Party extends EHealthRequest
 
         $rules = [
             'data' => 'present|array',
-            'data.*.party_id' => 'required|uuid',
+            'data.*.employee_id' => 'required|uuid',
+            'data.*.party_id' => 'nullable|uuid',
             'data.*.verification_status' => 'required|string',
 
             'data.*.details' => 'nullable|array',

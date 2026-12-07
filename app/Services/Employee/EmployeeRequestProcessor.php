@@ -163,7 +163,8 @@ class EmployeeRequestProcessor
      * this method resolves the UUID by searching eHealth via Tax ID.
      * party_id of the request is filled from the employee.
      * legal_entity_uuid of the employee is filled from the request legal entity.
-     * The request gets applied_at in the application timezone and the COMPLETED sync status.
+     * The request gets applied_at in the application timezone and the COMPLETED sync status;
+     * its inserted_at keeps the creation time.
      *
      * @param  EmployeeRequest  $request  The local request entity.
      * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation).
@@ -301,7 +302,7 @@ class EmployeeRequestProcessor
             // 10. Assign Roles to User
             $this->assignUserRoles($employee, $request->legalEntityId, $request->userId);
 
-            // 11. Finalize Request Status (applied_at/inserted_at = remote updated_at for role windows)
+            // 11. Finalize Request Status (applied_at = remote updated_at; inserted_at keeps the creation time)
             $appliedAt = $this->remoteAppliedAt($eHealthData);
             if (blank($employee->insertedAt)) {
                 $employee->insertedAt = $appliedAt;
@@ -312,7 +313,7 @@ class EmployeeRequestProcessor
                 'status' => LocalStatus::APPROVED,
                 'party_id' => $employee->partyId ?? $request->partyId,
                 'applied_at' => $appliedAt,
-                'inserted_at' => $appliedAt,
+                'inserted_at' => $request->insertedAt ?? $appliedAt,
                 'sync_status' => JobStatus::COMPLETED->value,
             ]);
 

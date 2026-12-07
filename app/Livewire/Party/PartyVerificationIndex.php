@@ -126,12 +126,8 @@ class PartyVerificationIndex extends Component
             return;
         }
 
-        $this->processPartyVerificationResponse($response, $this->legalEntity);
-
-        foreach ($response->map($response->validate()) as $partyUuid => $item) {
-            if (is_string($partyUuid) && is_array($item)) {
-                PartyVerificationCache::put($partyUuid, $item);
-            }
+        foreach ($this->processPartyVerificationResponse($response, $this->legalEntity) as $partyUuid => $item) {
+            PartyVerificationCache::put($partyUuid, $item);
         }
 
         PartyVerificationBulkAccess::markSynced($this->legalEntity);

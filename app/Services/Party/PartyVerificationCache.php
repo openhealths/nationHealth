@@ -10,8 +10,6 @@ final class PartyVerificationCache
 {
     public const string KEY_PREFIX = 'party_verification_details:';
 
-    public const int TTL_SECONDS = 86400;
-
     /**
      * @return array{verification_status: mixed, details: array<string, array{verification_status: mixed}>}
      */
@@ -33,9 +31,16 @@ final class PartyVerificationCache
         ];
     }
 
+    /**
+     * Stores the latest verification payload of the party until the next sync replaces it.
+     *
+     * @param  string  $partyUuid
+     * @param  array  $apiData
+     * @return void
+     */
     public static function put(string $partyUuid, array $apiData): void
     {
-        Cache::put(self::KEY_PREFIX . $partyUuid, self::payloadFromApiData($apiData), self::TTL_SECONDS);
+        Cache::forever(self::KEY_PREFIX . $partyUuid, self::payloadFromApiData($apiData));
     }
 
     /**

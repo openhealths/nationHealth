@@ -245,8 +245,7 @@ class EmployeeIndex extends EmployeeComponent
     {
         $user = Auth::user();
 
-        return $user instanceof User
-            && $user->hasAllowedRole([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER]);
+        return $user instanceof User && $user->hasElevatedEmployeeRole();
     }
 
     /**
@@ -266,14 +265,20 @@ class EmployeeIndex extends EmployeeComponent
 
     /**
      * Selected statuses restricted to the dictionary values.
+     * DEACTIVATED also selects AUTODEACTIVATED positions returned by eHealth.
      *
      * @return list<string>
      */
     public function statusesForQuery(): array
     {
         $allowed = array_map(static fn (Status $status): string => $status->value, self::EMPLOYEE_STATUS);
+        $statuses = array_values(array_intersect($allowed, $this->status));
 
-        return array_values(array_intersect($allowed, $this->status));
+        if (in_array(Status::DEACTIVATED->value, $statuses, true)) {
+            $statuses[] = Status::AUTODEACTIVATED->value;
+        }
+
+        return $statuses;
     }
 
     /**

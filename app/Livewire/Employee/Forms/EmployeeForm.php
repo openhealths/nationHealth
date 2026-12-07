@@ -734,6 +734,7 @@ class EmployeeForm extends BaseForm
     /**
      * Hydrates the form from an EmployeeRequest model.
      * Merges original Employee data first, then applies Revision overrides.
+     * The professional block is read from the doctor, med_admin or pharmacist key of the revision.
      */
     private function hydrateFromEmployeeRequest(EmployeeRequest $request): void
     {
@@ -789,8 +790,10 @@ class EmployeeForm extends BaseForm
         }
 
         // --- doctor(specialist) data ---
-        if (!empty($revisionData['doctor'])) {
-            $doctorDataFromRevision = Arr::toCamelCase($revisionData['doctor']);
+        $professionalRevision = $revisionData['doctor'] ?? $revisionData['med_admin'] ?? $revisionData['pharmacist'] ?? [];
+
+        if (!empty($professionalRevision)) {
+            $doctorDataFromRevision = Arr::toCamelCase($professionalRevision);
 
             // Educations
             if (!empty($doctorDataFromRevision['educations'])) {

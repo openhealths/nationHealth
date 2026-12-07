@@ -117,6 +117,9 @@ class PartyVerify extends Component
 
             $this->verificationDetails = $data['data'] ?? $data;
 
+            if (filled(data_get($this->verificationDetails, 'verification_status'))) {
+                PartyVerificationCache::put($this->party->uuid, $this->verificationDetails);
+            }
         } catch (\Throwable $e) {
             $this->verificationDetails = [];
         }

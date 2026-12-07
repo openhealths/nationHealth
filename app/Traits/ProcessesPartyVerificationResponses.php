@@ -8,37 +8,78 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Notifications\PartyVerificationStatusChanged;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Log;
 
 trait ProcessesPartyVerificationResponses
 {
     /**
      * Processes a page of party verification statuses from GET /parties/verifications (list).
      * Used by PartyVerificationSync and PartyVerificationIndex bulk (:read) path.
+     * An item is matched to the local party by employee_id within the legal entity, or by party_id.
+     * An item whose party_id differs from the party of its local employee is skipped.
      *
      * @param  EHealthResponse  $response  The API response object.
      * @param  LegalEntity  $legalEntity  The legal entity context.
-     * @return void
+     * @return array<string, array> Verification items of local parties keyed by party UUID.
      */
-    private function processPartyVerificationResponse(EHealthResponse $response, LegalEntity $legalEntity): void
+    private function processPartyVerificationResponse(EHealthResponse $response, LegalEntity $legalEntity): array
     {
-        $validatedData = $response->validate();
-        $eHealthStatuses = $response->map($validatedData);
+        $items = collect($response->map($response->validate()));
 
-        if (empty($eHealthStatuses)) {
-            return;
+        if ($items->isEmpty()) {
+            return [];
         }
 
-        $partyUuids = array_keys($eHealthStatuses);
+        $partyUuids = $items->pluck('party_id')->filter()->unique()->values();
+        $employeeUuids = $items->pluck('employee_id')->filter()->unique()->values();
+        $employeesInLegalEntity = static fn ($query) => $query
+            ->where('legal_entity_id', $legalEntity->id)
+            ->whereIn('uuid', $employeeUuids);
 
-        // Fetch local parties to ensure we only update existing records
-        $localParties = Party::whereIn('uuid', $partyUuids)
-            ->with('users')
+        $localParties = Party::query()
+            ->where(fn (Builder $query): Builder => $query
+                ->whereIn('uuid', $partyUuids)
+                ->orWhereHas('employees', $employeesInLegalEntity))
+            ->with(['users', 'employees' => $employeesInLegalEntity])
             ->get()
             ->keyBy('uuid');
 
         if ($localParties->isEmpty()) {
-            return;
+            return [];
         }
+
+        $partiesByEmployee = $localParties->flatMap(
+            fn (Party $party): array => $party->employees->mapWithKeys(fn ($employee): array => [$employee->uuid => $party])->all()
+        );
+
+        $eHealthStatuses = [];
+
+        foreach ($items as $item) {
+            $employeeParty = $partiesByEmployee->get($item['employee_id']);
+
+            if ($employeeParty && filled($item['party_id'] ?? null) && $employeeParty->uuid !== $item['party_id']) {
+                Log::warning('Party verification item skipped: party_id differs from the local employee party.', [
+                    'employee_id' => $item['employee_id'],
+                    'party_id' => $item['party_id'],
+                    'local_party_id' => $employeeParty->uuid,
+                ]);
+
+                continue;
+            }
+
+            $party = $employeeParty ?? $localParties->get($item['party_id'] ?? '');
+
+            if ($party) {
+                $eHealthStatuses[$party->uuid] = $item;
+            }
+        }
+
+        if ($eHealthStatuses === []) {
+            return [];
+        }
+
+        $localParties = $localParties->only(array_keys($eHealthStatuses));
 
         $upsertData = [];
 
@@ -83,6 +124,8 @@ trait ProcessesPartyVerificationResponses
                 }
             }
         }
+
+        return $eHealthStatuses;
     }
 
     /**
