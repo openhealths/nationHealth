@@ -671,7 +671,8 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Assigns the employee type role to the users of the employee party for every auth guard that has this role.
+     * Assigns the employee type role to the users of the employee party for every auth guard that has this role
+     * and restores the default guard and the permissions team afterwards.
      */
     private function assignUserRoles(Employee $employee, int $legalEntityId, ?int $requestUserId = null): void
     {
@@ -703,6 +704,7 @@ class EmployeeRequestProcessor
             ? Role::whereName($roleName)->whereIn('guard_name', array_keys((array) config('auth.guards')))->pluck('guard_name')->unique()->all()
             : [];
         $savedGuard = Auth::getDefaultDriver();
+        $savedTeamId = getPermissionsTeamId();
 
         try {
             foreach ($users as $user) {
@@ -730,6 +732,7 @@ class EmployeeRequestProcessor
             }
         } finally {
             Auth::shouldUse($savedGuard);
+            setPermissionsTeamId($savedTeamId);
         }
     }
 }
