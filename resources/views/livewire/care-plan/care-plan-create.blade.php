@@ -67,5 +67,4 @@
     @endif
 
     <x-signature-modal method="sign" />
-    <x-forms.loading />
 </x-layouts.patient>

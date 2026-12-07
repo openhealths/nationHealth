@@ -393,6 +393,5 @@
         <div class="mt-8">{{ $paginatedPatients->links() }}</div>
     </section>
 
-    <x-forms.loading />
     <livewire:components.x-message :key="time()" />
 </div>

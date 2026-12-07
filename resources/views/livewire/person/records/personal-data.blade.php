@@ -1478,5 +1478,4 @@
             @include('livewire.person.parts.modals.emergency-contact')
         @endif
     </div>
-    <x-forms.loading />
 </x-layouts.patient>

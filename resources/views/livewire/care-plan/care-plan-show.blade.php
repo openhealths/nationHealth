@@ -896,7 +896,5 @@
                 @endif
             </x-slot>
         </x-confirmation-modal>
-
-        <x-forms.loading />
     </div>
 </x-layouts.patient>

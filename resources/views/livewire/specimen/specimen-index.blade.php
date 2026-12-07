@@ -502,8 +502,6 @@
                 <x-nothing-found :description="null" />
             @endif
         </div>
-
-        <x-forms.loading />
     </section>
 
     @include('livewire.specimen.parts.modals.process')

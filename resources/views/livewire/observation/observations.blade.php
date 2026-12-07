@@ -463,6 +463,4 @@
     </div>
 
     @include('livewire.encounter-package.encounter-cancellation')
-
-    <x-forms.loading />
 </x-layouts.patient>

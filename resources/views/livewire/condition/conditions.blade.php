@@ -460,6 +460,4 @@
             <div class="mt-8">{{ $this->paginatedConditions->links() }}</div>
         </div>
     </div>
-
-    <x-forms.loading />
 </x-layouts.patient>

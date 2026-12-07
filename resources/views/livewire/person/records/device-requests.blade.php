@@ -253,5 +253,4 @@
             </div>
         @endif
     </div>
-    <x-forms.loading />
 </x-layouts.patient>

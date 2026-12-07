@@ -8,8 +8,6 @@
 >
     <livewire:components.x-message :key="time()" />
 
-    <x-forms.loading />
-
     <x-header-navigation class="items-start">
         <x-slot name="title">
             {{ __('legal-entity-connection.create_title') }}

@@ -558,8 +558,6 @@
                 <p x-show="showResults && results.length == 0" class="px-2 py-1.5 text-gray-600">
                     {{ __('forms.nothing_found') }}
                 </p>
-
-                <x-forms.loading />
             </div>
         </div>
 

@@ -143,8 +143,6 @@
                             <h3 class="modal-header" :id="$id('modal-title')">{{ __('forms.add') }}</h3>
 
                             <form>
-                                <x-forms.loading />
-
                                 <template x-if="complicationOptions().length > 0">
                                     <div class="table-container">
                                         <div class="overflow-visible">

@@ -202,5 +202,4 @@
     @include('livewire.equipment.modals.update-availability-modal')
 
     <livewire:components.x-message :key="time()" />
-    <x-forms.loading />
 </section>

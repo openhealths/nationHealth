@@ -462,6 +462,4 @@
         'modalId' => 'modal-td-print',
         'iframeId' => 'td-print-iframe',
     ])
-
-    <x-forms.loading />
 </x-layouts.patient>

@@ -193,8 +193,6 @@
                 </form>
             </div>
 
-            <x-forms.loading />
-
         </div>
     </section>
 </div>

@@ -88,5 +88,4 @@
     </form>
 
     <livewire:components.x-message :key="time()" />
-    <x-forms.loading />
 </section>

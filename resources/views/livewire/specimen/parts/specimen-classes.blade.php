@@ -50,6 +50,10 @@
             if (obj) {
                 Object.assign(this, JSON.parse(JSON.stringify(obj)));
             }
+
+            if (! this.parentIds.length) {
+                this.parentIds.push('');
+            }
         }
     }
 </script>

@@ -322,6 +322,4 @@
             </x-dialog-drawer>
         </div>
     </div>
-
-    <x-forms.loading />
 </x-layouts.patient>

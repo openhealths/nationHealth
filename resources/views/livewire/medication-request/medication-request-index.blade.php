@@ -1,6 +1,5 @@
 <div>
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
-    <x-forms.loading />
 
     <x-header-navigation class="items-start">
         <x-slot name="title">Електронні рецепти</x-slot>

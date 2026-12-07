@@ -1,6 +1,5 @@
 <div class="shift-content space-y-8 p-6">
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
-    <x-forms.loading />
     <h1 class="text-xl font-bold">{{ __('device-requests.form.title') }} — {{ $person->fullName }}</h1>
     @if ($carePlanUuid)
         <p>

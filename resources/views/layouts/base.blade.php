@@ -42,7 +42,7 @@
     @vite('resources/css/style.css')
 </head>
 <body id="body">
-    <x-forms.loading :global="true" />
+    <x-forms.loading />
     <header id="header" class="logo bg-white px-3.5 py-1">
         <div class="mx-auto flex items-center justify-between sm:w-full lg:container">
             <!-- Left-aligned logo -->

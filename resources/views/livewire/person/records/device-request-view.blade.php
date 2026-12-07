@@ -283,5 +283,4 @@
         @endif
         <x-signature-modal method="sign" />
     </div>
-    <x-forms.loading />
 </x-layouts.patient>
