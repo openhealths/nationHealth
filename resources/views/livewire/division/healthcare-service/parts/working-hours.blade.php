@@ -94,9 +94,7 @@
         }
     }"
 >
-    <legend class="legend">
-        {{ __('healthcare-services.available_time') }}
-    </legend>
+    <legend class="legend">{{ __('healthcare-services.available_time') }}</legend>
 
     <div class="form">
         @if ($isDisabled && !$hasSchedule)
@@ -105,11 +103,13 @@
             </p>
         @endif
 
-        <div x-cloak x-show="!isDisabled" class="mb-4 flex items-start rounded-lg bg-blue-100 p-4 dark:bg-blue-950">
+        <div x-cloak x-show="! isDisabled" class="mb-4 flex items-start rounded-lg bg-blue-100 p-4 dark:bg-blue-950">
             @icon('alert-circle', 'w-5 h-5 text-blue-500 mr-3 mt-1')
             <div>
                 <p class="font-bold text-blue-800 dark:text-blue-200">{{ __('forms.important') }}</p>
-                <p class="text-sm text-blue-600 dark:text-blue-200">{{ __('healthcare-services.available_time_info') }}</p>
+                <p class="text-sm text-blue-600 dark:text-blue-200">
+                    {{ __('healthcare-services.available_time_info') }}
+                </p>
             </div>
         </div>
 
@@ -125,7 +125,10 @@
                             <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ $day }}</h3>
                         </div>
 
-                        <template x-for="(interval, intervalIndex) in localAvailableTime[{{ $loop->index }}].intervals" :key="intervalIndex">
+                        <template
+                            x-for="(interval, intervalIndex) in localAvailableTime[{{ $loop->index }}].intervals"
+                            :key="intervalIndex"
+                        >
                             <div>
                                 <div class="mb-8 flex flex-wrap items-center gap-8">
                                     {{-- Working or not --}}
@@ -135,7 +138,7 @@
                                             class="form-toggle-input"
                                             x-model="localAvailableTime[{{ $loop->index }}].working"
                                             x-bind:disabled="isDisabled"
-                                            @change="if (!$event.target.checked) localAvailableTime[{{ $loop->index }}].intervals = [emptyInterval('{{ $key }}')]"
+                                            @change="if (! $event.target.checked) localAvailableTime[{{ $loop->index }}].intervals = [emptyInterval('{{ $key }}')]"
                                         />
                                         <div class="form-toggle-track" aria-hidden="true"></div>
                                         <span
@@ -155,11 +158,11 @@
                                             x-model="interval.allDay"
                                             x-bind:disabled="! localAvailableTime[{{ $loop->index }}].working || isDisabled"
                                             @change="
-                                                    if ($event.target.checked) {
-                                                        interval.availableStartTime = null;
-                                                        interval.availableEndTime = null;
-                                                    }
-                                                "
+                                                if ($event.target.checked) {
+                                                    interval.availableStartTime = null;
+                                                    interval.availableEndTime = null;
+                                                }
+                                            "
                                             class="h-5 w-5 rounded-sm border-gray-300 bg-gray-100 text-blue-600 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800 dark:focus:ring-blue-600"
                                         />
                                         <span class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">
@@ -277,7 +280,7 @@
                         <button
                             type="button"
                             class="cursor-pointer text-sm font-medium text-red-500 hover:text-red-700"
-                            x-show="!isDisabled"
+                            x-show="! isDisabled"
                             aria-label="{{ __('forms.delete') }}"
                             @click="notAvailable.splice(idx, 1)"
                             x-bind:disabled="isDisabled"
@@ -444,7 +447,7 @@
                 </div>
             </template>
 
-            <div x-show="!isDisabled" class="form-group mt-2 mb-4">
+            <div x-show="! isDisabled" class="form-group mt-2 mb-4">
                 <button type="button" @click="addNotAvailable()" class="item-add">
                     {{ __('healthcare-services.add_non_working_hours') }}
                 </button>

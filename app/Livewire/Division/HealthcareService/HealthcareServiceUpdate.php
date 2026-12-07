@@ -60,6 +60,11 @@ class HealthcareServiceUpdate extends Component
         return HealthcareService::findOrFail($this->healthcareServiceId);
     }
 
+    /**
+     * Update the comment, working hours and unavailable periods of the healthcare service in eHealth and store the result.
+     *
+     * @return void
+     */
     public function update(): void
     {
         if (Auth::user()->cannot('update', $this->healthcareService)) {

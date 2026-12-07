@@ -1,8 +1,10 @@
 @use('App\Models\LegalEntity')
 
 <section class="section-form">
-    <x-header-navigation class="breadcrumb-form" :title="$title ?? ($healthcareServiceId ? __('healthcare-services.edit_draft') : __('healthcare-services.add'))">
-
+    <x-header-navigation
+        class="breadcrumb-form"
+        :title="$title ?? ($healthcareServiceId ? __('healthcare-services.edit_draft') : __('healthcare-services.add'))"
+    >
         @yield('healthcare-service-header-actions')
     </x-header-navigation>
 
@@ -10,47 +12,45 @@
         <fieldset
             class="fieldset"
             x-data="{
-                      isDisabled: $wire.entangle('isDisabled'),
-                      categoryCode: $wire.entangle('form.categoryCode'),
-                      specialityType: $wire.entangle('form.specialityType'),
-                      providingCondition: $wire.entangle('form.providingCondition'),
-                      typeCode: $wire.entangle('form.typeCode'),
-                      licenseId: $wire.entangle('form.licenseId'),
-                      requiredCategories: @js($this->categoryRequiredFields),
-                      isRequired(field) {
-                          return this.requiredCategories[field].includes(this.categoryCode);
-                      },
-                      init() {
-                          if (this.isDisabled) return;
+                isDisabled: $wire.entangle('isDisabled'),
+                categoryCode: $wire.entangle('form.categoryCode'),
+                specialityType: $wire.entangle('form.specialityType'),
+                providingCondition: $wire.entangle('form.providingCondition'),
+                typeCode: $wire.entangle('form.typeCode'),
+                licenseId: $wire.entangle('form.licenseId'),
+                requiredCategories: @js($this->categoryRequiredFields),
+                isRequired(field) {
+                    return this.requiredCategories[field].includes(this.categoryCode);
+                },
+                init() {
+                    if (this.isDisabled) return;
 
-                          this.$watch('categoryCode', () => {
-                              if (! this.isRequired('speciality')) {
-                                  this.specialityType = '';
-                              }
+                    this.$watch('categoryCode', () => {
+                        if (! this.isRequired('speciality')) {
+                            this.specialityType = '';
+                        }
 
-                              if (! this.isRequired('providingCondition')) {
-                                  this.providingCondition = '';
-                              }
+                        if (! this.isRequired('providingCondition')) {
+                            this.providingCondition = '';
+                        }
 
-                              if (! this.isRequired('type')) {
-                                  this.typeCode = '';
-                              }
+                        if (! this.isRequired('type')) {
+                            this.typeCode = '';
+                        }
 
-                              if (! this.isRequired('license')) {
-                                  this.licenseId = null;
-                              }
-                          });
-                      }
-                  }"
+                        if (! this.isRequired('license')) {
+                            this.licenseId = null;
+                        }
+                    });
+                }
+            }"
         >
-            <legend class="legend">
-                {{ __('forms.main_information') }}
-            </legend>
+            <legend class="legend">{{ __('forms.main_information') }}</legend>
 
             @yield('healthcare-service-details')
 
             @unless ($isDisabled)
-                <div class="form-row-3 form-row-aligned">
+                <div class="form-row-2 form-row-aligned">
                     @if ($healthcareServiceId === null)
                         @include('livewire.division.healthcare-service.parts.choose-division', ['fieldId' => 'divisionName'])
                     @else
@@ -58,9 +58,7 @@
                             <select id="divisionName" class="input-select" disabled>
                                 <option selected>{{ $divisionName }}</option>
                             </select>
-                            <label for="divisionName" class="label">
-                                {{ __('forms.division_name') }}
-                            </label>
+                            <label for="divisionName" class="label"> {{ __('forms.division_name') }} </label>
                             @error('form.divisionId')
                                 <p class="text-error">{{ $message }}</p>
                             @enderror
@@ -76,7 +74,7 @@
                     />
                 </div>
 
-                <div class="form-row-3">
+                <div class="form-row-2">
                     <x-forms.combobox
                         :options="$this->specialityTypes"
                         bind="form.specialityType"
@@ -115,7 +113,7 @@
                 </div>
 
                 @if (legalEntity()->type->name !== LegalEntity::TYPE_PRIMARY_CARE)
-                    <div class="form-row-3 form-row-aligned">
+                    <div class="form-row-2 form-row-aligned">
                         <div class="form-group group" x-show="isRequired('type')" x-cloak>
                             <div class="relative">
                                 <select
@@ -153,11 +151,9 @@
                 @endif
             @endunless
 
-            <div class="form-row-3 mb-0!">
+            <div class="form-row-2 mb-0!">
                 <div class="min-w-0 md:col-span-2">
-                    <label for="comment" class="label-modal">
-                        {{ __('forms.comment') }}
-                    </label>
+                    <label for="comment" class="label-modal"> {{ __('forms.comment') }} </label>
                     <textarea
                         wire:model="form.comment"
                         id="comment"

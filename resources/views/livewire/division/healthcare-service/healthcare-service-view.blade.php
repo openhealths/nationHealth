@@ -16,50 +16,66 @@
 @endsection
 
 @section('healthcare-service-details')
-    <div class="form-row-3">
-        <x-device-request-field :label="__('forms.ehealth_id')" :value="$this->healthcareService->uuid" />
-        <x-device-request-field :label="__('healthcare-services.status')" :value="$this->healthcareService->status->label()" />
-    </div>
-    <div class="form-row-3">
-        <x-device-request-field :label="__('forms.division_name')" :value="$divisionName" />
-        <x-device-request-field
-            :label="__('healthcare-services.category')"
-            :value="$dictionaries['HEALTHCARE_SERVICE_CATEGORIES'][$form->categoryCode ?? ''] ?? ($form->categoryCode ?? '—')"
-        />
-    </div>
-    <div class="form-row-3">
-        <x-device-request-field
-            :label="__('healthcare-services.speciality_type')"
-            :value="$dictionaries['SPECIALITY_TYPE'][$form->specialityType] ?? $form->specialityType"
-        />
-        <x-device-request-field
-            :label="__('healthcare-services.providing_condition')"
-            :value="$dictionaries['PROVIDING_CONDITION'][$form->providingCondition] ?? $form->providingCondition"
-        />
-    </div>
-    <div class="form-row-3">
-        <x-device-request-field
-            :label="__('healthcare-services.license')"
-            :value="$licenses->firstWhere('uuid', $form->licenseId)?->type?->label() ?? $form->licenseId"
-        />
-        <x-device-request-field
-            :label="__('healthcare-services.type')"
-            :value="$dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$form->typeCode ?? ''] ?? ($form->typeCode ?? '—')"
-        />
-    </div>
-    @if (filled($this->healthcareService->licensedHealthcareService['status'] ?? null))
-        <div class="form-row-3">
-            <x-device-request-field
-                :label="__('healthcare-services.license_status')"
-                :value="Status::tryFrom($this->healthcareService->licensedHealthcareService['status'])?->label() ?? $this->healthcareService->licensedHealthcareService['status']"
-            />
+    <dl class="form-row-2">
+        <div class="flex min-w-0 flex-col">
+            <dt class="record-inner-label">{{ __('forms.ehealth_id') }}</dt>
+            <dd class="input grow wrap-break-word">{{ $this->healthcareService->uuid ?? '-' }}</dd>
         </div>
-    @endif
+        <div class="flex min-w-0 flex-col">
+            <dt class="record-inner-label">{{ __('healthcare-services.status') }}</dt>
+            <dd class="input grow wrap-break-word">{{ $this->healthcareService->status->label() }}</dd>
+        </div>
+        <div class="flex min-w-0 flex-col">
+            <dt class="record-inner-label">{{ __('forms.division_name') }}</dt>
+            <dd class="input grow wrap-break-word">{{ $divisionName }}</dd>
+        </div>
+        <div class="flex min-w-0 flex-col">
+            <dt class="record-inner-label">{{ __('healthcare-services.category') }}</dt>
+            <dd class="input grow wrap-break-word">
+                {{ $dictionaries['HEALTHCARE_SERVICE_CATEGORIES'][$form->categoryCode ?? ''] ?? ($form->categoryCode ?? '—') }}
+            </dd>
+        </div>
+        <div class="flex min-w-0 flex-col">
+            <dt class="record-inner-label">{{ __('healthcare-services.speciality_type') }}</dt>
+            <dd class="input grow wrap-break-word">
+                {{ $dictionaries['SPECIALITY_TYPE'][$form->specialityType] ?? ($form->specialityType ?: '-') }}
+            </dd>
+        </div>
+        <div class="flex min-w-0 flex-col">
+            <dt class="record-inner-label">{{ __('healthcare-services.providing_condition') }}</dt>
+            <dd class="input grow wrap-break-word">
+                {{ $dictionaries['PROVIDING_CONDITION'][$form->providingCondition] ?? ($form->providingCondition ?: '-') }}
+            </dd>
+        </div>
+        <div class="flex min-w-0 flex-col">
+            <dt class="record-inner-label">{{ __('healthcare-services.license') }}</dt>
+            <dd class="input grow wrap-break-word">
+                {{ $licenses->firstWhere('uuid', $form->licenseId)?->type?->label() ?? ($form->licenseId ?: '-') }}
+            </dd>
+        </div>
+        <div class="flex min-w-0 flex-col">
+            <dt class="record-inner-label">{{ __('healthcare-services.type') }}</dt>
+            <dd class="input grow wrap-break-word">
+                {{ $dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$form->typeCode ?? ''] ?? ($form->typeCode ?? '—') }}
+            </dd>
+        </div>
+        @if (filled($this->healthcareService->licensedHealthcareService['status'] ?? null))
+            <div class="flex min-w-0 flex-col">
+                <dt class="record-inner-label">{{ __('healthcare-services.license_status') }}</dt>
+                <dd class="input grow wrap-break-word">
+                    {{ Status::tryFrom($this->healthcareService->licensedHealthcareService['status'])?->label() ?? $this->healthcareService->licensedHealthcareService['status'] }}
+                </dd>
+            </div>
+        @endif
+    </dl>
 @endsection
 
 @section('healthcare-service-actions')
     @can('update', $this->healthcareService)
-        <a href="{{ route('healthcare-services.update', [legalEntity(), $divisionId, $healthcareServiceId]) }}" class="button-primary">
+        <a
+            href="{{ route('healthcare-services.update', [legalEntity(), $divisionId, $healthcareServiceId]) }}"
+            class="button-primary"
+        >
             {{ __('forms.update') }}
         </a>
     @endcan
@@ -70,9 +86,6 @@
             @click="
                 serviceId = {{ $this->healthcareService->getKey() }};
                 actionType = 'activate';
-                actionTitle = @js(__('healthcare-services.modals.activate.title'));
-                actionButtonText = @js(__('forms.activate'));
-                textConfirmation = @js(__('healthcare-services.modals.activate.confirmation_text'));
             "
             class="button-success"
         >
@@ -86,9 +99,6 @@
             @click="
                 serviceId = {{ $this->healthcareService->getKey() }};
                 actionType = 'deactivate';
-                actionTitle = @js(__('healthcare-services.modals.deactivate.title'));
-                actionButtonText = @js(__('forms.deactivate'));
-                textConfirmation = @js(__('healthcare-services.modals.deactivate.confirmation_text'));
             "
             class="button-primary-outline-red"
         >
@@ -101,9 +111,6 @@
     x-data="{
         serviceId: 0,
         actionType: '',
-        actionTitle: '',
-        actionButtonText: '',
-        textConfirmation: ''
     }"
 >
     @include('livewire.division.healthcare-service.healthcare-service', [
