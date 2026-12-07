@@ -274,7 +274,7 @@
                         disabled
                         readonly
                     />
-                    <label for="partyUuid" class="label">{{ __('forms.ehealth_id') }}</label>
+                    <label for="partyUuid" class="label">{{ __('forms.party_uuid') }}</label>
                 </div>
             @endisset
         </div>
