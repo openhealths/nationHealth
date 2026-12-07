@@ -17,6 +17,7 @@ use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
+use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
 use Carbon\Carbon;
@@ -330,7 +331,8 @@ abstract class EmployeeComponent extends Component
      *
      * Candidates: Get Employee Requests list by edrpou, status and no_tax_id with the party's first and last name.
      * Match: see approvedRequestCreatedPosition(); it works with and without the MIS token.
-     * A stored request is relinked to the position and party; a missing one is created with its revision.
+     * A stored request is relinked to the position and party; a missing one is created with its revision
+     * and the local user with the request email.
      * eHealth and validation errors are logged; the synced position is kept.
      *
      * @param  Employee  $employee  Synced position.
@@ -388,7 +390,7 @@ abstract class EmployeeComponent extends Component
                             'employee_id' => $employee->id,
                             'sync_status' => JobStatus::COMPLETED->value,
                             'applied_at' => Carbon::parse($remote['updated_at'])->setTimezone(config('app.timezone')),
-                        ] + $details->map($remote, $legalEntity, null, $party->id)
+                        ] + $details->map($remote, $legalEntity, User::whereEmail($remote['email'])->value('id'), $party->id)
                     );
 
                     Repository::revision()->saveRevision($employeeRequest, [

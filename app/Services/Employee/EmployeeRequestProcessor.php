@@ -18,6 +18,7 @@ use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -161,6 +162,8 @@ class EmployeeRequestProcessor
      * Since the User Token response does not contain the created 'employee_id',
      * this method resolves the UUID by searching eHealth via Tax ID.
      * party_id of the request is filled from the employee.
+     * legal_entity_uuid of the employee is filled from the request legal entity.
+     * The request gets applied_at in the application timezone and the COMPLETED sync status.
      *
      * @param  EmployeeRequest  $request  The local request entity.
      * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation).
@@ -262,6 +265,8 @@ class EmployeeRequestProcessor
                 }
             }
 
+            $employee->legalEntityUuid ??= $request->loadMissing('legalEntity')->legalEntity?->uuid;
+
             // 7. Save to DB
             $employee->save();
 
@@ -308,6 +313,7 @@ class EmployeeRequestProcessor
                 'party_id' => $employee->partyId ?? $request->partyId,
                 'applied_at' => $appliedAt,
                 'inserted_at' => $appliedAt,
+                'sync_status' => JobStatus::COMPLETED->value,
             ]);
 
             if ($request->revision) {
@@ -354,12 +360,12 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * eHealth request updated_at is the authoritative applied_at for terminal statuses.
+     * eHealth request updated_at in the application timezone is the authoritative applied_at for terminal statuses.
      */
     private function remoteAppliedAt(array $remoteData): Carbon
     {
         return filled($remoteData['updated_at'] ?? null)
-            ? Carbon::parse($remoteData['updated_at'])
+            ? Carbon::parse($remoteData['updated_at'])->setTimezone(config('app.timezone'))
             : now();
     }
 
@@ -539,7 +545,7 @@ class EmployeeRequestProcessor
 
             // Check if 'inserted_at' exists, otherwise use current time
             $insertedAt = isset($ehealthEmployeeRequest['inserted_at'])
-                ? Carbon::parse($ehealthEmployeeRequest['inserted_at'])->format('Y-m-d H:i:s')
+                ? Carbon::parse($ehealthEmployeeRequest['inserted_at'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s')
                 : now();
 
             $employeeRequestsUpsertData[] = [
@@ -557,7 +563,7 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Assigns roles to the user associated with the employee.
+     * Assigns the employee type role to the users of the employee party for every auth guard.
      */
     private function assignUserRoles(Employee $employee, int $legalEntityId, ?int $requestUserId = null): void
     {
@@ -585,6 +591,8 @@ class EmployeeRequestProcessor
         }
 
         $roleName = $employee->employeeType;
+        $guards = array_keys((array) config('auth.guards'));
+        $savedGuard = Auth::getDefaultDriver();
 
         foreach ($users as $user) {
             $employee->users()->syncWithoutDetaching([$user->id]);
@@ -594,11 +602,22 @@ class EmployeeRequestProcessor
                 $user->save();
             }
 
-            // Assign Role based on Employee Type
-            if ($roleName && !$user->hasRole($roleName)) {
-                setPermissionsTeamId($legalEntityId);
+            if (!$roleName) {
+                continue;
+            }
+
+            setPermissionsTeamId($legalEntityId);
+
+            foreach ($guards as $guard) {
+                if ($user->unsetRelation('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
+                    continue;
+                }
+
+                Auth::shouldUse($guard);
                 $user->assignRole($roleName);
             }
         }
+
+        Auth::shouldUse($savedGuard);
     }
 }

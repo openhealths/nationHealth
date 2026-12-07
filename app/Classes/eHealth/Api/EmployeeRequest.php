@@ -150,7 +150,16 @@ class EmployeeRequest extends EHealthRequest
         ];
     }
 
-    // Trasform Employee Request data received from eHealth to the format suitable for save to DB
+    /**
+     * Maps Get Employee Request by ID data to employee_requests columns.
+     * inserted_at and created_at are stored in the application timezone.
+     *
+     * @param  array<string, mixed>  $ehealthData  Validated Get Employee Request by ID data.
+     * @param  LegalEntity  $legalEntity  Legal entity of the request.
+     * @param  int|null  $userId  Local user with the request email.
+     * @param  int|null  $partyId  Local party of the request.
+     * @return array<string, mixed>
+     */
     public function mapRequestCreate(array $ehealthData, LegalEntity $legalEntity, ?int $userId = null, ?int $partyId = null): array
     {
         $mappedData['legal_entity_id'] = $legalEntity->id;
@@ -188,8 +197,9 @@ class EmployeeRequest extends EHealthRequest
                     $mappedData['email'] = $value;
                     break;
                 case 'inserted_at':
-                    $mappedData['inserted_at'] = Carbon::parse($value)->format('Y-m-d H:i:s');
-                    $mappedData['created_at'] = $value;
+                    $insertedAt = Carbon::parse($value)->setTimezone(config('app.timezone'));
+                    $mappedData['inserted_at'] = $insertedAt->format('Y-m-d H:i:s');
+                    $mappedData['created_at'] = $insertedAt;
                     break;
                 case 'status':
                     $mappedData['status'] = $value;
