@@ -263,7 +263,6 @@ readonly class EmployeeRepository
      *
      * The ENTERED IN ERROR status is stored as ENTERED_IN_ERROR.
      * The row must match the details uuid and keep its loaded status and end_date.
-     * The stored end_date is kept when Get Employee details returns no end_date.
      *
      * @param  Employee  $employee  Position to update.
      * @param  EmployeeData  $data  Position data mapped from EmployeeDetails.
@@ -287,9 +286,7 @@ readonly class EmployeeRepository
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $endDate = $employee->endDate;
             objectMapper()->map($data, $employee);
-            $employee->endDate = $data->endDate ?? $endDate;
             $employee->status = $status;
             $employee->save();
 
