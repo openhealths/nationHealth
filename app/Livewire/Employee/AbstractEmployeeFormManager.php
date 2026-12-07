@@ -727,7 +727,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         $party = $partyId ? Party::find($partyId) : null;
 
         if ($party && ($this->isPersonalDataLocked || $party->employees()->currentOwners(legalEntity()->id)->exists())) {
-            $this->form->restorePersonalData($party);
+            $this->form->restorePersonalData($party, $this->lockedEmail);
         }
     }
 
