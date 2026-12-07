@@ -31,14 +31,12 @@
 
         <div x-show="isReferralAvailable" x-transition x-cloak>
             <div class="form-row-2 mb-10">
-                <div class="form-group group">
-                    <select x-model="referralType" id="referralType" class="input-select peer">
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        <option value="electronic">{{ __('encounters.electronic_referral') }}</option>
-                        <option value="paper">{{ __('encounters.paper_referral') }}</option>
-                    </select>
-                    <label for="referralType" class="label"> {{ __('encounters.referral_type') }} </label>
-                </div>
+                <x-forms.listbox
+                    bind="form.encounter.referralType"
+                    :options="['electronic' => __('encounters.electronic_referral'), 'paper' => __('encounters.paper_referral')]"
+                    :label="__('encounters.referral_type')"
+                    :is-clearable="true"
+                />
             </div>
 
             <template x-if="referralType === 'electronic'">

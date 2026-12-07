@@ -106,19 +106,17 @@ input[required] ~ label:after {
 
 /* Align controls independently from the validation messages below them. */
 @variant md {
-    .form-row-aligned {
-        grid-template-rows: auto auto;
-        row-gap: 0;
-    }
+    .form-row-aligned,
+    :is(.form-row-2, .form-row-3, .form-row-4):has(> .form-group :is(.align-field-rows [x-listbox], .encounter-listbox)) {
+        @apply gap-y-0;
 
-    .form-row-aligned > .form-group {
-        display: grid;
-        grid-row: span 2;
-        grid-template-rows: subgrid;
-    }
+        > .form-group {
+            @apply grid row-span-2 grid-rows-subgrid;
+        }
 
-    .form-row-aligned > .form-group > :first-child {
-        align-self: end;
+        > .form-group > :first-child {
+            @apply self-end;
+        }
     }
 }
 
@@ -223,7 +221,11 @@ input::-webkit-contacts-auto-fill-button {
 }
 
 .form-group:has([x-listbox] [aria-expanded="true"]) {
-    z-index: 50;
+    @apply z-50;
+
+    &:has(> .label) [x-listbox] {
+        @apply z-auto;
+    }
 }
 
 .input-error {
@@ -317,7 +319,47 @@ input:-webkit-autofill ~ .label {
     @apply opacity-50;
 }
 
-/* Dropdown panel */
+.encounter-listbox {
+    @apply relative min-w-0;
+
+    > [aria-haspopup] {
+        @apply relative w-full pr-9! text-left whitespace-normal! wrap-break-word disabled:cursor-default;
+    }
+
+    > .has-clear {
+        @apply pr-16!;
+    }
+
+    > [aria-haspopup]::after {
+        content: '';
+        @apply pointer-events-none absolute right-3 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-b-2 border-r-2 border-gray-500 dark:border-gray-400;
+    }
+
+    > .dropdown-panel {
+        @apply max-h-80 w-full overflow-y-auto py-1;
+    }
+
+    [role="option"] {
+        @apply cursor-pointer px-3 py-2 text-sm whitespace-normal wrap-break-word;
+    }
+
+    [role="option"].active {
+        @apply bg-gray-100 dark:bg-gray-600;
+    }
+
+    [aria-selected="true"] {
+        @apply font-medium;
+    }
+
+    [role="option"][aria-disabled="true"] {
+        @apply cursor-not-allowed opacity-50;
+    }
+}
+
+.dropdown-clear {
+    @apply absolute right-7 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-gray-500 hover:bg-gray-100 disabled:hidden dark:text-gray-400 dark:hover:bg-gray-700;
+}
+
 .dropdown-panel {
     @apply absolute left-0 rounded-lg shadow-sm mt-2 z-10 origin-top-left bg-white dark:bg-gray-700 outline-none border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-200
 }

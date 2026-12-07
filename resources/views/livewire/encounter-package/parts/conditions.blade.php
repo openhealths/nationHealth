@@ -526,37 +526,54 @@
                                     {{ __('conditions.coding_system') }} *
                                 </label>
                                 <div class="relative">
-                                    <select
-                                        x-model="modalCondition.codeSystem"
-                                        @change="modalCondition.codeCode = ''"
-                                        id="codingSystem"
-                                        class="input-select w-full appearance-none bg-none"
-                                        required
+                                    <div
+                                        x-listbox
+                                        x-data="{
+                                            choices: @js(['eHealth/ICPC2/condition_codes' => __('medical-events.icpc_2'), 'eHealth/ICD10_AM/condition_codes' => __('medical-events.icd_10')]),
+
+                                            get choice() {
+                                                return modalCondition.codeSystem;
+                                            },
+
+                                            set choice(value) {
+                                                if (value === modalCondition.codeSystem) return;
+                                                modalCondition.codeSystem = value;
+                                                $nextTick(() => {
+                                                    modalCondition.codeCode = ''
+                                                });
+                                            }
+                                        }"
+                                        x-model="choice"
+                                        class="encounter-listbox"
+                                        :class="{ 'z-50': $listbox.isOpen }"
                                     >
-                                        <option value="">
-                                            {{ __('forms.select') }} {{ __('conditions.coding_system') }}
-                                        </option>
-                                        <option
-                                            value="eHealth/ICPC2/condition_codes"
-                                            x-show="
-                                                encounter.classCode === 'PHC' &&
-                                                ($wire.allowedConditionCodesBySystem['eHealth/ICPC2/condition_codes']
-                                                    ?.length ?? 1) > 0
-                                            "
+                                        <button
+                                            x-listbox:button
+                                            type="button"
+                                            :id="'codingSystem'"
+                                            :aria-labelledby="null"
+                                            class="input-select peer has-clear"
+                                            x-text="choices[modalCondition.codeSystem] ?? @js(__('forms.select') . ' ' . __('conditions.coding_system'))"
+                                        ></button>
+                                        <button
+                                            type="button"
+                                            x-cloak
+                                            x-show="modalCondition.codeSystem != null && modalCondition.codeSystem !== ''"
+                                            @click="choice = ''; $el.previousElementSibling.focus()"
+                                            aria-label="{{ __('forms.clear_selection') }}"
+                                            class="dropdown-clear"
                                         >
-                                            {{ __('medical-events.icpc_2') }}
-                                        </option>
-                                        <option
-                                            value="eHealth/ICD10_AM/condition_codes"
-                                            x-show="
-                                                ($wire.allowedConditionCodesBySystem['eHealth/ICD10_AM/condition_codes']
-                                                    ?.length ?? 1) > 0
-                                            "
-                                        >
-                                            {{ __('medical-events.icd_10') }}
-                                        </option>
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                            @icon('close', 'size-4')
+                                        </button>
+                                        <ul x-listbox:options x-cloak :aria-labelledby="'codingSystem'" x-required-choice="true" class="dropdown-panel">
+                                            <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                {{ __('forms.select') . ' ' . __('conditions.coding_system') }}
+                                            </li>
+                                            <template x-for="[key, text] in Object.entries(choices).filter(([key]) => (key !== 'eHealth/ICPC2/condition_codes' || encounter.classCode === 'PHC') && ($wire.allowedConditionCodesBySystem[key]?.length ?? 1) > 0)" :key="key">
+                                                <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                            </template>
+                                        </ul>
+                                    </div>
                                 </div>
 
                                 {{-- ICPC-2 exists only in primary health care, so outside it the switch always
@@ -1225,6 +1242,7 @@
 
                     @unless ($isReadonly)
                         <button
+                            x-check-required-choices
                             @click.prevent="saveCondition()"
                             class="cursor-pointer rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
                             :disabled="conditionMode === 'select'

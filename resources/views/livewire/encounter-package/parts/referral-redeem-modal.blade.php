@@ -20,24 +20,80 @@
 
             <div class="form-group mb-4">
                 <label for="referralCompletionType" class="label">{{ __('care-plan.referral_complete_emz_type') }}</label>
-                <select id="referralCompletionType" wire:model.live="referralCompletionType" class="input">
-                    @foreach ($referralCompletionTypes as $type)
-                        <option value="{{ $type }}">{{ __('care-plan.emz_type.'.$type) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="form-group mb-4">
-                <label for="referralCompletionUuid" class="label">{{ __('care-plan.referral_complete_emz_select') }}</label>
-                <select id="referralCompletionUuid" wire:model="referralCompletionUuid" class="input">
-                    <option value="">{{ __('forms.select') }}</option>
-                    @foreach ($this->referralCompletionResources as $resource)
-                        <option value="{{ $resource['uuid'] }}">{{ $resource['label'] }}</option>
-                    @endforeach
-                </select>
-                @if ($this->referralCompletionResources === [])
-                    <p class="text-sm text-amber-700 dark:text-amber-300">{{ __('referrals.messages.completion_record_empty', ['type' => __('care-plan.emz_type.'.$referralCompletionType)]) }}</p>
+                @if ($encounterListboxes ?? false)
+                    <div
+                        x-listbox
+                        x-data="{
+                            optionsMounted: false,
+                            choices: @js(collect($referralCompletionTypes)->mapWithKeys(fn (string $type) => [$type => __('care-plan.emz_type.' . $type)])->all()),
+
+                            get choice() {
+                                return $wire.referralCompletionType;
+                            },
+
+                            set choice(value) {
+                                if (value === $wire.referralCompletionType) return;
+                                $wire.referralCompletionType = value;
+                                $nextTick(() => {
+                                    $wire.$commit()
+                                });
+                            }
+                        }"
+                        x-model="choice"
+                        x-effect="if ($listbox.isOpen) optionsMounted = true"
+                        class="encounter-listbox"
+                        :class="{ 'z-50': $listbox.isOpen }"
+                    >
+                        <button
+                            x-listbox:button
+                            type="button"
+                            :id="'referralCompletionType'"
+                            :aria-labelledby="null"
+                            class="input-select peer"
+                            x-text="choices[$wire.referralCompletionType] ?? @js(__('forms.select'))"
+                        ></button>
+                        <ul x-listbox:options x-cloak :aria-labelledby="'referralCompletionType'" class="dropdown-panel">
+                            <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                            </template>
+                        </ul>
+                    </div>
+                @else
+                    <select id="referralCompletionType" wire:model.live="referralCompletionType" class="input">
+                        @foreach ($referralCompletionTypes as $type)
+                            <option value="{{ $type }}">{{ __('care-plan.emz_type.'.$type) }}</option>
+                        @endforeach
+                    </select>
                 @endif
             </div>
+            @if ($encounterListboxes ?? false)
+                <div class="mb-4">
+                    <x-forms.listbox
+                        :options="array_column($this->referralCompletionResources, 'label', 'uuid')"
+                        bind="referralCompletionUuid"
+                        :label="__('care-plan.referral_complete_emz_select')"
+                        :is-clearable="true"
+                        wire:key="completion-record-{{ $referralCompletionType }}-{{ md5(json_encode($this->referralCompletionResources)) }}"
+                    />
+
+                    @if ($this->referralCompletionResources === [])
+                        <p class="text-sm text-amber-700 dark:text-amber-300">{{ __('referrals.messages.completion_record_empty', ['type' => __('care-plan.emz_type.'.$referralCompletionType)]) }}</p>
+                    @endif
+                </div>
+            @else
+                <div class="form-group mb-4">
+                    <label for="referralCompletionUuid" class="label">{{ __('care-plan.referral_complete_emz_select') }}</label>
+                    <select id="referralCompletionUuid" wire:model="referralCompletionUuid" class="input">
+                        <option value="">{{ __('forms.select') }}</option>
+                        @foreach ($this->referralCompletionResources as $resource)
+                            <option value="{{ $resource['uuid'] }}">{{ $resource['label'] }}</option>
+                        @endforeach
+                    </select>
+                    @if ($this->referralCompletionResources === [])
+                        <p class="text-sm text-amber-700 dark:text-amber-300">{{ __('referrals.messages.completion_record_empty', ['type' => __('care-plan.emz_type.'.$referralCompletionType)]) }}</p>
+                    @endif
+                </div>
+            @endif
 
             <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <button type="button" @click="show = false" class="btn-secondary w-full sm:w-auto">

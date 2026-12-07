@@ -224,38 +224,99 @@
         <div class="form-row-2">
             <div class="form-group group">
                 <label for="diagnosticReportDivision" class="sr-only">{{ __('diagnostic-reports.division') }}</label>
-                <select
-                    x-model="modalDiagnosticReport.divisionId"
-                    @change="modalDiagnosticReport.usedReferences = []"
-                    @if ($isEncounterContext ?? false)
-                        x-effect="
-                            const encounterDivisionId = $wire.form.encounter.divisionId || '';
+                @if (($context ?? 'encounter') === 'encounter')
+                    <div
+                        x-listbox
+                        x-data="{
+                            optionsMounted: false,
+                            choices: @js(array_column($divisions, 'name', 'uuid')),
 
-                            if (modalDiagnosticReport.divisionId !== encounterDivisionId) {
-                                modalDiagnosticReport.divisionId = encounterDivisionId;
+                            get choice() {
+                                return modalDiagnosticReport.divisionId;
+                            },
 
-                                modalDiagnosticReport.usedReferences = [];
+                            set choice(value) {
+                                if (value === modalDiagnosticReport.divisionId || ({{ ($isEncounterContext ?? false) ? 'true' : 'false' }})) return;
+                                modalDiagnosticReport.divisionId = value;
+                                $nextTick(() => {
+                                    modalDiagnosticReport.usedReferences = []
+                                });
                             }
-                        "
-                        disabled
-                    @elseif (count($divisions) === 1)
-                        {{-- Set division by default if only one exists --}}
-                        x-init="
-                            modalDiagnosticReport.divisionId =
-                                '{{ $divisions[0]['uuid'] }}';
-                        "
-                    @endif
-                    id="diagnosticReportDivision"
-                    class="input-select peer"
-                    type="text"
-                >
-                    <option value="" selected>
-                        {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.division')) }}
-                    </option>
-                    @foreach ($divisions as $key => $division)
-                        <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-                    @endforeach
-                </select>
+                        }"
+                        x-model="choice"
+                        x-init="if (! {{ ($isEncounterContext ?? false) ? 'true' : 'false' }} && {{ count($divisions) === 1 ? 'true' : 'false' }}) modalDiagnosticReport.divisionId = '{{ $divisions[0]['uuid'] ?? '' }}'"
+                        x-effect="
+                                                if ($listbox.isOpen) optionsMounted = true;
+                            if ({{ ($isEncounterContext ?? false) ? 'true' : 'false' }} && modalDiagnosticReport.divisionId !== ($wire.form.encounter.divisionId || '')) {
+                                                    modalDiagnosticReport.divisionId = $wire.form.encounter.divisionId || '';
+                                                    modalDiagnosticReport.usedReferences = [];
+                                                }"
+                        class="encounter-listbox"
+                        :class="{ 'z-50': $listbox.isOpen }"
+                    >
+                        <button
+                            x-listbox:button
+                            type="button"
+                            :id="'diagnosticReportDivision'"
+                            :aria-labelledby="null"
+                            :disabled="{{ ($isEncounterContext ?? false) ? 'true' : 'false' }}"
+                            class="input-select peer has-clear"
+                            x-text="choices[modalDiagnosticReport.divisionId] ?? @js(__('forms.select') . ' ' . mb_strtolower(__('diagnostic-reports.division')))"
+                        ></button>
+                        <button
+                            type="button"
+                            x-cloak
+                            x-show="modalDiagnosticReport.divisionId != null && modalDiagnosticReport.divisionId !== ''"
+                            :disabled="{{ ($isEncounterContext ?? false) ? 'true' : 'false' }}"
+                            @click="choice = ''; $el.previousElementSibling.focus()"
+                            aria-label="{{ __('forms.clear_selection') }}"
+                            class="dropdown-clear"
+                        >
+                            @icon('close', 'size-4')
+                        </button>
+                        <ul x-listbox:options x-cloak :aria-labelledby="'diagnosticReportDivision'" class="dropdown-panel">
+                            <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                {{ __('forms.select') . ' ' . mb_strtolower(__('diagnostic-reports.division')) }}
+                            </li>
+                            <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                            </template>
+                        </ul>
+                    </div>
+                @else
+                    <select
+                        x-model="modalDiagnosticReport.divisionId"
+                        @change="modalDiagnosticReport.usedReferences = []"
+                        @if ($isEncounterContext ?? false)
+                            x-effect="
+                                const encounterDivisionId = $wire.form.encounter.divisionId || '';
+
+                                if (modalDiagnosticReport.divisionId !== encounterDivisionId) {
+                                    modalDiagnosticReport.divisionId = encounterDivisionId;
+
+                                    modalDiagnosticReport.usedReferences = [];
+                                }
+                            "
+                            disabled
+                        @elseif (count($divisions) === 1)
+                            {{-- Set division by default if only one exists --}}
+                            x-init="
+                                modalDiagnosticReport.divisionId =
+                                    '{{ $divisions[0]['uuid'] }}';
+                            "
+                        @endif
+                        id="diagnosticReportDivision"
+                        class="input-select peer"
+                        type="text"
+                    >
+                        <option value="" selected>
+                            {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.division')) }}
+                        </option>
+                        @foreach ($divisions as $key => $division)
+                            <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
+                        @endforeach
+                    </select>
+                @endif
 
                 @error($diagnosticReportErrorPath . '.divisionId')
                     <p class="text-error">{{ $message }}</p>
@@ -279,29 +340,86 @@
                     >*</span>
             </label>
 
-            <select
-                x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
-                @change="
-                    modalDiagnosticReport.performerEmployeeIds = modalDiagnosticReport.performerEmployeeIds.filter(
-                        (employeeId) =>
-                            String(employeeId) === String(defaultDiagnosticReportPerformerEmployeeId) ||
-                            String(employeeId) !== String(modalDiagnosticReport.resultsInterpreterEmployeeId),
-                    )
-                "
-                id="resultsInterpreter"
-                class="input-select peer"
-                :required="['diagnostic_procedure', 'imaging'].includes(modalDiagnosticReport.categoryCode)"
-            >
-                <option value="">{{ __('forms.select') }}</option>
+            @if ($isEncounterContext)
+                <div
+                    x-listbox
+                    x-data="{
+                        optionsMounted: false,
+                        choices: @js(collect($diagnosticReportEmployeeOptions)->whereIn('employeeType', ['DOCTOR', 'SPECIALIST'])->mapWithKeys(fn (array $employee) => [$employee['uuid'] => $employee['name'] . ' — ' . ($this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'])])->all()),
 
-                @foreach ($diagnosticReportEmployeeOptions as $employee)
-                    @if (in_array($employee['employeeType'], ['DOCTOR', 'SPECIALIST'], true))
-                        <option value="{{ $employee['uuid'] }}">
-                            {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                        </option>
-                    @endif
-                @endforeach
-            </select>
+                        get choice() {
+                            return modalDiagnosticReport.resultsInterpreterEmployeeId;
+                        },
+
+                        set choice(value) {
+                            if (value === modalDiagnosticReport.resultsInterpreterEmployeeId) return;
+                            modalDiagnosticReport.resultsInterpreterEmployeeId = value;
+                            $nextTick(() => {
+                                modalDiagnosticReport.performerEmployeeIds = modalDiagnosticReport.performerEmployeeIds.filter(
+                                    (employeeId) =>
+                                        String(employeeId) === String(defaultDiagnosticReportPerformerEmployeeId) ||
+                                        String(employeeId) !== String(modalDiagnosticReport.resultsInterpreterEmployeeId),
+                                )
+                            });
+                        }
+                    }"
+                    x-model="choice"
+                    x-effect="if ($listbox.isOpen) optionsMounted = true"
+                    class="encounter-listbox"
+                    :class="{ 'z-50': $listbox.isOpen }"
+                >
+                    <button
+                        x-listbox:button
+                        type="button"
+                        :id="'resultsInterpreter'"
+                        :aria-labelledby="null"
+                        class="input-select peer has-clear"
+                        x-text="choices[modalDiagnosticReport.resultsInterpreterEmployeeId] ?? @js(__('forms.select'))"
+                    ></button>
+                    <button
+                        type="button"
+                        x-cloak
+                        x-show="modalDiagnosticReport.resultsInterpreterEmployeeId != null && modalDiagnosticReport.resultsInterpreterEmployeeId !== ''"
+                        @click="choice = ''; $el.previousElementSibling.focus()"
+                        aria-label="{{ __('forms.clear_selection') }}"
+                        class="dropdown-clear"
+                    >
+                        @icon('close', 'size-4')
+                    </button>
+                    <ul x-listbox:options x-cloak :aria-labelledby="'resultsInterpreter'" x-required-choice="['diagnostic_procedure', 'imaging'].includes(modalDiagnosticReport.categoryCode)" class="dropdown-panel">
+                        <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                            {{ __('forms.select') }}
+                        </li>
+                        <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                            <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                        </template>
+                    </ul>
+                </div>
+            @else
+                <select
+                    x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
+                    @change="
+                        modalDiagnosticReport.performerEmployeeIds = modalDiagnosticReport.performerEmployeeIds.filter(
+                            (employeeId) =>
+                                String(employeeId) === String(defaultDiagnosticReportPerformerEmployeeId) ||
+                                String(employeeId) !== String(modalDiagnosticReport.resultsInterpreterEmployeeId),
+                        )
+                    "
+                    id="resultsInterpreter"
+                    class="input-select peer"
+                    :required="['diagnostic_procedure', 'imaging'].includes(modalDiagnosticReport.categoryCode)"
+                >
+                    <option value="">{{ __('forms.select') }}</option>
+
+                    @foreach ($diagnosticReportEmployeeOptions as $employee)
+                        @if (in_array($employee['employeeType'], ['DOCTOR', 'SPECIALIST'], true))
+                            <option value="{{ $employee['uuid'] }}">
+                                {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                            </option>
+                        @endif
+                    @endforeach
+                </select>
+            @endif
 
             @error($diagnosticReportErrorPath . '.resultsInterpreterEmployeeId')
                 <p class="text-error">{{ $message }}</p>
@@ -320,20 +438,46 @@
                     {{ ucfirst(__('diagnostic-reports.performer')) }}
                 </label>
 
-                <select
-                    x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
-                    id="resultsInterpreterPerformer"
-                    class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
-                    disabled
-                >
-                    @foreach ($diagnosticReportEmployeeOptions as $employee)
-                        @if (in_array($employee['employeeType'], ['DOCTOR', 'SPECIALIST'], true))
-                            <option value="{{ $employee['uuid'] }}">
-                                {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                            </option>
-                        @endif
-                    @endforeach
-                </select>
+                @if (($context ?? 'encounter') === 'encounter')
+                    <div
+                        x-listbox
+                        x-data="{ optionsMounted: false, choices: @js(collect($diagnosticReportEmployeeOptions)->whereIn('employeeType', ['DOCTOR', 'SPECIALIST'])->mapWithKeys(fn (array $employee) => [$employee['uuid'] => $employee['name'] . ' — ' . ($this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'])])->all()) }"
+                        x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
+                        x-effect="if ($listbox.isOpen) optionsMounted = true"
+                        class="encounter-listbox"
+                        :class="{ 'z-50': $listbox.isOpen }"
+                    >
+                        <button
+                            x-listbox:button
+                            type="button"
+                            :id="'resultsInterpreterPerformer'"
+                            :aria-labelledby="null"
+                            :disabled="true"
+                            class="input-select peer"
+                            x-text="choices[modalDiagnosticReport.resultsInterpreterEmployeeId] ?? @js(__('forms.select'))"
+                        ></button>
+                        <ul x-listbox:options x-cloak :aria-labelledby="'resultsInterpreterPerformer'" class="dropdown-panel">
+                            <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                            </template>
+                        </ul>
+                    </div>
+                @else
+                    <select
+                        x-model="modalDiagnosticReport.resultsInterpreterEmployeeId"
+                        id="resultsInterpreterPerformer"
+                        class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
+                        disabled
+                    >
+                        @foreach ($diagnosticReportEmployeeOptions as $employee)
+                            @if (in_array($employee['employeeType'], ['DOCTOR', 'SPECIALIST'], true))
+                                <option value="{{ $employee['uuid'] }}">
+                                    {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                                </option>
+                            @endif
+                        @endforeach
+                    </select>
+                @endif
             </div>
 
             <template x-for="(performerEmployeeId, index) in modalDiagnosticReport.performerEmployeeIds" :key="index">
@@ -346,35 +490,82 @@
                     </label>
 
                     <div class="flex items-center gap-4">
-                        <select
-                            x-model="modalDiagnosticReport.performerEmployeeIds[index]"
-                            :id="`diagnosticReportPerformer${index}`"
-                            :disabled="String(performerEmployeeId) ===
-                            String(defaultDiagnosticReportPerformerEmployeeId)"
-                            :class="String(performerEmployeeId) === String(defaultDiagnosticReportPerformerEmployeeId)
-                                ? 'cursor-not-allowed! text-gray-500! dark:text-gray-400!'
-                                : ''"
-                            class="input-select peer min-w-0 flex-1"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-
-                            @foreach ($diagnosticReportEmployeeOptions as $employee)
-                                <option
-                                    value="{{ $employee['uuid'] }}"
-                                    :disabled="
-                                        String('{{ $employee['uuid'] }}')
-                                            === String(modalDiagnosticReport.resultsInterpreterEmployeeId)
-                                        || modalDiagnosticReport.performerEmployeeIds.some(
-                                            (employeeId, performerIndex) =>
-                                                performerIndex !== index
-                                                && String(employeeId) === String('{{ $employee['uuid'] }}')
-                                        )
-                                    "
+                        @if (($context ?? 'encounter') === 'encounter')
+                            <div
+                                x-listbox
+                                x-data="{ optionsMounted: false, choices: @js(collect($diagnosticReportEmployeeOptions)->mapWithKeys(fn (array $employee) => [$employee['uuid'] => $employee['name'] . ' — ' . ($this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'])])->all()) }"
+                                x-model="modalDiagnosticReport.performerEmployeeIds[index]"
+                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                class="encounter-listbox min-w-0 flex-1"
+                                :class="{ 'z-50': $listbox.isOpen }"
+                            >
+                                <button
+                                    x-listbox:button
+                                    type="button"
+                                    :id="`diagnosticReportPerformer${index}`"
+                                    :aria-labelledby="null"
+                                    :disabled="String(performerEmployeeId) === String(defaultDiagnosticReportPerformerEmployeeId)"
+                                    class="input-select peer has-clear"
+                                    x-text="choices[modalDiagnosticReport.performerEmployeeIds[index]] ?? @js(__('forms.select'))"
+                                ></button>
+                                <button
+                                    type="button"
+                                    x-cloak
+                                    x-show="modalDiagnosticReport.performerEmployeeIds[index] != null && modalDiagnosticReport.performerEmployeeIds[index] !== ''"
+                                    :disabled="String(performerEmployeeId) === String(defaultDiagnosticReportPerformerEmployeeId)"
+                                    @click="modalDiagnosticReport.performerEmployeeIds[index] = ''; $el.previousElementSibling.focus()"
+                                    aria-label="{{ __('forms.clear_selection') }}"
+                                    class="dropdown-clear"
                                 >
-                                    {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                                </option>
-                            @endforeach
-                        </select>
+                                    @icon('close', 'size-4')
+                                </button>
+                                <ul x-listbox:options x-cloak :aria-labelledby="`diagnosticReportPerformer${index}`" class="dropdown-panel">
+                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                        {{ __('forms.select') }}
+                                    </li>
+                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="JSON.stringify([key, String(key) === String(modalDiagnosticReport.resultsInterpreterEmployeeId) || modalDiagnosticReport.performerEmployeeIds.some((id, at) => at !== index && String(id) === String(key))])">
+                                        <li
+                                            x-listbox:option
+                                            :value="key"
+                                            :disabled="String(key) === String(modalDiagnosticReport.resultsInterpreterEmployeeId) || modalDiagnosticReport.performerEmployeeIds.some((id, at) => at !== index && String(id) === String(key))"
+                                            :aria-disabled="String(key) === String(modalDiagnosticReport.resultsInterpreterEmployeeId) || modalDiagnosticReport.performerEmployeeIds.some((id, at) => at !== index && String(id) === String(key))"
+                                            :class="{ active: $listboxOption.isActive }"
+                                            x-text="text"
+                                        ></li>
+                                    </template>
+                                </ul>
+                            </div>
+                        @else
+                            <select
+                                x-model="modalDiagnosticReport.performerEmployeeIds[index]"
+                                :id="`diagnosticReportPerformer${index}`"
+                                :disabled="String(performerEmployeeId) ===
+                                String(defaultDiagnosticReportPerformerEmployeeId)"
+                                :class="String(performerEmployeeId) === String(defaultDiagnosticReportPerformerEmployeeId)
+                                    ? 'cursor-not-allowed! text-gray-500! dark:text-gray-400!'
+                                    : ''"
+                                class="input-select peer min-w-0 flex-1"
+                            >
+                                <option value="">{{ __('forms.select') }}</option>
+
+                                @foreach ($diagnosticReportEmployeeOptions as $employee)
+                                    <option
+                                        value="{{ $employee['uuid'] }}"
+                                        :disabled="
+                                            String('{{ $employee['uuid'] }}')
+                                                === String(modalDiagnosticReport.resultsInterpreterEmployeeId)
+                                            || modalDiagnosticReport.performerEmployeeIds.some(
+                                                (employeeId, performerIndex) =>
+                                                    performerIndex !== index
+                                                    && String(employeeId) === String('{{ $employee['uuid'] }}')
+                                            )
+                                        "
+                                    >
+                                        {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        @endif
 
                         <button
                             x-show="String(performerEmployeeId) !== String(defaultDiagnosticReportPerformerEmployeeId)"
@@ -447,18 +638,69 @@
             <label for="diagnosticReportEffectiveType" class="sr-only">
                 {{ __('diagnostic-reports.effective_type') }}
             </label>
-            <select
-                x-model="modalDiagnosticReport.effectiveType"
-                id="diagnosticReportEffectiveType"
-                class="input-select peer"
-                @change="setEffectiveType($event.target.value)"
-            >
-                <option value="">{{ __('diagnostic-reports.do_not_specify') }}</option>
+            @if (($context ?? 'encounter') === 'encounter')
+                <div
+                    x-listbox
+                    x-data="{
+                        choices: @js(['date_time' => __('diagnostic-reports.effective_date_time'), 'period' => __('diagnostic-reports.effective_period')]),
 
-                <option value="date_time">{{ __('diagnostic-reports.effective_date_time') }}</option>
+                        get choice() {
+                            return modalDiagnosticReport.effectiveType;
+                        },
 
-                <option value="period">{{ __('diagnostic-reports.effective_period') }}</option>
-            </select>
+                        set choice(value) {
+                            if (value === modalDiagnosticReport.effectiveType) return;
+                            modalDiagnosticReport.effectiveType = value;
+                            $nextTick(() => {
+                                setEffectiveType(value)
+                            });
+                        }
+                    }"
+                    x-model="choice"
+                    class="encounter-listbox"
+                    :class="{ 'z-50': $listbox.isOpen }"
+                >
+                    <button
+                        x-listbox:button
+                        type="button"
+                        :id="'diagnosticReportEffectiveType'"
+                        :aria-labelledby="null"
+                        class="input-select peer has-clear"
+                        x-text="choices[modalDiagnosticReport.effectiveType] ?? @js(__('diagnostic-reports.do_not_specify'))"
+                    ></button>
+                    <button
+                        type="button"
+                        x-cloak
+                        x-show="modalDiagnosticReport.effectiveType != null && modalDiagnosticReport.effectiveType !== ''"
+                        @click="choice = ''; $el.previousElementSibling.focus()"
+                        aria-label="{{ __('forms.clear_selection') }}"
+                        class="dropdown-clear"
+                    >
+                        @icon('close', 'size-4')
+                    </button>
+                    <ul x-listbox:options x-cloak :aria-labelledby="'diagnosticReportEffectiveType'" class="dropdown-panel">
+                        <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                            {{ __('diagnostic-reports.do_not_specify') }}
+                        </li>
+                        <template x-for="[key, text] in Object.entries(choices)" :key="key">
+                            <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                        </template>
+                    </ul>
+                </div>
+            @else
+                <select
+                    x-model="modalDiagnosticReport.effectiveType"
+                    id="diagnosticReportEffectiveType"
+                    class="input-select peer"
+                    @change="setEffectiveType($event.target.value)"
+                >
+                    <option value="">{{ __('diagnostic-reports.do_not_specify') }}</option>
+
+                    <option value="date_time">{{ __('diagnostic-reports.effective_date_time') }}</option>
+
+                    <option value="period">{{ __('diagnostic-reports.effective_period') }}</option>
+                </select>
+            @endif
 
             @error($diagnosticReportErrorPath . '.effectiveType')
                 <p class="text-error">{{ $message }}</p>

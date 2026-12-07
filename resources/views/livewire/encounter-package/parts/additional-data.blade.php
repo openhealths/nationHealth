@@ -8,6 +8,7 @@
         selectedReferences: $wire.entangle('form.encounter.supportingInfo'),
 
         init() {
+            this.$wire.form.encounter.divisionId ??= '';
             this.selectedReferences = (this.selectedReferences ?? [])
                 .filter((reference) => reference?.uuid && reference?.type)
                 .map((reference) => ({
@@ -150,24 +151,57 @@
         "
     >
         <div class="form-group group">
-            <select
-                wire:model="form.encounter.performerId"
-                @change="syncPerformerParticipant()"
-                id="encounterPerformer"
-                class="input-select peer @error('form.encounter.performerId') input-error @enderror"
-                required
+            <div
+                x-listbox
+                x-data="{
+                    optionsMounted: false,
+                    get choices() { return (Object.fromEntries($wire.performerEmployees.flatMap((employee, at) => isPerformerAllowed(at) ? [[employee.uuid, employee.name + ' (' + ($wire.dictionaries.POSITION[employee.position] ?? employee.position) + ')']] : []))) ?? {}; },
+
+                    get choice() {
+                        return $wire.form.encounter.performerId;
+                    },
+
+                    set choice(value) {
+                        if (value === $wire.form.encounter.performerId) return;
+                        $wire.form.encounter.performerId = value;
+                        $nextTick(() => {
+                            syncPerformerParticipant()
+                        });
+                    }
+                }"
+                x-model="choice"
+                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                class="encounter-listbox"
+                :class="{ 'z-50': $listbox.isOpen }"
             >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($performerEmployees as $employee)
-                    <option
-                        value="{{ $employee['uuid'] }}"
-                        :hidden="! isPerformerAllowed({{ $loop->index }})"
-                        :disabled="! isPerformerAllowed({{ $loop->index }})"
-                    >
-                        {{ $employee['name'] }} ({{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }})
-                    </option>
-                @endforeach
-            </select>
+                <button
+                    x-listbox:button
+                    type="button"
+                    :id="'encounterPerformer'"
+                    :aria-labelledby="null"
+                    :aria-invalid="@js($errors->has('form.encounter.performerId'))"
+                    class="input-select peer has-clear @error('form.encounter.performerId') input-error @enderror"
+                    x-text="choices[$wire.form.encounter.performerId] ?? @js(__('forms.select'))"
+                ></button>
+                <button
+                    type="button"
+                    x-cloak
+                    x-show="$wire.form.encounter.performerId != null && $wire.form.encounter.performerId !== ''"
+                    @click="choice = ''; $el.previousElementSibling.focus()"
+                    aria-label="{{ __('forms.clear_selection') }}"
+                    class="dropdown-clear"
+                >
+                    @icon('close', 'size-4')
+                </button>
+                <ul x-listbox:options x-cloak :aria-labelledby="'encounterPerformer'" data-package-choice x-required-choice="true" class="dropdown-panel">
+                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                        {{ __('forms.select') }}
+                    </li>
+                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                    </template>
+                </ul>
+            </div>
             <label for="encounterPerformer" class="label required"> {{ __('medical-events.performer') }} </label>
 
             @error('form.encounter.performerId')
@@ -176,22 +210,13 @@
         </div>
     </div>
 
-    <div class="form-group group">
-        <select
-            wire:model="form.encounter.divisionId"
-            id="divisionNames"
-            class="input-select peer @error('form.encounter.divisionId') input-error @enderror"
-        >
-            <option value="" selected>{{ __('forms.select') }} {{ mb_strtolower(__('forms.division_name')) }}</option>
-            @foreach ($divisions as $key => $division)
-                <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-            @endforeach
-        </select>
-        <label for="divisionNames" class="label"> {{ __('forms.division_name') }} </label>
-        @error('form.encounter.divisionId')
-            <p class="text-error">{{ $message }}</p>
-        @enderror
-    </div>
+    <x-forms.listbox
+        :options="array_column($divisions, 'name', 'uuid')"
+        bind="form.encounter.divisionId"
+        :label="__('forms.division_name')"
+        :is-clearable="true"
+        :placeholder="__('forms.select') . ' ' . mb_strtolower(__('forms.division_name'))"
+    />
 
     <div class="form-group group">
         <select
@@ -535,26 +560,64 @@
 
                     <template x-if="! coAuthor.locked && ! {{ $isReadonly ? 'true' : 'false' }}">
                         <div class="form-group group">
-                            <select
-                                class="input-select peer @error('form.encounter.participant.0') input-error @enderror"
-                                :id="'coAuthor_' + index"
-                                x-model="coAuthors[index].uuid"
-                                @change="validateCoAuthorSelection(index)"
-                            >
-                                <option value="">{{ __('encounters.find_doctor') }}</option>
+                            <div
+                                x-listbox
+                                x-data="{
+                                    optionsMounted: false,
+                                    choices: @js(array_column($this->employees, 'name', 'uuid')),
 
-                                @foreach ($this->employees as $employee)
-                                    <option
-                                        value="{{ $employee['uuid'] }}"
-                                        :disabled="isCoAuthorAlreadySelected(
-                                            @js((string) $employee['uuid']),
-                                            index
-                                        )"
-                                    >
-                                        {{ $employee['name'] }}
-                                    </option>
-                                @endforeach
-                            </select>
+                                    get choice() {
+                                        return coAuthors[index].uuid;
+                                    },
+
+                                    set choice(value) {
+                                        if (value === coAuthors[index].uuid) return;
+                                        coAuthors[index].uuid = value;
+                                        $nextTick(() => {
+                                            validateCoAuthorSelection(index)
+                                        });
+                                    }
+                                }"
+                                x-model="choice"
+                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                class="encounter-listbox"
+                                :class="{ 'z-50': $listbox.isOpen }"
+                            >
+                                <button
+                                    x-listbox:button
+                                    type="button"
+                                    :id="'coAuthor_' + index"
+                                    :aria-labelledby="null"
+                                    :aria-invalid="@js($errors->has('form.encounter.participant.0'))"
+                                    class="input-select peer has-clear @error('form.encounter.participant.0') input-error @enderror"
+                                    x-text="choices[coAuthors[index].uuid] ?? @js(__('encounters.find_doctor'))"
+                                ></button>
+                                <button
+                                    type="button"
+                                    x-cloak
+                                    x-show="coAuthors[index].uuid != null && coAuthors[index].uuid !== ''"
+                                    @click="choice = ''; $el.previousElementSibling.focus()"
+                                    aria-label="{{ __('forms.clear_selection') }}"
+                                    class="dropdown-clear"
+                                >
+                                    @icon('close', 'size-4')
+                                </button>
+                                <ul x-listbox:options x-cloak :aria-labelledby="'coAuthor_' + index" class="dropdown-panel">
+                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                        {{ __('encounters.find_doctor') }}
+                                    </li>
+                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="JSON.stringify([key, isCoAuthorAlreadySelected(key, index)])">
+                                        <li
+                                            x-listbox:option
+                                            :value="key"
+                                            :disabled="isCoAuthorAlreadySelected(key, index)"
+                                            :aria-disabled="isCoAuthorAlreadySelected(key, index)"
+                                            :class="{ active: $listboxOption.isActive }"
+                                            x-text="text"
+                                        ></li>
+                                    </template>
+                                </ul>
+                            </div>
 
                             <label :for="'coAuthor_' + index" class="label"> {{ __('encounters.coauthor') }} </label>
                         </div>

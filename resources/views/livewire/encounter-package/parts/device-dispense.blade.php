@@ -632,120 +632,211 @@
 
         <form>
             <fieldset @disabled($isReadonly ?? false) @class(['pointer-event-none' => $isReadonly ?? false])>
-                <div class="form-row-2">
-                    <div class="form-group group">
-                        <select
-                            x-model="modalDeviceDispense.basedOnId"
-                            @change="syncDeviceRequest()"
-                            id="deviceDispenseBasedOn"
-                            class="input-select peer"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            <template x-for="deviceRequest in activeDeviceRequests()" :key="deviceRequest.uuid">
-                                <option
-                                    :value="deviceRequest.uuid"
-                                    x-text="deviceRequestOptionLabel(deviceRequest)"
-                                ></option>
-                            </template>
-                        </select>
-                        <label for="deviceDispenseBasedOn" class="label">
-                            {{ __('device-dispenses.prescription_erequest') }}
-                        </label>
-                        <p class="mt-1 text-sm text-gray-500">{{ __('device-dispenses.based_on_optional_hint') }}</p>
-                        <p
-                            x-show="
-                                ! loadingDeviceRequests &&
-                                activeDeviceRequests().length === 0 &&
-                                programDeviceRequests().length === 0
-                            "
-                            x-cloak
-                            class="mt-1 text-sm text-gray-500"
-                        >
-                            {{ __('device-dispenses.no_active_device_requests') }}
-                        </p>
-                        <p
-                            x-show="
-                                ! loadingDeviceRequests &&
-                                activeDeviceRequests().length === 0 &&
-                                programDeviceRequests().length > 0
-                            "
-                            x-cloak
-                            class="mt-1 text-sm text-amber-600 dark:text-amber-400"
-                        >
-                            {{ __('device-dispenses.no_device_requests_without_program') }}
-                        </p>
-                    </div>
+                <fieldset class="fieldset">
+                    <legend class="legend">
+                        {{ __('device-dispenses.general_information') }}
+                    </legend>
 
-                    <div class="form-group group">
-                        <select
-                            x-model="modalDeviceDispense.partOfId"
-                            id="deviceDispenseProcedure"
-                            class="input-select peer"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            <template x-for="procedure in procedures" :key="procedure.uuid">
-                                <option :value="procedure.uuid" x-text="procedureLabel(procedure)"></option>
-                            </template>
-                        </select>
-                        <label for="deviceDispenseProcedure" class="label">{{ __('procedures.link') }}</label>
-                        <p class="mt-1 text-sm text-gray-500">{{ __('device-dispenses.procedure_optional_hint') }}</p>
-                    </div>
-                </div>
+                    <div class="form-row-2">
+                        <div class="form-group group">
+                            <div
+                                x-listbox
+                                x-data="{
+                                    optionsMounted: false,
+                                    get choices() { return (Object.fromEntries((activeDeviceRequests() ?? []).map(deviceRequest => [deviceRequest.uuid, deviceRequestOptionLabel(deviceRequest)]))) ?? {}; },
 
-                <div class="form-row-2 mt-6">
-                    <div class="form-group group">
-                        <input
-                            type="text"
-                            id="deviceDispensePerformer"
-                            class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
-                            :value="modalDeviceDispense.performerName || employeeName(modalDeviceDispense.performerId)"
-                            disabled
-                        />
-                        <label for="deviceDispensePerformer" class="label">
-                            {{ __('device-dispenses.employee') }}
-                        </label>
-                    </div>
+                                    get choice() {
+                                        return modalDeviceDispense.basedOnId;
+                                    },
 
-                    <div class="form-group group">
-                        <select
-                            x-model="modalDeviceDispense.locationId"
-                            id="deviceDispenseLocation"
-                            class="input-select peer"
-                            required
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            @foreach ($divisions as $division)
-                                <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-                            @endforeach
-                        </select>
-                        <label for="deviceDispenseLocation" class="label">
-                            {{ __('device-dispenses.division') }}
-                        </label>
-                    </div>
-                </div>
-
-                <div class="form-row-2 mt-6">
-                    <div class="form-group group relative flex justify-between">
-                        <div class="flex-1">
-                            <x-forms.date
-                                x-model="modalDeviceDispense.whenHandedOverDate"
-                                x-bind:datepicker-max-date="$wire.form.encounter.periodDate"
-                                id="deviceDispenseWhenHandedOverDate"
-                                required
-                                :label="__('device-dispenses.date_and_time')"
-                            />
+                                    set choice(value) {
+                                        if (value === modalDeviceDispense.basedOnId) return;
+                                        modalDeviceDispense.basedOnId = value;
+                                        $nextTick(() => {
+                                            syncDeviceRequest()
+                                        });
+                                    }
+                                }"
+                                x-model="choice"
+                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                class="encounter-listbox"
+                                :class="{ 'z-50': $listbox.isOpen }"
+                            >
+                                <button
+                                    x-listbox:button
+                                    type="button"
+                                    :id="'deviceDispenseBasedOn'"
+                                    :aria-labelledby="null"
+                                    class="input-select peer has-clear"
+                                    x-text="choices[modalDeviceDispense.basedOnId] ?? @js(__('forms.select'))"
+                                ></button>
+                                <button
+                                    type="button"
+                                    x-cloak
+                                    x-show="modalDeviceDispense.basedOnId != null && modalDeviceDispense.basedOnId !== ''"
+                                    @click="choice = ''; $el.previousElementSibling.focus()"
+                                    aria-label="{{ __('forms.clear_selection') }}"
+                                    class="dropdown-clear"
+                                >
+                                    @icon('close', 'size-4')
+                                </button>
+                                <ul x-listbox:options x-cloak :aria-labelledby="'deviceDispenseBasedOn'" class="dropdown-panel">
+                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                        {{ __('forms.select') }}
+                                    </li>
+                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                    </template>
+                                </ul>
+                            </div>
+                            <label for="deviceDispenseBasedOn" class="label">
+                                {{ __('device-dispenses.prescription_erequest') }}
+                            </label>
+                            <p class="mt-1 text-sm text-gray-500">{{ __('device-dispenses.based_on_optional_hint') }}</p>
+                            <p
+                                x-show="
+                                    ! loadingDeviceRequests &&
+                                    activeDeviceRequests().length === 0 &&
+                                    programDeviceRequests().length === 0
+                                "
+                                x-cloak
+                                class="mt-1 text-sm text-gray-500"
+                            >
+                                {{ __('device-dispenses.no_active_device_requests') }}
+                            </p>
+                            <p
+                                x-show="
+                                    ! loadingDeviceRequests &&
+                                    activeDeviceRequests().length === 0 &&
+                                    programDeviceRequests().length > 0
+                                "
+                                x-cloak
+                                class="mt-1 text-sm text-amber-600 dark:text-amber-400"
+                            >
+                                {{ __('device-dispenses.no_device_requests_without_program') }}
+                            </p>
                         </div>
 
-                        <div class="-ml-px w-32">
-                            <x-forms.time
-                                x-model="modalDeviceDispense.whenHandedOverTime"
-                                id="deviceDispenseWhenHandedOverTime"
-                                required
-                                :aria-label="__('forms.time')"
-                            />
+                        <div class="form-group group">
+                            <div
+                                x-listbox
+                                x-data="{ optionsMounted: false, get choices() { return (Object.fromEntries((procedures ?? []).map(procedure => [procedure.uuid, procedureLabel(procedure)]))) ?? {}; } }"
+                                x-model="modalDeviceDispense.partOfId"
+                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                class="encounter-listbox"
+                                :class="{ 'z-50': $listbox.isOpen }"
+                            >
+                                <button
+                                    x-listbox:button
+                                    type="button"
+                                    :id="'deviceDispenseProcedure'"
+                                    :aria-labelledby="null"
+                                    class="input-select peer has-clear"
+                                    x-text="choices[modalDeviceDispense.partOfId] ?? @js(__('forms.select'))"
+                                ></button>
+                                <button
+                                    type="button"
+                                    x-cloak
+                                    x-show="modalDeviceDispense.partOfId != null && modalDeviceDispense.partOfId !== ''"
+                                    @click="modalDeviceDispense.partOfId = ''; $el.previousElementSibling.focus()"
+                                    aria-label="{{ __('forms.clear_selection') }}"
+                                    class="dropdown-clear"
+                                >
+                                    @icon('close', 'size-4')
+                                </button>
+                                <ul x-listbox:options x-cloak :aria-labelledby="'deviceDispenseProcedure'" class="dropdown-panel">
+                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                        {{ __('forms.select') }}
+                                    </li>
+                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                    </template>
+                                </ul>
+                            </div>
+                            <label for="deviceDispenseProcedure" class="label">{{ __('procedures.link') }}</label>
+                            <p class="mt-1 text-sm text-gray-500">{{ __('device-dispenses.procedure_optional_hint') }}</p>
                         </div>
                     </div>
-                </div>
+
+                    <div class="form-row-2 mt-6">
+                        <div class="form-group group">
+                            <input
+                                type="text"
+                                id="deviceDispensePerformer"
+                                class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
+                                :value="modalDeviceDispense.performerName || employeeName(modalDeviceDispense.performerId)"
+                                disabled
+                            />
+                            <label for="deviceDispensePerformer" class="label">
+                                {{ __('device-dispenses.employee') }}
+                            </label>
+                        </div>
+
+                        <div class="form-group group">
+                            <div
+                                x-listbox
+                                x-data="{ optionsMounted: false, choices: @js(array_column($divisions, 'name', 'uuid')) }"
+                                x-model="modalDeviceDispense.locationId"
+                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                class="encounter-listbox"
+                                :class="{ 'z-50': $listbox.isOpen }"
+                            >
+                                <button
+                                    x-listbox:button
+                                    type="button"
+                                    :id="'deviceDispenseLocation'"
+                                    :aria-labelledby="null"
+                                    class="input-select peer has-clear"
+                                    x-text="choices[modalDeviceDispense.locationId] ?? @js(__('forms.select'))"
+                                ></button>
+                                <button
+                                    type="button"
+                                    x-cloak
+                                    x-show="modalDeviceDispense.locationId != null && modalDeviceDispense.locationId !== ''"
+                                    @click="modalDeviceDispense.locationId = ''; $el.previousElementSibling.focus()"
+                                    aria-label="{{ __('forms.clear_selection') }}"
+                                    class="dropdown-clear"
+                                >
+                                    @icon('close', 'size-4')
+                                </button>
+                                <ul x-listbox:options x-cloak :aria-labelledby="'deviceDispenseLocation'" x-required-choice="true" class="dropdown-panel">
+                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                        {{ __('forms.select') }}
+                                    </li>
+                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                    </template>
+                                </ul>
+                            </div>
+                            <label for="deviceDispenseLocation" class="label">
+                                {{ __('device-dispenses.division') }} *
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-row-2 mt-6">
+                        <div class="form-group group relative flex justify-between">
+                            <div class="flex-1">
+                                <x-forms.date
+                                    x-model="modalDeviceDispense.whenHandedOverDate"
+                                    x-bind:datepicker-max-date="$wire.form.encounter.periodDate"
+                                    id="deviceDispenseWhenHandedOverDate"
+                                    required
+                                    :label="__('device-dispenses.date_and_time')"
+                                />
+                            </div>
+
+                            <div class="-ml-px w-32">
+                                <x-forms.time
+                                    x-model="modalDeviceDispense.whenHandedOverTime"
+                                    id="deviceDispenseWhenHandedOverTime"
+                                    required
+                                    :aria-label="__('forms.time')"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
 
                 <div class="mb-4 mt-6 flex gap-20 md:mb-5">
                     <h2 class="default-p font-bold">
@@ -796,21 +887,44 @@
                     x-cloak
                 >
                     <div class="form-group group">
-                        <select
+                        <div
+                            x-listbox
+                            x-data="{ optionsMounted: false, choices: @js($this->dictionaries['eHealth/report_origins']) }"
                             x-model="modalDeviceDispense.reportOriginCode"
-                            id="deviceDispenseReportOrigin"
-                            class="input-select peer"
-                            :required="modalDeviceDispense.primarySource === false"
+                            x-effect="if ($listbox.isOpen) optionsMounted = true"
+                            class="encounter-listbox"
+                            :class="{ 'z-50': $listbox.isOpen }"
                         >
-                            <option value="">{{ __('forms.select') }}</option>
-
-                            @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $name)
-                                <option value="{{ $code }}">{{ $name }}</option>
-                            @endforeach
-                        </select>
+                            <button
+                                x-listbox:button
+                                type="button"
+                                :id="'deviceDispenseReportOrigin'"
+                                :aria-labelledby="null"
+                                class="input-select peer has-clear"
+                                x-text="choices[modalDeviceDispense.reportOriginCode] ?? @js(__('forms.select'))"
+                            ></button>
+                            <button
+                                type="button"
+                                x-cloak
+                                x-show="modalDeviceDispense.reportOriginCode != null && modalDeviceDispense.reportOriginCode !== ''"
+                                @click="modalDeviceDispense.reportOriginCode = ''; $el.previousElementSibling.focus()"
+                                aria-label="{{ __('forms.clear_selection') }}"
+                                class="dropdown-clear"
+                            >
+                                @icon('close', 'size-4')
+                            </button>
+                            <ul x-listbox:options x-cloak :aria-labelledby="'deviceDispenseReportOrigin'" x-required-choice="modalDeviceDispense.primarySource === false" class="dropdown-panel">
+                                <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                    {{ __('forms.select') }}
+                                </li>
+                                <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                    <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                </template>
+                            </ul>
+                        </div>
 
                         <label for="deviceDispenseReportOrigin" class="label">
-                            {{ __('device-dispenses.report_origin') }}
+                            {{ __('device-dispenses.report_origin') }} *
                         </label>
                     </div>
                 </div>
@@ -870,17 +984,54 @@
                         <div class="mb-6 space-y-4">
                             <div class="form-row-2">
                                 <div class="form-group group">
-                                    <select
-                                        x-model="detail.deviceSelectionType"
-                                        @change="onDeviceSelectionTypeChange(detail)"
-                                        :id="`deviceDispenseSelectionType${detailIndex}`"
-                                        class="input-select peer"
-                                        required
+                                    <div
+                                        x-listbox
+                                        x-data="{
+                                            choices: @js(['type' => __('device-dispenses.type'), 'model' => __('device-dispenses.model')]),
+
+                                            get choice() {
+                                                return detail.deviceSelectionType;
+                                            },
+
+                                            set choice(value) {
+                                                if (value === detail.deviceSelectionType) return;
+                                                detail.deviceSelectionType = value;
+                                                $nextTick(() => {
+                                                    onDeviceSelectionTypeChange(detail)
+                                                });
+                                            }
+                                        }"
+                                        x-model="choice"
+                                        class="encounter-listbox"
+                                        :class="{ 'z-50': $listbox.isOpen }"
                                     >
-                                        <option value="">{{ __('forms.select') }}</option>
-                                        <option value="type">{{ __('device-dispenses.type') }}</option>
-                                        <option value="model">{{ __('device-dispenses.model') }}</option>
-                                    </select>
+                                        <button
+                                            x-listbox:button
+                                            type="button"
+                                            :id="`deviceDispenseSelectionType${detailIndex}`"
+                                            :aria-labelledby="null"
+                                            class="input-select peer has-clear"
+                                            x-text="choices[detail.deviceSelectionType] ?? @js(__('forms.select'))"
+                                        ></button>
+                                        <button
+                                            type="button"
+                                            x-cloak
+                                            x-show="detail.deviceSelectionType != null && detail.deviceSelectionType !== ''"
+                                            @click="choice = ''; $el.previousElementSibling.focus()"
+                                            aria-label="{{ __('forms.clear_selection') }}"
+                                            class="dropdown-clear"
+                                        >
+                                            @icon('close', 'size-4')
+                                        </button>
+                                        <ul x-listbox:options x-cloak :aria-labelledby="`deviceDispenseSelectionType${detailIndex}`" x-required-choice="true" class="dropdown-panel">
+                                            <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                {{ __('forms.select') }}
+                                            </li>
+                                            <template x-for="[key, text] in Object.entries(choices)" :key="key">
+                                                <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                            </template>
+                                        </ul>
+                                    </div>
 
                                     <label
                                         :for="`deviceDispenseSelectionType${detailIndex}`"
@@ -893,25 +1044,41 @@
                                 <div>
                                     <template x-if="detail.deviceSelectionType === 'type'">
                                         <div class="form-group group">
-                                            <select
+                                            <div
+                                                x-listbox
+                                                x-data="{ optionsMounted: false, get choices() { return (Object.fromEntries((deviceTypeOptions() ?? []).map(option => [option.value, option.label]))) ?? {}; } }"
                                                 x-model="detail.deviceCode"
-                                                :id="`deviceDispenseDeviceType${detailIndex}`"
-                                                class="input-select peer"
-                                                required
+                                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                                class="encounter-listbox"
+                                                :class="{ 'z-50': $listbox.isOpen }"
                                             >
-                                                <option value="">{{ __('forms.select') }}</option>
-
-                                                <template
-                                                    x-for="option in deviceTypeOptions()"
-                                                    :key="option.value"
+                                                <button
+                                                    x-listbox:button
+                                                    type="button"
+                                                    :id="`deviceDispenseDeviceType${detailIndex}`"
+                                                    :aria-labelledby="null"
+                                                    class="input-select peer has-clear"
+                                                    x-text="choices[detail.deviceCode] ?? @js(__('forms.select'))"
+                                                ></button>
+                                                <button
+                                                    type="button"
+                                                    x-cloak
+                                                    x-show="detail.deviceCode != null && detail.deviceCode !== ''"
+                                                    @click="detail.deviceCode = ''; $el.previousElementSibling.focus()"
+                                                    aria-label="{{ __('forms.clear_selection') }}"
+                                                    class="dropdown-clear"
                                                 >
-                                                    <option
-                                                        :value="option.value"
-                                                        :selected="option.value === detail.deviceCode"
-                                                        x-text="option.label"
-                                                    ></option>
-                                                </template>
-                                            </select>
+                                                    @icon('close', 'size-4')
+                                                </button>
+                                                <ul x-listbox:options x-cloak :aria-labelledby="`deviceDispenseDeviceType${detailIndex}`" x-required-choice="true" class="dropdown-panel">
+                                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                        {{ __('forms.select') }}
+                                                    </li>
+                                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                                    </template>
+                                                </ul>
+                                            </div>
 
                                             <label
                                                 :for="`deviceDispenseDeviceType${detailIndex}`"
@@ -924,25 +1091,41 @@
 
                                     <template x-if="detail.deviceSelectionType === 'model'">
                                         <div class="form-group group">
-                                            <select
+                                            <div
+                                                x-listbox
+                                                x-data="{ optionsMounted: false, get choices() { return (Object.fromEntries((deviceDefinitionOptions() ?? []).map(deviceDefinition => [deviceDefinition.id, deviceDefinition.name]))) ?? {}; } }"
                                                 x-model="detail.deviceDefinitionId"
-                                                :id="`deviceDispenseDeviceModel${detailIndex}`"
-                                                class="input-select peer"
-                                                required
+                                                x-effect="if ($listbox.isOpen) optionsMounted = true"
+                                                class="encounter-listbox"
+                                                :class="{ 'z-50': $listbox.isOpen }"
                                             >
-                                                <option value="">{{ __('forms.select') }}</option>
-
-                                                <template
-                                                    x-for="deviceDefinition in deviceDefinitionOptions()"
-                                                    :key="deviceDefinition.id"
+                                                <button
+                                                    x-listbox:button
+                                                    type="button"
+                                                    :id="`deviceDispenseDeviceModel${detailIndex}`"
+                                                    :aria-labelledby="null"
+                                                    class="input-select peer has-clear"
+                                                    x-text="choices[detail.deviceDefinitionId] ?? @js(__('forms.select'))"
+                                                ></button>
+                                                <button
+                                                    type="button"
+                                                    x-cloak
+                                                    x-show="detail.deviceDefinitionId != null && detail.deviceDefinitionId !== ''"
+                                                    @click="detail.deviceDefinitionId = ''; $el.previousElementSibling.focus()"
+                                                    aria-label="{{ __('forms.clear_selection') }}"
+                                                    class="dropdown-clear"
                                                 >
-                                                    <option
-                                                        :value="deviceDefinition.id"
-                                                        :selected="deviceDefinition.id === detail.deviceDefinitionId"
-                                                        x-text="deviceDefinition.name"
-                                                    ></option>
-                                                </template>
-                                            </select>
+                                                    @icon('close', 'size-4')
+                                                </button>
+                                                <ul x-listbox:options x-cloak :aria-labelledby="`deviceDispenseDeviceModel${detailIndex}`" x-required-choice="true" class="dropdown-panel">
+                                                    <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                                                        {{ __('forms.select') }}
+                                                    </li>
+                                                    <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                                                        <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                                                    </template>
+                                                </ul>
+                                            </div>
 
                                             <label
                                                 :for="`deviceDispenseDeviceModel${detailIndex}`"
@@ -958,15 +1141,12 @@
                                         x-show="! detail.deviceSelectionType"
                                         x-cloak
                                     >
-                                        <select
+                                        <span
                                             :id="`deviceDispenseDevicePlaceholder${detailIndex}`"
-                                            class="input-select peer cursor-not-allowed! text-gray-500! dark:text-gray-400!"
-                                            disabled
+                                            class="input-select peer block cursor-default"
                                         >
-                                            <option value="" selected>
-                                                {{ __('device-dispenses.select_device_type_or_model_first') }}
-                                            </option>
-                                        </select>
+                                            {{ __('device-dispenses.select_device_type_or_model_first') }}
+                                        </span>
 
                                         <label
                                             :for="`deviceDispenseDevicePlaceholder${detailIndex}`"
@@ -1072,6 +1252,7 @@
                     @unless ($isReadonly ?? false)
                         <button
                             type="button"
+                            x-check-required-choices
                             @click="saveDeviceDispense()"
                             class="button-primary"
                             :disabled="! canSaveDeviceDispense()"
