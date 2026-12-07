@@ -5,21 +5,22 @@ declare(strict_types=1);
 namespace App\Livewire\EmployeeRole;
 
 use App\Classes\eHealth\EHealth;
-use App\Core\Arr;
+use App\Dto\EmployeeRole\Ehealth as EhealthData;
+use App\Dto\EmployeeRole\Model as EmployeeRoleData;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
 use App\Livewire\EmployeeRole\Forms\EmployeeRoleForm as Form;
 use App\Models\Employee\Employee;
 use App\Models\EmployeeRole;
 use App\Models\HealthcareService;
-use App\Models\LegalEntity;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
-use App\Exceptions\EHealth\EHealthConnectionException;
-use App\Exceptions\EHealth\EHealthException;
 use Throwable;
 
 class EmployeeRoleCreate extends Component
@@ -28,34 +29,40 @@ class EmployeeRoleCreate extends Component
 
     public Form $form;
 
-    /**
-     * List of active employees.
-     *
-     * @var array
-     */
-    public array $employees;
-
-    /**
-     * List of active healthcare services.
-     *
-     * @var array
-     */
-    public array $healthcareServices;
-
     public array $dictionaryNames = ['POSITION', 'SPECIALITY_TYPE'];
 
-    public function mount(LegalEntity $legalEntity): void
+    public function mount(): void
     {
         $this->getDictionary();
+    }
 
-        $this->employees = Employee::activeSpecialists($legalEntity->id)->get()
-            ->map(fn (Employee $employee): array => [
+    /**
+     * Active employees of the legal entity for whom a role can be created.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function employees(): array
+    {
+        return Employee::activeSpecialists(legalEntity()->id)
+            ->get()
+            ->map(fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
-                'label' => $employee->fullName . ' - ' . ($this->dictionaries['POSITION'][$employee->position] ?? '')
+                'label' => $employee->fullName . ' - ' . ($this->dictionaries['POSITION'][$employee->position] ?? ''),
             ])
             ->toArray();
+    }
 
-        $this->healthcareServices = HealthcareService::active()->get()
+    /**
+     * Active healthcare services of the legal entity for which a role can be created.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function healthcareServices(): array
+    {
+        return HealthcareService::active()
+            ->get()
             ->map(function (HealthcareService $healthcareService): array {
                 $specialityPrefix = $healthcareService->specialityType
                     ? ($this->dictionaries['SPECIALITY_TYPE'][$healthcareService->specialityType] ?? '') . ' - '
@@ -63,7 +70,7 @@ class EmployeeRoleCreate extends Component
 
                 return [
                     'uuid' => $healthcareService->uuid,
-                    'label' => $specialityPrefix . $healthcareService->division->name
+                    'label' => $specialityPrefix . $healthcareService->division->name,
                 ];
             })
             ->toArray();
@@ -78,7 +85,7 @@ class EmployeeRoleCreate extends Component
         }
 
         try {
-            $validated = $this->form->validate();
+            $this->form->validate();
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
@@ -87,7 +94,9 @@ class EmployeeRoleCreate extends Component
         }
 
         try {
-            $response = EHealth::employeeRole()->create(Arr::toSnakeCase($validated));
+            $response = EHealth::employeeRole()->create(
+                objectMapper()->map($this->form, EhealthData::class)->toArray(),
+            );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when creating an employee role');
 
@@ -95,9 +104,7 @@ class EmployeeRoleCreate extends Component
         }
 
         try {
-            $validated = $response->validate();
-
-            Repository::employeeRole()->store($response->map($validated));
+            Repository::employeeRole()->store(objectMapper()->map($response->validate(), EmployeeRoleData::class));
 
             Session::flash('success', __('employee-roles.success.created'));
             $this->redirectRoute('employee-role.index', [legalEntity()], navigate: true);

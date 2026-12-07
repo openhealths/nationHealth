@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\EmployeeRole;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\EmployeeRole\Model as EmployeeRoleData;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Models\EmployeeRole;
@@ -77,7 +78,10 @@ class EmployeeRoleView extends Component
         }
 
         try {
-            Repository::employeeRole()->update($this->employeeRole(), $response->validate());
+            Repository::employeeRole()->update(
+                $this->employeeRole(),
+                objectMapper()->map($response->validate(), EmployeeRoleData::class),
+            );
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Error while synchronizing the employee role');
 
@@ -102,7 +106,7 @@ class EmployeeRoleView extends Component
             'employee.party',
             'healthcareService.division',
             'insertedByUser.party',
-            'updatedByUser.party'
+            'updatedByUser.party',
         ])
             ->findOrFail($this->employeeRoleId);
     }

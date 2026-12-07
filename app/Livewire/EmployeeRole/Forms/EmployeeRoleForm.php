@@ -32,10 +32,10 @@ class EmployeeRoleForm extends Form
                         Role::DOCTOR->value,
                         Role::SPECIALIST->value,
                         Role::ASSISTANT->value,
-                        Role::LABORANT->value
+                        Role::LABORANT->value,
                     ])
                     ->where('status', Status::APPROVED->value)
-                    ->where('is_active', true)
+                    ->where('is_active', true),
             ],
             'healthcareServiceId' => [
                 'required',
@@ -43,8 +43,8 @@ class EmployeeRoleForm extends Form
                 Rule::exists('healthcare_services', 'uuid')
                     ->where('legal_entity_id', legalEntity()->id)
                     ->where('status', HealthcareServiceStatus::ACTIVE->value)
-                    ->where('is_active', true)
-            ]
+                    ->where('is_active', true),
+            ],
         ];
     }
 
@@ -70,7 +70,7 @@ class EmployeeRoleForm extends Form
     {
         return [
             'employeeId' => __('employee-roles.employeeId'),
-            'healthcareServiceId' => __('employee-roles.healthcareServiceId')
+            'healthcareServiceId' => __('employee-roles.healthcareServiceId'),
         ];
     }
 
@@ -87,7 +87,7 @@ class EmployeeRoleForm extends Form
 
         if ($officioSpeciality !== $healthcareService->specialityType) {
             throw ValidationException::withMessages([
-                'specialization' => __('validation.attributes.employeeRole.constraint.specialityMismatch')
+                'specialization' => __('validation.attributes.employeeRole.constraint.specialityMismatch'),
             ]);
         }
     }
@@ -108,7 +108,7 @@ class EmployeeRoleForm extends Form
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'employee_role' => __('validation.attributes.employeeRole.constraint.duplicateActiveRole')
+                'employee_role' => __('validation.attributes.employeeRole.constraint.duplicateActiveRole'),
             ]);
         }
     }

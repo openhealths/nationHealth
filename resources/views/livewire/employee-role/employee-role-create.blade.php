@@ -9,7 +9,7 @@
 
             <div class="form-row-2">
                 <x-forms.combobox
-                    :options="$healthcareServices"
+                    :options="$this->healthcareServices"
                     bind="form.healthcareServiceId"
                     bindValue="uuid"
                     bindParam="label"
@@ -18,7 +18,7 @@
                 />
 
                 <x-forms.combobox
-                    :options="$employees"
+                    :options="$this->employees"
                     bind="form.employeeId"
                     bindValue="uuid"
                     bindParam="label"
@@ -32,9 +32,7 @@
             <a href="{{ route('employee-role.index', legalEntity()) }}" wire:navigate class="button-minor">
                 {{ __('forms.cancel') }}
             </a>
-            <button wire:click.prevent="create" type="submit" class="button-primary">
-                {{ __('forms.create') }}
-            </button>
+            <button wire:click.prevent="create" type="submit" class="button-primary">{{ __('forms.create') }}</button>
         </div>
     </form>
 

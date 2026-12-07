@@ -135,7 +135,7 @@
                 <div class="form-group group">
                     <label for="ehealthInsertedAt" class="label">{{ __('employee-roles.inserted_at') }}</label>
                     <input
-                        value="{{ $employeeRole->ehealthInsertedAt }}"
+                        value="{{ formatDisplayDateTime($employeeRole->ehealthInsertedAt) }}"
                         type="text"
                         name="ehealthInsertedAt"
                         id="ehealthInsertedAt"
@@ -165,7 +165,7 @@
                 <div class="form-group group">
                     <label for="ehealthUpdatedAt" class="label">{{ __('employee-roles.updated_at') }}</label>
                     <input
-                        value="{{ $employeeRole->ehealthUpdatedAt }}"
+                        value="{{ formatDisplayDateTime($employeeRole->ehealthUpdatedAt) }}"
                         type="text"
                         name="ehealthUpdatedAt"
                         id="ehealthUpdatedAt"
@@ -190,31 +190,31 @@
                     />
                 </div>
             </div>
-
-            <div class="flex flex-wrap items-center gap-4">
-                <a href="{{ route('employee-role.index', legalEntity()) }}" class="button-minor">
-                    {{ __('forms.back') }}
-                </a>
-
-                @can('view', $employeeRole->employee)
-                    <a
-                        href="{{ route('employee.show', [legalEntity(), 'employee' => $employeeRole->employee->id]) }}"
-                        class="button-primary-outline"
-                    >
-                        {{ __('employee-roles.view_employee') }}
-                    </a>
-                @endcan
-
-                @can('view', $employeeRole->healthcareService)
-                    <a
-                        href="{{ route('healthcare-services.show', [legalEntity(), $employeeRole->healthcareService->divisionId, $employeeRole->healthcareService->id]) }}"
-                        class="button-primary-outline"
-                    >
-                        {{ __('employee-roles.view_healthcare_service') }}
-                    </a>
-                @endcan
-            </div>
         </fieldset>
+
+        <div class="mt-10 flex flex-wrap items-center gap-4">
+            <a href="{{ route('employee-role.index', legalEntity()) }}" class="button-minor">
+                {{ __('forms.back') }}
+            </a>
+
+            @can('view', $employeeRole->employee)
+                <a
+                    href="{{ route('employee.show', [legalEntity(), 'employee' => $employeeRole->employee->id]) }}"
+                    class="button-primary-outline"
+                >
+                    {{ __('employee-roles.view_employee') }}
+                </a>
+            @endcan
+
+            @can('view', $employeeRole->healthcareService)
+                <a
+                    href="{{ route('healthcare-services.show', [legalEntity(), $employeeRole->healthcareService->divisionId, $employeeRole->healthcareService->id]) }}"
+                    class="button-primary-outline"
+                >
+                    {{ __('employee-roles.view_healthcare_service') }}
+                </a>
+            @endcan
+        </div>
     </div>
 
     <livewire:components.x-message :key="now()->timestamp" />

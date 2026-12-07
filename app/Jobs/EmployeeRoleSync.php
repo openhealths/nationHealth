@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeRoleGetMany;
+use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealthResponse;
 use App\Core\EHealthJob;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
-use App\Repositories\Repository;
-use App\Classes\eHealth\EHealth;
-use GuzzleHttp\Promise\PromiseInterface;
-use App\Classes\eHealth\EHealthResponse;
 use App\Models\LegalEntity;
+use App\Repositories\Repository;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Queue\Middleware\RateLimited;
 use Throwable;
 
@@ -47,13 +48,14 @@ class EmployeeRoleSync extends EHealthJob
      */
     protected function processResponse(?EHealthResponse $response): void
     {
-        $employeeRolesData = $response?->validate();
+        /** @var EmployeeRoleGetMany|null $employeeRoles */
+        $employeeRoles = $response?->validate();
 
-        if (empty($employeeRolesData)) {
+        if ($employeeRoles === null || $employeeRoles->isEmpty()) {
             return;
         }
 
-        Repository::employeeRole()->sync($response?->map($employeeRolesData));
+        Repository::employeeRole()->sync($employeeRoles);
     }
 
     /**
@@ -64,7 +66,7 @@ class EmployeeRoleSync extends EHealthJob
     protected function getAdditionalMiddleware(): array
     {
         return [
-            new RateLimited('ehealth-employee-role-get')
+            new RateLimited('ehealth-employee-role-get'),
         ];
     }
 

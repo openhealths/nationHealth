@@ -44,6 +44,8 @@ class HealthcareService extends Request implements EHealthApi
      * } $query
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/GET/api/healthcare_services/
      */
     public function getMany(array $query = []): PromiseInterface|EHealthResponse
     {
@@ -61,6 +63,8 @@ class HealthcareService extends Request implements EHealthApi
      * @param  string  $id  unique eHealth identifier
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/GET/api/healthcare_services/%7Bid%7D
      */
     public function getById(string $id): PromiseInterface|EHealthResponse
     {
@@ -78,6 +82,8 @@ class HealthcareService extends Request implements EHealthApi
      * @param  array  $data  // Data for API request
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/healthcare_services/%7Bid%7D
      */
     public function update(string $uuid, array $data = []): PromiseInterface|EHealthResponse
     {
@@ -92,6 +98,8 @@ class HealthcareService extends Request implements EHealthApi
      * @param  array  $data  // Data for API request
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/POST/api/healthcare_services
      */
     public function create(array $data): PromiseInterface|EHealthResponse
     {
@@ -106,6 +114,8 @@ class HealthcareService extends Request implements EHealthApi
      * @param  string  $uuid  unique eHealth identifier
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/healthcare_services/%7Bid%7D/actions/activate
      */
     public function activate(string $uuid): PromiseInterface|EHealthResponse
     {
@@ -120,6 +130,8 @@ class HealthcareService extends Request implements EHealthApi
      * @param  string  $uuid  unique eHealth identifier
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/healthcare_services/%7Bid%7D/actions/deactivate
      */
     public function deactivate(string $uuid): PromiseInterface|EHealthResponse
     {
