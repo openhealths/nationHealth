@@ -507,14 +507,35 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Processes a batch of remote Employee Request data from eHealth.
+     * Processes a batch of remote Employee Request data from eHealth with the batch access token
+     * and restores the previous token afterwards.
      *
+     * @param  array  $eHealthData
+     * @param  LegalEntity  $legalEntity
      * @param  string|null  $token  Batch access token; null uses the session token.
+     * @return void
      */
     public function processBatch(array $eHealthData, LegalEntity $legalEntity, ?string $token = null): void
     {
+        $previousToken = $this->token;
         $this->token = $token;
 
+        try {
+            $this->processBatchData($eHealthData, $legalEntity);
+        } finally {
+            $this->token = $previousToken;
+        }
+    }
+
+    /**
+     * Processes a batch of remote Employee Request data from eHealth with the current access token.
+     *
+     * @param  array  $eHealthData
+     * @param  LegalEntity  $legalEntity
+     * @return void
+     */
+    protected function processBatchData(array $eHealthData, LegalEntity $legalEntity): void
+    {
         // Fix for single object response vs array response
         // If eHealth returns a single associative array (has 'uuid' or 'id'), wrap it in a list.
         if (!empty($eHealthData) && (isset($eHealthData['uuid']) || isset($eHealthData['id']))) {
