@@ -60,7 +60,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * blocking only first_name, last_name, date_of_birth, tax_id
+     * blocking only date_of_birth and tax_id
      */
     public bool $isPartyDataPartiallyLocked = false;
 
@@ -88,6 +88,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     {
         try {
             $this->authorizeEmployeeFormAction();
+            $this->restoreLockedPersonalData();
             $this->applyEmployeeTypeBusinessRules();
             // The validation call is now dynamic
             $this->form->validate($this->form->rulesForSave($this));
@@ -104,11 +105,21 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         }
     }
 
-    // Used by resources/views/livewire/employee/party.blade.php
+    /**
+     * Validates and saves the employee request draft, then opens the request preview modal before KEP signing.
+     *
+     * Implements TV 3.23.1.4: the user reviews the submitted request data before signing it with KEP.
+     *
+     * @return void
+     *
+     * @see resources/views/livewire/employee/employee.blade.php
+     * @see resources/views/livewire/employee/parts/form-actions.blade.php
+     */
     public function prepareForSigning(): void
     {
         try {
             $this->authorizeEmployeeFormAction();
+            $this->restoreLockedPersonalData();
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
             $this->validatePartyDataConsistency();
@@ -116,7 +127,6 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->employeeRequestId = $this->employeeRequest->id;
 
             $this->flashSuccess(__('forms.employee_request_saved_successfully'));
-            // 3.23.1.4 — review submitted fields before KEP
             $this->dispatch('open-request-preview-modal');
         } catch (ValidationException $e) {
             $this->handleValidationException($e);
@@ -155,6 +165,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
         try {
             $this->authorizeEmployeeFormAction();
+            $this->restoreLockedPersonalData();
             // 1. Validate the form
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
@@ -607,8 +618,8 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
         if ($isExistingEmployee) {
             // 1. Lock Immutable Party Data
-            // Blocks: first_name, last_name, birth_date, tax_id
-            // Allows: second_name, gender, phones, email, documents (if needed), about_myself, working_experience
+            // Blocks: birth_date, tax_id (TV 3.23.1.7.1); first and last name stay editable
+            // Allows: names, gender, phones, email, documents (if needed), about_myself, working_experience
             $this->isPartyDataPartiallyLocked = true;
 
             // 2. Lock Immutable Position Data
@@ -707,7 +718,45 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Applies strict business rules for specific employee types before persistence.
+     * Locks the personal data and documents shown in the form, which replace the submitted ones on save.
+     * The e-mail may be entered when the shown data has none.
+     *
+     * @return void
+     */
+    protected function lockPersonalData(): void
+    {
+        $this->isPersonalDataLocked = true;
+        $this->lockedPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
+        $this->canEnterEmail = blank($this->form->party['email'] ?? null);
+        $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
+    }
+
+    /**
+     * Replaces the submitted personal data with the stored data of a party that is a current owner, otherwise
+     * with the locked data, keeping the locked e-mail or, when it may be entered, the submitted one.
+     *
+     * @return void
+     */
+    protected function restoreLockedPersonalData(): void
+    {
+        $partyId = $this->getRelevantPartyId();
+        $party = $partyId ? Party::find($partyId) : null;
+
+        if ($party?->employees()->currentOwners(legalEntity()->id)->exists()) {
+            $this->form->restorePersonalData($party);
+
+            return;
+        }
+
+        if ($this->lockedPersonalData !== []) {
+            $email = $this->lockedEmail ?? ($this->form->party['email'] ?? null);
+            $this->form->fill($this->lockedPersonalData);
+            $this->form->party['email'] = $email;
+        }
+    }
+
+    /**
+     * Sets the tax ID for employees without one and defaults an owner's working experience.
      */
     protected function applyEmployeeTypeBusinessRules(): void
     {
