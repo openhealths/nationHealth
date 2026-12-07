@@ -18,8 +18,9 @@ use Illuminate\Support\Facades\Log;
 /**
  * Continues the search of a missing party uuid in Get Employees list by tax_id from the second page.
  * Each page job carries the searched tax_id and the party uuids found on the previous pages and stops on the second distinct uuid.
- * After the last page a single unused uuid is filled when the party tax_id is unchanged, and the party verification
- * is synced by PartyVerificationDetailsUpsert, also on a retry that finds the same uuid already filled.
+ * After the last page a single unused uuid is filled by a conditional update of the party that still has no uuid
+ * and the searched tax_id, and the party verification is synced by PartyVerificationDetailsUpsert,
+ * also on a retry that finds the same uuid already filled.
  */
 class PartyUuidSync extends EHealthJob
 {
@@ -112,7 +113,11 @@ class PartyUuidSync extends EHealthJob
             return;
         }
 
-        if ($partyUuid === null || $this->party->taxId !== $this->taxId || Party::whereUuid($partyUuid)->exists()) {
+        $filled = $partyUuid !== null
+            && !Party::whereUuid($partyUuid)->exists()
+            && Party::whereKey($this->party->id)->whereNull('uuid')->whereTaxId($this->taxId)->update(['uuid' => $partyUuid]) === 1;
+
+        if (!$filled) {
             Log::warning('[PartyUuidSync] Party uuid is ambiguous, already used or the party tax_id changed', [
                 'party_id' => $this->party->id,
                 'legal_entity_id' => $this->legalEntity->id,
@@ -124,7 +129,7 @@ class PartyUuidSync extends EHealthJob
             return;
         }
 
-        $this->party->update(['uuid' => $partyUuid]);
+        $this->party->refresh();
 
         $this->batch()->add([new PartyVerificationDetailsUpsert($this->party, $this->legalEntity, standalone: true)]);
     }

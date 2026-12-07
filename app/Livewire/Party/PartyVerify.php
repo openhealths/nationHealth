@@ -284,9 +284,14 @@ class PartyVerify extends Component
                 return false;
             }
 
-            $this->party->update(['uuid' => $partyUuids->first()]);
+            $filled = Party::whereKey($this->party->id)
+                ->whereNull('uuid')
+                ->whereTaxId($taxId)
+                ->update(['uuid' => $partyUuids->first()]);
 
-            return true;
+            $this->party->refresh();
+
+            return $filled === 1;
         } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException $e) {
             Log::warning('[PartyVerify SyncOne] Party UUID resolution failed in eHealth', [
                 'party_id' => $this->party->id,
