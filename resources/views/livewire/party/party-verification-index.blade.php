@@ -39,14 +39,11 @@
                             <option value="VERIFICATION_NEEDED">
                                 {{ __('party_verification.statuses.VERIFICATION_NEEDED') }}
                             </option>
-                            <option value="VERIFICATION_NOT_NEEDED">
-                                {{ __('party_verification.statuses.VERIFICATION_NOT_NEEDED') }}
-                            </option>
                         </select>
                         <label
                             for="dracsDeathStatus"
                             class="label"
-                        >{{ __('party_verification.types.dracs_death') }}</label>
+                        >{{ __('forms.dracs_status') }}</label>
                     </div>
                 </div>
             </div>
