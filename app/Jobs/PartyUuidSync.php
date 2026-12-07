@@ -10,6 +10,7 @@ use App\Core\EHealthJob;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Crypt;
@@ -20,9 +21,9 @@ use Illuminate\Support\Facades\Log;
  * Each page job carries the searched tax_id and the party uuids found on the previous pages and stops on the second distinct uuid.
  * After the last page a single unused uuid is filled by a conditional update of the party that still has no uuid
  * and the searched tax_id, and the party verification is synced by PartyVerificationDetailsUpsert,
- * also on a retry that finds the same uuid already filled.
+ * also on a retry that finds the same uuid already filled. The queued payload with the tax_id is encrypted.
  */
-class PartyUuidSync extends EHealthJob
+class PartyUuidSync extends EHealthJob implements ShouldBeEncrypted
 {
     use SerializesModels;
 
