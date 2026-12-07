@@ -52,11 +52,16 @@ class EmployeeIndex extends EmployeeComponent
     protected const string BATCH_NAME = 'EmployeeFullSync';
     protected const string DEPENDENT_BATCH_NAME = 'EmployeeDetailsSync';
 
+    /** Statuses of the eHealth EMPLOYEE_STATUS dictionary, in filter order. */
+    protected const array EMPLOYEE_STATUS = [
+        Status::APPROVED, Status::REORGANIZED, Status::STOPPED,
+        Status::DISMISSED, Status::ENTERED_IN_ERROR, Status::DEACTIVATED,
+    ];
+
     // --- Component State for Filters ---
     public string $search = '';
     public array $status = [
         Status::APPROVED->value,
-        Status::NEW->value,
         Status::REORGANIZED->value,
     ];
     public array $filter = [
@@ -146,18 +151,6 @@ class EmployeeIndex extends EmployeeComponent
 
         // Set the sync status for Employee
         $this->syncStatus = $this->getSyncStatus();
-    }
-
-    public function hydrate(): void
-    {
-        $this->status = array_values(array_unique(array_map(
-            fn (string $status): string => match ($status) {
-                Status::SIGNED->value => Status::NEW->value,
-                Status::DISMISSED->value => Status::STOPPED->value,
-                default => $status,
-            },
-            $this->status,
-        )));
     }
 
     public function applyFilters(): void
@@ -257,45 +250,36 @@ class EmployeeIndex extends EmployeeComponent
     }
 
     /**
-     * Unique labels for the status multi-select (NEW covers SIGNED, STOPPED covers DISMISSED).
+     * Statuses of the eHealth EMPLOYEE_STATUS dictionary.
      *
      * @return array<string, string>
      */
     public function statusFilterOptions(): array
     {
-        return [
-            Status::APPROVED->value => __('forms.status.active'),
-            Status::NEW->value => __('forms.status.new'),
-            Status::STOPPED->value => __('forms.status.stopped'),
-            Status::ENTERED_IN_ERROR->value => __('forms.status.entered_in_error'),
-            Status::REORGANIZED->value => __('forms.reorganized'),
-        ];
+        $options = [];
+        foreach (self::EMPLOYEE_STATUS as $status) {
+            $options[$status->value] = $status->employmentLabel();
+        }
+
+        return $options;
     }
 
     /**
-     * Expand UI status keys to the values stored on employees / requests.
+     * Selected statuses restricted to the dictionary values.
+     * DEACTIVATED also selects AUTODEACTIVATED positions returned by eHealth.
      *
      * @return list<string>
      */
     public function statusesForQuery(): array
     {
-        if ($this->status === []) {
-            return [];
+        $allowed = array_map(static fn (Status $status): string => $status->value, self::EMPLOYEE_STATUS);
+        $statuses = array_values(array_intersect($allowed, $this->status));
+
+        if (in_array(Status::DEACTIVATED->value, $statuses, true)) {
+            $statuses[] = Status::AUTODEACTIVATED->value;
         }
 
-        $expanded = [];
-        foreach ($this->status as $status) {
-            $expanded = [
-                ...$expanded,
-                ...match ($status) {
-                    Status::NEW->value, Status::SIGNED->value => [Status::NEW->value, Status::SIGNED->value],
-                    Status::STOPPED->value, Status::DISMISSED->value => [Status::STOPPED->value, Status::DISMISSED->value],
-                    default => [$status],
-                },
-            ];
-        }
-
-        return array_values(array_unique(array_diff($expanded, ['VERIFIED', 'NOT_VERIFIED'])));
+        return $statuses;
     }
 
     /**
@@ -418,14 +402,12 @@ class EmployeeIndex extends EmployeeComponent
         $this->reset(['employeeToDeactivateId', 'employeeToDeactivateName', 'dismissalMessageType']);
     }
 
+    /**
+     * Resets filters to the declared defaults.
+     */
     public function resetFilters(): void
     {
         $this->reset(['filter', 'status', 'search']);
-        $this->status = [
-            Status::APPROVED->value,
-            Status::NEW->value,
-            Status::REORGANIZED->value,
-        ];
         $this->resetPage();
     }
 
