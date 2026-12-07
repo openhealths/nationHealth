@@ -477,11 +477,12 @@ class PartyVerificationTest extends TestCase
         // The local position is unknown in eHealth: its details return 404, the list by tax_id still finds the party.
         $list = Mockery::mock(EHealthResponse::class);
         $list->shouldReceive('validate')->once()->andReturn([['party' => ['uuid' => $partyUuid]]]);
+        $list->shouldReceive('isNotLast')->once()->andReturnFalse();
         $employeeApi = Mockery::mock(EmployeeApi::class);
         $employeeApi->shouldReceive('getDetails')->once()
             ->andThrow(new EHealthResponseException(new Response(new PsrResponse(404, [], '{"error":{"message":"Not found"}}'))));
         $employeeApi->shouldReceive('getMany')->once()
-            ->with(['tax_id' => '1234567890', 'legal_entity_id' => $legalEntity->uuid])
+            ->with(['tax_id' => '1234567890', 'legal_entity_id' => $legalEntity->uuid], 1)
             ->andReturn($list);
         $this->instance(EmployeeApi::class, $employeeApi);
 

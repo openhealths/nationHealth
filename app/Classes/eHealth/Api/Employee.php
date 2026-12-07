@@ -10,6 +10,7 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Core\Arr;
 use GuzzleHttp\Promise\PromiseInterface;
 use App\Exceptions\EHealth\EHealthConnectionException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
@@ -139,9 +140,9 @@ class Employee extends EHealthRequest
         }
 
         return array_map(static function (array $employee): array {
-            $employee['start_date'] = substr($employee['start_date'], 0, 10);
+            $employee['start_date'] = Carbon::parse($employee['start_date'])->toDateString();
             if (isset($employee['end_date'])) {
-                $employee['end_date'] = substr($employee['end_date'], 0, 10);
+                $employee['end_date'] = Carbon::parse($employee['end_date'])->toDateString();
             }
 
             return $employee;
@@ -254,12 +255,11 @@ class Employee extends EHealthRequest
 
         $validated = $validator->validated();
 
-        // Employment dates are stored as calendar dates, including when eHealth sends UTC timestamps.
-        $validated['start_date'] = substr($validated['start_date'], 0, 10);
+        $validated['start_date'] = Carbon::parse($validated['start_date'])->toDateString();
         if (isset($validated['end_date'])) {
-            $validated['end_date'] = substr($validated['end_date'], 0, 10);
+            $validated['end_date'] = Carbon::parse($validated['end_date'])->toDateString();
         }
-        $validated['party']['birth_date'] = substr($validated['party']['birth_date'], 0, 10);
+        $validated['party']['birth_date'] = Carbon::parse($validated['party']['birth_date'])->toDateString();
 
         if (!$this->groupByEntities) {
             return $validated;

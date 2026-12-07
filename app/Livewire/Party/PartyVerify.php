@@ -192,7 +192,7 @@ class PartyVerify extends Component
 
     /**
      * Fills a missing party uuid from Get Employee details of the latest position in the legal entity,
-     * then from Get Employees list by tax_id when exactly one unused party uuid is found.
+     * then from Get Employees list by tax_id when all its pages contain exactly one unused party uuid.
      *
      * @return bool True when the party uuid is filled.
      */
@@ -245,11 +245,14 @@ class PartyVerify extends Component
                 return false;
             }
 
-            $remote = EHealth::employee()
-                ->getMany(['tax_id' => $taxId, 'legal_entity_id' => $this->legalEntity->uuid])
-                ->validate();
+            $partyUuids = collect();
+            $page = 1;
 
-            $partyUuids = collect($remote)->pluck('party.uuid')->filter()->unique();
+            do {
+                $response = EHealth::employee()
+                    ->getMany(['tax_id' => $taxId, 'legal_entity_id' => $this->legalEntity->uuid], $page++);
+                $partyUuids = $partyUuids->merge(collect($response->validate())->pluck('party.uuid')->filter())->unique();
+            } while ($partyUuids->count() <= 1 && $response->isNotLast());
 
             if ($partyUuids->count() !== 1 || Party::whereUuid($partyUuids->first())->exists()) {
                 return false;
