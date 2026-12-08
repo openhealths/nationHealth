@@ -733,7 +733,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
     /**
      * Replaces the submitted personal data with the stored data of a party that is a current owner, otherwise
-     * with the locked data, keeping the locked e-mail or, when it may be entered, the submitted one.
+     * with the locked data. The e-mail is the locked one or, when it may be entered, the submitted one.
      *
      * @return void
      */
@@ -744,6 +744,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
         if ($party?->employees()->currentOwners(legalEntity()->id)->exists()) {
             $this->form->restorePersonalData($party);
+            $this->form->party['email'] = $this->lockedEmail ?? $this->form->party['email'];
 
             return;
         }
