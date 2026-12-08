@@ -20,6 +20,7 @@ use App\Classes\eHealth\EHealth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Queue\SerializesModels;
 use App\Classes\eHealth\EHealthResponse;
+use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
@@ -84,11 +85,11 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
 
         $employeeRequestPartyId = $employeeRequestUser?->partyId;
 
-        $remoteStatus = $validatedData['status'] ?? null;
-        $isTerminal = in_array($remoteStatus, ['APPROVED', 'REJECTED', 'EXPIRED'], true);
+        $remoteStatus = RequestStatus::tryFrom((string) ($validatedData['status'] ?? ''));
+        $isTerminal = in_array($remoteStatus, [RequestStatus::APPROVED, RequestStatus::REJECTED, RequestStatus::EXPIRED], true);
 
         $employeeUuid = null;
-        if ($remoteStatus === 'APPROVED') {
+        if ($remoteStatus === RequestStatus::APPROVED) {
             try {
                 $employeeUuid = EHealth::employeeRequest()
                     ->getEmployeeIdWithMisToken($this->employeeRequest->uuid)
