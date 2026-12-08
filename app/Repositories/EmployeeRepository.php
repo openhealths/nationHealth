@@ -252,13 +252,7 @@ readonly class EmployeeRepository
                 throw new UnexpectedValueException('Невідомий статус посади у відповіді ЕСОЗ.');
             }
 
-            $employee->newQuery()
-                ->whereKey($employee->id)
-                ->whereUuid(strtolower($data->uuid))
-                ->where('status', $employee->getRawOriginal('status'))
-                ->where('end_date', $employee->getRawOriginal('end_date'))
-                ->lockForUpdate()
-                ->firstOrFail();
+            Employee::unchangedSinceLoaded($employee, $data->uuid)->lockForUpdate()->firstOrFail();
 
             objectMapper()->map($data, $employee);
             $employee->status = $status;

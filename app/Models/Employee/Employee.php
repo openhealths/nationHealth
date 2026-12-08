@@ -171,6 +171,23 @@ class Employee extends BaseEmployee
             ->whereIsActive(true);
     }
 
+    /**
+     * Scope to the stored row of the position with the given eHealth id, status and end date as loaded.
+     *
+     * @param  Builder  $query
+     * @param  Employee  $employee  Position loaded before the update.
+     * @param  string  $uuid  Position id from the eHealth response.
+     * @return Builder
+     */
+    #[Scope]
+    protected function unchangedSinceLoaded(Builder $query, Employee $employee, string $uuid): Builder
+    {
+        return $query->whereKey($employee->id)
+            ->whereUuid(strtolower($uuid))
+            ->where('status', $employee->getRawOriginal('status'))
+            ->where('end_date', $employee->getRawOriginal('end_date'));
+    }
+
     #[Scope]
     protected function forParty(Builder $query, int $partyId): Builder
     {

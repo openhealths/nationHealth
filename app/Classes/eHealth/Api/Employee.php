@@ -124,10 +124,10 @@ class Employee extends EHealthRequest
 
         if ($withIdentity) {
             $rules += [
-                '*.division' => 'sometimes|nullable|array',
+                '*.division' => 'nullable|array',
                 '*.division.uuid' => 'sometimes|uuid',
-                '*.division_id' => 'sometimes|nullable|uuid',
-                '*.party.tax_id' => 'sometimes|nullable|string',
+                '*.division_id' => 'nullable|uuid',
+                '*.party.tax_id' => 'nullable|string',
             ];
         }
 
@@ -174,7 +174,7 @@ class Employee extends EHealthRequest
             'end_date' => 'nullable|date',
             'is_active' => 'required|boolean',
 
-            'division' => 'sometimes|nullable|array',
+            'division' => 'nullable|array',
 
             'party' => 'required|array',
             'party.uuid' => 'required|uuid',
@@ -183,19 +183,19 @@ class Employee extends EHealthRequest
             'party.first_name' => 'required|string',
             'party.last_name' => 'required|string',
             'party.second_name' => 'nullable|string',
-            'party.about_myself' => 'sometimes|nullable|string',
-            'party.working_experience' => 'sometimes|nullable|integer',
-            'party.gender' => 'sometimes|nullable|string',
+            'party.about_myself' => 'nullable|string',
+            'party.working_experience' => 'nullable|integer',
+            'party.gender' => 'nullable|string',
             'party.birth_date' => 'required|date',
             'party.verification_status' => 'required|string|in:VERIFIED,VERIFICATION_NEEDED,NOT_VERIFIED',
-            'party.declaration_count' => 'sometimes|nullable|integer',
-            'party.declaration_limit' => 'sometimes|nullable|integer',
+            'party.declaration_count' => 'nullable|integer',
+            'party.declaration_limit' => 'nullable|integer',
 
-            'party.phones' => 'sometimes|nullable|array',
+            'party.phones' => 'nullable|array',
             'party.phones.*.type' => 'required|string',
             'party.phones.*.number' => 'required|string',
 
-            'party.documents' => 'sometimes|nullable|array',
+            'party.documents' => 'nullable|array',
             'party.documents.*.type' => 'required|string',
             'party.documents.*.number' => 'required|string',
             'party.documents.*.issued_by' => 'nullable|string',
@@ -225,7 +225,7 @@ class Employee extends EHealthRequest
             $rules["{$employeeTypeKey}.educations.*.speciality"] = "required|string";
             $rules["{$employeeTypeKey}.educations.*.issued_date"] = "nullable|date_format:Y-m-d";
 
-            $rules["{$employeeTypeKey}.science_degree"] = 'sometimes|nullable|array';
+            $rules["{$employeeTypeKey}.science_degree"] = 'nullable|array';
             $rules["{$employeeTypeKey}.science_degree.country"] = "required_with:{$employeeTypeKey}.science_degree|string";
             $rules["{$employeeTypeKey}.science_degree.city"] = "required_with:{$employeeTypeKey}.science_degree|string";
             $rules["{$employeeTypeKey}.science_degree.degree"] = "required_with:{$employeeTypeKey}.science_degree|string";

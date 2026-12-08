@@ -707,7 +707,7 @@ class EmployeeIndex extends EmployeeComponent
      */
     public function syncOne(int $employeeId): void
     {
-        $employee = Employee::with(['party'])->where('legal_entity_id', legalEntity()->id)->find($employeeId);
+        $employee = Employee::with(['party'])->filterByLegalEntityId(legalEntity()->id)->find($employeeId);
 
         if (!$employee) {
             $this->dispatch('flashMessage', ['message' => 'Працівника не знайдено', 'type' => 'error']);
