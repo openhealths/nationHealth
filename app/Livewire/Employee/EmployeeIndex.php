@@ -245,8 +245,7 @@ class EmployeeIndex extends EmployeeComponent
     {
         $user = Auth::user();
 
-        return $user instanceof User
-            && $user->hasAllowedRole([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER]);
+        return $user instanceof User && $user->hasElevatedEmployeeRole();
     }
 
     /**
