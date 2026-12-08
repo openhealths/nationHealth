@@ -66,6 +66,7 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
      *
      * For an APPROVED request, employee_id and party_id are taken from the position returned by
      * Get Employee ID by Employee Request ID. On a failed lookup the stored link is kept.
+     * A returned position that is not stored yet clears the link and leaves the request PARTIAL for the next sync.
      *
      * @throws Throwable
      */
@@ -114,8 +115,8 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
                 ($employee?->partyId ?? $employeeRequestPartyId) ?? $this->employeeRequest->partyId
             ),
             [
-                'employee_id' => $employee?->id ?? $this->employeeRequest->employeeId,
-                'sync_status' => JobStatus::COMPLETED->value,
+                'employee_id' => $employeeUuid ? $employee?->id : $this->employeeRequest->employeeId,
+                'sync_status' => ($employeeUuid && !$employee) ? JobStatus::PARTIAL->value : JobStatus::COMPLETED->value,
                 'inserted_at' => Carbon::parse($validatedData['inserted_at'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s') ?? Carbon::now(),
             ]
         );
