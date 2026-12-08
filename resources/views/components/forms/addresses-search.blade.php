@@ -1,4 +1,5 @@
 @php
+    $dictionaries['STREET_TYPE'] ??= [];
     natcasesort($dictionaries['STREET_TYPE']);
 
     $addressTypes = dictionary()->basics()->byName('ADDRESS_TYPE') ?? [];

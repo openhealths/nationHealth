@@ -792,230 +792,24 @@
                             :aria-expanded="open"
                         >
                             <span class="text-base font-semibold text-gray-900 dark:text-white">
-                                {{ __('patients.patient_legal_representative') }}
+                                {{ __('patients.confidant_persons') }}
                             </span>
                             @icon('chevron-down', 'w-5 h-5 text-gray-400 transition-transform group-aria-expanded:rotate-180 shrink-0')
                         </button>
                     </h2>
                     <div x-show="open" wire:ignore.self>
                         <div class="border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
-                            <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-                                <h3 class="text-base font-semibold text-gray-900 dark:text-white">
-                                    {{ __('patients.confidant_persons') }}
-                                </h3>
-                                <div class="form-group group ml-auto w-48">
-                                    <select
-                                        id="filterIsExpired"
-                                        x-model.boolean="isExpired"
-                                        class="input-select peer w-full"
-                                    >
-                                        <option value="">{{ __('forms.all') }}</option>
-                                        <option value="false">{{ __('patients.active_status') }}</option>
-                                        <option value="true">{{ __('patients.inactive_status') }}</option>
-                                    </select>
-                                    <label class="label" for="filterIsExpired">{{ __('forms.status.label') }}</label>
-                                </div>
-                                <button
-                                    type="button"
-                                    class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
-                                    wire:click.prevent="syncConfidantPersons"
-                                    style="margin: 0 !important"
-                                >
-                                    @icon('refresh', 'w-4 h-4')
-                                    <span>{{ __('patients.sync_legal_representatives') }}</span>
-                                </button>
-                            </div>
+                            @if (app()->isLocal())
+                                @include('livewire.person.parts.representatives-preview', ['embedded' => true])
+                            @else
+                                @include('livewire.person.parts.card-representatives')
+                            @endif
 
-                            <div class="table-scroll">
-                            <table class="table-input w-full">
-                                <thead class="thead-input">
-                                    <tr>
-                                        <th scope="col" class="th-input">{{ __('forms.personal_data') }}</th>
-                                        <th scope="col" class="th-input">{{ __('forms.document') }}</th>
-                                        <th scope="col" class="th-input">{{ __('forms.phone') }}</th>
-                                        <th scope="col" class="th-input">
-                                            {{ __('patients.relationship_active_to') }}
-                                        </th>
-                                        <th scope="col" class="th-input">
-                                            {{ __('patients.relationship_confirmation_document') }}
-                                        </th>
-                                        <th scope="col" class="th-input">{{ __('forms.status.label') }}</th>
-                                        <th scope="col" class="th-input text-center">{{ __('forms.action') }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @php
-                                        $confidantPersons = $form->person['confidantPersons'] ?? [];
-                                    @endphp
-                                    @if (!empty($confidantPersons))
-                                        @foreach ($confidantPersons as $key => $relationship)
-                                            @php
-                                                $confidant = $relationship['person'] ?? [];
-                                                $confidantName = $confidant['names'][0] ?? [];
-                                                $confidantPhone = $confidant['phones'][0] ?? null;
-                                            @endphp
-                                            <tr
-                                                wire:key="confidant-{{ $key }}"
-                                                x-show="isExpired === null || isExpired === {{ $relationship['isActive'] ? 'false' : 'true' }}"
-                                            >
-                                                <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                    <div>
-                                                        {{ $confidantName['lastName'] ?? '' }} {{ $confidantName['firstName'] ?? '' }} {{ $confidantName['secondName'] ?? '' }}
-                                                    </div>
-                                                    <div class="mt-1 text-xs font-normal text-gray-500">
-                                                        {{ __('forms.gender') }} : {{ Gender::tryFrom($confidant['gender'] ?? '')?->label() ?? '-' }}
-                                                    </div>
-                                                    <div class="text-xs font-normal text-gray-500">
-                                                        @if ($confidant['noTaxId'] ?? false)
-                                                            {{ __('forms.rnokpp') }}: {{ __('forms.no_tax_id') }}
-                                                        @else
-                                                            {{ __('forms.rnokpp') }}: {{ ($confidant['taxId'] ?? null) ?: '-' }}
-                                                        @endif
-                                                    </div>
-                                                    <div class="text-xs font-normal text-gray-500">
-                                                        {{ __('patients.unzr') }}: {{ ($confidant['unzr'] ?? null) ?: '-' }}
-                                                    </div>
-                                                </td>
-                                                <td class="td-input align-top">
-                                                    @if (!empty($confidant['documents']))
-                                                        @foreach ($confidant['documents'] as $doc)
-                                                            <div class="mb-1">
-                                                                <span
-                                                                    class="font-medium"
-                                                                    >{{ $dictionaries['DOCUMENT_TYPE'][$doc['type']] ?? $doc['type'] }}</span
-                                                                ><br />
-                                                                <span class="text-xs text-gray-500">{{ $doc['number'] ?? '' }}</span>
-                                                            </div>
-                                                        @endforeach
-                                                    @else
-                                                        -
-                                                    @endif
-                                                </td>
-                                                <td class="td-input align-top">
-                                                    @if ($confidantPhone)
-                                                        <span class="font-medium">{{ $dictionaries['PHONE_TYPE'][$confidantPhone['type']] ?? $confidantPhone['type'] }}</span>
-                                                        <br />
-                                                        <span class="text-xs text-gray-500">{{ $confidantPhone['number'] ?? '' }}</span>
-                                                    @else
-                                                        -
-                                                    @endif
-                                                </td>
-                                                <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                    {{ !empty($relationship['activeTo']) ? Carbon::parse($relationship['activeTo'])->format('d.m.Y') : '-' }}
-                                                </td>
-                                                <td class="td-input align-top">
-                                                    @if (!empty($relationship['documentsRelationship']))
-                                                        @foreach ($relationship['documentsRelationship'] as $docRel)
-                                                            <div class="mb-1">
-                                                                <span
-                                                                    class="font-medium"
-                                                                    >{{ $dictionaries['DOCUMENT_RELATIONSHIP_TYPE'][$docRel['type']] ?? $docRel['type'] }}</span
-                                                                ><br />
-                                                                <span class="text-xs text-gray-500">{{ $docRel['number'] ?? '' }}</span>
-                                                                <br />
-                                                                <span class="text-xs text-gray-500">
-                                                                    {{ $docRel['recordType'] ? $dictionaries['DOCUMENT_RELATIONSHIP_RECORD_TYPE'][$docRel['recordType']] : '-' }}
-                                                                </span>
-                                                            </div>
-                                                        @endforeach
-                                                    @else
-                                                        -
-                                                    @endif
-                                                </td>
-                                                <td class="td-input align-top">
-                                                    @if ($relationship['isActive'])
-                                                        <span class="rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800 dark:bg-green-900 dark:text-green-200">
-                                                            {{ __('patients.active_status') }}
-                                                        </span>
-                                                    @else
-                                                        <span class="rounded-full bg-red-100 px-2 py-1 text-xs font-semibold text-red-800 dark:bg-red-900 dark:text-red-200">
-                                                            {{ __('patients.inactive_status') }}
-                                                        </span>
-                                                    @endif
-                                                    <div class="mt-2 text-xs text-gray-500">
-                                                        {{ __('patients.verification_status') }}:
-                                                        {{ $relationship['verificationStatus'] ? $dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_STATUSES'][$relationship['verificationStatus']] : '-' }}
-                                                    </div>
-                                                    <div class="text-xs text-gray-500">
-                                                        {{ __('patients.verification_reason') }}:
-                                                        {{ $relationship['verificationReason'] ? $dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_REASONS'][$relationship['verificationReason']] : '-' }}
-                                                    </div>
-                                                    <div class="text-xs text-gray-500">
-                                                        {{ __('patients.verification_comment') }}: {{ $relationship['verificationComment'] ?: '-' }}
-                                                    </div>
-                                                </td>
-                                                <td class="td-input text-center align-top">
-                                                    <div
-                                                        class="relative"
-                                                        x-data="{ openDropdown: false }"
-                                                        @click.outside="openDropdown = false"
-                                                    >
-                                                        <button
-                                                            @click="openDropdown = ! openDropdown"
-                                                            type="button"
-                                                            class="cursor-pointer rounded-full p-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
-                                                        >
-                                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                                        </button>
-                                                        <div
-                                                            x-show="openDropdown"
-                                                            x-transition
-                                                            x-cloak
-                                                            class="absolute right-0 z-10 w-56 rounded border border-gray-200 bg-white whitespace-nowrap shadow-lg dark:border-gray-600 dark:bg-gray-700"
-                                                        >
-                                                            <div class="py-1">
-                                                                {{-- A relationship the eHealth id of which is not known locally cannot be deactivated there --}}
-                                                                @if ($relationship['isActive'] && !empty($relationship['uuid']))
-                                                                    @can('create', ConfidantPerson::class)
-                                                                        <button
-                                                                            type="button"
-                                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm whitespace-nowrap text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                                            @click.prevent="
-                                                                                $wire.selectedConfidantPersonId = '{{ $confidant['uuid'] ?? '' }}';
-                                                                                selectedConfidantIndex = '{{ $key }}';
-                                                                                showDeactivateConfidantPersonDrawer = true;
-                                                                                openDropdown = false;
-                                                                            "
-                                                                        >
-                                                                            @icon('close-circle', 'w-4 h-4 text-gray-600 dark:text-gray-300')
-                                                                            {{ __('patients.deactivate_relationship') }}
-                                                                        </button>
-                                                                    @endcan
-                                                                @endif
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    @else
-                                        <tr>
-                                            <td colspan="7" class="td-input py-4 text-center text-gray-500">
-                                                {{ __('patients.no_confidant_persons') }}
-                                            </td>
-                                        </tr>
-                                    @endif
-                                </tbody>
-                            </table>
-                            </div>
-
-                            @can('create', ConfidantPerson::class)
-                                @if (!$this->hasLegalCapacityDocument())
-                                    <button
-                                        type="button"
-                                        @click="
-                                            resetForm();
-                                            resetSearchFilters();
-                                            confidantPerson.documentsRelationship = [];
-                                            showConfidantPersonDrawer = true;
-                                        "
-                                        class="mt-4 flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
-                                    >
-                                        @icon('plus', 'w-4 h-4')
-                                        <span>{{ __('patients.add_confidant_person') }}</span>
-                                    </button>
-                                @endif
-                            @endcan
+                            @if (app()->isLocal())
+                                @can('create', ConfidantPerson::class)
+                                    @include('livewire.person.parts.drawers.relationship-documents')
+                                @endcan
+                            @endif
                         </div>
 
                         @can('viewRequests', ConfidantPerson::class)

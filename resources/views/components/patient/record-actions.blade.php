@@ -1,17 +1,8 @@
-@props(['href' => null])
+@props(['href' => null, 'anchor' => null])
 
 <div
     x-data="{
         open: false,
-
-        toggle() {
-            if (this.open) {
-                return this.close();
-            }
-
-            this.$refs.button.focus();
-            this.open = true;
-        },
 
         close(focusAfter) {
             if (!this.open) return;
@@ -27,7 +18,7 @@
 >
     <button
         type="button"
-        @click="toggle()"
+        @click="open = !open"
         x-ref="button"
         :aria-expanded="open"
         :aria-controls="$id('record-actions')"
@@ -42,9 +33,16 @@
         x-cloak
         x-ref="panel"
         x-transition.origin.top.right
-        @click.outside="close($refs.button)"
+        @click.outside="if (! $refs.button.contains($event.target)) close()"
         :id="$id('record-actions')"
-        class="absolute right-0 top-full z-50 mt-2 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-md dark:border-gray-600 dark:bg-gray-700"
+        @if ($anchor)
+            x-anchor.fixed.bottom-end.offset.4="{{ $anchor }}"
+        @endif
+        @class([
+            'z-50 border border-gray-200 bg-white dark:border-gray-600 dark:bg-gray-700',
+            'w-max min-w-40 max-w-[calc(100vw-1rem)] overflow-hidden rounded-md shadow-sm [&>.dropdown-item]:whitespace-nowrap' => $anchor,
+            'absolute right-0 top-full mt-2 w-56 rounded-md py-1 shadow-md' => !$anchor,
+        ])
     >
         @if ($href)
             <a

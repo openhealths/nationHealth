@@ -546,8 +546,12 @@ trait ManagesConfidantPersonRelationships
      */
     protected function loadConfidantPersons(Person $person): array
     {
+        $withDetails = Auth::user()?->can('view', ConfidantPerson::class) === true;
+
         return $person->confidantPersons
-            ->map(static function (ConfidantPerson $relationship): array {
+            ->whereNotNull('person')
+            ->values()
+            ->map(static function (ConfidantPerson $relationship) use ($withDetails): array {
                 $confidant = $relationship->person;
 
                 return [
@@ -563,6 +567,11 @@ trait ManagesConfidantPersonRelationships
                                 'type' => $document->type,
                                 'number' => Str::mask($document->number, '*', 0, -2),
                                 'recordType' => $document->recordType,
+                                ...($withDetails ? [
+                                    'issuedBy' => $document->issuedBy,
+                                    'issuedAt' => $document->getRawOriginal('issued_at'),
+                                    'expirationDate' => $document->getRawOriginal('active_to') ?? $document->getRawOriginal('expiration_date'),
+                                ] : []),
                             ])
                             ->all()
                         : [],
@@ -571,6 +580,11 @@ trait ManagesConfidantPersonRelationships
                         'name' => $confidant->fullName,
                         'names' => Arr::toCamelCase($confidant->names->toArray()),
                         'gender' => $confidant->gender,
+                        ...($withDetails ? [
+                            'birthDate' => $confidant->birthDate,
+                            'birthCountry' => $confidant->birthCountry,
+                            'birthSettlement' => $confidant->birthSettlement,
+                        ] : []),
                         'noTaxId' => $confidant->noTaxId,
                         'taxId' => $confidant->taxId === null ? null : Str::mask($confidant->taxId, '*', 0, -2),
                         'unzr' => $confidant->unzr === null ? null : Str::mask($confidant->unzr, '*', 0, -2),

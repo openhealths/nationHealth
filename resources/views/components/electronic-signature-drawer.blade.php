@@ -1,18 +1,21 @@
 @props ([
     'model' => 'showMergeSignatureDrawer', 'preview' => false,
     'idPrefix' => 'merge', 'onCancel' => null, 'header' => null,
+    'certificateAuthorities' => null,
+    'noTeleport' => false,
+    'onPreviewComplete' => null, 'panelWidth' => null, 'topClass' => 'top-0',
 ])
 @php
     $cancelAction = $onCancel ?? $model.' = false';
-    $certificateAuthorities = $preview
-        ? [['id' => 'preview-knedp', 'name' => 'КНЕДП «Дія»']]
-        : signatureService()->getCertificateAuthorities();
+    $certificateAuthorities ??= signatureService()->getCertificateAuthorities();
 @endphp
 <x-dialog-drawer
+    :noTeleport="$noTeleport"
     x-model="{{ $model }}"
     onCloseClick="{{ $model }} = false"
     maxWidth="4/5"
-    :customWidth="$preview ? 'w-full lg:w-[calc(100%-19.5rem)]' : null"
+    :topClass="$topClass"
+    :customWidth="$panelWidth ?? ($preview ? 'w-full lg:w-[calc(100%-19.5rem)]' : null)"
     :overlayWidth="$preview ? '100%' : null"
     :stopClickPropagation="$preview"
     :zIndex="$preview ? '50' : '40'"
@@ -23,7 +26,7 @@
         </x-slot>
     @endif
     <x-slot name="title">
-        {{ __('preperson.merge.electronic_signature') }}
+        {{ __('forms.electronic_signature') }}
     </x-slot>
 
     <div
@@ -50,13 +53,11 @@
             }
         "
     >
-        <div class="space-y-6 max-w-2xl">
-            <div>
-                <label for="{{ $idPrefix }}Knedp" class="default-label"
-                    >{{ __('forms.knedp') }} *</label
-                >
+        <div class="w-full max-w-4xl space-y-7 pt-6 sm:ml-6 sm:w-auto sm:pt-10">
+            <div class="relative">
                 <select
-                    class="{{ $preview ? 'input-select w-full' : 'input-modal w-full' }}"
+                    class="peer input-select w-full"
+                    aria-required="true"
                     @if ($preview)
                         x-model="provider"
                         :aria-invalid="attempted && !provider"
@@ -67,16 +68,19 @@
                     name="{{ $idPrefix }}Knedp"
                     id="{{ $idPrefix }}Knedp"
                 >
-                    <option value="" selected>{{ __('forms.select') }}</option>
+                    <option value="">– {{ __('forms.select') }} –</option>
                     @foreach ($certificateAuthorities as $certificateType)
                         <option
                             value="{{ $certificateType['id'] }}"
-                            wire:key="merge-{{ $certificateType['id'] }}"
+                            wire:key="{{ $idPrefix }}-authority-{{ $certificateType['id'] }}"
                         >
                             {{ $certificateType['name'] }}
                         </option>
                     @endforeach
                 </select>
+                <label for="{{ $idPrefix }}Knedp" class="label">
+                    {{ __('forms.knedp') }} *
+                </label>
                 @if ($preview)
                     <p id="{{ $idPrefix }}KnedpError" x-show="attempted && !provider" x-cloak role="alert" class="text-error">
                         {{ __('validation.required', ['attribute' => __('forms.knedp')]) }}
@@ -88,10 +92,9 @@
             </div>
 
             <div>
-                <label
-                    class="default-label"
-                    >{{ __('preperson.merge.container_path') }}</label
-                >
+                <label for="{{ $idPrefix }}KeyFile" class="mb-2 block text-xs text-gray-500 dark:text-gray-400">
+                    {{ __('forms.key_container_path') }} *
+                </label>
                 <label
                     for="{{ $idPrefix }}KeyFile"
                     @dragover.prevent
@@ -109,17 +112,15 @@
                             }
                         "
                     @endif
-                    class="flex flex-col items-center justify-center w-full h-48 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:hover:border-gray-500"
+                    class="flex h-48 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 text-gray-500 hover:bg-gray-100 focus-within:ring-2 focus-within:ring-blue-500 sm:h-76 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-400 dark:hover:bg-gray-600"
                 >
                     <div
                         class="flex flex-col items-center justify-center pt-5 pb-6"
                     >
-                        @icon ('upload', 'w-8 h-8 mb-4 text-gray-500 dark:text-gray-400')
+                        @icon('cloud-upload', 'mb-4 size-10')
                         <p class="mb-2 px-2 text-sm text-gray-500 dark:text-gray-400 text-center">
-                            <span
-                                class="font-semibold text-blue-600 dark:text-blue-400"
-                                >{{ __('forms.drag_key_file') }}</span
-                            >
+                            <span class="font-semibold">{{ __('forms.drag_key_file_here') }}</span>
+                            {{ __('forms.or_upload_from_device') }}
                         </p>
                         <p class="px-2 text-xs text-gray-500 dark:text-gray-400 text-center">
                             {{ __('forms.key_file_extension_hint') }}
@@ -128,7 +129,8 @@
                     <input
                         id="{{ $idPrefix }}KeyFile"
                         type="file"
-                        class="hidden"
+                        class="sr-only"
+                        aria-required="true"
                         accept=".dat,.pfx,.pk8,.zs2,.jks,.p7s"
                         @if ($preview)
                             :aria-invalid="attempted && !fileName"
@@ -181,7 +183,11 @@
                         x-transition
                         class="text-sm text-green-700 mt-2 font-medium"
                     >
-                        {!! __('forms.file_uploaded_success', ['name' => '<span class="font-semibold" x-text="fileName"></span>']) !!}
+                        @if ($preview)
+                            <span x-text="fileName"></span>
+                        @else
+                            {!! __('forms.file_uploaded_success', ['name' => '<span class="font-semibold" x-text="fileName"></span>']) !!}
+                        @endif
                     </div>
                 </template>
 
@@ -196,24 +202,26 @@
             </div>
 
             <div>
-                <label for="{{ $idPrefix }}Password" class="default-label"
-                    >{{ __('forms.password') }} *</label
-                >
-                <x-password-field>
+                <x-password-field class="[&:has(input:placeholder-shown)>button]:invisible">
                     <input
                         @if ($preview)
                             x-model="password"
-                        :aria-invalid="attempted && !password"
-                        aria-describedby="{{ $idPrefix }}PasswordError"
+                            :aria-invalid="attempted && !password"
+                            aria-describedby="{{ $idPrefix }}PasswordError"
                         @else
                             wire:model="form.password"
                         @endif
                         type="password"
-                        class="{{ $preview ? 'input w-full' : 'default-input w-full' }}"
+                        class="peer input w-full"
+                        placeholder=" "
+                        aria-required="true"
                         id="{{ $idPrefix }}Password"
                         name="{{ $idPrefix }}Password"
                         autocomplete="{{ $preview ? 'off' : 'current-password' }}"
                     />
+                    <label for="{{ $idPrefix }}Password" class="label">
+                        {{ __('forms.password') }} *
+                    </label>
                 </x-password-field>
                 @if ($preview)
                     <p id="{{ $idPrefix }}PasswordError" x-show="attempted && !password" x-cloak role="alert" class="text-error">
@@ -225,7 +233,7 @@
                 @enderror
             </div>
 
-            <div class="flex gap-3 pt-6">
+            <div class="flex flex-wrap gap-4 pt-6 sm:gap-8">
                 <button
                     type="button"
                     @click="{{ $cancelAction }}"
@@ -239,7 +247,9 @@
                         type="button"
                         @click="
                             attempted = true;
-                            if (provider && fileName && password) {{ $model }} = false;
+                            if (provider && fileName && password) {
+                                {{ $onPreviewComplete ?? ($model . ' = false') }};
+                            }
                         "
                         class="button-primary"
                     >

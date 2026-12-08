@@ -163,7 +163,7 @@ class PersonUpdate extends PersonComponent
                 'documents',
                 'phones',
                 'authenticationMethods',
-                'confidantPersons.person:id,uuid,gender,tax_id,unzr',
+                'confidantPersons.person:id,uuid,gender,no_tax_id,tax_id,unzr,birth_date,birth_country,birth_settlement',
                 'confidantPersons.person.names',
                 'confidantPersons.documentsRelationship',
                 'confidantPersons.person.phones',
