@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Livewire\EmployeeRole;
 
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeRoleDetails;
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeRoleGetMany;
 use App\Classes\eHealth\EHealth;
 use App\Dto\EmployeeRole\Model as EmployeeRoleData;
+use App\Enums\EmployeeRole\Status;
 use App\Enums\JobStatus;
+use App\Enums\User\Role;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Jobs\EmployeeRoleSync;
@@ -20,13 +24,14 @@ use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\FormTrait;
 use Illuminate\Bus\Batch;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
@@ -43,28 +48,36 @@ class EmployeeRoleIndex extends Component
     protected const string BATCH_NAME = 'EmployeeRoleSync';
 
     /**
-     * Selected employee (used as employee_id filter).
+     * Whether the list shows the roles found in eHealth by the filters instead of the stored ones.
+     *
+     * @var bool
+     */
+    #[Url(as: 'search')]
+    public bool $isSearching = false;
+
+    /**
+     * Selected employee, sent as employee_id.
      *
      * @var string|null
      */
     #[Url(as: 'employee')]
-    public ?string $employeeIdFilter = null;
+    public ?string $filterEmployeeId = null;
 
     /**
-     * Selected healthcare service (used as healthcare_service_id filter).
+     * Selected healthcare service, sent as healthcare_service_id.
      *
      * @var string|null
      */
     #[Url(as: 'healthcare_service')]
-    public ?string $healthcareServiceIdFilter = null;
+    public ?string $filterHealthcareServiceId = null;
 
     /**
-     * Statuses by default.
+     * Selected status, active roles by default.
      *
-     * @var array|string[]
+     * @var string|null
      */
     #[Url(as: 'status')]
-    public array $statusFilter = ['ACTIVE'];
+    public ?string $filterStatus = Status::ACTIVE->value;
 
     protected array $dictionaryNames = ['SPECIALITY_TYPE', 'PROVIDING_CONDITION'];
 
@@ -117,26 +130,33 @@ class EmployeeRoleIndex extends Component
         unset($this->isSync);
     }
 
+    /**
+     * Load the dictionaries with deactivated values too: the list only names the values of the stored records and
+     * offers none of them for selection.
+     *
+     * @return void
+     */
     public function mount(): void
     {
-        $this->getDictionary();
+        $this->dictionaries = dictionary()->basics()
+            ->getMultipleFormatted($this->dictionaryNames, onlyActive: false)
+            ->toArray();
 
         $this->syncStatus = $this->getSyncStatus();
     }
 
     /**
-     * Employees that have roles in the current legal entity (filter options).
+     * Employees of the current legal entity whose type can have a role, active or not (filter options).
+     * Not limited to the stored roles, so a search in eHealth works before the roles are synchronized.
      *
      * @return array
      */
     #[Computed]
     public function employees(): array
     {
-        $employeeIds = EmployeeRole::query()
-            ->whereHas('healthcareService', static fn(Builder $query): Builder => $query->whereLegalEntityId(legalEntity()->id))
-            ->select('employee_id');
-
-        return Employee::whereIn('id', $employeeIds)
+        return Employee::whereLegalEntityId(legalEntity()->id)
+            ->whereIn('employee_type', [Role::DOCTOR, Role::SPECIALIST, Role::ASSISTANT, Role::LABORANT])
+            ->whereNotNull('uuid')
             ->with([
                 'party:id,first_name,last_name,second_name',
                 'specialities:specialityable_id,specialityable_type,speciality,speciality_officio',
@@ -157,50 +177,137 @@ class EmployeeRoleIndex extends Component
     }
 
     /**
-     * Healthcare services that have roles in the current legal entity (filter options).
+     * Healthcare services of the current legal entity an employee role can belong to (filter options).
+     * Not limited to the stored roles, so a search in eHealth works before the roles are synchronized.
+     * The label names the providing condition too, since one division can have services of the same speciality with
+     * different conditions.
      *
      * @return array
      */
     #[Computed]
     public function healthcareServices(): array
     {
-        return HealthcareService::whereLegalEntityId(legalEntity()->id)
-            ->whereIn('id', EmployeeRole::query()->select('healthcare_service_id'))
-            ->with('division:id,name')
-            ->get(['id', 'uuid', 'speciality_type', 'division_id'])
-            ->map(function (HealthcareService $healthcareService): array {
-                $specialityPrefix = $healthcareService->specialityType
-                    ? ($this->dictionaries['SPECIALITY_TYPE'][$healthcareService->specialityType] ?? '') . ' - '
-                    : '';
-
-                return [
-                    'uuid' => $healthcareService->uuid,
-                    'label' => $specialityPrefix . $healthcareService->division->name,
-                ];
-            })
+        return Repository::healthcareService()
+            ->forEmployeeRoles(legalEntity())
+            ->map(fn(HealthcareService $healthcareService): array => [
+                'uuid' => $healthcareService->uuid,
+                'label' => $this->dictionaries['SPECIALITY_TYPE'][$healthcareService->specialityType]
+                    . ' - ' . $healthcareService->division->name
+                    . ($healthcareService->providingCondition
+                        ? ' - ' . $this->dictionaries['PROVIDING_CONDITION'][$healthcareService->providingCondition]
+                        : ''),
+            ])
             ->toArray();
     }
 
-    public function applyFilters(): void
+    /**
+     * Stored records of the roles found in eHealth, by uuid: the row actions work on them.
+     *
+     * @return Collection
+     */
+    #[Computed]
+    public function localEmployeeRoles(): Collection
     {
+        return EmployeeRole::forLegalEntity()
+            ->whereIn('uuid', $this->employeeRoles->pluck('uuid'))
+            ->get()
+            ->keyBy('uuid');
+    }
+
+    /**
+     * Employees of the roles found in eHealth, by uuid.
+     *
+     * @return Collection
+     */
+    #[Computed]
+    public function employeesByUuid(): Collection
+    {
+        return Employee::whereLegalEntityId(legalEntity()->id)
+            ->whereIn('uuid', $this->employeeRoles->pluck('employeeUuid')->unique())
+            ->with('party:id,first_name,last_name,second_name')
+            ->get(['id', 'uuid', 'party_id'])
+            ->keyBy('uuid');
+    }
+
+    /**
+     * Healthcare services of the roles found in eHealth, by uuid.
+     *
+     * @return Collection
+     */
+    #[Computed]
+    public function healthcareServicesByUuid(): Collection
+    {
+        return HealthcareService::whereLegalEntityId(legalEntity()->id)
+            ->whereIn('uuid', $this->employeeRoles->pluck('healthcareServiceUuid')->unique())
+            ->with('division:id,name')
+            ->get(['id', 'uuid', 'division_id', 'speciality_type', 'providing_condition'])
+            ->keyBy('uuid');
+    }
+
+    /**
+     * Search eHealth by the chosen filters from the first page.
+     *
+     * @return void
+     */
+    public function search(): void
+    {
+        $this->isSearching = true;
         $this->resetPage();
     }
 
+    /**
+     * Clear all filters and return to the first page of the stored roles.
+     *
+     * @return void
+     */
     public function resetFilters(): void
     {
-        $this->reset(['employeeIdFilter', 'healthcareServiceIdFilter', 'statusFilter']);
-
+        $this->reset(['filterEmployeeId', 'filterHealthcareServiceId', 'filterStatus', 'isSearching']);
         $this->resetPage();
     }
 
-    public function updatedEmployeeIdFilter(): void
+    /**
+     * Store a role found in eHealth that isn't stored yet, as the synchronization does.
+     *
+     * @param  string  $uuid
+     * @param  bool  $openView  Whether to open the page of the role once it is stored
+     * @return int|null Id of the stored role, null when it couldn't be stored
+     */
+    public function syncByUuid(string $uuid, bool $openView = false): ?int
     {
-        $this->resetPage();
-    }
+        if (Auth::user()->cannot('sync', EmployeeRole::class)) {
+            Session::flash('error', __('employee-roles.policy.sync'));
 
-    public function updatedHealthcareServiceIdFilter(): void
-    {
-        $this->resetPage();
+            return null;
+        }
+
+        try {
+            $response = EHealth::employeeRole()->getById($uuid);
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle("Error when getting $uuid employee role");
+
+            return null;
+        }
+
+        try {
+            Repository::employeeRole()->sync(new EmployeeRoleGetMany([$response->validate()]));
+        } catch (Throwable $exception) {
+            $this->handleDatabaseErrors(
+                $exception,
+                "Failed to store $uuid employee role found in eHealth",
+                __('employee-roles.errors.sync_failed'),
+            );
+
+            return null;
+        }
+
+        $employeeRole = EmployeeRole::forLegalEntity()->whereUuid($uuid)->firstOrFail();
+
+        if ($openView) {
+            $this->redirectRoute('employee-role.view', [legalEntity(), $employeeRole->id], navigate: true);
+        }
+
+        return $employeeRole->id;
     }
 
     public function deactivate(EmployeeRole $employeeRole): void
@@ -238,7 +345,7 @@ class EmployeeRoleIndex extends Component
 
     public function sync(): void
     {
-        if (Auth::user()->cannot('viewAny', EmployeeRole::class)) {
+        if (Auth::user()->cannot('sync', EmployeeRole::class)) {
             Session::flash('error', __('employee-roles.policy.sync'));
 
             return;
@@ -308,14 +415,66 @@ class EmployeeRoleIndex extends Component
         }
     }
 
+    /**
+     * Data of the roles found in eHealth by the filters after a search, otherwise the stored roles that match them.
+     *
+     * @return LengthAwarePaginator
+     */
     #[Computed]
     public function employeeRoles(): LengthAwarePaginator
     {
+        return $this->isSearching ? $this->searchEmployeeRolesFromEHealth() : $this->paginateLocalEmployeeRoles();
+    }
+
+    /**
+     * Stored roles of the current legal entity that match the filters.
+     *
+     * @return LengthAwarePaginator
+     */
+    protected function paginateLocalEmployeeRoles(): LengthAwarePaginator
+    {
         return EmployeeRole::forLegalEntity()
-            ->filterByEmployeeId($this->employeeIdFilter)
-            ->filterByHealthcareServiceId($this->healthcareServiceIdFilter)
-            ->filterByStatus($this->statusFilter)
+            ->filterByEmployeeId($this->filterEmployeeId)
+            ->filterByHealthcareServiceId($this->filterHealthcareServiceId)
+            ->filterByStatus($this->filterStatus)
             ->paginate(config('pagination.per_page'));
+    }
+
+    /**
+     * Page of roles found in eHealth by the filters, as the data eHealth returned, without storing it.
+     *
+     * @return LengthAwarePaginator
+     */
+    protected function searchEmployeeRolesFromEHealth(): LengthAwarePaginator
+    {
+        $perPage = config('pagination.per_page');
+        $page = $this->getPage();
+        $employeeRoles = [];
+        $total = 0;
+
+        try {
+            $response = EHealth::employeeRole()->getMany(array_filter([
+                'employee_id' => $this->filterEmployeeId,
+                'healthcare_service_id' => $this->filterHealthcareServiceId,
+                'status' => $this->filterStatus,
+                'page' => $page,
+                'page_size' => $perPage,
+            ]));
+
+            $employeeRoles = array_map(
+                static fn(EmployeeRoleDetails $details): EmployeeRoleData => objectMapper()->map($details, EmployeeRoleData::class),
+                $response->validate()->all(),
+            );
+            $total = $response->getPaging()['total_entries'];
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Error while searching employee roles');
+        } catch (ValidationException) {
+            Session::flash('error', __('employee-roles.errors.search_failed'));
+        }
+
+        return new LengthAwarePaginator(collect($employeeRoles), $total, $perPage, $page, [
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
+        ]);
     }
 
     /**

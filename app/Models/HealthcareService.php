@@ -161,14 +161,15 @@ class HealthcareService extends Model
         return $query->whereHas('type.coding', static fn(Builder $coding): Builder => $coding->where('code', $typeCode));
     }
 
+    /**
+     * Active healthcare services: the ACTIVE status with the is_active flag set.
+     *
+     * @param  Builder  $query
+     * @return Builder
+     */
     #[Scope]
     protected function active(Builder $query): Builder
     {
-        return $query->whereLegalEntityId(legalEntity()->id)
-            ->whereIsActive(true)
-            ->whereStatus(Status::ACTIVE)
-            ->with('division:id,name')
-            ->select(['division_id', 'uuid', 'speciality_type'])
-            ->orderBy('speciality_type');
+        return $query->whereIsActive(true)->whereStatus(Status::ACTIVE);
     }
 }

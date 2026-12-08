@@ -1,3 +1,5 @@
+@use('App\Dto\Transform\LocalDateTime')
+@use('App\Enums\EmployeeRole\Status')
 @use('App\Enums\JobStatus')
 @use('App\Models\EmployeeRole')
 
@@ -12,57 +14,47 @@
                 </x-buttons.create>
             @endcan
 
-            <button
-                type="button"
-                wire:click="{{ !$this->isSync ? 'sync' : '' }}"
-                class="{{ $this->isSync ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                {{ $this->isSync ? 'disabled' : '' }}
-            >
-                @icon('refresh', 'w-4 h-4')
-                <span>{{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-            </button>
+            @can('sync', EmployeeRole::class)
+                <button
+                    type="button"
+                    wire:click="{{ !$this->isSync ? 'sync' : '' }}"
+                    class="{{ $this->isSync ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
+                    {{ $this->isSync ? 'disabled' : '' }}
+                >
+                    @icon('refresh', 'w-4 h-4')
+                    <span>{{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
+                </button>
+            @endcan
         </div>
 
         <x-slot name="navigation">
-            <div class="-my-4 flex flex-col">
-                <form wire:submit.prevent="applyFilters">
-                    <div>
-                        <div class="form-row-3">
-                            <x-forms.combobox
-                                :options="$this->employees"
-                                bind="employeeIdFilter"
-                                bindValue="uuid"
-                                bindParam="label"
-                                :label="__('employee-roles.search_by_employee')"
-                            />
-                        </div>
+            <div class="-mb-4 flex flex-col">
+                <form wire:submit.prevent="search">
+                    <div class="form-row-3 items-end">
+                        <x-forms.combobox
+                            :options="$this->employees"
+                            bind="filterEmployeeId"
+                            bindValue="uuid"
+                            bindParam="label"
+                            :label="__('employee-roles.search_by_employee')"
+                            :is-clearable="true"
+                        />
 
-                        <div class="form-row-3">
-                            <x-forms.combobox
-                                :options="$this->healthcareServices"
-                                bind="healthcareServiceIdFilter"
-                                bindValue="uuid"
-                                bindParam="label"
-                                :label="__('employee-roles.healthcareServiceId')"
-                            />
-                        </div>
+                        <x-forms.combobox
+                            :options="$this->healthcareServices"
+                            bind="filterHealthcareServiceId"
+                            bindValue="uuid"
+                            bindParam="label"
+                            :label="__('employee-roles.healthcareServiceId')"
+                            :is-clearable="true"
+                        />
 
-                        @php
-                            $statusOptions = [
-                                'ACTIVE' => __('forms.status.active'),
-                                'INACTIVE' => __('forms.status.non_active'),
-                            ];
-                        @endphp
-
-                        <div class="form-row-3">
-                            <x-forms.multiselect
-                                bind="statusFilter"
-                                :options="$statusOptions"
-                                label="{{ __('forms.status.label') }}"
-                                :showAllIfEmpty="true"
-                                :live="true"
-                            />
-                        </div>
+                        <x-forms.listbox
+                            :options="Status::options()"
+                            bind="filterStatus"
+                            :label="__('forms.status.label')"
+                            :is-clearable="true"
+                        />
                     </div>
 
                     <div class="mt-6 mb-9 flex w-full flex-col gap-2 sm:flex-row">
@@ -71,7 +63,12 @@
                             <span>{{ __('forms.search') }}</span>
                         </button>
 
-                        <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
+                        <button
+                            type="button"
+                            wire:click="resetFilters"
+                            @click="$dispatch('reset-comboboxes')"
+                            class="button-primary-outline-red"
+                        >
                             {{ __('forms.reset_all_filters') }}
                         </button>
                     </div>
@@ -100,21 +97,38 @@
                     ]"
                 >
                     @foreach ($employeeRoles as $employeeRole)
-                        <tr wire:key="{{ $employeeRole->id }}">
-                            <td class="index-table-td-primary">{{ $employeeRole->employee->fullName }}</td>
+                        @php
+                            // After a search the rows hold the found data: names come from the stored records, dates are UTC strings
+                            if ($this->isSearching) {
+                                $localRole = $this->localEmployeeRoles->get($employeeRole->uuid);
+                                $employee = $this->employeesByUuid->get($employeeRole->employeeUuid);
+                                $healthcareService = $this->healthcareServicesByUuid->get($employeeRole->healthcareServiceUuid);
+                                $status = Status::from($employeeRole->status);
+                                $startDate = LocalDateTime::toLocal($employeeRole->startDate)['date'];
+                                $endDate = $employeeRole->endDate ? LocalDateTime::toLocal($employeeRole->endDate)['date'] : '';
+                            } else {
+                                $localRole = $employeeRole;
+                                $employee = $employeeRole->employee;
+                                $healthcareService = $employeeRole->healthcareService;
+                                $status = $employeeRole->status;
+                                $startDate = formatDisplayDate($employeeRole->startDate);
+                                $endDate = formatDisplayDate($employeeRole->endDate);
+                            }
+                        @endphp
+
+                        <tr wire:key="{{ $employeeRole->uuid }}">
+                            <td class="index-table-td-primary">{{ $employee?->fullName ?? '-' }}</td>
                             <td>
-                                {{ $dictionaries['SPECIALITY_TYPE'][$employeeRole->healthcareService->specialityType] }}
+                                {{ $dictionaries['SPECIALITY_TYPE'][$healthcareService->specialityType ?? ''] ?? '-' }}
                             </td>
-                            <td>{{ $employeeRole->healthcareService->division->name }}</td>
+                            <td>{{ $healthcareService?->division?->name ?? '-' }}</td>
                             <td>
-                                {{ $dictionaries['PROVIDING_CONDITION'][$employeeRole->healthcareService->providingCondition] }}
+                                {{ $dictionaries['PROVIDING_CONDITION'][$healthcareService->providingCondition ?? ''] ?? '-' }}
                             </td>
-                            <td>{{ formatDisplayDate($employeeRole->startDate) }}</td>
-                            <td>{{ formatDisplayDate($employeeRole->endDate) ?: '-' }}</td>
+                            <td>{{ $startDate }}</td>
+                            <td>{{ $endDate ?: '-' }}</td>
                             <td>
-                                <span class="{{ $employeeRole->status->color() }}">
-                                    {{ $employeeRole->status->label() }}
-                                </span>
+                                <span class="{{ $status->color() }}"> {{ $status->label() }} </span>
                             </td>
                             <td class="index-table-td-actions">
                                 <div class="relative flex justify-center">
@@ -158,27 +172,61 @@
                                             :id="$id('dropdown-button')"
                                             class="absolute right-0 z-50 mt-2 w-auto max-w-[20rem] min-w-40 rounded-md border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-700"
                                         >
-                                            @can('view', $employeeRole)
-                                                <a
-                                                    href="{{ route('employee-role.view', [legalEntity(), $employeeRole->id]) }}"
-                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                            @if ($localRole)
+                                                @can('view', $localRole)
+                                                    <a
+                                                        href="{{ route('employee-role.view', [legalEntity(), $localRole->id]) }}"
+                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                    >
+                                                        @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                        {{ __('forms.view') }}
+                                                    </a>
+                                                @endcan
+
+                                                {{-- After a search the stored record can lag behind the status found in eHealth --}}
+                                                @if ($status === Status::ACTIVE)
+                                                    @can('deactivate', $localRole)
+                                                        <button
+                                                            @click.prevent="show = true"
+                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
+                                                        >
+                                                            @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
+                                                            {{ __('forms.deactivate') }}
+                                                        </button>
+
+                                                        @include('livewire.employee-role.modals.deactivate-modal', ['employeeRole' => $localRole])
+                                                    @endcan
+                                                @endif
+                                            @else
+                                                {{-- Each action first stores the found role, then goes on with the stored record --}}
+                                                <button
+                                                    type="button"
+                                                    data-uuid="{{ $employeeRole->uuid }}"
+                                                    @click="$wire.syncByUuid($el.dataset.uuid, true)"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                 >
                                                     @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
                                                     {{ __('forms.view') }}
-                                                </a>
-                                            @endcan
-
-                                            @can('deactivate', $employeeRole)
-                                                <button
-                                                    @click.prevent="show = true"
-                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
-                                                >
-                                                    @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
-                                                    {{ __('forms.deactivate') }}
                                                 </button>
 
-                                                @include('livewire.employee-role.modals.deactivate-modal')
-                                            @endcan
+                                                {{-- The confirmation opens once the role is stored --}}
+                                                @if ($status === Status::ACTIVE)
+                                                    @can('deactivate', EmployeeRole::class)
+                                                        <button
+                                                            type="button"
+                                                            data-uuid="{{ $employeeRole->uuid }}"
+                                                            @click="
+                                                                show =
+                                                                    (await $wire.syncByUuid($el.dataset.uuid)) !== null
+                                                            "
+                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
+                                                        >
+                                                            @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
+                                                            {{ __('forms.deactivate') }}
+                                                        </button>
+                                                    @endcan
+                                                @endif
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -192,5 +240,5 @@
         </div>
     </div>
 
-    <livewire:components.x-message :key="time()" />
+    <livewire:components.x-message :key="now()->timestamp" />
 </div>

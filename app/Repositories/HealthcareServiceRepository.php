@@ -11,6 +11,7 @@ use App\Models\HealthcareService;
 use App\Models\LegalEntity;
 use App\Models\MedicalEvents\Sql\CodeableConcept;
 use App\Repositories\MedicalEvents\Repository;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -140,6 +141,25 @@ class HealthcareServiceRepository
                 Repository::codeableConcept()->delete($removedType);
             }
         });
+    }
+
+    /**
+     * Registered healthcare services of the legal entity that have a speciality, the only ones an employee role can
+     * belong to, with their divisions, ordered by speciality.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  bool  $onlyActive  Whether to leave out services that aren't active, since a new role can't be added to them
+     * @return Collection<int, HealthcareService>
+     */
+    public function forEmployeeRoles(LegalEntity $legalEntity, bool $onlyActive = false): Collection
+    {
+        return $legalEntity->healthcareServices()
+            ->whereNotNull('uuid')
+            ->whereNotNull('speciality_type')
+            ->when($onlyActive, static fn(Builder $query): Builder => $query->active())
+            ->with('division:id,name')
+            ->orderBy('speciality_type')
+            ->get(['id', 'uuid', 'division_id', 'speciality_type', 'providing_condition']);
     }
 
     /**
