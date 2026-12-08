@@ -362,10 +362,10 @@
                 <div
                     x-show="openModal"
                     x-transition
-                    @click="openModal = false"
+                    @click.self="openModal = false"
                     class="relative flex min-h-screen items-center justify-center p-4"
                 >
-                    <div @click.stop x-trap.noscroll.inert="openModal" class="modal-content h-fit w-full lg:max-w-7xl">
+                    <div x-trap.noscroll.inert="openModal" class="modal-content h-fit w-full lg:max-w-7xl">
                         {{-- Title --}}
                         <h3 class="modal-header" :id="$id('modal-title')">{{ __('observations.label') }}</h3>
 
@@ -386,6 +386,7 @@
 
                                     @unless ($isReadonly)
                                         <button
+                                            x-check-required-choices
                                             @click.prevent="
                                                 const selectedValueType = valueMap[modalObservation.codeCode]?.[1];
 

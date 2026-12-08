@@ -21,38 +21,23 @@
             @endif
 
             @unless ($fixedRecordType)
-                <div class="form-group group">
-                    <select
-                        wire:model.live="recordType"
-                        id="{{ $this->getId() }}-record-type"
-                        class="input-select peer w-full"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        <option value="condition">{{ __('conditions.condition_or_diagnosis') }}</option>
-                        <option value="observation">{{ __('conditions.evidence_observations') }}</option>
-                    </select>
-                    <label for="{{ $this->getId() }}-record-type" class="label">
-                        {{ mb_ucfirst(__('medical-events.medical_records_type')) }}
-                    </label>
-                </div>
+                <x-forms.listbox
+                    bind="recordType"
+                    :options="['condition' => __('conditions.condition_or_diagnosis'), 'observation' => __('conditions.evidence_observations')]"
+                    :label="mb_ucfirst(__('medical-events.medical_records_type'))"
+                    :is-clearable="true"
+                    x-init="$watch('selectedValue', () => $wire.$commit())"
+                />
             @endunless
 
             @if ($episodes !== [])
-                <div class="form-group group">
-                    <select
-                        @if ($withConditionFilters) wire:model="filterEpisodeId" @else wire:model.live="filterEpisodeId" @endif
-                        id="{{ $this->getId() }}-episode"
-                        class="input-select peer w-full"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($episodes as $episode)
-                            <option value="{{ data_get($episode, 'uuid') }}">
-                                {{ data_get($episode, 'name') }} ({{ mb_strtolower(__('episodes.status.active')) }}) від {{ convertToAppDateFormat(data_get($episode, 'period.start')) }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <label for="{{ $this->getId() }}-episode" class="label"> {{ __('episodes.label') }} </label>
-                </div>
+                <x-forms.listbox
+                    bind="filterEpisodeId"
+                    :options="collect($episodes)->mapWithKeys(fn (array $episode) => [$episode['uuid'] => $episode['name'] . ' (' . mb_strtolower(__('episodes.status.active')) . ') від ' . convertToAppDateFormat(data_get($episode, 'period.start'))])->all()"
+                    :label="__('episodes.label')"
+                    :is-clearable="true"
+                    x-init="$watch('selectedValue', () => { if (! {{ $withConditionFilters ? 'true' : 'false' }}) $wire.$commit() })"
+                />
             @endif
 
             @if ($withConditionFilters)

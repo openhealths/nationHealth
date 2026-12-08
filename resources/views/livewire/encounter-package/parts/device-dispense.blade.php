@@ -677,16 +677,12 @@
                     </div>
 
                     <div class="form-group group">
-                        <select
+                        <x-forms.listbox
                             x-model="modalDeviceDispense.partOfId"
                             id="deviceDispenseProcedure"
-                            class="input-select peer"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            <template x-for="procedure in procedures" :key="procedure.uuid">
-                                <option :value="procedure.uuid" x-text="procedureLabel(procedure)"></option>
-                            </template>
-                        </select>
+                            options-expression="Object.fromEntries((procedures ?? []).map(procedure => [procedure.uuid, procedureLabel(procedure)]))"
+                            :is-clearable="true"
+                        />
                         <label for="deviceDispenseProcedure" class="label">{{ __('procedures.link') }}</label>
                         <p class="mt-1 text-sm text-gray-500">{{ __('device-dispenses.procedure_optional_hint') }}</p>
                     </div>
@@ -707,17 +703,13 @@
                     </div>
 
                     <div class="form-group group">
-                        <select
+                        <x-forms.listbox
                             x-model="modalDeviceDispense.locationId"
                             id="deviceDispenseLocation"
-                            class="input-select peer"
-                            required
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-                            @foreach ($divisions as $division)
-                                <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-                            @endforeach
-                        </select>
+                            :options="array_column($divisions, 'name', 'uuid')"
+                            :is-clearable="true"
+                            required-when="true"
+                        />
                         <label for="deviceDispenseLocation" class="label">
                             {{ __('device-dispenses.division') }}
                         </label>
@@ -796,18 +788,13 @@
                     x-cloak
                 >
                     <div class="form-group group">
-                        <select
+                        <x-forms.listbox
                             x-model="modalDeviceDispense.reportOriginCode"
                             id="deviceDispenseReportOrigin"
-                            class="input-select peer"
-                            :required="modalDeviceDispense.primarySource === false"
-                        >
-                            <option value="">{{ __('forms.select') }}</option>
-
-                            @foreach ($this->dictionaries['eHealth/report_origins'] as $code => $name)
-                                <option value="{{ $code }}">{{ $name }}</option>
-                            @endforeach
-                        </select>
+                            :options="$this->dictionaries['eHealth/report_origins']"
+                            :is-clearable="true"
+                            required-when="modalDeviceDispense.primarySource === false"
+                        />
 
                         <label for="deviceDispenseReportOrigin" class="label">
                             {{ __('device-dispenses.report_origin') }}
@@ -1072,6 +1059,7 @@
                     @unless ($isReadonly ?? false)
                         <button
                             type="button"
+                            x-check-required-choices
                             @click="saveDeviceDispense()"
                             class="button-primary"
                             :disabled="! canSaveDeviceDispense()"

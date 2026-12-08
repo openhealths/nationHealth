@@ -87,17 +87,14 @@
                             <label :for="'reasonExplanation-' + index" class="label-modal">
                                 {{ __('immunizations.reasons') }}
                             </label>
-                            <select
+                            <x-forms.listbox
                                 x-model="modalImmunization.reasons[index].code"
-                                :id="'reasonExplanation-' + index"
-                                class="input-modal"
-                                required
-                            >
-                                <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($this->dictionaries['eHealth/reason_explanations'] as $key => $reasonExplanation)
-                                    <option value="{{ $key }}">{{ $reasonExplanation }}</option>
-                                @endforeach
-                            </select>
+                                ::id="'reasonExplanation-' + index"
+                                :options="$this->dictionaries['eHealth/reason_explanations']"
+                                modal
+                                :is-clearable="true"
+                                :is-required="true"
+                            />
 
                             <p
                                 class="text-error text-xs"
@@ -138,18 +135,14 @@
 
             <div x-show="modalImmunization.notGiven === true" class="form-group group w-1/2!">
                 <label for="reasonsNotGiven" class="label-modal"> {{ __('immunizations.reasons') }} </label>
-                <select
-                    type="text"
+                <x-forms.listbox
                     x-model="modalImmunization.reasonNotGivenCode"
                     id="reasonsNotGiven"
-                    class="input-modal"
-                    required
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($this->dictionaries['eHealth/reason_not_given_explanations'] as $key => $reasonNotGivenExplanation)
-                        <option value="{{ $key }}">{{ $reasonNotGivenExplanation }}</option>
-                    @endforeach
-                </select>
+                    :options="$this->dictionaries['eHealth/reason_not_given_explanations']"
+                    modal
+                    :is-clearable="true"
+                    :is-required="true"
+                />
 
                 <p
                     class="text-error text-xs"
@@ -213,18 +206,14 @@
                     <label for="immunizationReportOrigin" class="label-modal">
                         {{ __('medical-events.source_link') }}
                     </label>
-                    <select
-                        class="input-modal"
+                    <x-forms.listbox
                         x-model="modalImmunization.reportOriginCode"
                         id="immunizationReportOrigin"
-                        type="text"
-                        required
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['eHealth/immunization_report_origins'] as $key => $reportOrigin)
-                            <option value="{{ $key }}">{{ $reportOrigin }}</option>
-                        @endforeach
-                    </select>
+                        :options="$this->dictionaries['eHealth/immunization_report_origins']"
+                        modal
+                        :is-clearable="true"
+                        :is-required="true"
+                    />
                 </div>
             </div>
 
@@ -252,18 +241,13 @@
                 <label for="immunizationPerformerEmployee" class="label-modal">
                     {{ __('medical-events.performer_employee') }}
                 </label>
-                <select
-                    class="input-modal"
+                <x-forms.listbox
                     x-model="modalImmunization.performerEmployeeId"
                     id="immunizationPerformerEmployee"
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($employees as $employee)
-                        <option value="{{ $employee['uuid'] }}">
-                            {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                        </option>
-                    @endforeach
-                </select>
+                    options-expression="employeeListboxOptions($wire.employees)"
+                    modal
+                    :is-clearable="true"
+                />
 
                 <p class="text-error text-xs" x-show="! modalImmunization.performerEmployeeId">
                     {{ __('forms.field_empty') }}

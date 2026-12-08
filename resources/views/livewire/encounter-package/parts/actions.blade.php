@@ -190,8 +190,9 @@
                                             {{ __('medical-events.icpc2_status_code') }}
                                         </label>
                                         <x-select2
-                                            modelPath="modalAction.code"
-                                            dictionaryName="eHealth/ICPC2/actions"
+                                            :is-clearable="true"
+                                            model-path="modalAction.code"
+                                            dictionary-name="eHealth/ICPC2/actions"
                                             id="actionCode"
                                         />
 

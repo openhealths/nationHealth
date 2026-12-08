@@ -15,6 +15,7 @@
                     typeLabel: reference.typeLabel || this.referenceTypeLabel(reference.type),
                     name: reference.name || this.referenceName(reference.code),
                 }));
+            this.$wire.form.encounter.priorityCode ??= '';
         },
 
         openReferencesDrawer() {
@@ -193,22 +194,13 @@
         @enderror
     </div>
 
-    <div class="form-group group">
-        <select
-            wire:model="form.encounter.priorityCode"
-            id="priority"
-            class="input-select peer @error('form.encounter.priorityCode') input-error @enderror"
-        >
-            <option value="" selected>{{ __('forms.select') }} {{ mb_strtolower(__('encounters.priority')) }}</option>
-            @foreach ($this->dictionaries['eHealth/encounter_priority'] as $key => $encounterPriority)
-                <option value="{{ $key }}">{{ $encounterPriority }}</option>
-            @endforeach
-        </select>
-        <label for="priority" class="label"> {{ __('encounters.priority') }} </label>
-        @error('form.encounter.priorityCode')
-            <p class="text-error">{{ $message }}</p>
-        @enderror
-    </div>
+    <x-forms.listbox
+        :options="$this->dictionaries['eHealth/encounter_priority']"
+        bind="form.encounter.priorityCode"
+        :label="__('encounters.priority')"
+        :is-clearable="true"
+        :placeholder="__('forms.select') . ' ' . mb_strtolower(__('encounters.priority'))"
+    />
 
     <div class="space-y-2">
         <label for="encounterPrescriptions" class="ml-1 text-[13px] font-medium text-gray-500 dark:text-gray-400">
@@ -503,6 +495,7 @@
                     lazy
                     :legal-entity="legalEntity()"
                     :selection-mode="true"
+                    data-listbox-filters="true"
                     selection-event="encounter-service-selected"
                     :allowed-categories="$this->form->encounter['classCode'] === 'AMB' ? ['counselling'] : []"
                     :key="'encounter-service-catalog'"

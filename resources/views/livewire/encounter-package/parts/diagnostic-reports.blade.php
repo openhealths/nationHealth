@@ -423,6 +423,7 @@
 
                     @unless ($isReadonly)
                         <button
+                            x-check-required-choices
                             @click.prevent="
                                 if (! validateIssuedDateTime()) {
                                     return;
@@ -467,6 +468,7 @@
                 lazy
                 :legal-entity="legalEntity()"
                 :selection-mode="true"
+                data-listbox-filters="true"
                 selection-event="diagnostic-report-service-selected"
                 :allowed-categories="array_keys($this->dictionaries['eHealth/diagnostic_report_categories'] ?? [])"
                 :key="'encounter-diagnostic-report-service-catalog'"

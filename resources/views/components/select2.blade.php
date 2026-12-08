@@ -1,7 +1,8 @@
-@props(['modelPath', 'dictionaryName', 'options' => null])
+@props(['modelPath', 'dictionaryName', 'options' => null, 'isClearable' => false])
 
 <div
-    x-data="selectComponent('{{ $dictionaryName }}', '{{ $modelPath }}', {{ $options ? '() => ('.$options.')' : 'null' }})"
+    @class(['select2-clearable relative grid' => $isClearable])
+    x-data="selectComponent('{{ $dictionaryName }}', '{{ $modelPath }}', {{ $options ? '() => ('.$options.')' : 'null' }}, @js($isClearable))"
     x-modelable="selected"
     x-model="{{ $modelPath }}"
     @click.away.capture="hideOptions"
@@ -16,18 +17,40 @@
 >
     <input
         class="{{ $attributes->get('class', 'input-modal') }}"
-        {{ $attributes->except('class') }}
+        {{ $attributes->except(['class', 'id']) }}
         type="search"
         placeholder="{{ __('forms.type_to_search') }}"
+        @if ($isClearable) x-ref="searchInput" @endif
         x-model="search"
         @click="showOptions"
         @keydown.arrow-down.prevent="showOptions"
-        @input.debounce.150ms="showOptions"
+        @input.debounce.150ms="{{ $isClearable ? 'if (search.trim() && $el === document.activeElement) showOptions()' : 'showOptions' }}"
         @input="if (! $event.target.value.trim()) selected = '';"
         id="{{ $attributes['id'] ?? '' }}"
         autocomplete="off"
         role="combobox"
     />
+
+    @if ($isClearable)
+        <span
+            x-cloak
+            x-show="selected && ! optionsVisible"
+            x-text="search"
+            aria-hidden="true"
+            class="input-modal pointer-events-none relative col-start-1 row-start-1 wrap-break-word"
+        ></span>
+        <button
+            type="button"
+            x-cloak
+            x-show="selected || search"
+            @click="selected = ''; search = ''; hideOptions(); $refs.searchInput.focus()"
+            aria-label="{{ __('forms.clear_selection') }}"
+            class="dropdown-clear"
+        >
+            @icon('close', 'size-4')
+        </button>
+        <span aria-hidden="true" class="dropdown-chevron"></span>
+    @endif
 
     <div class="relative w-full">
         <div
@@ -38,13 +61,21 @@
             x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-50 grid max-h-60 w-full overflow-y-auto rounded-md border bg-white p-2 shadow-lg dark:bg-gray-800 dark:text-white"
+            @class([
+                'w-full overflow-y-auto',
+                'dropdown-panel max-h-80 py-1' => $isClearable,
+                'absolute z-50 grid max-h-60 rounded-md border bg-white p-2 shadow-lg dark:bg-gray-800 dark:text-white' => !$isClearable,
+            ])
         >
             <template x-for="(option, index) in paginatedOptions" :key="`${option.value}-${index}`">
                 <a
                     @click="selectOption(option)"
                     x-html="highlightedText(option)"
-                    class="cursor-pointer rounded px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    @class([
+                        'cursor-pointer hover:bg-gray-100',
+                        'block px-3 py-2 text-sm dark:hover:bg-gray-600' => $isClearable,
+                        'rounded px-2 py-1 dark:hover:bg-gray-700' => !$isClearable,
+                    ])
                 ></a>
             </template>
 
@@ -68,7 +99,7 @@
 </div>
 
 <script>
-    function selectComponent(dictionaryKey, modelPath, optionsSource = null) {
+    function selectComponent(dictionaryKey, modelPath, optionsSource = null, isClearable = false) {
         return {
             search: '',
             selected: '',
@@ -104,6 +135,17 @@
 
                 // Prevent dropdown clipping
                 this.$watch('optionsVisible', (visible) => {
+                    const option = isClearable && this.optionsMap.get(this.selected);
+                    if (option) {
+                        const label = this.getDisplayText(option);
+                        if (visible && this.search === label) {
+                            this.search = '';
+                            this.filterOptions();
+                        } else if (! visible) {
+                            this.search = label;
+                        }
+                    }
+
                     const formGroup = this.$el.closest('.form-group');
                     if (formGroup) {
                         if (visible) {

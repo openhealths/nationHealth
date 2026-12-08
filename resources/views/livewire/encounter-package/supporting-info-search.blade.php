@@ -29,32 +29,22 @@
     </div>
 
     <div class="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div class="form-group group">
-            <select wire:model.live="recordType" id="{{ $this->getId() }}-record-type" class="input-select peer w-full">
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($recordTypes as $recordTypeValue)
-                    <option value="{{ $recordTypeValue }}">{{ RecordType::from($recordTypeValue)->label() }}</option>
-                @endforeach
-            </select>
-            <label for="{{ $this->getId() }}-record-type" class="label"> {{ __('forms.type') }} </label>
-        </div>
+        <x-forms.listbox
+            bind="recordType"
+            :options="collect($recordTypes)->mapWithKeys(fn (string $type) => [$type => RecordType::from($type)->label()])->all()"
+            :label="__('forms.type')"
+            :is-clearable="true"
+            x-init="$watch('selectedValue', () => $wire.$commit())"
+        />
 
         @if ($withEpisodeFilter)
-            <div class="form-group group">
-                <select
-                    wire:model.live="filterEpisodeId"
-                    id="{{ $this->getId() }}-episode"
-                    class="input-select peer w-full"
-                >
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($episodes as $episode)
-                        <option value="{{ data_get($episode, 'uuid') }}">
-                            {{ data_get($episode, 'name') }} ({{ mb_strtolower(__('episodes.status.active')) }}) від {{ convertToAppDateFormat(data_get($episode, 'period.start')) }}
-                        </option>
-                    @endforeach
-                </select>
-                <label for="{{ $this->getId() }}-episode" class="label"> {{ __('episodes.label') }} </label>
-            </div>
+            <x-forms.listbox
+                bind="filterEpisodeId"
+                :options="collect($episodes)->mapWithKeys(fn (array $episode) => [$episode['uuid'] => $episode['name'] . ' (' . mb_strtolower(__('episodes.status.active')) . ') від ' . convertToAppDateFormat(data_get($episode, 'period.start'))])->all()"
+                :label="__('episodes.label')"
+                :is-clearable="true"
+                x-init="$watch('selectedValue', () => $wire.$commit())"
+            />
         @endif
     </div>
 

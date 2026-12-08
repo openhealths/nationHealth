@@ -1,21 +1,43 @@
 @props([
     'options' => [],
-    'bind',
-    'label',
+    'optionsExpression' => null,
+    'bind' => null,
+    'id' => null,
+    'label' => null,
+    'modal' => false,
+    'numeric' => false,
+    'optionDisabled' => null,
     'isDisabled' => 'false',
     'isRequired' => false,
+    'requiredWhen' => null,
     'isClearable' => false,
-    'placeholder' => null,
+    'placeholder' => __('forms.select'),
 ])
 
+@php
+    $model = $attributes->get('x-model', 'selectedValue');
+    $buttonId = $attributes->get(':id', $id === null ? null : json_encode($id));
+@endphp
+
 <div
-    {{ $attributes->merge(['class' => 'form-group group min-w-0']) }}
-    x-data="{ selectedValue: $wire.entangle('{{ $bind }}'), labels: @js($options) }"
+    {{ $attributes->except(['x-model', ':id'])->class(['form-group group min-w-0' => $bind !== null]) }}
+    x-data="{
+        @if ($bind !== null) selectedValue: $wire.entangle(@js($bind)), @endif
+        optionsMounted: false,
+        @if ($optionsExpression === null)
+            labels: @js($options)
+        @else
+            get labels() {
+                return {{ $optionsExpression }};
+            }
+        @endif
+    }"
 >
     <div
         x-listbox
-        class="relative"
-        x-model="selectedValue"
+        x-model="{{ $model }}"
+        @class(['form-listbox', 'encounter-listbox' => $bind === null])
+        @if ($bind === null || $optionsExpression !== null) x-effect="if ($listbox.isOpen) optionsMounted = true" @endif
         :disabled="{{ $isDisabled }}"
         :class="{ 'z-50': $listbox.isOpen }"
     >
@@ -24,43 +46,50 @@
             x-ref="trigger"
             type="button"
             :disabled="{{ $isDisabled }}"
+            @if ($buttonId !== null)
+                :id="{{ $buttonId }}"
+                @if ($label === null) :aria-labelledby="null" @endif
+            @endif
             @class([
-                'input-select peer relative h-auto min-h-10.5 text-left whitespace-normal! overflow-visible! wrap-break-word disabled:cursor-default',
-                'pr-16!' => $isClearable,
-                'input-error' => $errors->has($bind),
+                'peer',
+                'input-modal' => $modal,
+                'input-select' => !$modal,
+                'h-auto min-h-10.5 overflow-visible!' => $bind !== null,
+                'has-clear' => $isClearable,
+                'input-error' => $bind !== null && $errors->has($bind),
             ])
-            aria-invalid="{{ $errors->has($bind) ? 'true' : 'false' }}"
-            @if ($errors->has($bind)) aria-describedby="{{ $bind }}-error" @endif
+            @if ($bind !== null)
+                aria-invalid="{{ $errors->has($bind) ? 'true' : 'false' }}"
+                @if ($errors->has($bind)) aria-describedby="{{ $bind }}-error" @endif
+            @endif
         >
-            {{-- The placeholder is rendered on the server, so the button isn't empty until Alpine starts. --}}
-            <span x-text="labels[selectedValue] || @js($placeholder ?? __('forms.select'))">
-                {{ $placeholder ?? __('forms.select') }}
+            <span x-text="labels[$listbox.value] ?? @js($placeholder)">
+                {{ $placeholder }}
             </span>
-            <span
-                aria-hidden="true"
-                class="pointer-events-none absolute top-1/2 right-3 h-2 w-2 -translate-y-1/2 rotate-45 border-r-2 border-b-2 border-gray-500 dark:border-gray-400"
-            ></span>
+            <span aria-hidden="true" class="dropdown-chevron"></span>
         </button>
 
-        <span x-listbox:label class="label">
-            {{ $label }}
-            @if ($isRequired)
-                <span aria-hidden="true"> *</span>
-            @endif
-        </span>
+        @if ($label !== null)
+            <span x-listbox:label class="label">
+                {{ $label }}
+                @if ($isRequired)
+                    <span aria-hidden="true"> *</span>
+                @endif
+            </span>
+        @endif
 
         @if ($isClearable)
             <button
                 type="button"
                 x-cloak
-                x-show="selectedValue != null && selectedValue !== ''"
+                x-show="$listbox.value != null && $listbox.value !== ''"
                 :disabled="{{ $isDisabled }}"
                 @click="
-                    selectedValue = '';
+                    {{ $model }} = @js($numeric ? null : '');
                     $refs.trigger.focus();
                 "
                 aria-label="{{ __('forms.clear_selection') }}"
-                class="absolute top-1/2 right-7 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-gray-500 hover:bg-gray-100 disabled:hidden dark:text-gray-400 dark:hover:bg-gray-700"
+                class="dropdown-clear"
             >
                 @icon('close', 'size-4')
             </button>
@@ -69,26 +98,59 @@
         <ul
             x-listbox:options
             x-cloak
-            aria-required="{{ $isRequired ? 'true' : 'false' }}"
-            class="dropdown-panel max-h-80 w-full overflow-y-auto py-1"
+            @if ($buttonId !== null) :aria-labelledby="{{ $buttonId }}" @endif
+            @if ($requiredWhen !== null)
+                x-required-choice="{{ $requiredWhen }}"
+            @else
+                aria-required="{{ $isRequired ? 'true' : 'false' }}"
+            @endif
+            class="dropdown-panel"
         >
-            @foreach (['' => $placeholder ?? __('forms.select')] + $options as $value => $text)
+            @if ($isClearable || $bind !== null)
                 <li
                     x-listbox:option
-                    :value="@js((string) $value)"
-                    :class="{
-                        'bg-gray-100 dark:bg-gray-600': $listboxOption.isActive,
-                        'font-medium': $listboxOption.isSelected,
-                    }"
-                    class="cursor-pointer px-3 py-2 text-sm wrap-break-word whitespace-normal"
+                    :value="@js($numeric ? null : '')"
+                    :class="{ active: $listboxOption.isActive }"
                 >
-                    {{ $text }}
+                    {{ $placeholder }}
                 </li>
-            @endforeach
+            @endif
+            @if ($bind !== null && $optionsExpression === null)
+                @foreach ($options as $value => $text)
+                    @continue($value === '')
+                    <li
+                        x-listbox:option
+                        :value="@js((string) $value)"
+                        :class="{ active: $listboxOption.isActive }"
+                    >
+                        {{ $text }}
+                    </li>
+                @endforeach
+            @else
+                <template
+                    x-for="[key, text] in (optionsMounted ? Object.entries(labels) : [])"
+                    :key="{{ $optionDisabled === null ? 'key' : 'JSON.stringify([key, ' . $optionDisabled . '])' }}"
+                >
+                    <li
+                        x-listbox:option
+                        :value="{{ $numeric ? 'Number(key)' : 'key' }}"
+                        @if ($optionDisabled !== null)
+                            :disabled="{{ $optionDisabled }}"
+                            :aria-disabled="{{ $optionDisabled }}"
+                        @endif
+                        :class="{ active: $listboxOption.isActive }"
+                        x-text="text"
+                    ></li>
+                </template>
+            @endif
         </ul>
     </div>
 
-    @error($bind)
-        <p id="{{ $bind }}-error" class="text-error">{{ $message }}</p>
-    @enderror
+    @if ($bind !== null)
+        @error($bind)
+            <p id="{{ $bind }}-error" class="text-error">
+                {{ $message }}
+            </p>
+        @enderror
+    @endif
 </div>

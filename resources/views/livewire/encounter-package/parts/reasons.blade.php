@@ -185,8 +185,9 @@
                                             {{ __('medical-events.icpc2_status_code') }}
                                         </label>
                                         <x-select2
-                                            modelPath="modalReason.code"
-                                            dictionaryName="eHealth/ICPC2/reasons"
+                                            :is-clearable="true"
+                                            model-path="modalReason.code"
+                                            dictionary-name="eHealth/ICPC2/reasons"
                                             id="reasonCode"
                                         />
 

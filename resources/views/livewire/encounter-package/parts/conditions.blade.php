@@ -691,19 +691,13 @@
                                     {{ __('conditions.role') }} *
                                 </label>
                                 <div class="relative">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="modalDiagnosis.roleCode"
                                         id="diagnoseCode"
-                                        class="input-select w-full appearance-none bg-none"
-                                        type="text"
-                                        required
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['eHealth/diagnosis_roles'] as $key => $diagnosisRole)
-                                            <option value="{{ $key }}">{{ $diagnosisRole }}</option>
-                                        @endforeach
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="$this->dictionaries['eHealth/diagnosis_roles']"
+                                        :is-clearable="true"
+                                        required-when="true"
+                                    />
                                 </div>
                             </div>
 
@@ -715,35 +709,14 @@
                                     {{ __('conditions.verification_status') }} *
                                 </label>
                                 <div class="relative">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="modalCondition.verificationStatus"
                                         id="verificationStatus"
-                                        class="input-select w-full appearance-none bg-none"
-                                        type="text"
-                                        required
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['eHealth/condition_verification_statuses'] as $key => $verificationStatus)
-                                            @if ($key === ConditionVerificationStatus::ENTERED_IN_ERROR->value)
-                                                {{-- A condition added to the encounter as a diagnosis has to stay
-                                                 active, so the status stays out of reach unless the condition
-                                                 already carries it. The option itself is always in the DOM, since
-                                                 x-model reads it before any x-if of its own would run and would
-                                                 otherwise fall back to an empty select --}}
-                                                <option
-                                                    value="{{ $key }}"
-                                                    :disabled="modalCondition.verificationStatus !== '{{ $key }}'"
-                                                >
-                                                    {{ $verificationStatus }}
-                                                </option>
-
-                                                @continue
-                                            @endif
-
-                                            <option value="{{ $key }}">{{ $verificationStatus }}</option>
-                                        @endforeach
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="$this->dictionaries['eHealth/condition_verification_statuses']"
+                                        :is-clearable="true"
+                                        required-when="true"
+                                        option-disabled="key === '{{ ConditionVerificationStatus::ENTERED_IN_ERROR->value }}' && modalCondition.verificationStatus !== key"
+                                    />
                                 </div>
                             </div>
 
@@ -755,19 +728,13 @@
                                     {{ __('conditions.clinical_status') }} *
                                 </label>
                                 <div class="relative">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="modalCondition.clinicalStatus"
                                         id="clinicalStatus"
-                                        class="input-select w-full appearance-none bg-none"
-                                        type="text"
-                                        required
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['eHealth/condition_clinical_statuses'] as $key => $clinicalStatus)
-                                            <option value="{{ $key }}">{{ $clinicalStatus }}</option>
-                                        @endforeach
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="$this->dictionaries['eHealth/condition_clinical_statuses']"
+                                        :is-clearable="true"
+                                        required-when="true"
+                                    />
                                 </div>
                             </div>
 
@@ -890,19 +857,13 @@
                                     {{ __('conditions.severity_of_the_condition') }}
                                 </label>
                                 <div class="relative">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="modalCondition.severityCode"
                                         id="severityCondition"
-                                        class="input-select w-full appearance-none bg-none"
-                                        type="text"
-                                        required
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['eHealth/condition_severities'] as $key => $conditionSeverity)
-                                            <option value="{{ $key }}">{{ $conditionSeverity }}</option>
-                                        @endforeach
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="$this->dictionaries['eHealth/condition_severities']"
+                                        :is-clearable="true"
+                                        required-when="true"
+                                    />
                                 </div>
                             </div>
 
@@ -914,19 +875,14 @@
                                     {{ __('conditions.rank') }}
                                 </label>
                                 <div class="relative">
-                                    <select
-                                        x-model.number="modalDiagnosis.rank"
+                                    <x-forms.listbox
+                                        x-model="modalDiagnosis.rank"
                                         id="rank"
-                                        class="input-select w-full appearance-none bg-none"
-                                        type="text"
-                                        required
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @for ($i = 1; $i <= 10; $i++)
-                                            <option value="{{ $i }}">{{ $i }}</option>
-                                        @endfor
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="array_combine(range(1, 10), range(1, 10))"
+                                        :is-clearable="true"
+                                        numeric
+                                        required-when="true"
+                                    />
                                 </div>
                             </div>
 
@@ -938,17 +894,12 @@
                                     {{ __('conditions.stage') }}
                                 </label>
                                 <div class="relative">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="modalCondition.stageCode"
                                         id="stageCondition"
-                                        class="input-select w-full appearance-none bg-none"
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['eHealth/condition_stages'] as $key => $conditionStage)
-                                            <option value="{{ $key }}">{{ $conditionStage }}</option>
-                                        @endforeach
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="$this->dictionaries['eHealth/condition_stages']"
+                                        :is-clearable="true"
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -1037,18 +988,13 @@
                                     {{ __('medical-events.information_source') }} *
                                 </label>
                                 <div class="relative">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="modalCondition.reportOriginCode"
                                         id="conditionReportOrigin"
-                                        class="input-select w-full appearance-none bg-none"
-                                        required
-                                    >
-                                        <option selected value="">{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['eHealth/report_origins'] as $key => $reportOrigin)
-                                            <option value="{{ $key }}">{{ $reportOrigin }}</option>
-                                        @endforeach
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="$this->dictionaries['eHealth/report_origins']"
+                                        :is-clearable="true"
+                                        required-when="true"
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -1067,19 +1013,12 @@
                                     {{ __('medical-events.performer_employee') }}
                                 </label>
                                 <div class="relative">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="modalCondition.asserterEmployeeId"
                                         id="conditionAsserterEmployee"
-                                        class="input-select w-full appearance-none bg-none"
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($employees as $employee)
-                                            <option value="{{ $employee['uuid'] }}">
-                                                {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        options-expression="employeeListboxOptions($wire.employees)"
+                                        :is-clearable="true"
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -1165,18 +1104,12 @@
                                     {{ __('conditions.role') }} *
                                 </label>
                                 <div class="relative">
-                                    <select
+                                    <x-forms.listbox
                                         x-model="modalDiagnosis.roleCode"
                                         id="diagnoseCodeSelect"
-                                        class="input-select w-full appearance-none bg-none"
-                                        type="text"
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @foreach ($this->dictionaries['eHealth/diagnosis_roles'] as $key => $diagnosisRole)
-                                            <option value="{{ $key }}">{{ $diagnosisRole }}</option>
-                                        @endforeach
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="$this->dictionaries['eHealth/diagnosis_roles']"
+                                        :is-clearable="true"
+                                    />
                                 </div>
                             </div>
 
@@ -1188,18 +1121,13 @@
                                     {{ __('conditions.rank') }}
                                 </label>
                                 <div class="relative">
-                                    <select
-                                        x-model.number="modalDiagnosis.rank"
+                                    <x-forms.listbox
+                                        x-model="modalDiagnosis.rank"
                                         id="rankSelect"
-                                        class="input-select w-full appearance-none bg-none"
-                                        type="text"
-                                    >
-                                        <option value="" selected>{{ __('forms.select') }}</option>
-                                        @for ($i = 1; $i <= 10; $i++)
-                                            <option value="{{ $i }}">{{ $i }}</option>
-                                        @endfor
-                                    </select>
-                                    @icon('chevron-down', 'w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none')
+                                        :options="array_combine(range(1, 10), range(1, 10))"
+                                        :is-clearable="true"
+                                        numeric
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -1225,6 +1153,7 @@
 
                     @unless ($isReadonly)
                         <button
+                            x-check-required-choices
                             @click.prevent="saveCondition()"
                             class="cursor-pointer rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
                             :disabled="conditionMode === 'select'
