@@ -75,6 +75,18 @@ class EmployeeSyncContractTest extends TestCase
         $this->assertSame([], $details['scienceDegree']);
     }
 
+    public function test_explicit_empty_phone_and_document_lists_are_empty(): void
+    {
+        $item = $this->detailsItem();
+        $item['party']['phones'] = [];
+        $item['party']['documents'] = [];
+
+        $details = $this->validateDetails($item);
+
+        $this->assertSame([], $details['phones']);
+        $this->assertSame([], $details['documents']);
+    }
+
     public function test_details_reject_a_document_without_a_number(): void
     {
         $item = $this->detailsItem();

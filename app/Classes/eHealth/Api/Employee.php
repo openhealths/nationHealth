@@ -266,20 +266,22 @@ class Employee extends EHealthRequest
 
         $party = Arr::pull($validated, 'party', []);
         $doctorData = Arr::pull($validated, $employeeTypeKey, []);
+        $receivedParty = $transformedData['party'] ?? [];
+        $receivedDoctorData = $transformedData[$employeeTypeKey] ?? [];
 
-        $section = static fn (?array $source, string $key): ?array => is_array($source) && array_key_exists($key, $source)
-            ? ($source[$key] ?? [])
+        $section = static fn (?array $source, ?array $received, string $key): ?array => is_array($received) && array_key_exists($key, $received)
+            ? (($source ?? [])[$key] ?? [])
             : null;
 
         return [
             'employee' => new EmployeeDetails($validated),
             'party' => Arr::except($party, ['documents', 'phones']),
-            'documents' => $section($party, 'documents'),
-            'phones' => $section($party, 'phones'),
-            'educations' => $section($doctorData, 'educations'),
-            'specialities' => $section($doctorData, 'specialities'),
-            'qualifications' => $section($doctorData, 'qualifications'),
-            'scienceDegree' => $section($doctorData, 'science_degree'),
+            'documents' => $section($party, $receivedParty, 'documents'),
+            'phones' => $section($party, $receivedParty, 'phones'),
+            'educations' => $section($doctorData, $receivedDoctorData, 'educations'),
+            'specialities' => $section($doctorData, $receivedDoctorData, 'specialities'),
+            'qualifications' => $section($doctorData, $receivedDoctorData, 'qualifications'),
+            'scienceDegree' => $section($doctorData, $receivedDoctorData, 'science_degree'),
             'division' => $validated['division'] ?? null,
         ];
     }
