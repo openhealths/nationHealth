@@ -172,7 +172,7 @@ class Employee extends BaseEmployee
     }
 
     /**
-     * Scope to the stored row of the position with the given eHealth id, status and end date as loaded.
+     * Rows of the position with the given eHealth id whose status and end date are unchanged since it was loaded.
      *
      * @param  Builder  $query
      * @param  Employee  $employee  Position loaded before the update.
