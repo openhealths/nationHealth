@@ -169,6 +169,11 @@ class DeclarationDetailsSync extends EHealthJob
             ? new PersonAuthMethodSync($this->declaration->person, $this->legalEntity, $this->nextEntity)
             : null;
 
+        // A token without person:read cannot read the patient data, so this sync and the confidant persons one are skipped
+        if ($personAuthMethodJob && $personAuthMethodJob->getSessionToken($this->user) === '') {
+            $personAuthMethodJob = null;
+        }
+
         $nextEntity = $personAuthMethodJob ?? $this->nextEntity;
 
         return $this->standalone || !$nextEntity

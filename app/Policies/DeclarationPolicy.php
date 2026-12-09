@@ -16,11 +16,10 @@ use Illuminate\Auth\Access\Response;
 
 class DeclarationPolicy
 {
-    // The full chain also reads declaration requests and patient authentication methods.
+    // The full chain also reads declaration requests.
     protected const array SYNC_SCOPES = [
         'declaration:read',
-        'declaration_request:read',
-        'person:read'
+        'declaration_request:read'
     ];
 
     /**

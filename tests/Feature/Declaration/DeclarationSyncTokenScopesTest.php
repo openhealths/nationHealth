@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature\Declaration;
 
 use App\Auth\EHealth\Services\TokenStorage;
-use App\Classes\eHealth\Api\Declaration as DeclarationApi;
 use App\Enums\JobStatus;
 use App\Enums\User\Role;
 use App\Livewire\Declaration\DeclarationIndex;
@@ -46,7 +45,7 @@ class DeclarationSyncTokenScopesTest extends TestCase
         Cache::put(BasicDictionary::KEY . ':fresh', true);
     }
 
-    public function test_doctor_role_added_after_owner_login_does_not_enable_sync_until_token_scopes_are_granted(): void
+    public function test_owner_can_sync_without_person_read_and_doctor_role_added_after_login_does_not_grant_it(): void
     {
         Auth::shouldUse('ehealth');
         $legalEntity = LegalEntity::factory()->ofType(LegalEntity::TYPE_PRIMARY_CARE)->create([
@@ -81,17 +80,12 @@ class DeclarationSyncTokenScopesTest extends TestCase
         $this->assertFalse($user->getDirectPermissions()->pluck('name')->contains('person:read'));
         $this->assertNotContains('person:read', $storage->getTokenScopes());
         $this->assertTrue($user->can('viewAny', Declaration::class));
-        $this->assertFalse($user->can('sync', Declaration::class));
-        $this->mock(DeclarationApi::class)->shouldNotReceive('getMany');
+        // The synchronization does not need person:read, only the patient data part of it is skipped without the scope.
+        $this->assertTrue($user->can('sync', Declaration::class));
 
         Livewire::test(DeclarationIndex::class, ['legalEntity' => $legalEntity])
-            ->assertDontSee('wire:click="sync"', false)
-            ->call('sync')
-            ->assertDontSee('wire:click="sync"', false);
-
-        Bus::assertBatchCount(0);
+            ->assertSee('wire:click="sync"', false);
         Http::assertNothingSent();
-        $this->assertNull($legalEntity->fresh()->declaration_sync_status);
 
         // A new login grants the scopes of both roles; adding a local role alone cannot do this.
         $user->syncPermissions(array_values(array_unique(array_merge(
@@ -99,14 +93,7 @@ class DeclarationSyncTokenScopesTest extends TestCase
             config('ehealth.roles.DOCTOR')
         ))));
         $storage->storeScopesFromUserPermissions($user);
-        $this->withSession([config('ehealth.api.oauth.bearer_token') => 'owner-doctor-token']);
-        $user = $user->fresh();
-        $this->actingAs($user, 'ehealth');
 
         $this->assertContains('person:read', $storage->getTokenScopes());
-        $this->assertTrue($user->can('sync', Declaration::class));
-        Livewire::test(DeclarationIndex::class, ['legalEntity' => $legalEntity])
-            ->assertSee('wire:click="sync"', false);
-        Http::assertNothingSent();
     }
 }

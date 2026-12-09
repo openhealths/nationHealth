@@ -45,13 +45,13 @@ class FirstLoginDeclarationScopesTest extends TestCase
 
     public static function tokenScopes(): array
     {
-        $requiredScopes = ['declaration:read', 'declaration_request:read', 'person:read'];
+        $requiredScopes = ['declaration:read', 'declaration_request:read'];
         $cases = [];
 
         foreach (['ACTIVE', 'NEW'] as $status) {
-            for ($mask = 0; $mask < 8; $mask++) {
+            for ($mask = 0; $mask < 4; $mask++) {
                 $scopes = array_values(array_filter($requiredScopes, fn (string $scope, int $index): bool => ($mask & (1 << $index)) !== 0, ARRAY_FILTER_USE_BOTH));
-                $cases[$status . ' / ' . ($scopes === [] ? 'no scopes' : implode(' ', $scopes))] = [$scopes, $status, $mask === 7];
+                $cases[$status . ' / ' . ($scopes === [] ? 'no scopes' : implode(' ', $scopes))] = [$scopes, $status, $mask === 3];
             }
         }
 
@@ -70,8 +70,8 @@ class FirstLoginDeclarationScopesTest extends TestCase
     public static function roleGrants(): array
     {
         return [
-            'OWNER only' => [['OWNER'], false],
-            'REORGANIZATION_OWNER only' => [['REORGANIZATION_OWNER'], false],
+            'OWNER only' => [['OWNER'], true],
+            'REORGANIZATION_OWNER only' => [['REORGANIZATION_OWNER'], true],
             'DOCTOR only' => [['DOCTOR'], true],
             'OWNER and DOCTOR' => [['OWNER', 'DOCTOR'], true],
             'OWNER and RECEPTIONIST' => [['OWNER', 'RECEPTIONIST'], true],
