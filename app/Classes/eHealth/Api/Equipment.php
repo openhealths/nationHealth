@@ -10,20 +10,18 @@ use App\Classes\eHealth\EHealthRequest as Request;
 use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\Errors\EquipmentErrorTranslator;
 use App\Contracts\ApiErrorTranslator;
+use App\Contracts\EHealthApi;
 use App\Enums\Equipment\AvailabilityStatus;
 use App\Enums\Equipment\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
-use App\Models\Employee\Employee as EmployeeModel;
-use App\Models\LegalEntity as LegalEntityModel;
 use App\Rules\InDictionary;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
-use UnexpectedValueException;
 
-class Equipment extends Request
+class Equipment extends Request implements EHealthApi
 {
     protected const string URL = '/api/equipment';
 
@@ -55,10 +53,23 @@ class Equipment extends Request
     public function getMany(array $query = []): PromiseInterface|EHealthResponse
     {
         $this->setValidator($this->validateMany(...));
-        $this->setMapper($this->mapMany(...));
         $this->setDefaultPageSize();
 
         return $this->get(self::URL, array_merge($this->options['query'], $query));
+    }
+
+    /**
+     * Get equipment by UUID.
+     *
+     * @param  string  $id
+     * @return PromiseInterface|EHealthResponse
+     * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     */
+    public function getById(string $id): PromiseInterface|EHealthResponse
+    {
+        $this->setValidator($this->validateResponse(...));
+
+        return $this->get(self::URL . '/' . $id);
     }
 
     /**
@@ -154,51 +165,6 @@ class Equipment extends Request
         }
 
         return new EquipmentGetMany($validator->validate());
-    }
-
-    /**
-     * Resolve local relationship IDs for validated equipment responses.
-     *
-     * @param  list<EquipmentDetails>  $validated
-     * @param  LegalEntityModel  $legalEntity
-     * @return list<array<string, mixed>>
-     * @throws UnexpectedValueException
-     */
-    protected function mapMany(array $validated, LegalEntityModel $legalEntity): array
-    {
-        $items = collect($validated);
-
-        $divisionIds = $legalEntity->divisions()
-            ->whereIn('uuid', $items->pluck('division_id')->filter()->unique())
-            ->pluck('id', 'uuid');
-
-        $recorderIds = EmployeeModel::whereIn(
-            'uuid',
-            $items->pluck('recorder')->filter()->unique(),
-        )->pluck('id', 'uuid');
-
-        return $items->map(
-            static function (EquipmentDetails $details) use ($divisionIds, $recorderIds, $legalEntity): array {
-                if ($details->get('legal_entity_id') !== $legalEntity->uuid) {
-                    throw new UnexpectedValueException('Equipment does not belong to the legal entity');
-                }
-
-                $divisionUuid = $details->get('division_id');
-                $divisionId = $divisionIds->get($divisionUuid);
-
-                if ($divisionUuid !== null && $divisionId === null) {
-                    throw new UnexpectedValueException(
-                        "Division $divisionUuid is not found in the legal entity",
-                    );
-                }
-
-                return [
-                    ...$details->all(),
-                    'local_division_id' => $divisionId,
-                    'local_recorder_id' => $recorderIds->get($details->get('recorder')),
-                ];
-            },
-        )->all();
     }
 
     /**

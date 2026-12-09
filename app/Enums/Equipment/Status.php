@@ -18,22 +18,32 @@ enum Status: string
     case DRAFT = 'DRAFT';
     case ENTERED_IN_ERROR = 'entered_in_error';
 
+    /**
+     * Get equipment status options available for eHealth search.
+     *
+     * @return array
+     */
+    public static function searchableOptions(): array
+    {
+        return array_diff_key(self::options(), [self::DRAFT->value => true]);
+    }
+
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::ACTIVE => __('equipments.status.active'),
             self::INACTIVE => __('equipments.status.inactive'),
             self::DRAFT => __('equipments.status.draft'),
-            self::ENTERED_IN_ERROR => __('equipments.status.entered_in_error')
+            self::ENTERED_IN_ERROR => __('equipments.status.entered_in_error'),
         };
     }
 
     public function color(): string
     {
-        return match($this) {
+        return match ($this) {
             self::DRAFT => 'badge-dark',
             self::ACTIVE => 'badge-green',
-            self::INACTIVE, self::ENTERED_IN_ERROR => 'badge-red'
+            self::INACTIVE, self::ENTERED_IN_ERROR => 'badge-red',
         };
     }
 }

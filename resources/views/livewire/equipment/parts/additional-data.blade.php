@@ -163,13 +163,18 @@
                 class="peer input-select"
                 @disabled($context === 'view')
             >
-                <option value="" selected>{{ __('forms.select') }}</option>
-                @foreach ($equipments as $key => $equipment)
+                <option value="">{{ __('forms.select') }}</option>
+
+                @foreach ($equipments as $equipment)
                     <option value="{{ $equipment['uuid'] }}">
-                        {{ $equipment['name'] }} - {{ $equipment['type']->label() }} - {{ $equipment['status']->label() }} - {{ $equipment['availabilityStatus']->label() }}
+                        {{ $equipment['name'] }} -
+                        {{ $equipment['type']->label() }} -
+                        {{ $equipment['status']->label() }} -
+                        {{ $equipment['availabilityStatus']->label() }}
                     </option>
                 @endforeach
             </select>
+
             <label for="parentId" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
                 {{ __('equipments.parent_id') }}
             </label>
@@ -179,6 +184,35 @@
             @enderror
         </div>
     </div>
+
+    @if ($context === 'view')
+        <div class="form-group group">
+            <input
+                value="{{ data_get(collect($this->deviceDefinitions)->firstWhere('id', $form->deviceDefinitionId), 'name', $form->deviceDefinitionId) }}"
+                type="text"
+                name="deviceDefinitionId"
+                id="deviceDefinitionId"
+                placeholder=" "
+                class="peer input"
+                disabled
+                readonly
+            />
+
+            <label for="deviceDefinitionId" class="label">
+                {{ __('devices.definition_full') }}
+            </label>
+        </div>
+    @else
+        <x-forms.combobox
+            :options="$this->deviceDefinitions"
+            bind="form.deviceDefinitionId"
+            bindValue="id"
+            bindParam="name"
+            :label="__('devices.definition_full')"
+            :is-clearable="true"
+            wire:key="device-definition-{{ $form->type ?: 'all' }}"
+        />
+    @endif
 
     <div class="form-row">
         <div>
@@ -199,3 +233,5 @@
         </div>
     </div>
 </fieldset>
+
+@include('livewire.equipment.parts.properties', ['context' => $context])

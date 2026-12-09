@@ -7,6 +7,7 @@ namespace App\Livewire\Equipment\Forms;
 use App\Enums\Equipment\{AvailabilityStatus, Status};
 use App\Enums\Status as BaseStatus;
 use App\Rules\InDictionary;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
@@ -14,7 +15,7 @@ use Livewire\Form;
 class EquipmentForm extends Form
 {
     public array $names = [['name' => '', 'type' => '']];
-    public string|null $type = null;
+    public ?string $type = null;
     public ?string $serialNumber = null;
     public string $status;
     public string $recorder;
@@ -51,20 +52,22 @@ class EquipmentForm extends Form
                 'required',
                 'string',
                 'max:255',
-                new InDictionary('device_definition_classification_type')
+                new InDictionary('device_definition_classification_type'),
             ],
             'serialNumber' => [
                 'nullable',
                 'string',
                 'max:255',
-                Rule::requiredIf(fn () => in_array($this->type, $requiredTypes, true)),
+                Rule::requiredIf(fn() => in_array($this->type, $requiredTypes, true)),
             ],
             'status' => ['required', 'string', Rule::in(Status::ACTIVE)],
             'recorder' => ['required', 'uuid', Rule::in(array_column($this->component->recorders, 'uuid'))],
             'divisionId' => [
                 'nullable',
                 'uuid',
-                Rule::exists('divisions', 'uuid')->where('status', BaseStatus::ACTIVE)
+                Rule::exists('divisions', 'uuid')
+                    ->where('status', BaseStatus::ACTIVE)
+                    ->where('legal_entity_id', legalEntity()->id),
             ],
             'availabilityStatus' => ['required', 'string', Rule::in(AvailabilityStatus::AVAILABLE)],
             'inventoryNumber' => [
@@ -72,9 +75,9 @@ class EquipmentForm extends Form
                 'string',
                 'max:255',
                 Rule::unique('equipments', 'inventory_number')
-                    ->where(fn (Builder $query) => $query->where('legal_entity_id', legalEntity()->id)
+                    ->where(fn(Builder $query) => $query->where('legal_entity_id', legalEntity()->id)
                         ->whereNot('status', Status::INACTIVE))
-                    ->ignore($this->component->equipmentId)
+                    ->ignore($this->component->equipmentId),
             ],
             'manufacturer' => ['nullable', 'string', 'max:255'],
             'manufactureDate' => ['nullable', Rule::date()->beforeOrEqual(today())],
@@ -85,37 +88,69 @@ class EquipmentForm extends Form
             'parentId' => [
                 'nullable',
                 'uuid',
-                Rule::exists('equipments', 'uuid')->where('status', Status::ACTIVE)
+                Rule::exists('equipments', 'uuid')
+                    ->where('status', Status::ACTIVE)
+                    ->where('legal_entity_id', legalEntity()->id),
             ],
-            'properties' => ['nullable', 'array'],
-            'properties.*.type' => ['required', 'string', 'max:255', new InDictionary('device_properties')],
-            'properties.*.valueInteger' => [
-                'nullable',
-                'required_without_all:properties.*.valueDecimal,properties.*.valueBoolean,properties.*.valueString',
-                'prohibits:properties.*.valueDecimal,properties.*.valueBoolean,properties.*.valueString',
-                'integer:strict'
+            'properties' => ['nullable', 'array', 'list'],
+            'properties.*' => [
+                'bail',
+                'required',
+                'array:type,valueInteger,valueDecimal,valueBoolean,valueString',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    $values = array_filter(
+                        [
+                            $value['valueInteger'] ?? null,
+                            $value['valueDecimal'] ?? null,
+                            $value['valueBoolean'] ?? null,
+                            $value['valueString'] ?? null,
+                        ],
+                        static fn(mixed $value): bool => $value !== null && $value !== '',
+                    );
+
+                    if (count($values) !== 1 || !filled(reset($values))) {
+                        $fail(__('equipments.validation.property_single_value'));
+                    }
+                },
             ],
-            'properties.*.valueDecimal' => [
-                'nullable',
-                'required_without_all:properties.*.valueInteger,properties.*.valueBoolean,properties.*.valueString',
-                'prohibits:properties.*.valueInteger,properties.*.valueBoolean,properties.*.valueString',
-                'numeric'
-            ],
-            'properties.*.valueBoolean' => [
-                'nullable',
-                'required_without_all:properties.*.valueInteger,properties.*.valueDecimal,properties.*.valueString',
-                'prohibits:properties.*.valueInteger,properties.*.valueDecimal,properties.*.valueString',
-                'boolean:strict'
-            ],
-            'properties.*.valueString' => [
-                'nullable',
-                'required_without_all:properties.*.valueInteger,properties.*.valueDecimal,properties.*.valueBoolean',
-                'prohibits:properties.*.valueInteger,properties.*.valueDecimal,properties.*.valueBoolean',
+            'properties.*.type' => [
+                'required',
                 'string',
-                'max:255'
+                'max:255',
+                new InDictionary('device_properties'),
             ],
-            'deviceDefinitionId' => ['nullable', 'uuid'],
-            // add exists: https://uaehealthapi.docs.apiary.io/#reference/public.-devices/get-device-definitions/get-device-definitions-v2
+            'properties.*.valueInteger' => ['nullable', 'integer:strict'],
+            'properties.*.valueDecimal' => ['nullable', 'numeric:strict'],
+            'properties.*.valueBoolean' => ['nullable', 'boolean:strict'],
+            'properties.*.valueString' => ['nullable', 'string', 'max:255'],
+            'deviceDefinitionId' => [
+                'bail',
+                'nullable',
+                'uuid',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $definition = dictionary()->deviceDefinitions()
+                        ->firstWhere('id', $value);
+
+                    if ($definition === null) {
+                        $fail(__('validation.exists', [
+                            'attribute' => __('devices.definition'),
+                        ]));
+
+                        return;
+                    }
+
+                    $matchesType = collect($definition['classification_types'] ?? [])
+                        ->contains(
+                            fn(array $classificationType): bool
+                                => $classificationType['system'] === 'device_definition_classification_type'
+                                && (string) $classificationType['code'] === $this->type,
+                        );
+
+                    if (!$matchesType) {
+                        $fail(__('equipments.api_errors.device_definition_type_mismatch'));
+                    }
+                },
+            ],
         ];
     }
 
@@ -128,7 +163,9 @@ class EquipmentForm extends Form
     {
         return [
             'type' => __('equipments.type_medical_device'),
-            'divisionId' => __('forms.division_name')
+            'divisionId' => __('forms.division_name'),
+            'deviceDefinitionId' => __('devices.definition'),
+            'properties.*.type' => __('equipments.property'),
         ];
     }
 }

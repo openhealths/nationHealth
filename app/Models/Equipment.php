@@ -45,7 +45,7 @@ class Equipment extends Model
         'ehealth_inserted_at',
         'ehealth_inserted_by',
         'ehealth_updated_at',
-        'ehealth_updated_by'
+        'ehealth_updated_by',
     ];
 
     protected $hidden = ['id', 'created_at', 'updated_at'];
@@ -59,6 +59,11 @@ class Equipment extends Model
         'ehealth_updated_at' => UtcDateTimeCast::class,
         'properties' => 'array',
     ];
+
+    public function legalEntity(): BelongsTo
+    {
+        return $this->belongsTo(LegalEntity::class);
+    }
 
     public function recorder(): BelongsTo
     {
@@ -112,10 +117,11 @@ class Equipment extends Model
                 'status',
                 'availability_status',
                 'ehealth_inserted_at',
-                'created_at'
+                'created_at',
             ])
             ->with(['names', 'division:id,name'])
             ->orderByDesc('ehealth_inserted_at')
-            ->orderByDesc('created_at');
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 }

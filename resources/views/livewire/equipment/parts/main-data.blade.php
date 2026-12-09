@@ -88,7 +88,7 @@
     </div>
 
     <div class="form-row-2 mt-6">
-        <div class="form-group group" x-data="{ type: $wire.entangle('form.type') }">
+        <div class="form-group group" x-data="{ type: $wire.entangle('form.type').live }">
             <x-select2
                 modelPath="type"
                 dictionaryName="device_definition_classification_type"
