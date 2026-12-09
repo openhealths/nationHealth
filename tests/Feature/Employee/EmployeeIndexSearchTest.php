@@ -12,6 +12,7 @@ use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -101,7 +102,8 @@ class EmployeeIndexSearchTest extends TestCase
         $doctor->shouldReceive('hasAllowedRole')
             ->with([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
             ->andReturn(false);
-        \Illuminate\Support\Facades\Auth::setUser($doctor);
+        $doctor->shouldReceive('hasRole')->andReturn(false);
+        Auth::setUser($doctor);
 
         $restrictedQuery = Party::query();
         $method->invoke($component, $restrictedQuery);
@@ -112,12 +114,24 @@ class EmployeeIndexSearchTest extends TestCase
         $admin->shouldReceive('hasAllowedRole')
             ->with([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
             ->andReturn(true);
-        \Illuminate\Support\Facades\Auth::setUser($admin);
+        Auth::setUser($admin);
 
         $elevatedQuery = Party::query();
         $method->invoke($component, $elevatedQuery);
         $this->assertStringContainsString('verification_status', $elevatedQuery->toSql());
         $this->assertStringContainsString('tax_id', $elevatedQuery->toSql());
+
+        $assignedHr = \Mockery::mock(User::class)->makePartial();
+        $assignedHr->shouldReceive('hasAllowedRole')
+            ->with([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
+            ->andReturn(false);
+        $assignedHr->shouldReceive('hasRole')->andReturn(true);
+        Auth::setUser($assignedHr);
+
+        $assignedRoleQuery = Party::query();
+        $method->invoke($component, $assignedRoleQuery);
+        $this->assertStringContainsString('verification_status', $assignedRoleQuery->toSql());
+        $this->assertStringContainsString('tax_id', $assignedRoleQuery->toSql());
     }
 
     #[Test]
@@ -171,29 +185,40 @@ class EmployeeIndexSearchTest extends TestCase
     }
 
     #[Test]
-    public function status_filter_options_do_not_duplicate_labels(): void
+    public function status_filter_options_follow_the_employee_status_dictionary(): void
     {
         $options = (new EmployeeIndex())->statusFilterOptions();
         $blade = file_get_contents(resource_path('views/livewire/employee/employee-index.blade.php'));
 
-        $this->assertSame(array_values($options), array_values(array_unique($options)));
+        $this->assertSame([
+            Status::APPROVED->value => 'Активний',
+            Status::REORGANIZED->value => 'Реорганізований',
+            Status::STOPPED->value => 'Припинено',
+            Status::DISMISSED->value => 'Звільнений',
+            Status::ENTERED_IN_ERROR->value => 'Внесений помилково',
+            Status::DEACTIVATED->value => 'Деактивований',
+        ], $options);
+        $this->assertArrayNotHasKey(Status::NEW->value, $options);
         $this->assertArrayNotHasKey(Status::SIGNED->value, $options);
-        $this->assertArrayNotHasKey(Status::DISMISSED->value, $options);
         $this->assertStringContainsString('statusFilterOptions()', $blade);
-        $this->assertSame(1, substr_count(implode("\n", $options), __('forms.status.new')));
-        $this->assertSame(1, substr_count(implode("\n", $options), __('forms.status.stopped')));
     }
 
     #[Test]
-    public function statuses_for_query_expand_new_and_stopped_aliases(): void
+    public function statuses_for_query_keep_only_position_statuses(): void
     {
         $component = new EmployeeIndex();
-        $component->status = [Status::NEW->value, Status::STOPPED->value];
+        $component->status = [Status::NEW->value, Status::STOPPED->value, Status::DISMISSED->value, 'VERIFIED'];
 
-        $this->assertEqualsCanonicalizing(
-            [Status::NEW->value, Status::SIGNED->value, Status::STOPPED->value, Status::DISMISSED->value],
-            $component->statusesForQuery(),
-        );
+        $this->assertSame([Status::STOPPED->value, Status::DISMISSED->value], $component->statusesForQuery());
+    }
+
+    #[Test]
+    public function deactivated_status_also_selects_autodeactivated_positions(): void
+    {
+        $component = new EmployeeIndex();
+        $component->status = [Status::DEACTIVATED->value];
+
+        $this->assertSame([Status::DEACTIVATED->value, Status::AUTODEACTIVATED->value], $component->statusesForQuery());
     }
 
     #[Test]
