@@ -653,7 +653,7 @@ class PartyVerificationTest extends TestCase
         }
     }
 
-    public function test_party_verify_keeps_every_verification_direction_and_drops_unknown_keys(): void
+    public function test_party_verify_keeps_every_verification_direction_and_recommends_only_for_not_verified(): void
     {
         ['legalEntity' => $legalEntity, 'party' => $party] = $this->createVerificationFixture('NOT_VERIFIED');
 
@@ -685,5 +685,6 @@ class PartyVerificationTest extends TestCase
         }
 
         $component->assertSee(__('party_verification.recommendations.mvs_passport'));
+        $component->assertDontSee(__('party_verification.recommendations.dracs_name_change'));
     }
 }

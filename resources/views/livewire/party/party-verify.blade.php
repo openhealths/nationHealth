@@ -67,7 +67,7 @@
                     <td class="text-gray-500 dark:text-gray-400">
                         @if (!empty($comment))
                             <span class="font-semibold text-gray-700 dark:text-gray-300">{{ $comment }}</span>
-                        @elseif ($status !== 'VERIFIED')
+                        @elseif ($status === 'NOT_VERIFIED')
                             {{ __('party_verification.recommendations.' . $key, ['result' => $result]) }}
                         @else
                             <span>-</span>
