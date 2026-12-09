@@ -1,3 +1,4 @@
+@use(App\Enums\Party\VerificationDirection)
 @use(App\Models\Relations\Party)
 
 <div>
@@ -52,9 +53,11 @@
                 <x-tables.index
                     :paginator="$verifications"
                     :columns="[
-                        ['label' => __('forms.employee'), 'class' => 'w-[45%]'],
-                        ['label' => __('party_verification.types.drfo'), 'class' => 'w-[25%]'],
-                        ['label' => __('party_verification.types.dracs_death'), 'class' => 'w-[22%]'],
+                        ['label' => __('forms.employee'), 'class' => 'w-[27%]'],
+                        ...array_map(
+                            static fn (VerificationDirection $direction): array => ['label' => $direction->label(), 'class' => 'w-[13%]'],
+                            VerificationDirection::cases()
+                        ),
                         ['label' => __('forms.action'), 'class' => 'w-[8%]'],
                     ]"
                 >
@@ -62,13 +65,11 @@
                         <tr wire:key="verif-{{ $item['party_id'] }}">
                             <td class="index-table-td-primary">{{ $item['party_name'] }}</td>
 
-                            <td>
-                                <x-verification-status-badge :status="$item['details']['drfo']['verification_status'] ?? '-'" />
-                            </td>
-
-                            <td>
-                                <x-verification-status-badge :status="$item['details']['dracs_death']['verification_status'] ?? '-'" />
-                            </td>
+                            @foreach (VerificationDirection::cases() as $direction)
+                                <td>
+                                    <x-verification-status-badge :status="$item['details'][$direction->value]['verification_status'] ?? '-'" />
+                                </td>
+                            @endforeach
 
                             <td class="index-table-td-actions">
                                 @if ($item['local_id'])

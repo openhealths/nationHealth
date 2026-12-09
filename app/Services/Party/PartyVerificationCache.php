@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Party;
 
+use App\Enums\Party\VerificationDirection;
 use Illuminate\Support\Facades\Cache;
 
 final class PartyVerificationCache
@@ -19,17 +20,11 @@ final class PartyVerificationCache
     {
         return [
             'verification_status' => data_get($data, 'verification_status'),
-            'details' => [
-                'drfo' => [
-                    'verification_status' => data_get($data, 'details.drfo.verification_status'),
-                ],
-                'dracs_death' => [
-                    'verification_status' => data_get($data, 'details.dracs_death.verification_status'),
-                ],
-                'dms_passport' => [
-                    'verification_status' => data_get($data, 'details.dms_passport.verification_status'),
-                ],
-            ],
+            'details' => collect(VerificationDirection::values())
+                ->mapWithKeys(static fn (string $direction): array => [
+                    $direction => ['verification_status' => data_get($data, "details.{$direction}.verification_status")],
+                ])
+                ->all(),
         ];
     }
 

@@ -7,6 +7,7 @@ namespace App\Livewire\Party;
 use App\Auth\EHealth\Services\TokenStorage;
 use App\Classes\eHealth\EHealth;
 use App\Enums\JobStatus;
+use App\Enums\Party\VerificationDirection;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -275,11 +276,9 @@ class PartyVerificationIndex extends Component
                     'party_name' => $party->fullName,
                     'local_id' => $party->id,
                     'verification_status' => $status,
-                    'details' => [
-                        'drfo' => ['verification_status' => $status],
-                        'dracs_death' => ['verification_status' => $status],
-                        'dms_passport' => ['verification_status' => $status],
-                    ],
+                    'details' => collect(VerificationDirection::values())
+                        ->mapWithKeys(static fn (string $direction): array => [$direction => ['verification_status' => $status]])
+                        ->all(),
                 ];
             })
             ->values();

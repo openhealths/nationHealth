@@ -20,7 +20,7 @@
             class="overflow-x-auto"
             table-class="min-w-full! table-auto!"
         >
-            {{-- String filtering occurs at the PHP level (drfo/dracs_death), so here we simply output --}}
+            {{-- Verification directions are filtered in PartyVerify::loadVerificationDetails() --}}
             @forelse ($verificationDetails['details'] ?? [] as $key => $details)
                 @php
                     $status = data_get($details, 'verification_status');

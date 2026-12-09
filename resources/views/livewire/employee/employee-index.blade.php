@@ -1,6 +1,7 @@
 @use('App\Enums\Status')
 @use('App\Enums\User\Role')
 @use('App\Enums\JobStatus')
+@use('App\Enums\Party\VerificationDirection')
 @use('App\Models\Employee\Employee')
 @use('App\Models\Employee\EmployeeRequest')
 
@@ -289,12 +290,12 @@
                                             {{ $partyVerification?->label() ?? $party->verification_status }}
                                         </span>
                                     </span>
-                                    @foreach (['drfo', 'dracs_death', 'dms_passport'] as $stream)
-                                        @if (!empty($verificationDetails[$stream]['verification_status']))
+                                    @foreach (VerificationDirection::cases() as $direction)
+                                        @if (!empty($verificationDetails[$direction->value]['verification_status']))
                                             <span
-                                                >{{ __('party_verification.types.' . $stream) }}:
+                                                >{{ $direction->label() }}:
                                                 <span class="font-medium text-gray-700 dark:text-gray-200">
-                                                    {{ __('dictionaries.party_verification_statuses.' . $verificationDetails[$stream]['verification_status']) }}
+                                                    {{ __('dictionaries.party_verification_statuses.' . $verificationDetails[$direction->value]['verification_status']) }}
                                                 </span>
                                             </span>
                                         @endif

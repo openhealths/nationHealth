@@ -6,6 +6,7 @@ namespace App\Livewire\Party;
 
 use App\Classes\eHealth\EHealth;
 use App\Enums\Party\DracsDeathVerificationReason;
+use App\Enums\Party\VerificationDirection;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\LegalEntity;
@@ -95,7 +96,7 @@ class PartyVerify extends Component
             $response = EHealth::party()->getDetails($this->party->uuid);
             $data = is_array($response) ? $response : $response->json();
 
-            $allowedStreams = ['drfo', 'dracs_death', 'dms_passport'];
+            $allowedStreams = VerificationDirection::values();
 
             if (!empty($data['data']['details']) && is_array($data['data']['details'])) {
                 $data['data']['details'] = array_filter(
