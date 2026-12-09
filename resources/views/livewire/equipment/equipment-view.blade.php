@@ -1,8 +1,24 @@
 @use('App\Enums\Equipment\{Status, Type}')
+@use('App\Models\Equipment')
 
 <section class="section-form">
     <x-header-navigation x-data="{ showFilter: false }">
         <x-slot name="title">{{ $equipment->names()->first()->name }}</x-slot>
+
+        @can('sync', Equipment::class)
+            @if ($equipment->uuid)
+                <button
+                    type="button"
+                    wire:click="sync"
+                    wire:loading.attr="disabled"
+                    wire:target="sync"
+                    class="button-sync flex items-center gap-2 whitespace-nowrap"
+                >
+                    @icon('refresh', 'w-4 h-4')
+                    <span>{{ __('forms.synchronise_with_eHealth') }}</span>
+                </button>
+            @endif
+        @endcan
     </x-header-navigation>
 
     <div class="form shift-content">

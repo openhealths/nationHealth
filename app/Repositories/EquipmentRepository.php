@@ -13,6 +13,7 @@ use App\Models\Equipment;
 use App\Models\EquipmentName;
 use App\Models\LegalEntity;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 use UnexpectedValueException;
 
@@ -24,14 +25,26 @@ class EquipmentRepository
      * @param  EquipmentData  $data
      * @param  Equipment  $equipment
      * @return Equipment
+     * @param  bool  $allowMissingRecorder
+     * @param  bool  $allowMissingParent
      * @throws Throwable
      */
-    public function save(EquipmentData $data, Equipment $equipment): Equipment
-    {
-        return DB::transaction(function () use ($data, $equipment): Equipment {
+    public function save(
+        EquipmentData $data,
+        Equipment $equipment,
+        bool $allowMissingRecorder = false,
+        bool $allowMissingParent = false,
+    ): Equipment {
+        return DB::transaction(function () use ($data, $equipment, $allowMissingRecorder, $allowMissingParent): Equipment {
+            if ($data->legalEntityUuid !== null && $data->legalEntityUuid !== $equipment->legalEntity()->value('uuid')) {
+                throw new UnexpectedValueException(
+                    'Equipment does not belong to the legal entity',
+                );
+            }
+
             objectMapper()->map($data, $equipment);
 
-            $this->setRelationshipIds($data, $equipment);
+            $this->setRelationshipIds($data, $equipment, $allowMissingRecorder, $allowMissingParent);
             $equipment->saveOrFail();
 
             $equipment->names()->delete();
@@ -63,63 +76,70 @@ class EquipmentRepository
     }
 
     /**
-     * Sync mapped equipment and related names for the legal entity.
+     * Sync equipment and related names for the legal entity.
      *
      * @param  LegalEntity  $legalEntity
      * @param  EquipmentGetMany  $equipments
+     * @param  bool  $resolveParents
      * @return void
      * @throws Throwable
      */
-    public function sync(LegalEntity $legalEntity, EquipmentGetMany $equipments): void
+    public function sync(LegalEntity $legalEntity, EquipmentGetMany $equipments, bool $resolveParents = false): void
     {
         if ($equipments->isEmpty()) {
             return;
         }
 
-        DB::transaction(static function () use ($legalEntity, $equipments): void {
-            $items = $equipments->toBase()->map(
-                static fn(EquipmentDetails $details): EquipmentData => objectMapper()->map($details, EquipmentData::class),
-            );
+        DB::transaction(function () use ($legalEntity, $equipments, $resolveParents): void {
+            $items = $equipments->toBase()->map(static fn(EquipmentDetails $details): EquipmentData => objectMapper()->map($details, EquipmentData::class));
 
-            $rows = $items->map(
-                static fn(EquipmentData $data): array => [
+            $divisionIds = $legalEntity->divisions()
+                ->whereIn('uuid', $items->pluck('divisionUuid')->filter()->unique())
+                ->pluck('id', 'uuid');
+
+            $recorderIds = Employee::whereIn('uuid', $items->pluck('recorderUuid')->filter()->unique())
+                ->pluck('id', 'uuid');
+
+            $rows = $items->map(static function (EquipmentData $data) use ($legalEntity, $divisionIds, $recorderIds): array {
+                if ($data->legalEntityUuid !== $legalEntity->uuid) {
+                    throw new UnexpectedValueException("Equipment $data->uuid does not belong to the legal entity");
+                }
+
+                if ($data->divisionUuid !== null && !$divisionIds->has($data->divisionUuid)) {
+                    throw new UnexpectedValueException("Division $data->divisionUuid is not found in the legal entity");
+                }
+
+                return [
                     ...objectMapper()->map($data, Equipment::class)->getAttributes(),
                     'legal_entity_id' => $legalEntity->id,
-                    'division_id' => $data->localDivisionId,
+                    'division_id' => $data->divisionUuid === null ? null : $divisionIds[$data->divisionUuid],
                     'parent_id' => null,
-                    'recorder' => $data->localRecorderId,
-                ],
-            );
+                    'recorder' => $data->recorderUuid === null ? null : $recorderIds->get($data->recorderUuid),
+                ];
+            });
 
-            Equipment::upsert(
-                $rows->all(),
-                'uuid',
-                array_values(array_diff(new Equipment()->getFillable(), ['uuid', 'parent_id'])),
-            );
+            $equipmentUuids = $items->pluck('uuid')->unique();
 
-            // Resolve parent IDs after all equipment from the page has been stored.
-            $parentIds = Equipment::whereIn(
-                'uuid',
-                $items->pluck('parentUuid')->filter()->unique(),
-            )->pluck('id', 'uuid');
+            if (
+                Equipment::whereIn('uuid', $equipmentUuids)
+                    ->where(static function ($query) use ($legalEntity): void {
+                        $query->whereNull('legal_entity_id')
+                            ->orWhere('legal_entity_id', '!=', $legalEntity->id);
+                    })
+                    ->exists()
+            ) {
+                throw new UnexpectedValueException('Equipment UUID belongs to another legal entity');
+            }
 
-            $parentRows = $items->map(
-                static fn(EquipmentData $data, int $index): array => [
-                    ...$rows[$index],
-                    'parent_id' => $parentIds[$data->parentUuid] ?? null,
-                ],
-            )->all();
+            Equipment::upsert($rows->all(), 'uuid', array_values(array_diff(new Equipment()->getFillable(), ['uuid', 'parent_id', 'legal_entity_id'])));
 
-            Equipment::upsert(
-                $parentRows,
-                'uuid',
-                ['parent_id'],
-            );
+            $equipmentIds = Equipment::where('legal_entity_id', $legalEntity->id)
+                ->whereIn('uuid', $equipmentUuids)
+                ->pluck('id', 'uuid');
 
-            $equipmentIds = Equipment::whereIn(
-                'uuid',
-                $items->pluck('uuid'),
-            )->pluck('id', 'uuid');
+            if ($equipmentIds->count() !== $equipmentUuids->count()) {
+                throw new UnexpectedValueException('Equipment synchronization legal entity mismatch');
+            }
 
             $names = $items->flatMap(
                 static fn(EquipmentData $data): array => array_map(
@@ -131,13 +151,100 @@ class EquipmentRepository
                 ),
             )->all();
 
-            EquipmentName::whereIn(
-                'equipment_id',
-                $equipmentIds->values(),
-            )->delete();
+            EquipmentName::whereIn('equipment_id', $equipmentIds->values())
+                ->delete();
 
             if ($names !== []) {
                 EquipmentName::insert($names);
+            }
+
+            if ($resolveParents) {
+                $this->syncParents($legalEntity, $equipments, allowMissingParents: true);
+            }
+        });
+    }
+
+    /**
+     * Synchronize a single equipment with validated eHealth data.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  EquipmentData  $data
+     * @param  Equipment  $equipment
+     * @return Equipment
+     * @throws Throwable
+     */
+    public function syncOne(LegalEntity $legalEntity, EquipmentData $data, Equipment $equipment): Equipment
+    {
+        if ($equipment->legalEntityId !== $legalEntity->id || $data->legalEntityUuid !== $legalEntity->uuid) {
+            throw new UnexpectedValueException('Equipment does not belong to the legal entity');
+        }
+
+        if ($equipment->uuid === null || $equipment->uuid !== $data->uuid) {
+            throw new UnexpectedValueException('Equipment UUID mismatch');
+        }
+
+        return $this->save(
+            $data,
+            $equipment,
+            allowMissingRecorder: true,
+            allowMissingParent: true,
+        )->refresh();
+    }
+
+    /**
+     * Synchronize parent relationships after equipment has been stored.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  EquipmentGetMany  $equipments
+     * @param  bool  $allowMissingParents
+     * @return void
+     * @throws Throwable
+     */
+    public function syncParents(
+        LegalEntity $legalEntity,
+        EquipmentGetMany $equipments,
+        bool $allowMissingParents = false,
+    ): void {
+        if ($equipments->isEmpty()) {
+            return;
+        }
+
+        DB::transaction(static function () use ($legalEntity, $equipments, $allowMissingParents): void {
+            $items = $equipments->toBase()->map(static fn(EquipmentDetails $details): EquipmentData => objectMapper()->map($details, EquipmentData::class));
+
+            $equipmentIds = Equipment::where('legal_entity_id', $legalEntity->id)
+                ->whereIn(
+                    'uuid',
+                    $items->pluck('uuid')
+                        ->merge($items->pluck('parentUuid'))
+                        ->filter()
+                        ->unique(),
+                )
+                ->pluck('id', 'uuid');
+
+            foreach ($items as $data) {
+                if ($data->legalEntityUuid !== $legalEntity->uuid) {
+                    throw new UnexpectedValueException("Equipment $data->uuid does not belong to the legal entity");
+                }
+
+                if (!$equipmentIds->has($data->uuid)) {
+                    throw new UnexpectedValueException("Equipment $data->uuid is not found");
+                }
+
+                if ($data->parentUuid !== null && !$equipmentIds->has($data->parentUuid)) {
+                    if (!$allowMissingParents) {
+                        throw new UnexpectedValueException("Parent equipment $data->parentUuid is not found");
+                    }
+
+                    Log::warning('Parent equipment is not available locally', [
+                        'equipment_uuid' => $data->uuid,
+                        'parent_uuid' => $data->parentUuid,
+                    ]);
+                }
+
+                Equipment::whereKey($equipmentIds[$data->uuid])->update([
+                    'parent_id' => $data->parentUuid === null ? null : $equipmentIds->get($data->parentUuid),
+                ]);
             }
         });
     }
@@ -147,31 +254,39 @@ class EquipmentRepository
      *
      * @param  EquipmentData  $data
      * @param  Equipment  $equipment
+     * @param  bool  $allowMissingRecorder
+     * @param  bool  $allowMissingParent
      * @return void
      */
-    protected function setRelationshipIds(EquipmentData $data, Equipment $equipment): void
-    {
+    protected function setRelationshipIds(
+        EquipmentData $data,
+        Equipment $equipment,
+        bool $allowMissingRecorder = false,
+        bool $allowMissingParent = false,
+    ): void {
         $divisionId = filled($data->divisionUuid)
             ? Division::where('legal_entity_id', $equipment->legalEntityId)
                 ->whereUuid($data->divisionUuid)
-                ->value('id')
-            : null;
+                ->value('id') : null;
 
         if (filled($data->divisionUuid) && $divisionId === null) {
             throw new UnexpectedValueException("Division $data->divisionUuid is not found in the legal entity");
         }
 
         $equipment->divisionId = $divisionId;
-        $parentId = filled($data->parentUuid) ? Equipment::whereUuid($data->parentUuid)->value('id') : null;
+        $parentId = filled($data->parentUuid)
+            ? Equipment::where('legal_entity_id', $equipment->legalEntityId)
+                ->whereUuid($data->parentUuid)
+                ->value('id') : null;
 
-        if (filled($data->parentUuid) && $parentId === null) {
+        if (filled($data->parentUuid) && $parentId === null && !$allowMissingParent) {
             throw new UnexpectedValueException("Parent equipment $data->parentUuid is not found");
         }
 
         $equipment->parentId = $parentId;
         $recorderId = filled($data->recorderUuid) ? Employee::whereUuid($data->recorderUuid)->value('id') : null;
 
-        if ($recorderId === null) {
+        if ($recorderId === null && !$allowMissingRecorder) {
             throw new UnexpectedValueException("Recorder $data->recorderUuid is not found");
         }
 

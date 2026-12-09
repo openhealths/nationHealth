@@ -26,6 +26,9 @@ class Model
     #[Map(if: new TargetClass(Equipment::class))]
     public ?string $uuid = null;
 
+    #[Map(source: '[legal_entity_id]', if: new SourceClass(EquipmentDetails::class))]
+    public ?string $legalEntityUuid = null;
+
     #[Map(source: '[division_id]', if: new SourceClass(EquipmentDetails::class))]
     #[Map(source: 'divisionId', if: new SourceClass(EquipmentForm::class))]
     public ?string $divisionUuid = null;
@@ -37,12 +40,6 @@ class Model
     #[Map(source: '[recorder]', if: new SourceClass(EquipmentDetails::class))]
     #[Map(source: 'recorder', if: new SourceClass(EquipmentForm::class))]
     public ?string $recorderUuid = null;
-
-    #[Map(source: '[local_division_id]', if: new SourceClass(EquipmentDetails::class))]
-    public ?int $localDivisionId = null;
-
-    #[Map(source: '[local_recorder_id]', if: new SourceClass(EquipmentDetails::class))]
-    public ?int $localRecorderId = null;
 
     #[Map(source: '[device_definition_id]', if: new SourceClass(EquipmentDetails::class))]
     #[Map(source: 'deviceDefinitionId', if: new SourceClass(EquipmentForm::class))]

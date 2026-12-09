@@ -53,9 +53,7 @@ class EquipmentSync extends EHealthJob
             return;
         }
 
-        $mappedEquipment = new EquipmentGetMany($response->map($equipmentData->all(), $this->legalEntity));
-
-        Repository::equipment()->sync($this->legalEntity, $mappedEquipment);
+        Repository::equipment()->sync($this->legalEntity, $equipmentData);
     }
 
     /**
@@ -77,8 +75,11 @@ class EquipmentSync extends EHealthJob
      */
     protected function getNextEntityJob(): ?EHealthJob
     {
-        return $this->standalone || !$this->nextEntity
-            ? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin)
-            : $this->nextEntity;
+        return new EquipmentParentsSync(
+            legalEntity: $this->legalEntity,
+            nextEntity: $this->nextEntity,
+            isFirstLogin: $this->isFirstLogin,
+            standalone: $this->standalone,
+        );
     }
 }

@@ -23,7 +23,6 @@ class EquipmentEdit extends EquipmentComponent
 
         $this->loadEquipmentToForm($equipment);
         $this->loadRecorders($legalEntity);
-        $this->form->ehealthInsertedAt = $equipment->ehealthInsertedAt;
     }
 
     public function create(): void

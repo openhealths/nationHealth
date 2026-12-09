@@ -20,6 +20,7 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -28,13 +29,6 @@ class EquipmentComponent extends Component
     use FormTrait;
 
     public Form $form;
-
-    /**
-     * List of device definition.
-     *
-     * @var array
-     */
-    public array $deviceDefinitions;
 
     /**
      * List of active divisions.
@@ -65,7 +59,11 @@ class EquipmentComponent extends Component
     #[Locked]
     public ?int $equipmentId = null;
 
-    public array $dictionaryNames = ['device_definition_classification_type', 'equipment_status_reasons'];
+    public array $dictionaryNames = [
+        'device_definition_classification_type',
+        'equipment_status_reasons',
+        'device_properties',
+    ];
 
     public function baseMount(LegalEntity $legalEntity): void
     {
@@ -76,14 +74,50 @@ class EquipmentComponent extends Component
             ->active()
             ->with('names:equipment_id,name,type')
             ->get(['id', 'uuid', 'status', 'availability_status'])
-            ->map(static fn (Equipment $equipment) => [
+            ->map(static fn(Equipment $equipment) => [
                 'uuid' => $equipment->uuid,
                 'name' => $equipment->names->first()->name,
                 'type' => $equipment->names->first()->type,
                 'status' => $equipment->status,
-                'availabilityStatus' => $equipment->availabilityStatus
+                'availabilityStatus' => $equipment->availabilityStatus,
             ])
             ->toArray();
+    }
+
+    /**
+     * Get active device definitions matching the selected equipment type.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function deviceDefinitions(): array
+    {
+        $definitions = dictionary()->deviceDefinitions();
+
+        if (filled($this->form->type)) {
+            $definitions = $definitions->filter(
+                fn(array $definition): bool => collect($definition['classification_types'] ?? [])
+                    ->contains(
+                        fn(array $classificationType): bool
+                        => ($classificationType['system'] ?? null) === 'device_definition_classification_type'
+                        && (string) ($classificationType['code'] ?? '') === $this->form->type,
+                    ),
+            );
+        }
+
+        return $definitions->comboboxOptions();
+    }
+
+    /**
+     * Reset the selected device definition when the equipment type changes.
+     *
+     * @return void
+     */
+    public function updatedFormType(): void
+    {
+        $this->form->deviceDefinitionId = null;
+
+        unset($this->deviceDefinitions);
     }
 
     /**
@@ -98,9 +132,9 @@ class EquipmentComponent extends Component
         $this->recorders = Auth::user()->employees()
             ->activeRecorders($legalEntity->id)
             ->get(['uuid', 'party_id', 'employee_type'])
-            ->map(static fn (Employee $employee) => [
+            ->map(static fn(Employee $employee) => [
                 'uuid' => $employee->uuid,
-                'name' => $employee->fullName . ' (' . Role::from($employee->employeeType)->label() . ')'
+                'name' => $employee->fullName . ' (' . Role::from($employee->employeeType)->label() . ')',
             ])
             ->toArray();
 
