@@ -49,7 +49,7 @@ class EmployeePolicy
 
         // 4.Status check — TZ 3.23.1.7 only APPROVED employees may be updated
         if ($employee->status !== Status::APPROVED) {
-            return Response::deny(__('employees.policy.emp.dismissed_no_edit'));
+            return Response::deny(__('employees.policy.not_approved_no_edit'));
         }
 
         // 5. Checking the access rights of the current user (ACL)
@@ -82,7 +82,7 @@ class EmployeePolicy
     {
         return $user->can('employee:read')
             ? Response::allow()
-            : Response::deny(__('employees.policy.emp.update_denied'));
+            : Response::deny(__('employees.policy.sync_denied'));
     }
 
     /**
@@ -103,6 +103,6 @@ class EmployeePolicy
         // 2. PERMISSIONS
         return $user->can('employee:read')
             ? Response::allow()
-            : Response::deny(__('employees.policy.emp.update_denied'));
+            : Response::deny(__('employees.policy.sync_denied'));
     }
 }
