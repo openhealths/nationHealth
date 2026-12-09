@@ -26,11 +26,11 @@ class EmployeePositionAdd extends AbstractEmployeeFormManager
 
         $this->loadDictionaries();
         $this->loadDivisions($legalEntity);
-        $this->isPersonalDataLocked = true;
         $this->party = $party;
         $this->partyId = $party->id;
         $this->form->hydrate($this->party);
         $this->form->resetPositionFields();
+        $this->lockPersonalData();
         $this->pageTitle = __('forms.add_position') . ' - ' . ($party->fullName ?? '');
 
         $users = $party->usersWithEmployeeInLegalEntity($legalEntity->id);

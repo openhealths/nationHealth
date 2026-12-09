@@ -18,43 +18,42 @@ class EmployeeEdit extends AbstractEmployeeFormManager
 {
     #[Locked]
     public ?int $employeeId = null;
-    public bool $isLockedDueToSignedRequest = false;
 
+    /**
+     * Loads the position or its open draft and locks the shown personal data. A draft of a current owner
+     * shows the stored party data.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  Employee  $employee
+     * @return void
+     */
     public function mount(LegalEntity $legalEntity, Employee $employee): void
     {
-        // MERGE STRATEGY: Instead of redirecting, check for an existing OPEN draft.
         $existingDraft = Repository::employee()->latestDraftForEmployee($employee);
 
         $this->loadDictionaries();
         $this->employee = $employee;
         $this->employeeId = $employee->id;
 
-        // Check if the Party of this employee holds the Owner position
-        $isOwnerParty = $employee->party->employees()
-            ->where('employee_type', \App\Enums\User\Role::OWNER->value)
-            ->exists();
-
-        $this->isPersonalDataLocked = $isOwnerParty;
-        // Keep division / professional blocks editable; lock only immutable core fields via applyImmutableFieldLocks().
-        $this->isPositionDataLocked = false;
         $this->loadDivisions($legalEntity);
         $this->applyImmutableFieldLocks();
 
         $positionName = $this->dictionaries['POSITION'][$employee->position] ?? $employee->position;
         $this->pageTitle = __('forms.edit_employee') . ' "' . $positionName . '" - ' . ($employee->party->fullName ?? '');
 
-        if ($existingDraft) {
-            // Found a draft! Load it so we merge changes.
-            $this->employeeRequestId = $existingDraft->id;
-            $this->employeeRequest = $existingDraft;
-            $this->form->hydrate($existingDraft);
+        $this->employeeRequestId = $existingDraft?->id;
+        $this->employeeRequest = $existingDraft;
+        $this->form->hydrate($existingDraft ?? $employee);
 
-            // Optionally, show a message that a draft exists
-            session()?->flash('info', __('forms.draft_loaded_automatically'));
-        } else {
-            // No draft, load fresh from Employee
-            $this->form->hydrate($this->employee);
+        if ($existingDraft) {
+            session()->flash('info', __('forms.draft_loaded_automatically'));
         }
+
+        if ($existingDraft && $employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
+            $this->form->restorePersonalData($employee->party);
+        }
+
+        $this->lockPersonalData();
     }
 
     public function boot(): void
