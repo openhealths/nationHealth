@@ -1,9 +1,3 @@
-@use('App\Livewire\Person\PersonUpdate')
-
-@php
-    $useRecordActions = $this instanceof PersonUpdate && app()->isLocal();
-@endphp
-
 {{-- Component to input values to the table through the Modal, built with Alpine --}}
 <div class="relative">
     {{-- This required for table overflow scrolling --}}
@@ -86,113 +80,33 @@
                             <td class="td-input" x-text="document.issuedAt"></td>
                             <td class="td-input" x-text="document.expirationDate"></td>
                             <td class="td-input">
-                                @if ($useRecordActions)
-                                    <x-patient.record-actions anchor="$refs.button">
-                                        <button
-                                            type="button"
-                                            class="dropdown-item"
-                                            @click="
-                                                close();
-                                                item = index;
-                                                modalDocument = new Document(document);
-                                                newDocument = false;
-                                                openModal = true;
-                                            "
-                                        >
-                                            @icon('edit2', 'size-4')
-                                            {{ __('forms.edit') }}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="dropdown-item dropdown-delete"
-                                            @click="
-                                                close();
-                                                documents.splice(index, 1);
-                                            "
-                                        >
-                                            @icon('delete', 'size-4')
-                                            {{ __('forms.delete') }}
-                                        </button>
-                                    </x-patient.record-actions>
-                                @else
-                                    {{-- That all that is needed for the dropdown --}}
-                                    <div
-                                        x-data="{
-                                            openDropdown: false,
-                                            toggle() {
-                                                if (this.openDropdown) {
-                                                    return this.close();
-                                                }
-
-                                                this.$refs.button.focus();
-
-                                                this.openDropdown = true;
-                                            },
-                                            close(focusAfter) {
-                                                if (! this.openDropdown) return;
-
-                                                this.openDropdown = false;
-
-                                                focusAfter && focusAfter.focus();
-                                            },
-                                        }"
-                                        @keydown.escape.prevent.stop="close($refs.button)"
-                                        @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                        x-id="['dropdown-button']"
-                                        class="relative"
+                                <x-patient.record-actions>
+                                    <button
+                                        type="button"
+                                        class="dropdown-item"
+                                        @click="
+                                            close();
+                                            item = index;
+                                            modalDocument = new Document(document);
+                                            newDocument = false;
+                                            openModal = true;
+                                        "
                                     >
-                                        {{-- Dropdown Button --}}
-                                        <button
-                                            x-ref="button"
-                                            @click="toggle()"
-                                            :aria-expanded="openDropdown"
-                                            :aria-controls="$id('dropdown-button')"
-                                            type="button"
-                                            class="cursor-pointer"
-                                        >
-                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                        </button>
-
-                                        {{-- Dropdown Panel --}}
-                                        <div class="absolute" style="left: 50%">
-                                            {{-- Center a dropdown panel --}}
-                                            <div
-                                                x-ref="panel"
-                                                x-show="openDropdown"
-                                                x-transition.origin.top.left
-                                                @click.outside="close($refs.button)"
-                                                :id="$id('dropdown-button')"
-                                                x-cloak
-                                                class="dropdown-panel relative"
-                                                style="left: -50%"
-                                                {{-- Center a dropdown panel --}}
-                                            >
-                                                <button
-                                                    @click.prevent="
-                                                    openModal = true; {{-- Open the modal --}}
-                                                    item = index; {{-- Identify the item we are corrently editing --}}
-                                                    {{-- Replace the previous document with the current, don't assign object directly (modalDocument = document) to avoid reactiveness --}}
-                                                    modalDocument = new Document(document);
-                                                    newDocument = false; {{-- This document is already created --}}
-                                                "
-                                                    class="dropdown-button"
-                                                >
-                                                    {{ __('forms.edit') }}
-                                                </button>
-
-                                                <button
-                                                    @click.prevent="
-                                                        documents.splice(index, 1);
-                                                        close($refs.button);
-                                                    "
-                                                    class="dropdown-button dropdown-delete"
-                                                >
-                                                    {{ __('forms.delete') }}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                @endif
+                                        @icon('edit2', 'size-4')
+                                        {{ __('forms.edit') }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="dropdown-item dropdown-delete"
+                                        @click="
+                                            close();
+                                            documents.splice(index, 1);
+                                        "
+                                    >
+                                        @icon('delete', 'size-4')
+                                        {{ __('forms.delete') }}
+                                    </button>
+                                </x-patient.record-actions>
                             </td>
                         </tr>
                     </template>

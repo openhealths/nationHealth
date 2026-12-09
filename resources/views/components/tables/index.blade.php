@@ -10,14 +10,10 @@
         <thead class="index-table-thead">
             <tr>
                 @foreach ($columns as $column)
-                    <th
-                        scope="col"
-                        @isset($column['ariaLabel']) aria-label="{{ $column['ariaLabel'] }}" @endisset
-                        @class(['index-table-th', $column['class'] ?? ''])
-                    >
+                    <th scope="col" @class(['index-table-th', $column['class'] ?? ''])>
                         @foreach ((array) $column['label'] as $line)
                             @unless ($loop->first)
-                                <br>
+                                <br />
                             @endunless
                             {{ $line }}
                         @endforeach
@@ -33,7 +29,5 @@
 </div>
 
 @if ($paginator?->hasPages())
-    <div class="pagination">
-        {{ $paginator->links() }}
-    </div>
+    <div class="pagination">{{ $paginator->links() }}</div>
 @endif

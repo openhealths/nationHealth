@@ -1,8 +1,10 @@
+@use(App\Enums\Person\Gender)
+
 <div
     x-data="{
         documentsOpen: false,
         selectedRelationship: null,
-        relationshipTypes: @js($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE'] ?? []),
+        relationshipTypes: @js($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE']),
         documentRows: [],
         nextKey: 0,
         editingKey: null,
@@ -13,20 +15,18 @@
         editorOpen: false,
         smsOpen: false,
         signatureOpen: false,
-        completed: false,
         today: '{{ now()->toDateString() }}',
 
         init() {
             this.$watch('documentsOpen', (visible) => {
                 this.resetDraft();
-                this.completed = false;
-                if (!visible) this.editorOpen = this.smsOpen = this.signatureOpen = false;
+                if (! visible) this.editorOpen = this.smsOpen = this.signatureOpen = false;
             });
         },
 
         openRelationship({ uuid }) {
             const relationship = Object.values(this.patient.confidantPersons ?? {}).find(entry => entry.uuid === uuid && entry.isActive);
-            if (!relationship) return;
+            if (! relationship) return;
             const person = relationship.person;
             const identity = person.documents?.[0];
             this.selectedRelationship = {
@@ -34,10 +34,10 @@
                 personId: person.uuid,
                 birthDate: person.birthDate,
                 birthPlace: [person.birthCountry, person.birthSettlement].filter(Boolean).join(', '),
-                gender: ({ MALE: @js(__('patients.male')), FEMALE: @js(__('patients.female')) })[person.gender],
+                gender: person.gender,
                 phone: person.phones?.[0]?.number,
                 taxId: person.taxId,
-                identity: this.$wire.dictionaries.DOCUMENT_TYPE?.[identity?.type] ?? identity?.type,
+                identity: identity && this.$wire.dictionaries.DOCUMENT_TYPE[identity.type],
                 identityNumber: identity?.number,
                 proofDocuments: relationship.documentsRelationship ?? [],
             };
@@ -66,7 +66,6 @@
         },
 
         editDocument(row = null) {
-            this.completed = false;
             this.editingKey = row?.key ?? null;
             const value = row?.value ?? {};
             this.draft = {
@@ -82,22 +81,22 @@
 
         chooseScan(input) {
             const file = input.files[0];
-            if (!file) return;
-            this.invalidScan = !/\.jpe?g$/i.test(file.name) || (file.type && file.type !== 'image/jpeg') || file.size > 10 * 1024 * 1024 || !file.size;
+            if (! file) return;
+            this.invalidScan = ! /\.jpe?g$/i.test(file.name) || (file.type && file.type !== 'image/jpeg') || file.size > 10 * 1024 * 1024 || ! file.size;
             this.scanName = this.invalidScan ? '' : file.name;
             input.value = '';
         },
 
         isoDate(value) {
-            if (!/^\d{2}\.\d{2}\.\d{4}$/.test(value)) return '';
+            if (! /^\d{2}\.\d{2}\.\d{4}$/.test(value)) return '';
             const iso = value.split('.').reverse().join('-');
             const date = new Date(iso + 'T00:00:00Z');
-            return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : '';
+            return ! Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : '';
         },
 
         get datesValid() {
             const issuedAt = this.isoDate(this.draft.issuedAt);
-            return issuedAt && issuedAt <= this.today && (!this.draft.expirationDate || this.isoDate(this.draft.expirationDate) > this.today);
+            return issuedAt && issuedAt <= this.today && (! this.draft.expirationDate || this.isoDate(this.draft.expirationDate) > this.today);
         },
 
         get canStage() {
@@ -107,7 +106,7 @@
 
         stageDocument() {
             this.attempted = true;
-            if (!this.canStage) return;
+            if (! this.canStage) return;
             const value = {
                 ...this.draft,
                 issuedAt: this.isoDate(this.draft.issuedAt),
@@ -122,39 +121,19 @@
         undoDocument(row) {
             if (row.original) Object.assign(row, { value: { ...row.original }, scanName: '' });
             else this.documentRows = this.documentRows.filter((entry) => entry.key !== row.key);
-        },
-
-        get availableTypes() {
-            const types = { ...this.relationshipTypes };
-            for (const doc of (this.selectedRelationship?.proofDocuments ?? [])) types[doc.type] ??= doc.type;
-            return types;
-        },
-
-        finishPreview() {
-            this.selectedRelationship.proofDocuments = this.documentRows.map(row => ({ ...row.value }));
-            this.signatureOpen = false;
-            this.resetDraft();
-            this.completed = true;
         }
     }"
     @open-relationship-documents.window="openRelationship($event.detail)"
 >
-    <x-dialog-drawer
-        x-model="documentsOpen"
-        maxWidth="4/5"
-        topClass="top-[57px]"
-        overlayWidth="100%"
-        zIndex="44"
-    >
+    <x-dialog-drawer x-model="documentsOpen" maxWidth="4/5" topClass="top-[57px]" overlayWidth="100%" zIndex="44">
         <x-slot name="title">
-            <span x-show="!hasChanges">{{ __('patients.representative_preview.update') }}</span>
-            <span x-show="hasChanges">{{ __('patients.document_preview.review') }} <span x-text="patientName"></span></span>
+            <span x-show="! hasChanges">{{ __('patients.representative_preview.update') }}</span>
+            <span x-show="hasChanges"
+                >{{ __('patients.document_preview.review') }} <span x-text="patientName"></span
+            ></span>
         </x-slot>
 
-        <p x-show="completed" class="status-info-cyan mb-6 max-w-280" role="status">
-            {{ __('patients.document_preview.finished') }}
-        </p>
-        <p x-show="!hasChanges" class="mb-6 font-semibold text-gray-900 dark:text-white">
+        <p x-show="! hasChanges" class="mb-6 font-semibold text-gray-900 dark:text-white">
             {{ __('forms.patient') }}:
             <span x-text="patientName || '—'"></span>
         </p>
@@ -183,7 +162,15 @@
                 <span class="inline-flex items-center gap-2">
                     <span class="sr-only">{{ __('forms.gender') }}</span>
                     @icon('person', 'size-6 shrink-0')
-                    <span x-text="selectedRelationship?.gender || '—'"></span>
+                    @foreach (Gender::cases() as $gender)
+                        <span
+                            data-gender="{{ $gender->value }}"
+                            x-show="selectedRelationship?.gender === $el.dataset.gender"
+                        >
+                            {{ $gender->label() }}
+                        </span>
+                    @endforeach
+                    <span x-show="! selectedRelationship?.gender">—</span>
                 </span>
             </div>
 
@@ -208,9 +195,7 @@
         </fieldset>
 
         <fieldset class="fieldset min-w-0">
-            <legend class="legend">
-                {{ __('patients.confidant_person_documents_relationship') }}
-            </legend>
+            <legend class="legend">{{ __('patients.confidant_person_documents_relationship') }}</legend>
 
             <x-tables.index
                 :fieldset="true"
@@ -222,13 +207,13 @@
                     ['label' => __('forms.issued_by')],
                     ['label' => __('forms.issued_at')],
                     ['label' => __('forms.valid_until')],
-                    ['label' => '', 'ariaLabel' => __('forms.status.label'), 'class' => 'w-px px-2!'],
+                    ['label' => '', 'class' => 'w-px px-2!'],
                     ['label' => __('forms.action'), 'class' => 'w-px px-3! text-center whitespace-nowrap'],
                 ]"
             >
                 <template x-for="row in documentRows" :key="row.key">
                     <tr>
-                        <td x-text="relationshipTypes[row.value.type] || row.value.type"></td>
+                        <td x-text="relationshipTypes[row.value.type]"></td>
                         <td x-text="row.value.number"></td>
                         <td x-text="row.value.issuedBy || '—'"></td>
                         <td x-text="row.value.issuedAt?.split('-').reverse().join('.') || '—'"></td>
@@ -236,14 +221,23 @@
                         <td class="px-2! align-middle!">
                             <span
                                 x-show="row.scanName"
-                                :class="row.original ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' : 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'"
+                                :class="row.original
+                                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+                                    : 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'"
                                 class="inline-block rounded px-2 py-1 text-xs whitespace-nowrap"
                                 x-text="row.original ? @js(__('patients.document_preview.changed')) : @js(__('patients.document_preview.new'))"
                             ></span>
                         </td>
                         <td class="index-table-td-actions px-3!">
-                            <x-patient.record-actions anchor="$refs.button.closest('td')">
-                                <button type="button" class="dropdown-item py-3! whitespace-nowrap" @click="close(); editDocument(row)">
+                            <x-patient.record-actions>
+                                <button
+                                    type="button"
+                                    class="dropdown-item py-3! whitespace-nowrap"
+                                    @click="
+                                        close();
+                                        editDocument(row);
+                                    "
+                                >
                                     @icon('edit2', 'size-4 shrink-0')
                                     {{ __('forms.update') }}
                                 </button>
@@ -251,7 +245,10 @@
                                     x-show="row.scanName"
                                     type="button"
                                     class="dropdown-item dropdown-delete border-t border-gray-200 py-3! whitespace-nowrap text-red-600! dark:border-gray-600 dark:text-red-400!"
-                                    @click="close(); undoDocument(row)"
+                                    @click="
+                                        close();
+                                        undoDocument(row);
+                                    "
                                 >
                                     @icon('delete', 'size-4 shrink-0')
                                     {{ __('patients.document_preview.remove_or_undo') }}
@@ -261,15 +258,11 @@
                     </tr>
                 </template>
                 <tr x-show="! documentRows.length">
-                    <td colspan="7" class="px-6 py-4 text-center">
-                        {{ __('patients.no_documents') }}
-                    </td>
+                    <td colspan="7" class="px-6 py-4 text-center">{{ __('patients.no_documents') }}</td>
                 </tr>
             </x-tables.index>
 
-            <button type="button" class="item-add mt-6" @click="editDocument()">
-                {{ __('forms.add_document') }}
-            </button>
+            <button type="button" class="item-add mt-6" @click="editDocument()">{{ __('forms.add_document') }}</button>
         </fieldset>
 
         <div x-show="hasChanges" class="max-w-280">
@@ -287,48 +280,35 @@
             </div>
         </div>
 
-        <button x-show="!hasChanges" type="button" class="button-minor" @click="documentsOpen = false">
+        <button x-show="! hasChanges" type="button" class="button-minor" @click="documentsOpen = false">
             {{ __('forms.back') }}
         </button>
 
         @include('livewire.person.parts.drawers.relationship-document-editor')
 
-        <x-sms-verification-drawer
+        <x-patient.sms-verification-drawer
             model="smsOpen"
             idPrefix="relationshipDocument"
-            :preview="true"
             :noTeleport="true"
+            :stopClickPropagation="true"
+            maxWidth="3/5"
+            topClass="top-[57px]"
+            overlayWidth="100%"
+            zIndex="46"
             :phone="$this->phoneNumber"
             onBack="smsOpen = false"
             onConfirm="smsOpen = false; $nextTick(() => { signatureOpen = true; })"
             onResend="startTimer()"
         />
 
-        <x-dialog-drawer
-            x-model="signatureOpen"
+        <x-signature-drawer
+            model="signatureOpen"
             :noTeleport="true"
             :stopClickPropagation="true"
             maxWidth="3/5"
             topClass="top-[57px]"
             overlayWidth="100%"
             zIndex="50"
-        >
-            <x-slot name="title">
-                <span class="text-xl font-semibold sm:ml-6 sm:mt-14 sm:text-2xl">{{ __('forms.electronic_signature') }}</span>
-            </x-slot>
-
-            <form class="w-full max-w-4xl pt-4 sm:mx-12 sm:w-auto sm:pt-12" @submit.prevent="finishPreview()">
-                <x-signature-fields :method="null" open="signatureOpen" :preview="true" :drawer="true" />
-
-                <div class="mt-10 flex flex-wrap gap-4 sm:-ml-2 sm:mt-16 sm:gap-8">
-                    <button type="button" class="button-minor sm:min-w-30" @click="signatureOpen = false">
-                        {{ __('forms.cancel') }}
-                    </button>
-                    <button type="submit" class="button-primary sm:min-w-32">
-                        {{ __('forms.sign') }}
-                    </button>
-                </div>
-            </form>
-        </x-dialog-drawer>
+        />
     </x-dialog-drawer>
 </div>

@@ -1,9 +1,8 @@
 @php
-    $dictionaries['STREET_TYPE'] ??= [];
     natcasesort($dictionaries['STREET_TYPE']);
 
-    $addressTypes = dictionary()->basics()->byName('ADDRESS_TYPE') ?? [];
-    $addressCountries = dictionary()->basics()->byName('COUNTRY') ?? [];
+    $addressTypes = dictionary()->basics()->byName('ADDRESS_TYPE');
+    $addressCountries = dictionary()->basics()->byName('COUNTRY');
 @endphp
 
 <div
@@ -41,7 +40,7 @@
                     this.clearArea();
             });
             this.$watch('address.region', value => {
-                    if (!this.selecting) {
+                    if (! this.selecting) {
                         return;
                     }
 
@@ -56,14 +55,14 @@
                         return;
                     }
 
-                    if (!this.selecting) {
+                    if (! this.selecting) {
                         return;
                     }
 
                     this.clearSettlement();
             });
             this.$watch('address.street', value => {
-                if (!this.selecting) {
+                if (! this.selecting) {
                     return;
                 }
 
@@ -149,9 +148,7 @@
             <p id="addressSettlementIdErrorHelp{{ $uid }}" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressSettlementId{{ $uid }}" class="label z-10">
-            {{ __('forms.settlement_id') }}
-        </label>
+        <label for="addressSettlementId{{ $uid }}" class="label z-10"> {{ __('forms.settlement_id') }} </label>
     </div>
 
     {{-- AREA --}}
@@ -160,8 +157,9 @@
             x-model.live="address.area"
             required
             id="addressRArea"
-            @blur="selecting=false"
-            @change="address.settlement=null" {{-- This need to properly set a Kyiv area --}}
+            @blur="selecting = false"
+            @change="address.settlement = null"
+            {{-- This need to properly set a Kyiv area --}}
             aria-describedby="@error('receptionAddress.area') addressRAreaErrorHelp @enderror"
             class="input-select text-gray-800 @error('receptionAddress.area') input-error border-red-500 focus:border-red-500 @enderror peer"
             :disabled="readonly"
@@ -169,29 +167,23 @@
             <option value="_placeholder_" hidden>-- {{ __('forms.select') }} --</option>
 
             @forelse ($regions as $regionItem)
-                <option value="{{ $regionItem['name'] }}">
-                    {{ $regionItem['name'] }}
-                </option>
+                <option value="{{ $regionItem['name'] }}">{{ $regionItem['name'] }}</option>
             @empty
             @endforelse
-
         </select>
 
         @error('receptionAddress.area')
-            <p id="addressRAreaErrorHelp" class="text-error">
-                {{ $message }}
-            </p>
+            <p id="addressRAreaErrorHelp" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRArea" class="label z-10">
-            {{ __('forms.area') }}
-        </label>
+        <label for="addressRArea" class="label z-10"> {{ __('forms.area') }} </label>
     </div>
 
     {{-- REGION --}}
-    <div class="form-group group !z-[17]"
-         {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
-         x-data="{
+    <div
+        class="form-group group !z-[17]"
+        {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
+        x-data="{
             showTo: false,
             districts: $wire.entangle('receptionDistricts'),
             initialized: false,
@@ -201,8 +193,8 @@
                 }
 
                 // tracking changes of region, but skip first time
-                this.$watch('address.region', value => {
-                    if (!this.initialized) {
+                this.$watch('address.region', (value) => {
+                    if (! this.initialized) {
                         this.initialized = true;
 
                         return; // do nothing at first time
@@ -210,45 +202,50 @@
 
                     if (this.selecting || address.area === 'М.КИЇВ') return;
 
-                    if (!value || value.length < searchStartLength) {
+                    if (! value || value.length < searchStartLength) {
                         this.showTo = false;
                         return;
                     }
 
-                    $wire.call('updateRegion', 'receptionAddress', 'receptionDistricts', value).then(() => this.showTo = true);
+                    $wire
+                        .call('updateRegion', 'receptionAddress', 'receptionDistricts', value)
+                        .then(() => (this.showTo = true));
                 });
 
                 // when Livewire returned districts — decide to show dropdown or not
-                this.$watch('districts', value => {
+                this.$watch('districts', (value) => {
                     if (this.selecting) {
                         return;
                     }
 
                     this.showTo = Array.isArray(value) && value.length > 0;
                 });
-            }
+            },
         }"
-         x-init="init()"
+        x-init="init()"
     >
         <input
             x-model.debounce.400ms="address.region"
             @keydown.escape="showTo = false"
             @change="showTo = false"
-            @blur="selecting = false; districts = []"
+            @blur="
+                selecting = false;
+                districts = [];
+            "
             type="text"
             placeholder=" "
             id="addressRRegion"
             autocomplete="off"
             aria-describedby="@error('receptionAddress.region') addressRRegionErrorHelp @enderror"
             class="input @error('receptionAddress.region') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="!address.area || address.area === 'М.КИЇВ' || readonly"
+            :disabled="! address.area || address.area === 'М.КИЇВ' || readonly"
         />
 
         <div x-show="showTo" x-cloak>
             <div
                 x-on:click.away="showTo = false"
                 x-transition
-                class="absolute left-0 right-0 top-full bg-white border border-gray-300 rounded-bl-md rounded-br-md shadow-lg dark:bg-gray-800 dark:border-gray-500"
+                class="absolute top-full right-0 left-0 rounded-br-md rounded-bl-md border border-gray-300 bg-white shadow-lg dark:border-gray-500 dark:bg-gray-800"
             >
                 <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
                     <template x-for="district in districts" :key="district.id">
@@ -259,30 +256,24 @@
 
                                 address.region = district.name.replace(/'/g, '\'');
                             "
-                            class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
+                            class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
                         >
                             <span x-text="district.name"></span>
                         </li>
                     </template>
 
-                    <div x-show="!districts || (Array.isArray(districts) && districts.length === 0)" x-cloak>
-                        <li class="cursor-default px-4 py-2">
-                            {{ __('forms.nothing_found') }}
-                        </li>
+                    <div x-show="! districts || (Array.isArray(districts) && districts.length === 0)" x-cloak>
+                        <li class="cursor-default px-4 py-2">{{ __('forms.nothing_found') }}</li>
                     </div>
                 </ul>
             </div>
         </div>
 
         @error('receptionAddress.region')
-            <p id="addressRRegionErrorHelp" class="text-error">
-                {{ $message }}
-            </p>
+            <p id="addressRRegionErrorHelp" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRRegion" class="label z-10">
-            {{ __('forms.region') }}
-        </label>
+        <label for="addressRRegion" class="label z-10"> {{ __('forms.region') }} </label>
     </div>
 
     {{-- TYPE --}}
@@ -290,19 +281,20 @@
         <select
             x-model="address.settlementType"
             required
-            @blur="selecting=false"
+            @blur="selecting = false"
             id="addressRSettlementType"
             aria-describedby="@error('receptionAddress.settlementType') addressRSettlementTypeErrorHelp @enderror"
             class="input-select text-gray-800 @error('receptionAddress.settlementType') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="!address.area || readonly"
+            :disabled="! address.area || readonly"
         >
             <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
 
             @isset($dictionaries['SETTLEMENT_TYPE'])
-                @foreach($dictionaries['SETTLEMENT_TYPE'] as $key => $type)
-                    <option class="normal-case"
-                            {{ isset($address['settlementType']) && $address['settlementType'] === $key ? 'selected': ''}}
-                            value="{{ $key }}"
+                @foreach ($dictionaries['SETTLEMENT_TYPE'] as $key => $type)
+                    <option
+                        class="normal-case"
+                        {{ isset($address['settlementType']) && $address['settlementType'] === $key ? 'selected': '' }}
+                        value="{{ $key }}"
                     >
                         {{ $type }}
                     </option>
@@ -311,20 +303,17 @@
         </select>
 
         @error('receptionAddress.settlementType')
-            <p id="addressRSettlementTypeErrorHelp" class="text-error">
-                {{ $message }}
-            </p>
+            <p id="addressRSettlementTypeErrorHelp" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRSettlementType" class="label z-10">
-            {{ __('forms.settlement_type') }}
-        </label>
+        <label for="addressRSettlementType" class="label z-10"> {{ __('forms.settlement_type') }} </label>
     </div>
 
     {{-- SETTLEMENT --}}
-    <div class="form-group group !z-[15] self-start"
-         {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
-         x-data="{
+    <div
+        class="form-group group !z-[15] self-start"
+        {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
+        x-data="{
             showTo: false,
             settlements: $wire.entangle('receptionSettlements'),
             initialized: false,
@@ -334,9 +323,9 @@
                     return;
                 }
 
-                this.$watch('address.settlement', value => {
+                this.$watch('address.settlement', (value) => {
                     // tracking changes of settlement, but skip first time
-                    if (!this.initialized) {
+                    if (! this.initialized) {
                         this.initialized = true;
 
                         return; // do nothing at first time
@@ -344,31 +333,36 @@
 
                     if (this.selecting || address.area === 'М.КИЇВ') return;
 
-                    if (!value || value.length < searchStartLength) {
+                    if (! value || value.length < searchStartLength) {
                         this.showTo = false;
                         return;
                     }
 
-                    $wire.call('updateSettlement', 'receptionAddress', 'receptionSettlements', value).then(() =>  this.showTo = true);
+                    $wire
+                        .call('updateSettlement', 'receptionAddress', 'receptionSettlements', value)
+                        .then(() => (this.showTo = true));
                 });
 
                 // when Livewire returned settlements — decide to show dropdown or not
-                this.$watch('settlements', value => {
+                this.$watch('settlements', (value) => {
                     if (this.selecting) {
                         return;
                     }
 
                     this.showTo = Array.isArray(value) && value.length > 0;
                 });
-            }
+            },
         }"
-         x-init="init()"
+        x-init="init()"
     >
         <div class="relative">
             <input
                 x-model.debounce.400ms="address.settlement"
                 @keydown.escape="showTo = false"
-                @change="showTo = false; settlements = []"
+                @change="
+                    showTo = false;
+                    settlements = [];
+                "
                 @blur="selecting = false"
                 required
                 type="text"
@@ -377,14 +371,14 @@
                 autocomplete="off"
                 aria-describedby="@error('receptionAddress.settlement') addressRSettlementErrorHelp @enderror"
                 class="input @error('receptionAddress.settlement') input-error border-red-500 focus:border-red-500 @enderror peer"
-                :disabled="!address.settlementType || address.area === 'М.КИЇВ' || readonly"
+                :disabled="! address.settlementType || address.area === 'М.КИЇВ' || readonly"
             />
 
             <div x-show="showTo && address.area !== 'М.КИЇВ'" x-cloak>
                 <div
                     x-on:click.away="showTo = false"
                     x-transition
-                    class="absolute left-0 right-0 top-full origin-top bg-white border border-gray-300 rounded-bl-md rounded-br-md shadow-lg dark:bg-gray-800 dark:border-gray-500 !z-[25]"
+                    class="absolute top-full right-0 left-0 !z-[25] origin-top rounded-br-md rounded-bl-md border border-gray-300 bg-white shadow-lg dark:border-gray-500 dark:bg-gray-800"
                 >
                     <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
                         <template x-for="settlement in settlements" :key="settlement.id">
@@ -396,30 +390,24 @@
                                     address.settlement = settlement.name.replace(/'/g, '\'');
                                     address.settlementId = settlement.id;
                                 "
-                                class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
+                                class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
                             >
                                 <span x-text="settlement.name"></span>
                             </li>
                         </template>
 
-                        <div x-show="!settlements || (Array.isArray(settlements) && settlements.length === 0)" x-cloak>
-                            <li class="cursor-default px-4 py-2">
-                                {{ __('forms.nothing_found') }}
-                            </li>
+                        <div x-show="! settlements || (Array.isArray(settlements) && settlements.length === 0)" x-cloak>
+                            <li class="cursor-default px-4 py-2">{{ __('forms.nothing_found') }}</li>
                         </div>
                     </ul>
                 </div>
             </div>
 
             @error('receptionAddress.settlement')
-                <p id="addressRSettlementErrorHelp" class="text-error">
-                    {{ $message }}
-                </p>
+                <p id="addressRSettlementErrorHelp" class="text-error">{{ $message }}</p>
             @enderror
 
-            <label for="addressRSettlement" class="label z-10">
-                {{ __('forms.settlement') }}
-            </label>
+            <label for="addressRSettlement" class="label z-10"> {{ __('forms.settlement') }} </label>
         </div>
 
         <div class="mt-2 flex items-center gap-2">
@@ -429,9 +417,12 @@
                 class="default-checkbox text-blue-500 focus:ring-blue-200"
                 x-model="exactSearch"
                 :checked="exactSearch"
-                :disabled="!address.settlementType || address.area === 'М.КИЇВ' || readonly"
-            >
-            <label for="exactSettlementSearch" class="text-xs font-medium text-gray-500 dark:text-gray-300">{{ __('Шукати по точному співпадінню назви') }}</label>
+                :disabled="! address.settlementType || address.area === 'М.КИЇВ' || readonly"
+            />
+            <label
+                for="exactSettlementSearch"
+                class="text-xs font-medium text-gray-500 dark:text-gray-300"
+            >{{ __('Шукати по точному співпадінню назви') }}</label>
         </div>
     </div>
 
@@ -440,18 +431,19 @@
         <select
             x-model="address.streetType"
             id="addressRStreetType"
-            @blur="selecting=false"
+            @blur="selecting = false"
             aria-describedby="@error('receptionAddress.streetType') addressRStreetTypeErrorHelp @enderror"
             class="input-select text-gray-800 @error('receptionAddress.streetType') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="!address.settlement || readonly"
+            :disabled="! address.settlement || readonly"
         >
             <option value="_placeholder_" selected hidden>-- {{ __('forms.select') }} --</option>
 
-            @if($dictionaries['STREET_TYPE'])
-                @foreach($dictionaries['STREET_TYPE'] as $key => $type)
-                    <option class="normal-case"
-                            {{ isset($address['streetType']) && $address['streetType'] === $key ? 'selected': ''}}
-                            value="{{ $key }}"
+            @if ($dictionaries['STREET_TYPE'])
+                @foreach ($dictionaries['STREET_TYPE'] as $key => $type)
+                    <option
+                        class="normal-case"
+                        {{ isset($address['streetType']) && $address['streetType'] === $key ? 'selected': '' }}
+                        value="{{ $key }}"
                     >
                         {{ $type }}
                     </option>
@@ -460,20 +452,17 @@
         </select>
 
         @error('receptionAddress.streetType')
-            <p id="addressRStreetTypeErrorHelp" class="text-error">
-                {{ $message }}
-            </p>
+            <p id="addressRStreetTypeErrorHelp" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRStreetType" class="label absolute z-20">
-            {{ __('forms.street_type') }}
-        </label>
+        <label for="addressRStreetType" class="label absolute z-20"> {{ __('forms.street_type') }} </label>
     </div>
 
     {{-- STREET --}}
-    <div class="form-group group !z-[13] self-start"
-         {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
-         x-data="{
+    <div
+        class="form-group group !z-[13] self-start"
+        {{-- @mouseleave="timeout = setTimeout(() => { showTo = false }, 800)" --}}
+        x-data="{
             showTo: false,
             streets: $wire.entangle('receptionStreets'),
             initialized: false,
@@ -482,9 +471,9 @@
                     return;
                 }
 
-                this.$watch('address.street', value => {
+                this.$watch('address.street', (value) => {
                     // tracking changes of settlement, but skip first time
-                    if (!this.initialized) {
+                    if (! this.initialized) {
                         this.initialized = true;
 
                         return; // at first time do nothing
@@ -495,30 +484,35 @@
                         return;
                     }
 
-                    if (!value || value.length < searchStartLength) {
+                    if (! value || value.length < searchStartLength) {
                         this.showTo = false;
                         return;
                     }
 
-                    $wire.call('updateStreet', 'receptionAddress', 'receptionStreets', value).then(() => this.showTo = true);
+                    $wire
+                        .call('updateStreet', 'receptionAddress', 'receptionStreets', value)
+                        .then(() => (this.showTo = true));
                 });
 
                 // when Livewire returned streets — decide to show dropdown or not
-                this.$watch('streets', value => {
+                this.$watch('streets', (value) => {
                     if (this.selecting) {
                         return;
                     }
 
                     this.showTo = Array.isArray(value) && value.length > 0;
                 });
-            }
+            },
         }"
-         x-init="init()"
+        x-init="init()"
     >
         <input
             x-model.debounce.400ms="address.street"
             @keydown.escape="showTo = false"
-            @change="showTo = false; streets = []"
+            @change="
+                showTo = false;
+                streets = [];
+            "
             @blur="selecting = false"
             type="text"
             placeholder=" "
@@ -526,15 +520,15 @@
             autocomplete="off"
             aria-describedby="@error('receptionAddress.street') addressRStreetErrorHelp @enderror"
             class="input @error('receptionAddress.street') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="(!address.settlementType && !selecting) || readonly"
+            :disabled="(! address.settlementType && ! selecting) || readonly"
         />
 
-        <div x-cloak x-show="showTo"
+        <div
+            x-cloak
+            x-show="showTo"
             @click.away="showTo = false"
-
             x-transition
-
-            class="absolute left-0 right-0 top-full origin-top bg-white border border-gray-300 rounded-bl-md rounded-br-md shadow-lg dark:bg-gray-800 dark:border-gray-500"
+            class="absolute top-full right-0 left-0 origin-top rounded-br-md rounded-bl-md border border-gray-300 bg-white shadow-lg dark:border-gray-500 dark:bg-gray-800"
         >
             <ul class="py-2 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownHoverButton">
                 <template x-for="street in streets" :key="street.id">
@@ -545,30 +539,23 @@
 
                             address.street = street.name.replace(/'/g, '\'');
                         "
-                        class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-blue-800"
+                        class="cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-blue-800 dark:hover:text-gray-200"
                     >
                         <span x-text="street.name"></span>
                     </li>
                 </template>
 
-                <div x-show="!streets || (Array.isArray(streets) && streets.length === 0)" x-cloak>
-                    <li class="cursor-default px-4 py-2">
-                        {{ __('forms.nothing_found') }}
-                    </li>
+                <div x-show="! streets || (Array.isArray(streets) && streets.length === 0)" x-cloak>
+                    <li class="cursor-default px-4 py-2">{{ __('forms.nothing_found') }}</li>
                 </div>
             </ul>
         </div>
 
-
         @error('receptionAddress.street')
-            <p id="addressRStreetErrorHelp" class="text-error">
-                {{ $message }}
-            </p>
+            <p id="addressRStreetErrorHelp" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRStreet" class="label z-10">
-            {{ __('forms.street') }}
-        </label>
+        <label for="addressRStreet" class="label z-10"> {{ __('forms.street') }} </label>
     </div>
 
     {{-- BUILDING --}}
@@ -580,18 +567,14 @@
             id="addressRBuilding"
             aria-describedby="@error('receptionAddress.building') addressRBuildingErrorHelp @enderror"
             class="input @error('receptionAddress.building') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="!address.street || readonly"
+            :disabled="! address.street || readonly"
         />
 
         @error('receptionAddress.building')
-            <p id="addressRBuildingErrorHelp" class="text-error">
-                {{ $message }}
-            </p>
+            <p id="addressRBuildingErrorHelp" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRBuilding" class="label z-10">
-            {{ __('forms.building') }}
-        </label>
+        <label for="addressRBuilding" class="label z-10"> {{ __('forms.building') }} </label>
     </div>
 
     {{-- APARTMENT --}}
@@ -603,18 +586,14 @@
             id="addressRApartment"
             aria-describedby="@error('receptionAddress.apartment') addressRApartmentErrorHelp @enderror"
             class="input @error('receptionAddress.apartment') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="!address.street || readonly"
+            :disabled="! address.street || readonly"
         />
 
         @error('receptionAddress.apartment')
-            <p id="addressRApartmentErrorHelp" class="text-error">
-                {{ $message}}
-            </p>
+            <p id="addressRApartmentErrorHelp" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRApartment" class="label z-10">
-            {{ __('forms.apartment') }}
-        </label>
+        <label for="addressRApartment" class="label z-10"> {{ __('forms.apartment') }} </label>
     </div>
 
     {{-- ZIP --}}
@@ -627,17 +606,13 @@
             id="addressRZip"
             aria-describedby="@error('receptionAddress.zip') addressRZipErrorHelp @enderror"
             class="input @error('receptionAddress.zip') input-error border-red-500 focus:border-red-500 @enderror peer"
-            :disabled="!address.street || readonly"
+            :disabled="! address.street || readonly"
         />
 
         @error('receptionAddress.zip')
-            <p id="addressRZipErrorHelp" class="text-error">
-                {{ $message }}
-            </p>
+            <p id="addressRZipErrorHelp" class="text-error">{{ $message }}</p>
         @enderror
 
-        <label for="addressRZip" class="label z-10">
-            {{ __('forms.zip_code') }}
-        </label>
+        <label for="addressRZip" class="label z-10"> {{ __('forms.zip_code') }} </label>
     </div>
 </div>

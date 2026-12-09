@@ -108,7 +108,7 @@
 
             <livewire:person.records.patient-approval
                 :person-id="$personId"
-                :key="'patient-approval-'.$personId"
+                :key="'patient-approval-' . $personId"
                 @approval-message="$refresh"
             />
 
@@ -404,46 +404,46 @@
                                     {{ __('patients.person_documents') }}
                                 </h3>
                                 <div class="table-scroll">
-                                <table class="table-input w-full">
-                                    <thead class="thead-input">
-                                        <tr>
-                                            <th scope="col" class="th-input">{{ __('forms.document_type') }}</th>
-                                            <th scope="col" class="th-input">{{ __('forms.number') }}</th>
-                                            <th scope="col" class="th-input">{{ __('forms.issued_by') }}</th>
-                                            <th scope="col" class="th-input">{{ __('forms.issued_at') }}</th>
-                                            <th scope="col" class="th-input">{{ __('forms.valid_until') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @if (!empty($documentsList))
-                                            @foreach ($documentsList as $document)
+                                    <table class="table-input w-full">
+                                        <thead class="thead-input">
+                                            <tr>
+                                                <th scope="col" class="th-input">{{ __('forms.document_type') }}</th>
+                                                <th scope="col" class="th-input">{{ __('forms.number') }}</th>
+                                                <th scope="col" class="th-input">{{ __('forms.issued_by') }}</th>
+                                                <th scope="col" class="th-input">{{ __('forms.issued_at') }}</th>
+                                                <th scope="col" class="th-input">{{ __('forms.valid_until') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @if (!empty($documentsList))
+                                                @foreach ($documentsList as $document)
+                                                    <tr>
+                                                        <td class="td-input font-medium text-gray-900 dark:text-white">
+                                                            {{ $dictionaries['DOCUMENT_TYPE'][$document['type']] ?? $document['type'] }}
+                                                        </td>
+                                                        <td class="td-input text-gray-700 dark:text-gray-300">
+                                                            {{ $document['number'] ?? '-' }}
+                                                        </td>
+                                                        <td class="td-input text-gray-700 dark:text-gray-300">
+                                                            {{ $document['issuedBy'] ?? '-' }}
+                                                        </td>
+                                                        <td class="td-input text-gray-700 dark:text-gray-300">
+                                                            {{ !empty($document['issuedAt']) ? Carbon::parse($document['issuedAt'])->format('d.m.Y') : '-' }}
+                                                        </td>
+                                                        <td class="td-input text-gray-700 dark:text-gray-300">
+                                                            {{ !empty($document['expirationDate']) ? Carbon::parse($document['expirationDate'])->format('d.m.Y') : '-' }}
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            @else
                                                 <tr>
-                                                    <td class="td-input font-medium text-gray-900 dark:text-white">
-                                                        {{ $dictionaries['DOCUMENT_TYPE'][$document['type']] ?? $document['type'] }}
-                                                    </td>
-                                                    <td class="td-input text-gray-700 dark:text-gray-300">
-                                                        {{ $document['number'] ?? '-' }}
-                                                    </td>
-                                                    <td class="td-input text-gray-700 dark:text-gray-300">
-                                                        {{ $document['issuedBy'] ?? '-' }}
-                                                    </td>
-                                                    <td class="td-input text-gray-700 dark:text-gray-300">
-                                                        {{ !empty($document['issuedAt']) ? Carbon::parse($document['issuedAt'])->format('d.m.Y') : '-' }}
-                                                    </td>
-                                                    <td class="td-input text-gray-700 dark:text-gray-300">
-                                                        {{ !empty($document['expirationDate']) ? Carbon::parse($document['expirationDate'])->format('d.m.Y') : '-' }}
+                                                    <td colspan="5" class="td-input py-4 text-center text-gray-500">
+                                                        {{ __('patients.no_documents') }}
                                                     </td>
                                                 </tr>
-                                            @endforeach
-                                        @else
-                                            <tr>
-                                                <td colspan="5" class="td-input py-4 text-center text-gray-500">
-                                                    {{ __('patients.no_documents') }}
-                                                </td>
-                                            </tr>
-                                        @endif
-                                    </tbody>
-                                </table>
+                                            @endif
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
 
@@ -781,7 +781,7 @@
 
             @can('view', ConfidantPerson::class)
                 <div
-                    x-data="{ open: true, isExpired: null }"
+                    x-data="{ open: true }"
                     class="rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
                 >
                     <h2>
@@ -799,17 +799,11 @@
                     </h2>
                     <div x-show="open" wire:ignore.self>
                         <div class="border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
-                            @if (app()->isLocal())
-                                @include('livewire.person.parts.representatives-preview', ['embedded' => true])
-                            @else
-                                @include('livewire.person.parts.card-representatives')
-                            @endif
+                            @include('livewire.person.parts.representatives-preview', ['embedded' => true])
 
-                            @if (app()->isLocal())
-                                @can('create', ConfidantPerson::class)
-                                    @include('livewire.person.parts.drawers.relationship-documents')
-                                @endcan
-                            @endif
+                            @can('create', ConfidantPerson::class)
+                                @include('livewire.person.parts.drawers.relationship-documents')
+                            @endcan
                         </div>
 
                         @can('viewRequests', ConfidantPerson::class)
@@ -829,10 +823,15 @@
                                         >
                                             <option value="" selected>{{ __('forms.select') }}</option>
                                             @foreach (ConfidantPersonRelationshipRequestStatus::awaitingUser() as $requestStatus)
-                                                <option value="{{ $requestStatus->value }}">{{ $requestStatus->label() }}</option>
+                                                <option value="{{ $requestStatus->value }}">
+                                                    {{ $requestStatus->label() }}
+                                                </option>
                                             @endforeach
                                         </select>
-                                        <label class="label" for="filterRequestStatus">{{ __('forms.status.label') }}</label>
+                                        <label
+                                            class="label"
+                                            for="filterRequestStatus"
+                                        >{{ __('forms.status.label') }}</label>
                                     </div>
                                     <button
                                         wire:click.prevent="syncConfidantPersonRelationshipRequestsList"
@@ -846,103 +845,105 @@
                                 </div>
 
                                 <div class="table-scroll">
-                                <table class="table-input w-full">
-                                    <thead class="thead-input">
-                                        <tr>
-                                            <th scope="col" class="th-input">{{ __('ID') }}</th>
-                                            <th scope="col" class="th-input">{{ __('forms.status.label') }}</th>
-                                            <th scope="col" class="th-input">{{ __('forms.action') }}</th>
-                                            <th scope="col" class="th-input">{{ __('patients.channel') }}</th>
-                                            <th scope="col" class="th-input text-center">{{ __('forms.action') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @if (!empty($confidantPersonRelationshipRequests))
-                                            @foreach ($confidantPersonRelationshipRequests as $index => $req)
-                                                <tr
-                                                    data-status="{{ $req['status']->value }}"
-                                                    x-show="status === '' || status === $el.dataset.status"
-                                                >
-                                                    <td class="td-input align-top text-sm font-medium break-all text-gray-900 dark:text-white">
-                                                        {{ $req['uuid'] }}
-                                                    </td>
-                                                    <td class="td-input align-top">
-                                                        @php
-                                                            $statusClass = match ($req['status']) {
-                                                                ConfidantPersonRelationshipRequestStatus::APPROVED,
-                                                                ConfidantPersonRelationshipRequestStatus::COMPLETED => 'text-green-800 bg-green-100 dark:bg-green-900 dark:text-green-200',
-                                                                ConfidantPersonRelationshipRequestStatus::NEW => 'text-yellow-800 bg-yellow-100 dark:bg-yellow-900 dark:text-yellow-200',
-                                                                ConfidantPersonRelationshipRequestStatus::CANCELLED => 'text-red-800 bg-red-100 dark:bg-red-900 dark:text-red-200',
-                                                                default => 'text-gray-800 bg-gray-100 dark:bg-gray-700 dark:text-gray-200',
-                                                            };
-                                                        @endphp
-                                                        <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $statusClass }}">
-                                                            {{ $req['status']?->label() ?? '-' }}
-                                                        </span>
-                                                    </td>
-                                                    <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                        @if (empty($req['action']))
-                                                            -
-                                                        @else
-                                                            {{ $req['action'] === 'INSERT' ? __('patients.activate_relationship') : __('patients.deactivate_relationship') }}
-                                                        @endif
-                                                    </td>
-                                                    <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                        {{ $req['channel'] === 'MIS' ? __('patients.mis_system') : $req['channel'] }}
-                                                    </td>
-                                                    <td class="td-input text-center align-top">
-                                                        <div
-                                                            class="relative"
-                                                            x-data="{ openRequestDropdown: false }"
-                                                            @click.outside="openRequestDropdown = false"
-                                                        >
-                                                            <button
-                                                                @click="openRequestDropdown = ! openRequestDropdown"
-                                                                type="button"
-                                                                class="cursor-pointer rounded-full p-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
-                                                            >
-                                                                @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                                            </button>
-
+                                    <table class="table-input w-full">
+                                        <thead class="thead-input">
+                                            <tr>
+                                                <th scope="col" class="th-input">{{ __('ID') }}</th>
+                                                <th scope="col" class="th-input">{{ __('forms.status.label') }}</th>
+                                                <th scope="col" class="th-input">{{ __('forms.action') }}</th>
+                                                <th scope="col" class="th-input">{{ __('patients.channel') }}</th>
+                                                <th scope="col" class="th-input text-center">
+                                                    {{ __('forms.action') }}
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @if (!empty($confidantPersonRelationshipRequests))
+                                                @foreach ($confidantPersonRelationshipRequests as $index => $req)
+                                                    <tr
+                                                        data-status="{{ $req['status']->value }}"
+                                                        x-show="status === '' || status === $el.dataset.status"
+                                                    >
+                                                        <td class="td-input align-top text-sm font-medium break-all text-gray-900 dark:text-white">
+                                                            {{ $req['uuid'] }}
+                                                        </td>
+                                                        <td class="td-input align-top">
+                                                            @php
+                                                                $statusClass = match ($req['status']) {
+                                                                    ConfidantPersonRelationshipRequestStatus::APPROVED,
+                                                                    ConfidantPersonRelationshipRequestStatus::COMPLETED => 'text-green-800 bg-green-100 dark:bg-green-900 dark:text-green-200',
+                                                                    ConfidantPersonRelationshipRequestStatus::NEW => 'text-yellow-800 bg-yellow-100 dark:bg-yellow-900 dark:text-yellow-200',
+                                                                    ConfidantPersonRelationshipRequestStatus::CANCELLED => 'text-red-800 bg-red-100 dark:bg-red-900 dark:text-red-200',
+                                                                    default => 'text-gray-800 bg-gray-100 dark:bg-gray-700 dark:text-gray-200',
+                                                                };
+                                                            @endphp
+                                                            <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $statusClass }}">
+                                                                {{ $req['status']?->label() ?? '-' }}
+                                                            </span>
+                                                        </td>
+                                                        <td class="td-input align-top font-medium text-gray-900 dark:text-white">
+                                                            @if (empty($req['action']))
+                                                                -
+                                                            @else
+                                                                {{ $req['action'] === 'INSERT' ? __('patients.activate_relationship') : __('patients.deactivate_relationship') }}
+                                                            @endif
+                                                        </td>
+                                                        <td class="td-input align-top font-medium text-gray-900 dark:text-white">
+                                                            {{ $req['channel'] === 'MIS' ? __('patients.mis_system') : $req['channel'] }}
+                                                        </td>
+                                                        <td class="td-input text-center align-top">
                                                             <div
-                                                                x-show="openRequestDropdown"
-                                                                x-transition
-                                                                x-cloak
-                                                                class="absolute right-0 z-10 w-44 rounded border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                                                                class="relative"
+                                                                x-data="{ openRequestDropdown: false }"
+                                                                @click.outside="openRequestDropdown = false"
                                                             >
-                                                                <div class="py-1">
-                                                                    @if ($req['status'] === ConfidantPersonRelationshipRequestStatus::APPROVED)
-                                                                        <button
-                                                                            type="button"
-                                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                                            wire:click.prevent="signFromRequest('{{ $req['uuid'] }}')"
-                                                                        >
-                                                                            {{ __('forms.sign') }}
-                                                                        </button>
-                                                                    @else
-                                                                        <button
-                                                                            type="button"
-                                                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                                            wire:click.prevent="approveFromRequest('{{ $req['uuid'] }}')"
-                                                                        >
-                                                                            {{ __('forms.confirm') }}
-                                                                        </button>
-                                                                    @endif
+                                                                <button
+                                                                    @click="openRequestDropdown = ! openRequestDropdown"
+                                                                    type="button"
+                                                                    class="cursor-pointer rounded-full p-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                                                                >
+                                                                    @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                                                </button>
+
+                                                                <div
+                                                                    x-show="openRequestDropdown"
+                                                                    x-transition
+                                                                    x-cloak
+                                                                    class="absolute right-0 z-10 w-44 rounded border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                                                                >
+                                                                    <div class="py-1">
+                                                                        @if ($req['status'] === ConfidantPersonRelationshipRequestStatus::APPROVED)
+                                                                            <button
+                                                                                type="button"
+                                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                                                wire:click.prevent="signFromRequest('{{ $req['uuid'] }}')"
+                                                                            >
+                                                                                {{ __('forms.sign') }}
+                                                                            </button>
+                                                                        @else
+                                                                            <button
+                                                                                type="button"
+                                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                                                wire:click.prevent="approveFromRequest('{{ $req['uuid'] }}')"
+                                                                            >
+                                                                                {{ __('forms.confirm') }}
+                                                                            </button>
+                                                                        @endif
+                                                                    </div>
                                                                 </div>
                                                             </div>
-                                                        </div>
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            @else
+                                                <tr>
+                                                    <td colspan="5" class="td-input py-4 text-center text-gray-500">
+                                                        {{ __('patients.no_requests') }}
                                                     </td>
                                                 </tr>
-                                            @endforeach
-                                        @else
-                                            <tr>
-                                                <td colspan="5" class="td-input py-4 text-center text-gray-500">
-                                                    {{ __('patients.no_requests') }}
-                                                </td>
-                                            </tr>
-                                        @endif
-                                    </tbody>
-                                </table>
+                                            @endif
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
                         @endcan

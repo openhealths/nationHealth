@@ -1,53 +1,21 @@
+@use(App\Enums\Person\Gender)
+@use(App\Enums\Person\VerificationStatus)
 @use(App\Models\Relations\ConfidantPerson)
+
+@php
+    $confidantPersons = $form->person['confidantPersons'];
+    $activeCount = count(array_filter(array_column($confidantPersons, 'isActive')));
+@endphp
 
 <fieldset
     @class(['min-w-0', 'fieldset' => !($embedded ?? false)])
-    x-data="{
-        filter: '',
-        drawerOpen: false,
-        selectedKey: null,
-        today: @js(now()->toDateString()),
-        relationshipTypes: @js($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE'] ?? []),
-
-        get rows() {
-            const dictionaries = this.$wire.dictionaries;
-            return Object.entries(this.$wire.form.person.confidantPersons ?? {}).map(([index, relationship]) => {
-                const person = relationship.person;
-                const name = person.names?.[0];
-                const until = relationship.activeTo?.slice(0, 10) ?? '';
-                return {
-                    index, key: relationship.uuid || index, uuid: relationship.uuid,
-                    personId: person.uuid, name: person.name || [name?.lastName, name?.firstName, name?.secondName].filter(Boolean).join(' '),
-                    gender: ({ MALE: @js(__('patients.male')), FEMALE: @js(__('patients.female')) })[person.gender],
-                    taxId: person.noTaxId ? @js(__('forms.no_tax_id')) : person.taxId, unzr: person.unzr,
-                    documents: person.documents ?? [], phones: person.phones ?? [],
-                    proofDocuments: relationship.documentsRelationship ?? [],
-                    until: until.includes('.') ? until.split('.').reverse().join('-') : until,
-                    active: relationship.isActive, verified: relationship.verificationStatus === 'VERIFIED',
-                    status: dictionaries.PERSONS_RELATIONSHIP_VERIFICATION_STATUSES?.[relationship.verificationStatus] ?? relationship.verificationStatus,
-                    reason: dictionaries.PERSONS_RELATIONSHIP_VERIFICATION_REASONS?.[relationship.verificationReason] ?? relationship.verificationReason,
-                    comment: relationship.verificationComment,
-                };
-            });
-        },
-
-        get filteredRows() {
-            return this.rows.filter(row => !this.filter || Boolean(row.until && row.until < this.today) === (this.filter === 'expired'));
-        },
-
-        get selectedRow() {
-            return this.rows.find(row => row.key === this.selectedKey);
-        }
-    }"
+    x-data="{ filter: '', drawerOpen: false, selectedKey: null }"
 >
     <legend @class(['legend' => !($embedded ?? false), 'sr-only' => $embedded ?? false])>
         {{ __('patients.confidant_persons') }}
     </legend>
 
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h3 class="text-base font-semibold text-gray-900 dark:text-white">
-            {{ __('patients.confidant_persons') }}
-        </h3>
+    <div class="mb-5 flex justify-end">
         <button type="button" class="button-sync" wire:click.prevent="syncConfidantPersons">
             @icon('refresh', 'mr-2 size-4')
             {{ __('patients.sync_legal_representatives') }}
@@ -60,9 +28,7 @@
             <option value="current">{{ __('patients.representative_preview.current') }}</option>
             <option value="expired">{{ __('patients.representative_preview.expired') }}</option>
         </select>
-        <label for="representativeTerm" class="label">
-            {{ __('patients.representative_preview.term') }}
-        </label>
+        <label for="representativeTerm" class="label"> {{ __('patients.representative_preview.term') }} </label>
     </div>
 
     <x-tables.index
@@ -81,83 +47,142 @@
             ['label' => __('forms.action'), 'class' => 'text-center'],
         ]"
     >
-        <template x-for="row in filteredRows" :key="row.key">
-            <tr>
+        @foreach ($confidantPersons as $key => $relationship)
+            @php
+                $confidant = $relationship['person'];
+            @endphp
+            <tr
+                wire:key="confidant-person-{{ $key }}"
+                data-term="{{ $relationship['isActive'] ? 'current' : 'expired' }}"
+                x-show="! filter || filter === $el.dataset.term"
+            >
                 <td>
-                    <strong class="text-gray-900 dark:text-white" x-text="row.name"></strong>
-                    <div class="text-xs" x-text="row.gender"></div>
-                    <div class="text-xs">{{ __('forms.rnokpp') }}: <span x-text="row.taxId || '—'"></span></div>
-                    <div class="text-xs">{{ __('patients.unzr') }}: <span x-text="row.unzr || '—'"></span></div>
-                    <div class="mt-2 break-all text-xs">{{ __('forms.ehealth_id') }}: <span x-text="row.personId || '—'"></span></div>
+                    <strong class="text-gray-900 dark:text-white">{{ $confidant['name'] }}</strong>
+                    @if ($confidant['gender'])
+                        <div class="text-xs">{{ Gender::from($confidant['gender'])->label() }}</div>
+                    @endif
+                    <div class="text-xs">
+                        {{ __('forms.rnokpp') }}: {{ $confidant['noTaxId'] ? __('forms.no_tax_id') : ($confidant['taxId'] ?? '—') }}
+                    </div>
+                    <div class="text-xs">{{ __('patients.unzr') }}: {{ $confidant['unzr'] ?? '—' }}</div>
+                    <div class="mt-2 text-xs break-all">
+                        {{ __('forms.ehealth_id') }}: {{ $confidant['uuid'] ?? '—' }}
+                    </div>
                 </td>
                 <td>
-                    <template x-for="(doc, index) in row.documents" :key="index">
+                    @forelse ($confidant['documents'] as $document)
                         <div>
-                            <span x-text="$wire.dictionaries.DOCUMENT_TYPE?.[doc.type] ?? doc.type"></span>
-                            <div x-text="doc.number"></div>
+                            <span>{{ $dictionaries['DOCUMENT_TYPE'][$document['type']] }}</span>
+                            <div>{{ $document['number'] }}</div>
                         </div>
-                    </template>
-                    <span x-show="!row.documents.length">—</span>
+                    @empty
+                        —
+                    @endforelse
                 </td>
                 <td>
-                    <template x-for="(phone, index) in row.phones" :key="index">
+                    @forelse ($confidant['phones'] as $phone)
                         <div>
-                            <span x-text="$wire.dictionaries.PHONE_TYPE?.[phone.type] ?? phone.type"></span>
-                            <div x-text="phone.number"></div>
+                            <span>{{ $dictionaries['PHONE_TYPE'][$phone['type']] }}</span>
+                            <div>{{ $phone['number'] }}</div>
                         </div>
-                    </template>
-                    <span x-show="!row.phones.length">—</span>
+                    @empty
+                        —
+                    @endforelse
                 </td>
-                <td class="whitespace-nowrap!" x-text="row.until.split('-').reverse().join('.') || '—'"></td>
+                <td class="whitespace-nowrap!">{{ $relationship['activeTo'] ?? '—' }}</td>
                 <td>
-                    <template x-for="(doc, index) in row.proofDocuments" :key="index">
+                    @forelse ($relationship['documentsRelationship'] as $document)
                         <div class="mb-1">
-                            <div x-text="relationshipTypes[doc.type] || doc.type"></div>
-                            <div x-text="doc.number"></div>
-                            <div class="text-xs" x-text="$wire.dictionaries.DOCUMENT_RELATIONSHIP_RECORD_TYPE?.[doc.recordType] ?? doc.recordType"></div>
+                            <div>{{ $dictionaries['DOCUMENT_RELATIONSHIP_TYPE'][$document['type']] }}</div>
+                            <div>{{ $document['number'] }}</div>
+                            @if ($document['recordType'])
+                                <div class="text-xs">
+                                    {{ $dictionaries['DOCUMENT_RELATIONSHIP_RECORD_TYPE'][$document['recordType']] }}
+                                </div>
+                            @endif
                         </div>
-                    </template>
-                    <span x-show="!row.proofDocuments.length">—</span>
+                    @empty
+                        —
+                    @endforelse
                 </td>
                 <td>
-                    <span :class="row.verified ? 'badge-green' : 'badge-gray'" x-text="row.status || '—'"></span>
+                    <span class="{{ $relationship['verificationStatus'] === VerificationStatus::VERIFIED->value ? 'badge-green' : 'badge-gray' }}">
+                        {{ $relationship['verificationStatus'] ? $dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_STATUSES'][$relationship['verificationStatus']] : '—' }}
+                    </span>
                 </td>
                 <td>
-                    <div x-text="row.reason || '—'"></div>
-                    <div class="mt-1" x-text="row.comment"></div>
+                    <div>
+                        {{ $relationship['verificationReason'] ? $dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_REASONS'][$relationship['verificationReason']] : '—' }}
+                    </div>
+                    <div class="mt-1">{{ $relationship['verificationComment'] }}</div>
                 </td>
                 <td>
-                    <span :class="row.active ? 'badge-green' : 'badge-gray'" x-text="row.active ? @js(__('patients.active_status')) : @js(__('patients.inactive_status'))"></span>
+                    @if ($relationship['isActive'])
+                        <span class="badge-green">{{ __('patients.active_status') }}</span>
+                    @else
+                        <span class="badge-gray">{{ __('patients.inactive_status') }}</span>
+                    @endif
                 </td>
                 <td class="index-table-td-actions">
-                    <x-patient.record-actions anchor="$refs.button">
-                        <button type="button" class="dropdown-item" @click="close(); selectedKey = row.key; drawerOpen = true">
+                    <x-patient.record-actions>
+                        <button
+                            type="button"
+                            class="dropdown-item"
+                            data-key="{{ $key }}"
+                            @click="
+                                close();
+                                selectedKey = $el.dataset.key;
+                                drawerOpen = true;
+                            "
+                        >
                             @icon('eye', 'size-4 shrink-0')
                             {{ __('forms.view') }}
                         </button>
-                        @can('create', ConfidantPerson::class)
-                            <button x-show="row.active && row.uuid" type="button" class="dropdown-item" @click="close(); $dispatch('open-relationship-documents', { uuid: row.uuid })">
-                                @icon('edit2', 'size-4 shrink-0')
-                                {{ __('patients.representative_preview.update') }}
-                            </button>
-                            <button x-show="row.active && row.uuid" type="button" class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!" @click="
-                                    close();
-                                    $wire.selectedConfidantPersonId = row.personId;
-                                    selectedConfidantIndex = row.index;
-                                    showDeactivateConfidantPersonDrawer = true;
-                                ">
-                                @icon('delete', 'size-4 shrink-0')
-                                {{ __('forms.deactivate') }}
-                            </button>
-                        @endcan
+                        @if ($relationship['isActive'] && $relationship['uuid'])
+                            @can('create', ConfidantPerson::class)
+                                {{-- Hidden until updating relationship documents is sent to the server
+                                <button
+                                    type="button"
+                                    class="dropdown-item"
+                                    data-uuid="{{ $relationship['uuid'] }}"
+                                    @click="
+                                        close();
+                                        $dispatch('open-relationship-documents', { uuid: $el.dataset.uuid });
+                                    "
+                                >
+                                    @icon('edit2', 'size-4 shrink-0')
+                                    {{ __('patients.representative_preview.update') }}
+                                </button>
+                                --}}
+                                <button
+                                    type="button"
+                                    class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!"
+                                    data-person-id="{{ $confidant['uuid'] }}"
+                                    data-index="{{ $key }}"
+                                    @click="
+                                        close();
+                                        $wire.selectedConfidantPersonId = $el.dataset.personId;
+                                        selectedConfidantIndex = $el.dataset.index;
+                                        showDeactivateConfidantPersonDrawer = true;
+                                    "
+                                >
+                                    @icon('delete', 'size-4 shrink-0')
+                                    {{ __('forms.deactivate') }}
+                                </button>
+                            @endcan
+                        @endif
                     </x-patient.record-actions>
                 </td>
             </tr>
-        </template>
-        <tr x-show="!filteredRows.length" x-cloak>
-            <td colspan="9" class="py-4 text-center">
-                {{ __('patients.no_confidant_persons') }}
-            </td>
+        @endforeach
+        <tr
+            data-all="{{ count($confidantPersons) }}"
+            data-current="{{ $activeCount }}"
+            data-expired="{{ count($confidantPersons) - $activeCount }}"
+            x-show="$el.dataset[filter || 'all'] === '0'"
+            x-cloak
+        >
+            <td colspan="9" class="py-4 text-center">{{ __('patients.no_confidant_persons') }}</td>
         </tr>
     </x-tables.index>
 

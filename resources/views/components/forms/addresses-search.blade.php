@@ -1,9 +1,8 @@
 @php
-    $dictionaries['STREET_TYPE'] ??= [];
     natcasesort($dictionaries['STREET_TYPE']);
 
-    $addressTypes = dictionary()->basics()->byName('ADDRESS_TYPE') ?? [];
-    $addressCountries = dictionary()->basics()->byName('COUNTRY') ?? [];
+    $addressTypes = dictionary()->basics()->byName('ADDRESS_TYPE');
+    $addressCountries = dictionary()->basics()->byName('COUNTRY');
 @endphp
 
 <div
@@ -157,7 +156,6 @@
 
         <label for="addressSettlementId{{ $uid }}" class="label z-10"> {{ __('forms.settlement_id') }} </label>
     </div>
-
 
     {{-- AREA --}}
     <div class="form-group group !z-[28]">

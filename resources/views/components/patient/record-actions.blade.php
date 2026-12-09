@@ -1,24 +1,33 @@
-@props(['href' => null, 'anchor' => null])
+@props(['href' => null])
 
 <div
     x-data="{
         open: false,
 
+        toggle() {
+            if (this.open) {
+                return this.close();
+            }
+
+            this.$refs.button.focus();
+            this.open = true;
+        },
+
         close(focusAfter) {
-            if (!this.open) return;
+            if (! this.open) return;
 
             this.open = false;
             focusAfter && focusAfter.focus();
-        }
+        },
     }"
     @keydown.escape.prevent.stop="close($refs.button)"
-    @focusin.window="!$el.contains($event.target) && close()"
+    @focusin.window="! $el.contains($event.target) && close()"
     x-id="['record-actions']"
     class="relative flex justify-center"
 >
     <button
         type="button"
-        @click="open = !open"
+        @click="toggle()"
         x-ref="button"
         :aria-expanded="open"
         :aria-controls="$id('record-actions')"
@@ -33,16 +42,10 @@
         x-cloak
         x-ref="panel"
         x-transition.origin.top.right
-        @click.outside="if (! $refs.button.contains($event.target)) close()"
+        x-anchor.fixed.bottom-end.offset.4="$refs.button"
+        @click.outside="close($refs.button)"
         :id="$id('record-actions')"
-        @if ($anchor)
-            x-anchor.fixed.bottom-end.offset.4="{{ $anchor }}"
-        @endif
-        @class([
-            'z-50 border border-gray-200 bg-white dark:border-gray-600 dark:bg-gray-700',
-            'w-max min-w-40 max-w-[calc(100vw-1rem)] overflow-hidden rounded-md shadow-sm [&>.dropdown-item]:whitespace-nowrap' => $anchor,
-            'absolute right-0 top-full mt-2 w-56 rounded-md py-1 shadow-md' => !$anchor,
-        ])
+        class="z-50 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-md dark:border-gray-600 dark:bg-gray-700"
     >
         @if ($href)
             <a

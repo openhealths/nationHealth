@@ -23,7 +23,6 @@ return [
         'remove_or_undo' => 'Remove from request/Undo changes',
         'reset' => 'Reset changes',
         'pending' => 'Changes have not been sent to eHealth. To finish, confirm the request with an SMS code and sign it.',
-        'finished' => 'Preview complete. Patient data was not changed and no documents were signed or sent to eHealth.',
         'date_error' => 'Check the issue date and the expiry date.',
     ],
     'patient_documents' => 'Patient documents',

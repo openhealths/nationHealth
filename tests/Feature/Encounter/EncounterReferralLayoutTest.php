@@ -50,14 +50,14 @@ class EncounterReferralLayoutTest extends TestCase
             'episode_id' => Identifier::create(['value' => $episode->uuid])->id,
             'performer_id' => Identifier::create(['value' => $employee->uuid])->id,
         ]);
-        Gate::before(fn (): bool => true);
+        Gate::before(fn(): bool => true);
     }
 
     public function test_form_has_mockup_sections_and_program_info_is_hidden_initially(): void
     {
         $component = $this->referralComponent();
         $document = new \DOMDocument();
-        @$document->loadHTML('<?xml encoding="UTF-8">'.$component->html());
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $component->html());
         $xpath = new \DOMXPath($document);
         $backLinks = $xpath->query('//header[contains(concat(" ", normalize-space(@class), " "), " page-header ")]//a[contains(concat(" ", normalize-space(@class), " "), " button-minor ")]');
         $this->assertCount(1, $backLinks);
@@ -82,8 +82,8 @@ class EncounterReferralLayoutTest extends TestCase
         $this->assertCount(0, $xpath->query('//form//details'));
         $component->assertSeeHtml('id="encounterReferralInformWith"');
         foreach (['encounterReferralStartTime' => 'encounterReferralForm.start_time', 'encounterReferralEndTime' => 'encounterReferralForm.end_time'] as $id => $binding) {
-            $this->assertSame('text', $xpath->query('//*[@id="'.$id.'"]')->item(0)->getAttribute('type'));
-            $this->assertSame($binding, $xpath->query('//*[@id="'.$id.'"]')->item(0)->getAttribute('wire:model'));
+            $this->assertSame('text', $xpath->query('//*[@id="' . $id . '"]')->item(0)->getAttribute('type'));
+            $this->assertSame($binding, $xpath->query('//*[@id="' . $id . '"]')->item(0)->getAttribute('wire:model'));
         }
         $component->assertDontSee(__('encounters.referral_layout.specify_time'));
         foreach ($xpath->query('//form//button[contains(@class, "item-add")]') as $button) {
@@ -94,11 +94,11 @@ class EncounterReferralLayoutTest extends TestCase
         $this->assertCount(1, $xpath->query('//form/fieldset[4]//button[contains(@class, "item-add")]'));
         foreach (['reason_reference' => ['', 'condition', 'observation'], 'supporting_info' => ['', 'condition', 'episode', 'observation', 'diagnostic_report']] as $scope => $types) {
             $options = [];
-            foreach ($xpath->query('//*[@data-selection-scope="'.$scope.'"]//select[@data-record-type]/option') as $option) {
+            foreach ($xpath->query('//*[@data-selection-scope="' . $scope . '"]//select[@data-record-type]/option') as $option) {
                 $options[] = $option->getAttribute('value');
             }
             $this->assertSame($types, $options);
-            $this->assertCount(1, $xpath->query('//*[@data-selection-scope="'.$scope.'"]//select[@data-record-episode]'));
+            $this->assertCount(1, $xpath->query('//*[@data-selection-scope="' . $scope . '"]//select[@data-record-episode]'));
         }
         if (getenv('REFERRAL_UI_EXPORT')) {
             config(['cache.default' => 'array']);
@@ -112,7 +112,7 @@ class EncounterReferralLayoutTest extends TestCase
                     'services' => [['id' => 'catalog-service', 'name' => 'Неврологічне обстеження', 'code' => 'N0002', 'category' => 'diagnostic_procedure', 'is_active' => true, 'request_allowed' => true]],
                 ]],
             ]]);
-            \Illuminate\Support\Facades\Cache::forever(\App\Services\Dictionary\Dictionaries\ServiceDictionary::KEY.':fresh', true);
+            \Illuminate\Support\Facades\Cache::forever(\App\Services\Dictionary\Dictionaries\ServiceDictionary::KEY . ':fresh', true);
             $catalog = Livewire::test(\App\Livewire\Dictionary\ServiceCatalog::class, [
                 'legalEntity' => $this->legalEntity, 'selectionMode' => true, 'requestAllowedOnly' => true,
                 'allowGroupSelection' => true, 'showAllSearchFilters' => true,
@@ -125,7 +125,6 @@ class EncounterReferralLayoutTest extends TestCase
                 'programs' => $component->get('encounterReferralPrograms'),
                 'records' => $component->get('encounterReferralReferenceOptions'), 'catalogHtml' => $catalog->html(),
                 'headerHtml' => Livewire::test(\App\Livewire\Components\Header::class)->html(),
-                'signatureHtml' => \Illuminate\Support\Facades\Blade::render('<x-electronic-signature-drawer model="showSignatureDrawer" id-prefix="realDrop" />'),
                 'prototype' => [
                     'html' => $prototype->html(), 'form' => $prototype->get('encounterReferralForm'),
                     'snapshot' => $prototype->snapshot, 'effects' => $prototype->effects,
@@ -145,11 +144,11 @@ class EncounterReferralLayoutTest extends TestCase
         $second = (string) Str::uuid();
         $methods = [
             ['uuid' => $first, 'type' => 'OTP', 'phone_number' => '+380000000001', 'label' => 'First method'],
-            ['uuid' => $second, 'raw' => $second.'|OTP|+380000000002', 'label' => 'Second method'],
+            ['uuid' => $second, 'raw' => $second . '|OTP|+380000000002', 'label' => 'Second method'],
         ];
         $component = $this->referralComponent()->set('encounterReferralAuthMethods', $methods);
         $document = new \DOMDocument();
-        @$document->loadHTML('<?xml encoding="UTF-8">'.$component->html());
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $component->html());
         $select = (new \DOMXPath($document))->query('//*[@id="encounterReferralInformWith"]')->item(0);
         $this->assertSame('encounterReferralForm.inform_with', $select->getAttribute('wire:model'));
         $options = [];
@@ -168,10 +167,10 @@ class EncounterReferralLayoutTest extends TestCase
         ]]);
         $html = \Illuminate\Support\Facades\Blade::render(
             '<x-encounter.medical-record-picker :records="$records" selection-event="record-picked" is-added-check="false" />',
-            compact('records')
+            compact('records'),
         );
         $document = new \DOMDocument();
-        @$document->loadHTML('<?xml encoding="UTF-8">'.$html);
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
         $this->assertCount(1, (new \DOMXPath($document))->query('//*[@data-record-row]'));
         $this->assertStringContainsString('Visible collection record', $html);
     }
@@ -180,25 +179,25 @@ class EncounterReferralLayoutTest extends TestCase
     {
         $component = $this->referralComponent()->call('seedSelectedReferencesForLayoutTest');
         $document = new \DOMDocument();
-        @$document->loadHTML('<?xml encoding="UTF-8">'.$component->html());
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $component->html());
         $xpath = new \DOMXPath($document);
         $this->assertCount(2, $xpath->query('//table[@data-referral-reference-table]'));
         foreach (['reason_reference:reason' => 1, 'supporting_info:supporting' => 3] as $group => $rows) {
-            $table = '//*[@data-referral-reference-table="'.$group.'"]';
-            $this->assertCount($rows, $xpath->query($table.'/tbody/tr'));
+            $table = '//*[@data-referral-reference-table="' . $group . '"]';
+            $this->assertCount($rows, $xpath->query($table . '/tbody/tr'));
             $headers = [];
-            foreach ($xpath->query($table.'/thead/tr/th') as $header) {
+            foreach ($xpath->query($table . '/thead/tr/th') as $header) {
                 $headers[] = trim($header->textContent);
             }
             $this->assertSame([__('forms.date'), __('forms.name'), __('forms.action')], $headers);
         }
         $this->assertSame('08.05.2026', trim($xpath->query('//*[@data-referral-reference-table="reason_reference:reason"]/tbody/tr/td[1]')->item(0)->textContent));
     }
-    public function test_frontend_prototype_renders_preview_and_signature_without_clinical_submit_bindings(): void
+    public function test_frontend_prototype_renders_preview_without_clinical_submit_bindings(): void
     {
         $component = $this->referralComponent(true);
         $document = new \DOMDocument();
-        @$document->loadHTML('<?xml encoding="UTF-8">'.$component->html());
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $component->html());
         $xpath = new \DOMXPath($document);
         $component->assertSeeHtml('data-referral-prototype-root')->assertSeeHtml('data-referral-prototype-review');
         $this->assertCount(0, $xpath->query('//header[contains(concat(" ", normalize-space(@class), " "), " page-header ")]//a[contains(concat(" ", normalize-space(@class), " "), " button-minor ")]'));
@@ -208,33 +207,8 @@ class EncounterReferralLayoutTest extends TestCase
         $this->assertFalse($quantityUnit->hasAttribute('wire:model.live'));
         $this->assertSame('encounterReferralForm.quantity_code', $quantityUnit->getAttribute('wire:model'));
         $this->assertSame('Помилка', trim($xpath->query('//*[@id="referralPreviewErrorTitle"]')->item(0)->textContent));
-        $component->assertDontSee('forms.or_upload_from_device');
         $this->assertCount(2, $xpath->query('//form[@class="space-y-6"]//button[contains(@class, "item-add")]'));
-        foreach (['Knedp', 'KeyFile', 'Password'] as $suffix) {
-            $input = $xpath->query('//*[@id="referralPreview'.$suffix.'"]')->item(0);
-            $this->assertNotNull($input);
-            $this->assertFalse($input->hasAttribute('wire:model'));
-        }
         $this->assertSame(0, ServiceRequestRequest::wherePersonId($this->person->id)->count());
-        Http::assertNothingSent();
-    }
-    public function test_reused_signature_drawer_preserves_real_merge_bindings(): void
-    {
-        $signature = \Mockery::mock(\App\Contracts\SignatureProvider::class);
-        $signature->shouldReceive('getCertificateAuthorities')->once()->andReturn([]);
-        $this->instance(\App\Contracts\SignatureProvider::class, $signature);
-        view()->share('errors', new \Illuminate\Support\ViewErrorBag());
-        $html = view('livewire.preperson.parts.drawers.merge-signature', ['errors' => new \Illuminate\Support\ViewErrorBag()])->render();
-        $document = new \DOMDocument();
-        @$document->loadHTML('<?xml encoding="UTF-8">'.$html);
-        $xpath = new \DOMXPath($document);
-        $this->assertCount(1, $xpath->query('//select[@*[name()="wire:model" and .="form.knedp"]]'));
-        $this->assertCount(1, $xpath->query('//*[@data-method="sign"]'));
-        foreach (['//input[@type="file"]', '//input[@type="password"]'] as $query) {
-            $this->assertFalse($xpath->query($query)->item(0)->hasAttribute('wire:model'));
-        }
-        $this->assertCount(1, $xpath->query('//button[@*[name()="wire:click" and .="sign"]]'));
-        $this->assertStringContainsString('showMergeFinalConsentDrawer = true', $html);
         Http::assertNothingSent();
     }
     public function test_text_only_references_are_visible(): void

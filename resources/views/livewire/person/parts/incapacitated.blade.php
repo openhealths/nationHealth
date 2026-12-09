@@ -1,12 +1,10 @@
 @use(App\Livewire\Person\PersonCreate)
 @use(App\Livewire\Person\PersonRequestEdit)
-@use(App\Livewire\Person\PersonUpdate)
 @use(App\Models\Relations\ConfidantPerson)
 @use(App\Enums\Person\Gender)
 
 @php
-    $isLocalPatientUpdate = app()->isLocal() && $this instanceof PersonUpdate;
-    $canViewRepresentativePreview = $isLocalPatientUpdate && auth()->user()->can('view', ConfidantPerson::class);
+    $canViewRepresentativePreview = $canManageConfidantRelationships && auth()->user()->can('view', ConfidantPerson::class);
     $canUpdateRelationshipDocuments = $canViewRepresentativePreview && auth()->user()->can('create', ConfidantPerson::class);
 @endphp
 
@@ -239,7 +237,9 @@
                                                     @foreach (Gender::cases() as $gender)
                                                         <span
                                                             data-gender="{{ $gender->value }}"
-                                                            x-show="confidantPerson.person?.gender === $el.dataset.gender"
+                                                            x-show="
+                                                                confidantPerson.person?.gender === $el.dataset.gender
+                                                            "
                                                         >
                                                             {{ $gender->label() }}
                                                         </span>
@@ -266,7 +266,10 @@
                                                 <div class="space-y-2">
                                                     <template
                                                         :key="'person-doc-' + confidantIndex + '-' + documentIndex"
-                                                        x-for="(document, documentIndex) in confidantPerson.person.documents"
+                                                        x-for="
+                                                            (document, documentIndex) in
+                                                            confidantPerson.person.documents
+                                                        "
                                                     >
                                                         <div class="border-b border-gray-200 pb-2 last:border-b-0 last:pb-0 dark:border-gray-600">
                                                             <div
@@ -288,7 +291,9 @@
                                                 </div>
                                                 <template
                                                     :key="'phone-' + confidantIndex + '-' + phoneIndex"
-                                                    x-for="(phone, phoneIndex) in (confidantPerson?.person?.phones || [])"
+                                                    x-for="
+                                                        (phone, phoneIndex) in (confidantPerson?.person?.phones || [])
+                                                    "
                                                 >
                                                     <div>
                                                         <div
@@ -310,11 +315,27 @@
                                                 ></div>
                                                 <div class="mt-2 text-sm text-gray-500 dark:text-gray-400">
                                                     <span>{{ __('patients.verification_status') }}:</span>
-                                                    <span x-text="confidantPerson.verificationStatus ? $wire.dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_STATUSES'][confidantPerson.verificationStatus] : '-'"></span>
+                                                    <span
+                                                        x-text="
+                                                            confidantPerson.verificationStatus
+                                                                ? $wire.dictionaries[
+                                                                      'PERSONS_RELATIONSHIP_VERIFICATION_STATUSES'
+                                                                  ][confidantPerson.verificationStatus]
+                                                                : '-'
+                                                        "
+                                                    ></span>
                                                 </div>
                                                 <div class="text-sm text-gray-500 dark:text-gray-400">
                                                     <span>{{ __('patients.verification_reason') }}:</span>
-                                                    <span x-text="confidantPerson.verificationReason ? $wire.dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_REASONS'][confidantPerson.verificationReason] : '-'"></span>
+                                                    <span
+                                                        x-text="
+                                                            confidantPerson.verificationReason
+                                                                ? $wire.dictionaries[
+                                                                      'PERSONS_RELATIONSHIP_VERIFICATION_REASONS'
+                                                                  ][confidantPerson.verificationReason]
+                                                                : '-'
+                                                        "
+                                                    ></span>
                                                 </div>
                                                 <div class="text-sm text-gray-500 dark:text-gray-400">
                                                     <span>{{ __('patients.verification_comment') }}:</span>
@@ -326,7 +347,10 @@
                                                 <div class="space-y-2">
                                                     <template
                                                         :key="'relationship-doc-' + confidantIndex + '-' + docIndex"
-                                                        x-for="(doc, docIndex) in (confidantPerson.documentsRelationship || [])"
+                                                        x-for="
+                                                            (doc, docIndex) in
+                                                            (confidantPerson.documentsRelationship || [])
+                                                        "
                                                     >
                                                         <div class="border-b border-gray-200 pb-2 last:border-b-0 last:pb-0 dark:border-gray-600">
                                                             <div
@@ -339,7 +363,13 @@
                                                             ></div>
                                                             <div
                                                                 class="text-sm text-gray-500 dark:text-gray-400"
-                                                                x-text="doc.recordType ? $wire.dictionaries['DOCUMENT_RELATIONSHIP_RECORD_TYPE'][doc.recordType] : '-'"
+                                                                x-text="
+                                                                    doc.recordType
+                                                                        ? $wire.dictionaries[
+                                                                              'DOCUMENT_RELATIONSHIP_RECORD_TYPE'
+                                                                          ][doc.recordType]
+                                                                        : '-'
+                                                                "
                                                             ></div>
                                                         </div>
                                                     </template>
@@ -387,7 +417,10 @@
                                                                     confidantPerson &&
                                                                     confidantPerson.activeTo &&
                                                                     new Date(
-                                                                        confidantPerson.activeTo.split('.').reverse().join('-'),
+                                                                        confidantPerson.activeTo
+                                                                            .split('.')
+                                                                            .reverse()
+                                                                            .join('-'),
                                                                     ) > new Date()
                                                                 "
                                                             >
@@ -488,7 +521,10 @@
                                             </td>
                                             {{-- Relationship Active Until - one per relationship document --}}
                                             <td class="td-input align-top">
-                                                <div class="text-gray-900 dark:text-white" x-text="doc.activeTo || '-'"></div>
+                                                <div
+                                                    class="text-gray-900 dark:text-white"
+                                                    x-text="doc.activeTo || '-'"
+                                                ></div>
                                             </td>
                                             {{-- Relationship Confirmation Document - one per relationship document --}}
                                             <td class="td-input align-top">
@@ -496,7 +532,10 @@
                                                     class="text-gray-900 dark:text-white"
                                                     x-text="documentRelationshipTypes[doc.type] || doc.type"
                                                 ></div>
-                                                <div class="text-sm text-gray-500 dark:text-gray-400" x-text="doc.number"></div>
+                                                <div
+                                                    class="text-sm text-gray-500 dark:text-gray-400"
+                                                    x-text="doc.number"
+                                                ></div>
                                             </td>
                                             {{-- Action - one per relationship document --}}
                                             <td class="td-input text-center align-top">
@@ -535,7 +574,10 @@
                                                                 type="button"
                                                                 class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm whitespace-nowrap text-red-600 hover:bg-gray-50 dark:text-red-400 dark:hover:bg-gray-600"
                                                                 @click="
-                                                                    confidantPerson.documentsRelationship.splice(docIndex, 1);
+                                                                    confidantPerson.documentsRelationship.splice(
+                                                                        docIndex,
+                                                                        1,
+                                                                    );
                                                                     confidantPerson = { ...confidantPerson };
                                                                     openDropdown = false;
                                                                 "

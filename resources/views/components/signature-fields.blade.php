@@ -1,4 +1,4 @@
-@props(['model' => 'form', 'method', 'open' => null, 'preview' => false, 'drawer' => false])
+@props(['model' => 'form', 'method', 'open' => null, 'drawer' => false])
 
 @php
     $keyContainerExtensions = ['dat', 'pfx', 'pk8', 'zs2', 'jks', 'p7s'];
@@ -10,7 +10,6 @@
      stored on the server --}}
 <div
     x-data="{
-        @if ($preview) provider: '', @endif
         keyContainer: '',
         keyContainerFileName: '',
         keyContainerError: '',
@@ -19,11 +18,12 @@
         removeSigningInterceptor: null,
 
         init() {
-            @unless ($preview)
+            // A layout mockup has no signing action to pass the key and password to
+            if (this.$root.dataset.method) {
                 this.removeSigningInterceptor = $wire.$intercept(this.$root.dataset.method, ({ action }) => {
                     action.params.push(this.keyContainer, this.password);
                 });
-            @endunless
+            }
 
             // Closing the dialog forgets the key and password; they are kept only for a retry in the open dialog
             if (this.$root.dataset.open) {
@@ -36,7 +36,6 @@
         },
 
         forgetKey() {
-            @if ($preview) this.provider = ''; @endif
             this.keyContainerReader?.abort();
             this.keyContainer = '';
             this.keyContainerFileName = '';
@@ -68,11 +67,6 @@
 
                 return;
             }
-
-            @if ($preview)
-                this.keyContainerFileName = file.name;
-                return;
-            @endif
 
             const reader = new FileReader();
             this.keyContainerReader = reader;
@@ -114,7 +108,7 @@
         {{-- Deferred: avoid a Livewire round-trip on every KNEDP change before sign --}}
         <select
             @class([$drawer ? 'input-select w-full' : 'input-modal'])
-            @if ($preview) x-model="provider" required @else wire:model="{{ $model }}.knedp" @endif
+            wire:model="{{ $model }}.knedp"
             name="knedp"
             :id="$id('signature-knedp')"
         >
@@ -153,11 +147,15 @@
                     class="flex h-48 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 px-4 text-center text-gray-500 hover:bg-gray-100 sm:h-76 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-400 dark:hover:bg-gray-600"
                 >
                     @icon('cloud-upload', 'mb-2 size-10 shrink-0')
-                    <span x-show="!keyContainerFileName" class="text-sm">
+                    <span x-show="! keyContainerFileName" class="text-sm">
                         <strong>{{ __('forms.drag_key_file_here') }}</strong>
                         {{ __('forms.or_upload_from_device') }}
                     </span>
-                    <span x-show="keyContainerFileName" x-text="keyContainerFileName" class="max-w-full truncate text-sm font-semibold"></span>
+                    <span
+                        x-show="keyContainerFileName"
+                        x-text="keyContainerFileName"
+                        class="max-w-full truncate text-sm font-semibold"
+                    ></span>
                     <span class="text-xs">{{ __('forms.key_file_extension_hint') }}</span>
                 </label>
             @else
@@ -172,7 +170,6 @@
                 class="sr-only"
                 :id="$id('signature-key-container')"
                 accept=".{{ implode(',.', $keyContainerExtensions) }}"
-                @if ($preview) :required="!keyContainerFileName" @endif
                 @change="readKeyContainer($event)"
             />
         </div>
@@ -193,16 +190,13 @@
             <input
                 type="password"
                 x-model="password"
-                @required($preview)
                 @class([$drawer ? 'peer input w-full' : 'default-input'])
                 @if ($drawer) placeholder=" " @endif
                 :id="$id('signature-password')"
                 autocomplete="off"
             />
             @if ($drawer)
-                <label :for="$id('signature-password')" class="label">
-                    {{ __('forms.password') }}{{ $preview ? '' : ' *' }}
-                </label>
+                <label :for="$id('signature-password')" class="label"> {{ __('forms.password') }} * </label>
             @endif
         </x-password-field>
 

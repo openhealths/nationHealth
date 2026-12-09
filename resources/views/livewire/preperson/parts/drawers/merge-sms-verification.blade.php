@@ -1,4 +1,4 @@
-<x-sms-verification-drawer
+<x-patient.sms-verification-drawer
     model="showMergeSmsDrawer"
     idPrefix="merge"
     :phone="data_get($this->selectedAuthMethod, 'phoneNumber')"
