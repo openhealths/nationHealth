@@ -100,6 +100,7 @@
                                             if (isNew !== false) {
                                                 isNew = false;
                                                 modalScienceDegree = new ScienceDegree(scienceDegree);
+                                                modalScienceDegree.speciality = specDict[scienceDegree.speciality] ?? scienceDegree.speciality;
                                             }
                                             openDropdown = false;
                                         "

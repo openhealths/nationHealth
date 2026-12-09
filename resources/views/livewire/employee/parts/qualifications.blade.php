@@ -103,6 +103,7 @@
                                             if (newQualification !== false || item !== index) {
                                                 item = index;
                                                 modalQualification = new Qualification(qualification);
+                                                modalQualification.speciality = qualSpecDict[qualification.speciality] ?? qualification.speciality;
                                                 newQualification = false;
                                             }
                                             openDropdown = false;

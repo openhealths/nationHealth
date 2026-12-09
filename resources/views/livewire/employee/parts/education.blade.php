@@ -98,6 +98,7 @@
                                             if (newEducation !== false || item !== index) {
                                                 item = index;
                                                 modalEducation = new Education(education);
+                                                modalEducation.speciality = specDict[education.speciality] ?? education.speciality;
                                                 newEducation = false;
                                             }
                                             openDropdown = false;
