@@ -685,6 +685,32 @@ class PartyVerificationTest extends TestCase
         }
 
         $component->assertSee(__('party_verification.recommendations.mvs_passport'));
+        $component->assertSee($component->get('dictionaries')['PARTY_VERIFICATION_STATUS_REASONS']['RULES_TRIGGERED'] ?? __('party_verification.reasons.RULES_TRIGGERED'));
         $component->assertDontSee(__('party_verification.recommendations.dracs_name_change'));
+    }
+
+    public function test_verification_index_without_synchronized_directions_does_not_copy_the_overall_status(): void
+    {
+        ['legalEntity' => $legalEntity, 'party' => $party] = $this->createVerificationFixture('NOT_VERIFIED');
+
+        $mockPartyApi = Mockery::mock(PartyApi::class);
+        $mockPartyApi->shouldNotReceive('getDetails');
+        $this->instance(PartyApi::class, $mockPartyApi);
+
+        $component = Livewire::test(PartyVerificationIndex::class, ['legalEntity' => $legalEntity]);
+        $notVerifiedLabel = $component->get('dictionaries')['PARTY_VERIFICATION_STATUSES']['NOT_VERIFIED']
+            ?? __('party_verification.statuses.NOT_VERIFIED');
+
+        $component
+            ->assertSee($party->fullName)
+            ->assertSee(__('party_verification.messages.directions_not_synced'))
+            ->assertSeeTextInOrder([
+                __('party_verification.status'),
+                $notVerifiedLabel,
+                VerificationDirection::DRACS_NAME_CHANGE->label(),
+                '-',
+            ])
+            ->set('dracsDeathStatus', 'NOT_VERIFIED')
+            ->assertDontSee($party->fullName);
     }
 }

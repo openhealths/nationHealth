@@ -90,7 +90,7 @@ abstract class EmployeeComponent extends Component
         }
 
         $labelNames = array_intersect(
-            array_merge(array_keys(Form::ROLE_DICTIONARIES), ['SCIENCE_DEGREE']),
+            array_merge(array_keys(Form::ROLE_DICTIONARIES), ['SCIENCE_DEGREE', 'PARTY_VERIFICATION_STATUSES']),
             $catalogue->pluck('name')->all()
         );
         $this->dictionaries = array_replace(

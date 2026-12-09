@@ -1,6 +1,7 @@
 @props([
     'status' => null,
     'prefix' => '',
+    'label' => null,
 ])
 
 @php
@@ -16,6 +17,11 @@
         case 'NOT_VERIFIED':
             $badgeClass = 'badge-red';
             $text = __('party_verification.statuses.NOT_VERIFIED');
+            break;
+
+        case 'IN_REVIEW':
+            $badgeClass = 'badge-yellow';
+            $text = $status;
             break;
 
         case 'VERIFICATION_NEEDED':
@@ -36,6 +42,10 @@
                 $text = $status;
             }
             break;
+    }
+
+    if ($text !== '-' && !empty($label)) {
+        $text = $label;
     }
 @endphp
 

@@ -287,7 +287,7 @@
                                     <span class="flex items-center gap-1"
                                         >{{ __('party_verification.status') }}:
                                         <span class="{{ $partyVerification?->color() ?? 'badge-dark' }} !m-0 inline-block">
-                                            {{ $partyVerification?->label() ?? $party->verification_status }}
+                                            {{ $dictionaries['PARTY_VERIFICATION_STATUSES'][$party->verification_status] ?? ($partyVerification?->label() ?? $party->verification_status) }}
                                         </span>
                                     </span>
                                     @foreach (VerificationDirection::cases() as $direction)
@@ -295,7 +295,7 @@
                                             <span
                                                 >{{ $direction->label() }}:
                                                 <span class="font-medium text-gray-700 dark:text-gray-200">
-                                                    {{ __('dictionaries.party_verification_statuses.' . $verificationDetails[$direction->value]['verification_status']) }}
+                                                    {{ $dictionaries['PARTY_VERIFICATION_STATUSES'][$verificationDetails[$direction->value]['verification_status']] ?? __('dictionaries.party_verification_statuses.' . $verificationDetails[$direction->value]['verification_status']) }}
                                                 </span>
                                             </span>
                                         @endif

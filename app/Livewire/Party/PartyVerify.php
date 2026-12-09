@@ -49,10 +49,20 @@ class PartyVerify extends Component
     public string $comment = '';
     public string $backUrl = '';
 
+    /**
+     * Labels of the PARTY_VERIFICATION_STATUSES and PARTY_VERIFICATION_STATUS_REASONS dictionaries keyed by dictionary name.
+     *
+     * @var array<string, array<string, string>>
+     */
+    public array $dictionaries = [];
+
     public function mount(LegalEntity $legalEntity, Party $party): void
     {
         $this->legalEntity = $legalEntity;
         $this->party = $party;
+        $this->dictionaries = dictionary()->basics()
+            ->getMultipleFormatted(['PARTY_VERIFICATION_STATUSES', 'PARTY_VERIFICATION_STATUS_REASONS'], onlyActive: false)
+            ->toArray();
         $this->loadVerificationDetails();
         $this->status = 'VERIFIED';
 

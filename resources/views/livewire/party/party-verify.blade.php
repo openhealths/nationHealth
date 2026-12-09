@@ -38,13 +38,16 @@
 
                     {{-- Column 2: Status --}}
                     <td>
-                        <x-verification-status-badge :status="$status" />
+                        <x-verification-status-badge
+                            :status="$status"
+                            :label="$dictionaries['PARTY_VERIFICATION_STATUSES'][$status] ?? null"
+                        />
                     </td>
 
                     {{-- Column 3: Reason --}}
                     <td class="text-gray-500 dark:text-gray-400">
                         <div>
-                            {{ $reason ? (__('party_verification.reasons.' . $reason) ?? $reason) : '-' }}
+                            {{ $reason ? ($dictionaries['PARTY_VERIFICATION_STATUS_REASONS'][$reason] ?? __('party_verification.reasons.' . $reason)) : '-' }}
                         </div>
                         @if ($result)
                             <div class="text-xs text-gray-400">({{ __('forms.code') }}: {{ $result }})</div>

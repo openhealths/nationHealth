@@ -7,7 +7,6 @@ namespace App\Livewire\Party;
 use App\Auth\EHealth\Services\TokenStorage;
 use App\Classes\eHealth\EHealth;
 use App\Enums\JobStatus;
-use App\Enums\Party\VerificationDirection;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -48,6 +47,13 @@ class PartyVerificationIndex extends Component
 
     public bool $canDetailsSync = false;
 
+    /**
+     * Labels of the PARTY_VERIFICATION_STATUSES and PARTY_VERIFICATION_STATUS_REASONS dictionaries keyed by dictionary name.
+     *
+     * @var array<string, array<string, string>>
+     */
+    public array $dictionaries = [];
+
     public function updatedDracsDeathStatus(): void
     {
         $this->resetPage();
@@ -56,6 +62,9 @@ class PartyVerificationIndex extends Component
     public function mount(LegalEntity $legalEntity): void
     {
         $this->legalEntity = $legalEntity;
+        $this->dictionaries = dictionary()->basics()
+            ->getMultipleFormatted(['PARTY_VERIFICATION_STATUSES'], onlyActive: false)
+            ->toArray();
         $this->refreshSyncCapabilities();
     }
 
@@ -251,7 +260,7 @@ class PartyVerificationIndex extends Component
 
     /**
      * Local parties for the current legal entity (list source).
-     * Stream statuses come from cache after manual sync, otherwise from local verification_status.
+     * Direction statuses come from the cache filled by synchronization; without it only the overall local verification_status is known.
      */
     private function localVerificationItems(): Collection
     {
@@ -269,16 +278,12 @@ class PartyVerificationIndex extends Component
                     ];
                 }
 
-                $status = $party->verification_status ?: '-';
-
                 return [
                     'party_id' => $party->uuid,
                     'party_name' => $party->fullName,
                     'local_id' => $party->id,
-                    'verification_status' => $status,
-                    'details' => collect(VerificationDirection::values())
-                        ->mapWithKeys(static fn (string $direction): array => [$direction => ['verification_status' => $status]])
-                        ->all(),
+                    'verification_status' => $party->verification_status ?: '-',
+                    'details' => [],
                 ];
             })
             ->values();

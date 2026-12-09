@@ -36,11 +36,11 @@
                             class="input-select peer px-4 py-2"
                         >
                             <option value="">{{ __('forms.all') }}</option>
-                            <option value="VERIFIED">{{ __('party_verification.statuses.VERIFIED') }}</option>
-                            <option value="NOT_VERIFIED">{{ __('party_verification.statuses.NOT_VERIFIED') }}</option>
-                            <option value="VERIFICATION_NEEDED">
-                                {{ __('party_verification.statuses.VERIFICATION_NEEDED') }}
-                            </option>
+                            @foreach (['VERIFIED', 'NOT_VERIFIED', 'VERIFICATION_NEEDED'] as $statusCode)
+                                <option value="{{ $statusCode }}">
+                                    {{ $dictionaries['PARTY_VERIFICATION_STATUSES'][$statusCode] ?? __('party_verification.statuses.' . $statusCode) }}
+                                </option>
+                            @endforeach
                         </select>
                         <label
                             for="dracsDeathStatus"
@@ -66,7 +66,10 @@
                             </span>
                             <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
                                 <span>{{ __('party_verification.status') }}:</span>
-                                <x-verification-status-badge :status="$item['verification_status']" />
+                                <x-verification-status-badge
+                                    :status="$item['verification_status']"
+                                    :label="$dictionaries['PARTY_VERIFICATION_STATUSES'][$item['verification_status']] ?? null"
+                                />
                             </span>
                         </div>
 
@@ -99,13 +102,21 @@
                                 <tr>
                                     @foreach (VerificationDirection::cases() as $direction)
                                         <td class="td-input align-middle whitespace-nowrap">
-                                            <x-verification-status-badge :status="$item['details'][$direction->value]['verification_status'] ?? '-'" />
+                                            @php($directionStatus = $item['details'][$direction->value]['verification_status'] ?? '-')
+                                            <x-verification-status-badge
+                                                :status="$directionStatus"
+                                                :label="$dictionaries['PARTY_VERIFICATION_STATUSES'][$directionStatus] ?? null"
+                                            />
                                         </td>
                                     @endforeach
                                 </tr>
                             </tbody>
                         </table>
                     </div>
+
+                    @if (empty($item['details']))
+                        <p class="mt-3 text-sm text-gray-500">{{ __('party_verification.messages.directions_not_synced') }}</p>
+                    @endif
                 </fieldset>
             @empty
                 <x-nothing-found />
