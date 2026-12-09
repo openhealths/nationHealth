@@ -564,7 +564,7 @@ class EmployeeIndex extends EmployeeComponent
         ]);
 
         try {
-            $response = EHealth::employee()->getMany(['legal_entity_id' => legalEntity()->uuid]);
+            $response = EHealth::employee()->getMany(['legal_entity_id' => legalEntity()->uuid], withIdentity: true);
         } catch (EHealthConnectionException $e) {
             Log::error('Employee sync failed: No connection to E-Health.', ['error' => $e->getMessage()]);
             $this->dispatch(
@@ -594,13 +594,7 @@ class EmployeeIndex extends EmployeeComponent
             return;
         }
 
-        $employees = $response->validate();
-        data_forget($employees, '*.party');
-        data_forget($employees, '*.doctor');
-        data_fill($employees, '*.legal_entity_id', legalEntity()->id);
-        data_fill($employees, '*.sync_status', JobStatus::PARTIAL->value);
-
-        Employee::upsert($employees, uniqueBy: ['uuid']);
+        Repository::employee()->upsertFromList($response->validate(), $this->legalEntity);
 
         if ($response->isNotLast()) {
             Bus::batch([
@@ -694,7 +688,7 @@ class EmployeeIndex extends EmployeeComponent
      */
     public function syncOne(int $employeeId): void
     {
-        $employee = Employee::with(['party'])->find($employeeId);
+        $employee = Employee::with(['party'])->filterByLegalEntityId(legalEntity()->id)->find($employeeId);
 
         if (!$employee) {
             $this->dispatch('flashMessage', ['message' => 'Працівника не знайдено', 'type' => 'error']);
