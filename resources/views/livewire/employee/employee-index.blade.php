@@ -286,7 +286,7 @@
                                     @endphp
                                     <span class="flex items-center gap-1"
                                         >{{ __('party_verification.status') }}:
-                                        <span class="{{ $partyVerification?->color() ?? 'badge-gray' }} !m-0 inline-block">
+                                        <span class="{{ $partyVerification?->color() ?? 'badge-dark' }} !m-0 inline-block">
                                             {{ $partyVerification?->label() ?? $party->verification_status }}
                                         </span>
                                     </span>

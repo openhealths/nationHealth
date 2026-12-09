@@ -1,4 +1,5 @@
 @use(App\Enums\Party\VerificationDirection)
+@use(App\Enums\Party\VerificationStatus)
 @use(App\Models\Relations\Party)
 
 <div>
@@ -49,50 +50,69 @@
                 </div>
             </div>
 
-            @if ($verifications->isNotEmpty())
-                <x-tables.index
-                    :paginator="$verifications"
-                    :columns="[
-                        ['label' => __('forms.employee'), 'class' => 'w-[27%]'],
-                        ...array_map(
-                            static fn (VerificationDirection $direction): array => ['label' => $direction->label(), 'class' => 'w-[13%]'],
-                            VerificationDirection::cases()
-                        ),
-                        ['label' => __('forms.action'), 'class' => 'w-[8%]'],
-                    ]"
+            @forelse ($verifications as $item)
+                @php($overallStatus = VerificationStatus::tryFrom((string) $item['verification_status']))
+                <fieldset
+                    wire:key="verif-{{ $item['party_id'] }}"
+                    class="mt-6 mb-8 min-w-0 max-w-6xl rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
                 >
-                    @foreach ($verifications as $item)
-                        <tr wire:key="verif-{{ $item['party_id'] }}">
-                            <td class="index-table-td-primary">{{ $item['party_name'] }}</td>
+                    <legend class="legend">{{ $item['party_name'] }}</legend>
 
-                            @foreach (VerificationDirection::cases() as $direction)
-                                <td>
-                                    <x-verification-status-badge :status="$item['details'][$direction->value]['verification_status'] ?? '-'" />
-                                </td>
-                            @endforeach
+                    <div class="mt-2 flex flex-wrap items-center justify-between gap-4 pb-4">
+                        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
+                            <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
+                                @icon('file-lines', 'w-5 h-5 text-gray-800 dark:text-white')
+                                <span>{{ __('forms.ehealth_id') }}: {{ $item['party_id'] }}</span>
+                            </span>
+                            <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
+                                <span>{{ __('party_verification.status') }}:</span>
+                                <x-verification-status-badge :status="$item['verification_status']" />
+                            </span>
+                        </div>
 
-                            <td class="index-table-td-actions">
-                                @if ($item['local_id'])
-                                    <a
-                                        href="{{ route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']]) }}"
-                                        title="{{ __('forms.details') }}"
-                                    >
-                                        @icon('eye', 'w-5 h-5 text-gray-600 hover:text-blue-600')
-                                    </a>
-                                @else
-                                    <span
-                                        class="text-xs text-gray-400 italic"
-                                        title="{{ __('forms.party_not_found_locally') }}"
-                                    >
-                                        N/A
-                                    </span>
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                </x-tables.index>
-            @else
+                        @if ($item['local_id'])
+                            <a
+                                href="{{ route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']]) }}"
+                                class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
+                            >
+                                @icon('eye', 'w-4 h-4')
+                                <span>{{ __('forms.details') }}</span>
+                            </a>
+                        @endif
+                    </div>
+
+                    <div class="mt-4 flow-root overflow-x-auto">
+                        <table class="table-input w-full table-auto">
+                            <thead class="thead-input">
+                                <tr>
+                                    @foreach (VerificationDirection::cases() as $direction)
+                                        <th
+                                            scope="col"
+                                            class="th-input w-1/5 text-left text-xs font-bold tracking-wider text-gray-500 uppercase"
+                                        >
+                                            {{ $direction->label() }}
+                                        </th>
+                                    @endforeach
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    @foreach (VerificationDirection::cases() as $direction)
+                                        <td class="td-input align-middle whitespace-nowrap">
+                                            <x-verification-status-badge :status="$item['details'][$direction->value]['verification_status'] ?? '-'" />
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </fieldset>
+            @empty
                 <x-nothing-found />
+            @endforelse
+
+            @if ($verifications->hasPages())
+                <div class="mt-8 max-w-6xl">{{ $verifications->links() }}</div>
             @endif
         </div>
     </div>

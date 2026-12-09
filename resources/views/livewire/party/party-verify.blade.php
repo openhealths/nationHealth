@@ -38,19 +38,7 @@
 
                     {{-- Column 2: Status --}}
                     <td>
-                        @if ($status === 'VERIFIED')
-                            <span class="badge-green">{{ __('party_verification.statuses.VERIFIED') }}</span>
-                        @elseif ($status === 'NOT_VERIFIED')
-                            <span class="badge-red">{{ __('party_verification.statuses.NOT_VERIFIED') }}</span>
-                        @elseif ($status === 'VERIFICATION_NEEDED')
-                            <span class="badge-yellow">{{ __('party_verification.statuses.VERIFICATION_NEEDED') }}</span>
-                        @elseif ($status === 'VERIFICATION_NOT_NEEDED')
-                            <span class="badge-gray">{{ __('party_verification.statuses.VERIFICATION_NOT_NEEDED') }}</span>
-                        @elseif ($status)
-                            <span class="badge-red">{{ $status }}</span>
-                        @else
-                            <span>-</span>
-                        @endif
+                        <x-verification-status-badge :status="$status" />
                     </td>
 
                     {{-- Column 3: Reason --}}

@@ -38,7 +38,7 @@ enum VerificationStatus: string
             self::VERIFIED => 'badge-green',
             self::VERIFICATION_NEEDED => 'badge-yellow',
             self::NOT_VERIFIED => 'badge-red',
-            self::VERIFICATION_NOT_NEEDED => 'badge-gray',
+            self::VERIFICATION_NOT_NEEDED => 'badge-dark',
         };
     }
 }

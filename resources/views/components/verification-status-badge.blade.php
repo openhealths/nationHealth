@@ -24,7 +24,7 @@
             break;
 
         case 'VERIFICATION_NOT_NEEDED':
-            $badgeClass = 'badge-gray';
+            $badgeClass = 'badge-dark';
             $text = __('party_verification.statuses.VERIFICATION_NOT_NEEDED');
             break;
 
@@ -32,7 +32,7 @@
             if ($status === null || $status === '-') {
                 $text = '-';
             } else {
-                $badgeClass = 'badge-gray';
+                $badgeClass = 'badge-dark';
                 $text = $status;
             }
             break;
