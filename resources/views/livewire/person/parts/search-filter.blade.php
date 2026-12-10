@@ -1,6 +1,4 @@
-<div x-show="showFilter"
-     wire:key="{{ time() }}"
->
+<div x-show="showFilter" wire:key="{{ time() }}">
     <div class="form-row-4">
         <div class="form-group group">
             <input
@@ -13,14 +11,10 @@
                 required
                 autocomplete="off"
             />
-            <label for="filterFirstName" class="label">
-                {{ __('forms.first_name') }}
-            </label>
+            <label for="filterFirstName" class="label"> {{ __('forms.first_name') }} </label>
 
             @error('form.firstName')
-            <p class="text-error">
-                {{ $message }}
-            </p>
+                <p class="text-error">{{ $message }}</p>
             @enderror
         </div>
 
@@ -36,16 +30,14 @@
                 :disabled="$wire.form.noLastName"
             />
             <label for="filterLastName" class="label">
-                {{ __('forms.last_name') }} <span x-show="!$wire.form.noLastName">*</span>
+                {{ __('forms.last_name') }} <span x-show="! $wire.form.noLastName">*</span>
             </label>
 
-            <div class="flex items-center gap-2 mt-2">
-                <label for="filterNoLastName" class="default-label">
-                    {{ __('patients.no_last_name') }}
-                </label>
+            <div class="mt-2 flex items-center gap-2">
+                <label for="filterNoLastName" class="default-label"> {{ __('patients.no_last_name') }} </label>
                 <input
                     wire:model="form.noLastName"
-                    x-on:change="if ($event.target.checked) $wire.set('form.lastName', '', false)"
+                    x-on:change="if ($event.target.checked) $wire.set('form.lastName', '', false);"
                     type="checkbox"
                     name="filterNoLastName"
                     id="filterNoLastName"
@@ -54,9 +46,7 @@
             </div>
 
             @error('form.lastName')
-            <p class="text-error">
-                {{ $message }}
-            </p>
+                <p class="text-error">{{ $message }}</p>
             @enderror
         </div>
 
@@ -81,27 +71,17 @@
                     required
                     autocomplete="off"
                 />
-                <label for="filterBirthDate" class="wrapped-label">
-                    {{ __('forms.birth_date') }}
-                </label>
+                <label for="filterBirthDate" class="wrapped-label"> {{ __('forms.birth_date') }} </label>
             </div>
 
             @error('form.birthDate')
-            <p class="text-error">
-                {{ $message }}
-            </p>
+                <p class="text-error">{{ $message }}</p>
             @enderror
         </div>
     </div>
 
     <div x-data="{ showAdditionalParams: $wire.entangle('showAdditionalParams') }">
-        <button type="button"
-                class="flex items-center gap-2 button-minor mb-2"
-                @click.prevent="showAdditionalParams = !showAdditionalParams"
-        >
-            @icon('adjustments', 'w-4 h-4')
-            <span>{{ __('forms.additional_search_parameters') }}</span>
-        </button>
+        <x-buttons.additional-filters class="mb-2" @click.prevent="showAdditionalParams = ! showAdditionalParams" />
 
         <div x-show="showAdditionalParams" x-transition x-cloak>
             <div class="form-row-3">
@@ -115,14 +95,10 @@
                         placeholder=" "
                         autocomplete="off"
                     />
-                    <label for="filterSecondName" class="label">
-                        {{ __('forms.second_name') }}
-                    </label>
+                    <label for="filterSecondName" class="label"> {{ __('forms.second_name') }} </label>
 
                     @error('form.secondName')
-                    <p class="text-error">
-                        {{ $message }}
-                    </p>
+                        <p class="text-error">{{ $message }}</p>
                     @enderror
                 </div>
 
@@ -137,23 +113,17 @@
                         maxlength="10"
                         autocomplete="off"
                     />
-                    <label for="filterTaxId" class="label">
-                        {{ __('forms.rnokpp') }} ({{ __('forms.ipn') }})
-                    </label>
+                    <label for="filterTaxId" class="label"> {{ __('forms.rnokpp') }} ({{ __('forms.ipn') }}) </label>
 
                     @error('form.taxId')
-                    <p class="text-error">
-                        {{ $message }}
-                    </p>
+                        <p class="text-error">{{ $message }}</p>
                     @enderror
                 </div>
             </div>
 
             <div class="form-row-3">
                 <div class="form-group">
-                    <label for="filterDocumentType" class="label">
-                        {{ __('forms.document_type') }}
-                    </label>
+                    <label for="filterDocumentType" class="label"> {{ __('forms.document_type') }} </label>
                     <select
                         wire:model="form.documentType"
                         name="filterDocumentType"
@@ -161,15 +131,13 @@
                         class="input-select peer @error('form.documentType') input-error @enderror"
                     >
                         <option value="">{{ __('forms.select') }}</option>
-                        @foreach($this->dictionaries['DOCUMENT_TYPE'] as $key => $documentType)
+                        @foreach ($this->dictionaries['DOCUMENT_TYPE'] as $key => $documentType)
                             <option value="{{ $key }}">{{ $documentType }}</option>
                         @endforeach
                     </select>
 
                     @error('form.documentType')
-                    <p class="text-error">
-                        {{ $message }}
-                    </p>
+                        <p class="text-error">{{ $message }}</p>
                     @enderror
                 </div>
 
@@ -183,14 +151,10 @@
                         placeholder=" "
                         autocomplete="off"
                     />
-                    <label for="filterDocumentNumber" class="label">
-                        {{ __('forms.document_number') }}
-                    </label>
+                    <label for="filterDocumentNumber" class="label"> {{ __('forms.document_number') }} </label>
 
                     @error('form.documentNumber')
-                    <p class="text-error">
-                        {{ $message }}
-                    </p>
+                        <p class="text-error">{{ $message }}</p>
                     @enderror
                 </div>
             </div>
@@ -207,18 +171,14 @@
                         autocomplete="off"
                         x-mask="+380999999999"
                     />
-                    <label for="filterPhoneNumber" class="label">
-                        {{ __('forms.phone_number') }}
-                    </label>
+                    <label for="filterPhoneNumber" class="label"> {{ __('forms.phone_number') }} </label>
 
                     @error('form.phoneNumber')
-                    <p class="text-error">
-                        {{ $message }}
-                    </p>
+                        <p class="text-error">{{ $message }}</p>
                     @enderror
                 </div>
 
-                @if($context === 'index')
+                @if ($context === 'index')
                     <div class="form-group group" x-data="{ open: false }">
                         <label for="filterDropdown" class="label">{{ __('forms.type_drafts_patients') }}</label>
                         <div class="relative">
@@ -227,7 +187,7 @@
                                 id="filterDropdown"
                                 class="input peer w-full cursor-pointer text-gray-500 dark:text-gray-400"
                                 placeholder="{{ __('forms.select_filter') }}"
-                                @click="open = !open"
+                                @click="open = ! open"
                                 :value="
                                     $wire.activeFilter === 'all' ? '{{ __('forms.all') }}' :
                                     $wire.activeFilter === 'ehealth' ? '{{ __('patients.source.ehealth') }}' :
@@ -246,21 +206,21 @@
                                 x-transition:leave="transition ease-in duration-75"
                                 x-transition:leave-start="transform opacity-100 scale-100"
                                 x-transition:leave-end="transform opacity-0 scale-95"
-                                class="absolute z-10 mt-2 w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg"
+                                class="absolute z-10 mt-2 w-full rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
                             >
                                 @php
                                     $filters = [
                                         'all' => __('forms.all'),
                                         'local' => __('patients.source.local'),
                                         'ehealth' => __('patients.source.ehealth'),
-                                        'request' => __('patients.applications')
+                                        'request' => __('patients.applications'),
                                     ];
                                 @endphp
-                                <ul class="py-2 px-3 space-y-2 text-sm text-gray-700 dark:text-gray-200">
+                                <ul class="space-y-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-200">
                                     @foreach ($filters as $value => $label)
                                         <li>
                                             <label
-                                                class="flex items-center space-x-2 cursor-pointer"
+                                                class="flex cursor-pointer items-center space-x-2"
                                                 @click="open = false"
                                             >
                                                 <input

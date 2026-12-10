@@ -131,16 +131,11 @@
                             {{ __('forms.reset_all_filters') }}
                         </button>
                         @if (!$isSearchMode)
-                            <button
-                                type="button"
-                                class="button-minor flex items-center gap-2 px-5 py-2.5 text-sm"
+                            <x-buttons.additional-filters
                                 @click="showAdditionalParams = ! showAdditionalParams"
-                                :aria-expanded="showAdditionalParams"
+                                x-bind:aria-expanded="showAdditionalParams"
                                 aria-controls="prescriptionPeriodFilters"
-                            >
-                                @icon('adjustments', 'w-4 h-4')
-                                <span>{{ __('forms.additional_search_parameters') }}</span>
-                            </button>
+                            />
                         @else
                             <button
                                 type="button"

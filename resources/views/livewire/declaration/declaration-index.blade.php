@@ -58,15 +58,7 @@
                             <label for="searchByName" class="label"> {{ __('patients.patient_full_name') }} </label>
                         </div>
 
-                        <button
-                            class="button-minor flex h-11 min-w-max items-center gap-2 px-4"
-                            @click="showFilter = ! showFilter"
-                        >
-                            @icon('adjustments', 'w-4 h-4')
-                            <span x-text="showFilter ? '{{ __('forms.additional_search_parameters') }}' : '{{ __('forms.additional_search_parameters') }}'">
-                                {{ __('forms.additional_search_parameters') }}
-                            </span>
-                        </button>
+                        <x-buttons.additional-filters @click="showFilter = ! showFilter" />
                     </div>
 
                     {{-- Show additional filters --}}

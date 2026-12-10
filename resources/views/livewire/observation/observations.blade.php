@@ -113,14 +113,7 @@
                     >
                         {{ __('forms.reset_all_filters') }}
                     </button>
-                    <button
-                        type="button"
-                        class="button-minor flex items-center gap-2 px-5 py-2.5 text-sm whitespace-nowrap"
-                        @click.prevent="showAdditionalParams = ! showAdditionalParams"
-                    >
-                        @icon('adjustments', 'w-4 h-4 text-gray-500')
-                        <span>{{ __('forms.additional_search_parameters') }}</span>
-                    </button>
+                    <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
                 </div>
 
                 <div class="relative" x-data="{ openGroupActions: false }" @click.outside="openGroupActions = false">
