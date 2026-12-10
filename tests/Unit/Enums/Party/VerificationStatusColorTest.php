@@ -16,7 +16,7 @@ class VerificationStatusColorTest extends TestCase
         $this->assertSame('badge-green', VerificationStatus::VERIFIED->color());
         $this->assertSame('badge-yellow', VerificationStatus::VERIFICATION_NEEDED->color());
         $this->assertSame('badge-red', VerificationStatus::NOT_VERIFIED->color());
-        $this->assertSame('badge-gray', VerificationStatus::VERIFICATION_NOT_NEEDED->color());
+        $this->assertSame('badge-dark', VerificationStatus::VERIFICATION_NOT_NEEDED->color());
     }
 
     #[Test]
@@ -27,6 +27,6 @@ class VerificationStatusColorTest extends TestCase
         $this->assertNotFalse($blade);
         $this->assertStringContainsString('$partyVerification?->color()', $blade);
         $this->assertStringContainsString("partyVerificationDetails(\$party)", $blade);
-        $this->assertStringContainsString("'drfo', 'dracs_death', 'dms_passport'", $blade);
+        $this->assertStringContainsString('@foreach (VerificationDirection::cases() as $direction)', $blade);
     }
 }
