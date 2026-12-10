@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\MocksBasicDictionaries;
 use Tests\TestCase;
@@ -47,26 +46,6 @@ class EmployeeAuditRemarksTest extends TestCase
             ],
             '--realpath' => true,
         ]);
-    }
-
-    public static function taxIds(): array
-    {
-        return [
-            'valid number matching the birth date' => ['2659719350', '26.10.1972', null],
-            'failed check digit' => ['2659719351', '26.10.1972', 'employees.tax_id_checksum_warning'],
-            'birth date not encoded in the number' => ['2659719350', '27.10.1972', 'employees.tax_id_birth_date_warning'],
-            'document number instead of a tax id' => ['123456789', '26.10.1972', null],
-        ];
-    }
-
-    #[Test]
-    #[DataProvider('taxIds')]
-    public function tax_id_warning_checks_the_check_digit_and_the_encoded_birth_date(string $taxId, string $birthDate, ?string $warningKey): void
-    {
-        $component = $this->card();
-        $component->set('form.party.taxId', $taxId)->set('form.party.birthDate', $birthDate);
-
-        $this->assertSame($warningKey === null ? null : __($warningKey), $component->instance()->taxIdWarning());
     }
 
     #[Test]
