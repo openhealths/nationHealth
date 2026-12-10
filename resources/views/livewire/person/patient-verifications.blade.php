@@ -34,7 +34,7 @@
                     <p>{{ __('patients.patient_search') }}</p>
                 </div>
 
-                <div class="form-row-4 mb-4">
+                <div class="form-row-3">
                     <div class="form-group">
                         <select wire:model="filterEmployeeId" id="filterEmployeeId" class="input-select peer">
                             <option value="" selected>{{ __('forms.select') }}</option>
@@ -46,25 +46,6 @@
                         </select>
                         <label for="filterEmployeeId" class="label"> {{ __('forms.employee_id') }} </label>
                         @error('filterEmployeeId')
-                            <p class="text-error">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div class="form-group">
-                        <select
-                            wire:model="filterVerificationStatus"
-                            id="filterVerificationStatus"
-                            class="input-select peer"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['PERSON_VERIFICATION_STATUSES'] as $code => $label)
-                                <option value="{{ $code }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <label for="filterVerificationStatus" class="label">
-                            {{ __('patients.verification_status') }}
-                        </label>
-                        @error('filterVerificationStatus')
                             <p class="text-error">{{ $message }}</p>
                         @enderror
                     </div>
@@ -136,13 +117,13 @@
                         <div class="mt-2 flex flex-wrap items-center justify-between gap-4 pb-4">
                             <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
                                 <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                    @icon('calendar-outline', 'w-5 h-5 text-gray-800 dark:text-white')
+                                    @icon('calendar-outline', 'w-5 h-5')
                                     <span>{{ __('forms.birth_date_abbreviated') }} {{ $person?->birthDate ?: __('contracts.not_specified') }}</span>
                                 </span>
 
                                 @if ($person?->phones->isNotEmpty())
                                     <span class="flex min-w-0 items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                        @icon('tabler-phone', 'w-5 h-5 text-gray-800 dark:text-white')
+                                        @icon('tabler-phone', 'w-5 h-5')
                                         <a
                                             href="tel:{{ $person->phones->first()->number }}"
                                             class="truncate hover:underline"
@@ -150,15 +131,16 @@
                                     </span>
                                 @endif
 
-                                @if ($person?->gender)
+                                @php($gender = Gender::tryFrom($person?->gender ?? ''))
+                                @if ($gender)
                                     <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                        @icon('men', 'w-5 h-5 text-gray-800 dark:text-white')
-                                        <span>{{ Gender::tryFrom($person->gender)?->label() }}</span>
+                                        @icon($gender->icon(), 'w-5 h-5')
+                                        <span>{{ $gender->label() }}</span>
                                     </span>
                                 @endif
 
                                 <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                    @icon('file-lines', 'w-5 h-5 text-gray-800 dark:text-white')
+                                    @icon('file-lines', 'w-5 h-5')
                                     <span>{{ __('forms.ehealth_id') }}: {{ $verification['personId'] }}</span>
                                 </span>
                             </div>

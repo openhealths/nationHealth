@@ -135,19 +135,19 @@ return [
         'yesterday' => 'вчора',
         'now' => 'зараз',
         'status' => [
-            'entered_in_error' => __('equipments.status.entered_in_error')
+            'entered_in_error' => __('equipments.status.entered_in_error'),
         ],
         'type' => [
-            'PHARMACY_DRUGS' => __('licenses.type.pharmacy_drugs')
+            'PHARMACY_DRUGS' => __('licenses.type.pharmacy_drugs'),
         ],
         'reasonContext' => [
             'reason' => [
                 'EMERGENCY_HOSPITALIZATION' => __('preperson.reasons.EMERGENCY_HOSPITALIZATION'),
                 'POLICE_HOSPITALIZATION' => __('preperson.reasons.POLICE_HOSPITALIZATION'),
                 'NEWBORN_WITHOUT_CERTIFICATE' => __('preperson.reasons.NEWBORN_WITHOUT_CERTIFICATE'),
-                'OTHER_HOSPITALIZATION' => __('preperson.reasons.OTHER_HOSPITALIZATION')
-            ]
-        ]
+                'OTHER_HOSPITALIZATION' => __('preperson.reasons.OTHER_HOSPITALIZATION'),
+            ],
+        ],
     ],
 
     /*
@@ -182,7 +182,7 @@ return [
             'edrpouDiffer' => 'ЄДРПОУ ключа електронного підпису відрізняється від вказаного',
             'drfouDiffer' => 'ІПН ключа електронного підпису відрізняється від вказаного',
             'kepTimeExpired' => 'Термін дії ключа електронного підпису закінчився',
-            'kepNotValid' => 'Завантажений ключ не може використовуватись для електронного підпису'
+            'kepNotValid' => 'Завантажений ключ не може використовуватись для електронного підпису',
         ],
         'name_fields' => [
             'only_ukrainian' => "Поле ':attribute' може містити тільки літери української абетки, пробіли, крапки, дефіси, слеші та апострофи.",
@@ -281,39 +281,39 @@ return [
             'performer_class_forbidden' => 'Тип працівника :type не дозволяє проводити взаємодію обраного класу.',
             'performer_type_forbidden' => 'Тип працівника :type не дозволяє проводити взаємодію обраного типу.',
             'periodDate' => [
-                'before_episode_start' => 'Дата взаємодії не може бути раніше за дату початку епізоду (:date)'
+                'before_episode_start' => 'Дата взаємодії не може бути раніше за дату початку епізоду (:date)',
             ],
             'priorityCode' => [
-                'required_if' => "Пріоритет є обов'язковим для класу взаємодії 'Стаціонарна медична допомога'"
+                'required_if' => "Пріоритет є обов'язковим для класу взаємодії 'Стаціонарна медична допомога'",
             ],
             'reasons' => [
-                'required_if' => "Причини звернення є обов'язковими для класу взаємодії 'Первинна медична допомога'"
+                'required_if' => "Причини звернення є обов'язковими для класу взаємодії 'Первинна медична допомога'",
             ],
             'diagnoses' => [
-                'required_unless' => "Діагнози є обов'язковими"
+                'required_unless' => "Діагнози є обов'язковими",
             ],
             'divisionId' => [
                 'required_if' => "Місце надання послуг є обов'язковим для класу взаємодії 'Стаціонарна медична допомога'",
-                'prohibited' => "Місце надання послуг не може бути обраним, якщо тип візиту є 'За межами медичного закладу та місця постійного перебування пацієнта' або 'Візит за місцем постійного перебування пацієнта'."
+                'prohibited' => "Місце надання послуг не може бути обраним, якщо тип візиту є 'За межами медичного закладу та місця постійного перебування пацієнта' або 'Візит за місцем постійного перебування пацієнта'.",
             ],
             'hospitalization' => [
                 'admit_source_required_if' => "Джерело госпіталізації є обов'язковим для типу взаємодії 'Виписка'",
                 'destination_not_active' => 'Заклад, куди направляється пацієнт, не є активним',
                 'destination_required_if' => "Заклад, куди направляється пацієнт після виписки, є обов'язковим, якщо пацієнта переведено до іншого закладу",
                 'discharge_disposition_required_if' => "Куди вибув пацієнт після виписки є обов'язковим для типу взаємодії 'Виписка'",
-                'discharge_department_required_if' => "Відділення, з якого виписано пацієнта, є обов'язковим для типу взаємодії 'Виписка'"
+                'discharge_department_required_if' => "Відділення, з якого виписано пацієнта, є обов'язковим для типу взаємодії 'Виписка'",
             ],
             'actions' => [
                 'required_if' => "Дії є обов'язковими для класу взаємодії 'Первинна медична допомога'",
-                'prohibited_unless' => 'Дії заборонені для вашого класу взаємодії'
+                'prohibited_unless' => 'Дії заборонені для вашого класу взаємодії',
             ],
             'classCode' => [
                 'episode_type_forbidden' => 'Клас взаємодії :value заборонений для типу вашого епізоду',
                 'legal_entity_forbidden' => 'Клас взаємодії :value заборонений для типу вашого медичного закладу',
-                'no_writer_employee' => 'Ви не можете створювати взаємодії: у вас немає діючого запису працівника в цьому закладі'
+                'no_writer_employee' => 'Ви не можете створювати взаємодії: у вас немає діючого запису працівника в цьому закладі',
             ],
             'typeCode' => [
-                'class_forbidden' => 'Тип взаємодії :value заборонений для вашого класу взаємодії'
+                'class_forbidden' => 'Тип взаємодії :value заборонений для вашого класу взаємодії',
             ],
             'participant' => [
                 'concilium_min' => 'Для типу взаємодії «Консиліум» потрібно щонайменше двох учасників',
@@ -330,10 +330,10 @@ return [
                 'prohibited_concilium' => 'Для типу взаємодії «Консиліум» послуги не передаються',
                 'prohibited_phc' => 'Для первинної медичної допомоги послуги не передаються',
                 'service_not_found' => 'Вибраної послуги немає в довіднику послуг',
-                'invalid_amb_category' => 'Для амбулаторної взаємодії послуга має належати до категорії «консультування»'
+                'invalid_amb_category' => 'Для амбулаторної взаємодії послуга має належати до категорії «консультування»',
             ],
             'referralNumber' => [
-                'service_not_provided' => 'Направлення видане на послугу :service. Додайте її до дій, діагностичних звітів або процедур взаємодії.'
+                'service_not_provided' => 'Направлення видане на послугу :service. Додайте її до дій, діагностичних звітів або процедур взаємодії.',
             ],
             'observations' => [
                 'patient_identity_required' => 'Для альтернативної ідентифікації обов’язкові спостереження: :observations',
@@ -363,7 +363,7 @@ return [
         'owner_passport_mandatory_no_tax_id' => 'Потрібно вказати паспорт, ID-картку, посвідчення біженця або посвідку на постійне проживання, якщо відсутній РНОКПП',
         'wrong_tax_id' => 'РНОКПП не збігається з уже збереженим для цієї електронної пошти. Якщо це той самий працівник, додайте йому посаду. Якщо нова особа — вкажіть її власні email і РНОКПП.',
         'tax_id_already_used' => 'Працівник з таким РНОКПП уже є в цьому закладі. Відкрийте його картку та додайте посаду замість створення нового запису.',
-        'missed_tax_if' => 'Для даного працівника не вказаний його ІПН'
+        'missed_tax_if' => 'Для даного працівника не вказаний його ІПН',
     ],
 
     /*
@@ -413,6 +413,8 @@ return [
         'contact.phones.*.number' => 'Телефон',
         'contact.phones.*.type' => 'Тип Номера',
         'contact.email' => 'E-mail',
+        'availableTime.*.availableStartTime' => __('healthcare-services.available_time_attributes.start_time'),
+        'availableTime.*.availableEndTime' => __('healthcare-services.available_time_attributes.end_time'),
         'type' => 'Тип спеціальності',
         'owner' => [
             'firstName' => 'Ім’я',
@@ -425,8 +427,8 @@ return [
             'taxId' => 'РНОКПП',
             'documents' => [
                 'type' => 'Тип документа',
-                'number' => 'Серія/номер документа'
-            ]
+                'number' => 'Серія/номер документа',
+            ],
         ],
         'beneficiary' => 'Бенефіціар',
         // Party
@@ -518,8 +520,8 @@ return [
             'emergencyContact' => [
                 'firstName' => "ім'я",
                 'lastName' => 'прізвище',
-                'secondName' => 'по батькові'
-            ]
+                'secondName' => 'по батькові',
+            ],
         ],
         'person.preferredWayCommunication' => "бажаний спосіб зв'язку",
 
@@ -580,7 +582,7 @@ return [
             'street' => 'назва вулиці',
             'building' => 'будинок',
             'apartment' => 'квартира',
-            'zip' => 'поштовий індекс'
+            'zip' => 'поштовий індекс',
         ],
 
         'person.addresses' => 'адреса',
@@ -601,7 +603,7 @@ return [
             'number' => 'Серія/номер документа',
             'issuedBy' => 'Орган яким виданий документ',
             'issuedAt' => 'Дата видачі документа',
-            'expirationDate' => 'дійсний до'
+            'expirationDate' => 'дійсний до',
         ],
         'passportData' => [
             'firstName' => 'Ім’я',
@@ -614,8 +616,8 @@ return [
             'taxId' => 'РНОКПП',
             'documents' => [
                 'type' => 'Тип документа',
-                'number' => 'Серія/номер документа'
-            ]
+                'number' => 'Серія/номер документа',
+            ],
         ],
         'owner.phones.*.number' => 'телефон',
         'owner.phones.*.type' => 'Тип Номера',
@@ -664,15 +666,15 @@ return [
             'constraint' => [
                 'typeAndCondition' => "У місці надання послуг «:division» вже є послуга зі спеціальністю «:speciality» та умовами надання «:condition». Оберіть іншу спеціальність або умови надання.",
                 'categoryAndType' => "У місці надання послуг «:division» вже є послуга з категорією «:category» та типом «:type». Оберіть інший тип послуги.",
-                'categoryPharmacy' => "У місці надання послуг «:division» вже є послуга з категорією «:category». В одному місці надання послуг може бути лише одна така послуга."
-            ]
+                'categoryPharmacy' => "У місці надання послуг «:division» вже є послуга з категорією «:category». В одному місці надання послуг може бути лише одна така послуга.",
+            ],
         ],
 
         'employeeRole' => [
             'constraint' => [
                 'specialityMismatch' => 'Спеціалізація працівника не відповідає типу медичної послуги',
-                'duplicateActiveRole' => 'Для цього працівника і медичної послуги вже існує активна роль'
-            ]
+                'duplicateActiveRole' => 'Для цього працівника і медичної послуги вже існує активна роль',
+            ],
         ],
 
         'educations' => [
@@ -727,8 +729,8 @@ return [
             ],
             'divisions' => [
                 'name' => 'Назва Підрозділу',
-                'medicalService' => 'Медична послуга'
-            ]
+                'medicalService' => 'Медична послуга',
+            ],
 
         ],
 
@@ -775,13 +777,13 @@ return [
             'diagnoses.*.rank' => 'пріоритет діагнозу',
             'actions' => 'дії',
             'actions.*.code' => 'Код стану за ICPC-2 дії',
-            'actions.*.text' => 'коментар дії'
+            'actions.*.text' => 'коментар дії',
         ],
 
         'episode' => [
             'id' => 'існуючий епізод',
             'typeCode' => 'тип епізоду',
-            'name' => 'назва епізоду'
+            'name' => 'назва епізоду',
         ],
 
         'errors' => [
@@ -874,5 +876,5 @@ return [
         'eventPeriodEnd' => 'дата закінчення непрацездатності',
         'treatmentViolation' => 'порушення режиму лікування',
         'treatmentViolationDate' => 'дата порушення режиму лікування',
-    ]
+    ],
 ];

@@ -42,7 +42,7 @@ class NotificationsDropdown extends Component
      */
     public function markAllAsRead(): void
     {
-        Auth::user()?->unreadNotifications()->update(['read_at' => now()]);
+        Auth::user()->unreadNotifications()->update(['read_at' => now()]);
         $this->notifications = new DatabaseNotificationCollection();
     }
 

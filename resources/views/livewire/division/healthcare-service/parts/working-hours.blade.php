@@ -50,7 +50,6 @@
 
             this.$watch('localAvailableTime', days => {
                 $wire.form.availableTime = days.filter(day => day.working).flatMap(day => day.intervals)
-                    .filter(item => item.allDay || item.availableStartTime || item.availableEndTime)
                     .map(item => ({
                         ...item,
                         availableStartTime: this.withSeconds(item.availableStartTime),

@@ -275,7 +275,7 @@ class EmployeeRoleIndex extends Component
      */
     public function syncByUuid(string $uuid, bool $openView = false): ?int
     {
-        if (Auth::user()->cannot('sync', EmployeeRole::class)) {
+        if (Auth::user()->cannot('syncByUuid', EmployeeRole::class)) {
             Session::flash('error', __('employee-roles.policy.sync'));
 
             return null;

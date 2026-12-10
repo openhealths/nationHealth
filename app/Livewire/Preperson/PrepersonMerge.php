@@ -41,6 +41,11 @@ class PrepersonMerge extends Component
 
     private const int OTP_RESEND_LIMIT = 1;
 
+    /**
+     * How long the resend is remembered for a merge request, which has to be signed within an hour of its creation.
+     */
+    private const int OTP_RESEND_DECAY_SECONDS = 3_600;
+
     public Form $form;
 
     public array $dictionaryNames = ['DOCUMENT_TYPE', 'LANGUAGE'];
@@ -390,9 +395,9 @@ class PrepersonMerge extends Component
             return false;
         }
 
-        $rateLimitKey = 'resend-merge-otp:' . Auth::id() . ':' . $this->mergeRequest['uuid'];
+        $rateLimitKey = 'resend-merge-otp:' . $this->mergeRequest['uuid'];
 
-        // The OTP may be re-sent only once per merge request.
+        // The OTP may be re-sent only once per merge request, whoever re-sends it
         if (RateLimiter::tooManyAttempts($rateLimitKey, self::OTP_RESEND_LIMIT)) {
             Session::flash('error', __('preperson.messages.otp_already_resent'));
 
@@ -407,7 +412,7 @@ class PrepersonMerge extends Component
             return false;
         }
 
-        RateLimiter::hit($rateLimitKey);
+        RateLimiter::hit($rateLimitKey, self::OTP_RESEND_DECAY_SECONDS);
 
         Session::flash('success', __('preperson.messages.otp_resent'));
 

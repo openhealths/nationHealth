@@ -217,7 +217,7 @@ class PersonIndex extends Component
                 );
                 $validatedEhealth = $this->setPersonSource($validatedEhealth, 'ehealth');
             } catch (EHealthException|EHealthConnectionException $exception) {
-                $exception->handle('Error while submitting encounter');
+                $exception->handle('Error while searching for a person');
 
                 return;
             }

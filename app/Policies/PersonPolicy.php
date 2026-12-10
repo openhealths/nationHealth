@@ -14,19 +14,11 @@ use Illuminate\Auth\Access\Response;
 class PersonPolicy
 {
     /**
-     * Determine whether the user can view the person request.
+     * Determine whether the user can search for patient records.
      */
     public function viewAny(User $user): Response
     {
-        // The scope alone is held by more roles than may search for a patient record
-        if ($user->cannot('person:read') || !$user->hasAllowedRole([
-            Role::DOCTOR,
-            Role::SPECIALIST,
-            Role::ASSISTANT,
-            Role::RECEPTIONIST,
-            Role::MED_ADMIN,
-            Role::MED_COORDINATOR
-        ])) {
+        if ($user->cannot('person:read')) {
             return Response::denyWithStatus(404);
         }
 
@@ -78,7 +70,10 @@ class PersonPolicy
      */
     public function viewEmergencyContact(User $user): Response
     {
-        if ($user->cannot('person_emergency_contact:read')) {
+        // The scope alone is held by more roles than may get the emergency contact of a patient
+        if ($user->cannot('person_emergency_contact:read')
+            || !$user->hasAllowedRole([Role::DOCTOR, Role::SPECIALIST, Role::ASSISTANT])
+        ) {
             return Response::denyWithStatus(404);
         }
 
