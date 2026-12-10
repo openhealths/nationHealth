@@ -23,13 +23,13 @@
         // Cache access rights with an array.
         // ADMIN/HR/OWNER/PHARMACY_OWNER are elevated even when eHealth scopes omit employee:write/details/deactivate.
         $permissions = [
-         'employee_view' => $currentUser->can('employee:details') || $isElevated,
-         'employee_write' => $currentUser->can('employee:write') || $isElevated,
-         'employee_deactivate' => $currentUser->can('employee:deactivate') || $canDeactivateElevated,
-         'employee_admin_hr' => $isElevated,
-         'request_view' => $currentUser->can('employee_request:read') || $isElevated,
-         'request_write' => $currentUser->can('employee_request:write') || $isElevated,
-         'request_delete' => $currentUser->can('employee_request:write') || $isElevated,
+            'employee_view' => $currentUser->can('employee:details') || $isElevated,
+            'employee_write' => $currentUser->can('employee:write') || $isElevated,
+            'employee_deactivate' => $currentUser->can('employee:deactivate') || $canDeactivateElevated,
+            'employee_admin_hr' => $isElevated,
+            'request_view' => $currentUser->can('employee_request:read') || $isElevated,
+            'request_write' => $currentUser->can('employee_request:write') || $isElevated,
+            'request_delete' => $currentUser->can('employee_request:write') || $isElevated,
         ];
 
         $statusOptions = $this->statusFilterOptions();
@@ -40,12 +40,9 @@
 
         <div class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap">
             @can('create', EmployeeRequest::class)
-                <a
-                    href="{{ route('employee-request.create', ['legalEntity' => $currentLegalEntityId]) }}"
-                    class="button-primary flex items-center gap-2"
-                >
-                    @icon('plus', 'w-4 h-4')
-                    {{ __('forms.new_employee') }}</a>
+                <x-buttons.create :href="route('employee-request.create', ['legalEntity' => $currentLegalEntityId])">
+                    {{ __('forms.new_employee') }}
+                </x-buttons.create>
             @endcan
 
             @can('sync', Employee::class)
@@ -263,9 +260,9 @@
                         $hasAnyActionInTable = $positions->contains(function ($pos) use ($permissions) {
                             $status = $pos->status instanceof \UnitEnum ? $pos->status->value : $pos->status;
 
-                            return $permissions['employee_view'] ||
-                                   $permissions['employee_write'] ||
-                                   ($status === Status::APPROVED->value && $permissions['employee_deactivate']);
+                            return $permissions['employee_view']
+                                   || $permissions['employee_write']
+                                   || ($status === Status::APPROVED->value && $permissions['employee_deactivate']);
                         });
                     @endphp
 
@@ -335,7 +332,7 @@
                                 {{-- Email: 1 = plain text; 2+ = toggle to reveal all --}}
                                 @php
                                     $emailsCollection = $employees
-                                        ->map(fn ($emp) => $emp->loadMissing('users')->users?->map(fn ($user) => $user->email))
+                                        ->map(fn($emp) => $emp->loadMissing('users')->users?->map(fn($user) => $user->email))
                                         ->flatten()
                                         ->filter()
                                         ->unique()
@@ -457,7 +454,7 @@
                                         @foreach ($positions as $position)
                                             @php
                                                 $positionEmail = $party->loadMissing('users')->users
-                                                    ->where(fn ($user) => $user->id === $position->user_id)
+                                                    ->where(fn($user) => $user->id === $position->user_id)
                                                     ->first()?->email;
                                             @endphp
                                             <tr>
@@ -465,7 +462,7 @@
                                                     {{ $dictionaries['POSITION'][$position->position] ?? $position->position }}
                                                     <div class="mt-1 text-xs text-gray-500">
                                                         <span>{{ __('forms.employee_uuid') }}:</span>
-                                                        <span class="block break-all font-mono">{{ $position->uuid ?? $position->id }}</span>
+                                                        <span class="block font-mono break-all">{{ $position->uuid ?? $position->id }}</span>
                                                     </div>
                                                 </td>
                                                 <td class="td-input align-top break-words whitespace-normal">

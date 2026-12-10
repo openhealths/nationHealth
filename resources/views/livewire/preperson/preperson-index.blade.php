@@ -35,13 +35,9 @@
         <x-slot name="navigation">
             <div class="mb-8 flex items-center justify-end gap-4">
                 @can('create', Preperson::class)
-                    <a
-                        href="{{ route('persons.create', [legalEntity(), 'type' => 'preperson']) }}"
-                        class="button-primary flex items-center gap-2"
-                    >
-                        @icon('plus', 'w-4 h-4')
+                    <x-buttons.create :href="route('persons.create', [legalEntity(), 'type' => 'preperson'])">
                         {{ __('preperson.label_single') }}
-                    </a>
+                    </x-buttons.create>
                 @endcan
             </div>
 

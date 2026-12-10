@@ -40,13 +40,9 @@
             {{ $headerActions }}
         @elseif ($personId)
             @can('create', Encounter::class)
-                <a
-                    href="{{ route('persons.encounters.create', [legalEntity(), 'person' => $personId]) }}"
-                    class="button-primary flex items-center gap-2 px-5 py-2 text-sm shadow-sm"
-                >
-                    @icon('plus', 'w-4 h-4')
+                <x-buttons.create :href="route('persons.encounters.create', [legalEntity(), 'person' => $personId])">
                     {{ __('encounters.new') }}
-                </a>
+                </x-buttons.create>
             @endcan
         @endif
 

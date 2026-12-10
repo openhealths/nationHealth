@@ -42,13 +42,9 @@
     >
         <x-slot name="headerActions">
             @if (Auth::user()->can('createMedicalEvents', Preperson::class) && Auth::user()->can('create', Encounter::class))
-                <a
-                    href="{{ route('prepersons.encounters.create', [legalEntity(), 'preperson' => $preperson->id]) }}"
-                    class="button-primary flex items-center gap-2 px-5 py-2 text-sm shadow-sm"
-                >
-                    @icon('plus', 'w-4 h-4')
+                <x-buttons.create :href="route('prepersons.encounters.create', [legalEntity(), 'preperson' => $preperson->id])">
                     {{ __('encounters.new') }}
-                </a>
+                </x-buttons.create>
 
                 <div x-data="{ open: false }" class="relative">
                     <button

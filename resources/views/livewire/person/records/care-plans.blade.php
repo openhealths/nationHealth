@@ -5,25 +5,25 @@
 <x-layouts.patient :showLegacyMessages="false" :personId="$personId" :patientFullName="$patientFullName">
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
     @if ($syncBatchId !== null)
-        <div wire:poll.3s="checkSyncStatus" data-livewire-background-actions="checkSyncStatus" class="mb-4 text-sm text-gray-600 dark:text-gray-300">
+        <div
+            wire:poll.3s="checkSyncStatus"
+            data-livewire-background-actions="checkSyncStatus"
+            class="mb-4 text-sm text-gray-600 dark:text-gray-300"
+        >
             {{ __('care-plan.sync_running') }}
         </div>
     @endif
     <x-slot name="headerActions">
         @can('create', CarePlan::class)
-            <a
-                href="{{ route('care-plans.create', [legalEntity(), $personId]) }}"
-                class="button-primary flex items-center gap-2 px-5 py-2 text-sm shadow-sm"
-            >
-                @icon('plus', 'w-4 h-4')
+            <x-buttons.create :href="route('care-plans.create', [legalEntity(), $personId])">
                 {{ __('encounters.new') }}
-            </a>
+            </x-buttons.create>
         @endcan
 
         <livewire:person.records.patient-approval
             :person-id="$personId"
             :care-plans-only="true"
-            :key="'care-plan-read-approval-'.$personId"
+            :key="'care-plan-read-approval-' . $personId"
         />
 
         <button
@@ -100,8 +100,12 @@
                         id="filterStatus"
                         class="input-select peer w-full"
                     >
-                        <option value="{{ CarePlanStatusFilter::CURRENT->value }}">{{ __('care-plan.current_and_drafts') }}</option>
-                        <option value="{{ CarePlanStatusFilter::ALL->value }}">{{ __('care-plan.all_statuses') }}</option>
+                        <option value="{{ CarePlanStatusFilter::CURRENT->value }}">
+                            {{ __('care-plan.current_and_drafts') }}
+                        </option>
+                        <option value="{{ CarePlanStatusFilter::ALL->value }}">
+                            {{ __('care-plan.all_statuses') }}
+                        </option>
                         @foreach (CarePlanStatus::filterOptions() as $status)
                             <option value="{{ $status->value }}">{{ $status->label() }}</option>
                         @endforeach
@@ -173,18 +177,16 @@
             </div>
 
             <div class="form-group group mb-6">
-                <select
-                    wire:model.live="filterCompleteness"
-                    id="filterCompleteness"
-                    class="input-select peer w-full"
-                >
-                    <option value="{{ CarePlanCompletenessFilter::COMPLETE->value }}">{{ __('care-plan.list_complete') }}</option>
+                <select wire:model.live="filterCompleteness" id="filterCompleteness" class="input-select peer w-full">
+                    <option value="{{ CarePlanCompletenessFilter::COMPLETE->value }}">
+                        {{ __('care-plan.list_complete') }}
+                    </option>
                     <option value="{{ CarePlanCompletenessFilter::ALL->value }}">{{ __('care-plan.list_all') }}</option>
-                    <option value="{{ CarePlanCompletenessFilter::INCOMPLETE->value }}">{{ __('care-plan.list_incomplete') }}</option>
+                    <option value="{{ CarePlanCompletenessFilter::INCOMPLETE->value }}">
+                        {{ __('care-plan.list_incomplete') }}
+                    </option>
                 </select>
-                <label for="filterCompleteness" class="label">
-                    {{ __('care-plan.list_completeness') }}
-                </label>
+                <label for="filterCompleteness" class="label"> {{ __('care-plan.list_completeness') }} </label>
             </div>
 
             <div class="space-y-4">
@@ -216,68 +218,68 @@
                                 </div>
                             </div>
 
-                                <div class="record-inner-action-col">
-                                    <div
-                                        x-data="{
-                                            open: false,
-                                            toggle() {
-                                                if (this.open) {
-                                                    return this.close();
-                                                }
-                                                this.$refs.button.focus();
-                                                this.open = true;
-                                            },
-                                            close(focusAfter) {
-                                                if (! this.open) return;
-                                                this.open = false;
-                                                focusAfter && focusAfter.focus();
-                                            },
-                                        }"
-                                        @keydown.escape.prevent.stop="close($refs.button)"
-                                        @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                        x-id="['dropdown-button']"
-                                        class="relative"
+                            <div class="record-inner-action-col">
+                                <div
+                                    x-data="{
+                                        open: false,
+                                        toggle() {
+                                            if (this.open) {
+                                                return this.close();
+                                            }
+                                            this.$refs.button.focus();
+                                            this.open = true;
+                                        },
+                                        close(focusAfter) {
+                                            if (! this.open) return;
+                                            this.open = false;
+                                            focusAfter && focusAfter.focus();
+                                        },
+                                    }"
+                                    @keydown.escape.prevent.stop="close($refs.button)"
+                                    @focusin.window="! $refs.panel.contains($event.target) && close()"
+                                    x-id="['dropdown-button']"
+                                    class="relative"
+                                >
+                                    <button
+                                        @click="toggle()"
+                                        x-ref="button"
+                                        :aria-expanded="open"
+                                        :aria-controls="$id('dropdown-button')"
+                                        type="button"
+                                        class="record-inner-action-btn rounded-lg p-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50"
                                     >
-                                        <button
-                                            @click="toggle()"
-                                            x-ref="button"
-                                            :aria-expanded="open"
-                                            :aria-controls="$id('dropdown-button')"
-                                            type="button"
-                                            class="record-inner-action-btn rounded-lg p-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50"
-                                        >
-                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                        </button>
+                                        @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                    </button>
 
-                                        <div
-                                            x-show="open"
-                                            x-cloak
-                                            x-ref="panel"
-                                            x-transition.origin.top.right
-                                            @click.outside="close($refs.button)"
-                                            :id="$id('dropdown-button')"
-                                            class="absolute right-0 z-50 mt-2 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-600 dark:bg-gray-700"
-                                        >
-                                            @if (!$plan['requiresFhirImport'] && $plan['status'] === CarePlanStatus::DRAFT->value)
-                                                <a
-                                                    href="{{ route('care-plans.edit', [legalEntity(), $plan['id']]) }}"
-                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                >
-                                                    @icon('edit', 'w-5 h-5 text-gray-500')
-                                                    {{ __('forms.edit') ?? 'Редагувати' }}
-                                                </a>
-                                            @endif
-
+                                    <div
+                                        x-show="open"
+                                        x-cloak
+                                        x-ref="panel"
+                                        x-transition.origin.top.right
+                                        @click.outside="close($refs.button)"
+                                        :id="$id('dropdown-button')"
+                                        class="absolute right-0 z-50 mt-2 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                                    >
+                                        @if (!$plan['requiresFhirImport'] && $plan['status'] === CarePlanStatus::DRAFT->value)
                                             <a
-                                                href="{{ route('care-plans.show', [legalEntity(), $plan['id']]) }}"
+                                                href="{{ route('care-plans.edit', [legalEntity(), $plan['id']]) }}"
                                                 class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                             >
-                                                @icon('eye', 'w-5 h-5 text-gray-500')
-                                                {{ __('forms.view_details') ?? 'Переглянути' }}
+                                                @icon('edit', 'w-5 h-5 text-gray-500')
+                                                {{ __('forms.edit') ?? 'Редагувати' }}
                                             </a>
-                                        </div>
+                                        @endif
+
+                                        <a
+                                            href="{{ route('care-plans.show', [legalEntity(), $plan['id']]) }}"
+                                            class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                        >
+                                            @icon('eye', 'w-5 h-5 text-gray-500')
+                                            {{ __('forms.view_details') ?? 'Переглянути' }}
+                                        </a>
                                     </div>
                                 </div>
+                            </div>
                         </div>
 
                         <div class="record-inner-body">

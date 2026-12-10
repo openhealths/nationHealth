@@ -8,13 +8,9 @@
 
         <div class="mt-3 ml-0 flex flex-col gap-2 self-start pl-4 sm:flex-row sm:flex-wrap sm:pl-0">
             @can('create', EmployeeRole::class)
-                <a
-                    href="{{ route('employee-role.create', [legalEntity()]) }}"
-                    class="button-primary flex items-center gap-2"
-                >
-                    @icon('plus', 'w-4 h-4')
+                <x-buttons.create :href="route('employee-role.create', [legalEntity()])">
                     {{ __('employee-roles.new') }}
-                </a>
+                </x-buttons.create>
             @endcan
 
             <button
@@ -55,7 +51,7 @@
                         @php
                             $statusOptions = [
                                 'ACTIVE' => __('forms.status.active'),
-                                'INACTIVE' => __('forms.status.non_active')
+                                'INACTIVE' => __('forms.status.non_active'),
                             ];
                         @endphp
 
@@ -110,16 +106,12 @@
                             <td>
                                 {{ $dictionaries['SPECIALITY_TYPE'][$employeeRole->healthcareService->specialityType] }}
                             </td>
-                            <td>
-                                {{ $employeeRole->healthcareService->division->name }}
-                            </td>
+                            <td>{{ $employeeRole->healthcareService->division->name }}</td>
                             <td>
                                 {{ $dictionaries['PROVIDING_CONDITION'][$employeeRole->healthcareService->providingCondition] }}
                             </td>
                             <td>{{ formatDisplayDate($employeeRole->startDate) }}</td>
-                            <td>
-                                {{ formatDisplayDate($employeeRole->endDate) ?: '-' }}
-                            </td>
+                            <td>{{ formatDisplayDate($employeeRole->endDate) ?: '-' }}</td>
                             <td>
                                 <span class="{{ $employeeRole->status->color() }}">
                                     {{ $employeeRole->status->label() }}

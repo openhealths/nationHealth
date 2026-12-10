@@ -38,14 +38,9 @@
 
         <div class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap">
             @can('create', Division::class)
-                <a
-                    href="{{ route('division.create', [legalEntity()]) }}"
-                    type="button"
-                    class="button-primary flex items-center gap-2"
-                >
-                    @icon('plus', 'w-4 h-4')
+                <x-buttons.create :href="route('division.create', [legalEntity()])">
                     {{ __('forms.add_new_division') }}
-                </a>
+                </x-buttons.create>
             @endcan
 
             @can('sync', Division::class)
@@ -175,34 +170,20 @@
                             wire:key='{{ $division->id }}'
                             x-data="{ divisionTypes: $wire.entangle('dictionaries.DIVISION_TYPE') }"
                         >
-                            <td class="index-table-td-primary">
-                                {{ $division->name ?? '' }}
-                            </td>
+                            <td class="index-table-td-primary">{{ $division->name ?? '' }}</td>
                             <td x-text="divisionTypes['{{ $division->type }}']"></td>
-                            <td>
-                                {{ $division->phones()->first()?->number ?? '' }}
-                            </td>
-                            <td>
-                                {{ $division->email ?? '' }}
-                            </td>
+                            <td>{{ $division->phones()->first()?->number ?? '' }}</td>
+                            <td>{{ $division->email ?? '' }}</td>
 
                             <td>
                                 @if ($division->status === Status::INACTIVE)
-                                    <span class="badge-red">
-                                        {{ __('forms.status.non_active') }}
-                                    </span>
+                                    <span class="badge-red"> {{ __('forms.status.non_active') }} </span>
                                 @elseif ($division->status === Status::DRAFT)
-                                    <span class="badge-red">
-                                        {{ __('forms.status.draft') }}
-                                    </span>
+                                    <span class="badge-red"> {{ __('forms.status.draft') }} </span>
                                 @elseif ($division->status === Status::UNSYNCED)
-                                    <span class="badge-yellow">
-                                        {{ __('forms.status.unsynced') }}
-                                    </span>
+                                    <span class="badge-yellow"> {{ __('forms.status.unsynced') }} </span>
                                 @else
-                                    <span class="badge-green">
-                                        {{ __('forms.status.active') }}
-                                    </span>
+                                    <span class="badge-green"> {{ __('forms.status.active') }} </span>
                                 @endif
                             </td>
                             <td class="index-table-td-actions">

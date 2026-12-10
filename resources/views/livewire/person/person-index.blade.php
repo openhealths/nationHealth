@@ -11,13 +11,9 @@
             <x-slot name="navigation">
                 <div class="mb-8 block justify-end sm:flex md:divide-x md:divide-gray-100 dark:divide-gray-700">
                     @can('create', PersonRequest::class)
-                        <a
-                            href="{{ route('persons.create', [legalEntity()]) }}"
-                            class="button-primary flex items-center gap-2"
-                        >
-                            @icon('plus', 'w-4 h-4')
+                        <x-buttons.create :href="route('persons.create', [legalEntity()])">
                             {{ __('patients.add_patient') }}
-                        </a>
+                        </x-buttons.create>
                     @endcan
                 </div>
 

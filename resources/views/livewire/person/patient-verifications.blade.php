@@ -23,13 +23,9 @@
                     @endcan
 
                     @can('create', PersonRequest::class)
-                        <a
-                            href="{{ route('persons.create', [legalEntity()]) }}"
-                            class="button-primary flex items-center gap-2"
-                        >
-                            @icon('plus', 'w-4 h-4')
-                            <span>{{ __('patients.add_patient') }}</span>
-                        </a>
+                        <x-buttons.create :href="route('persons.create', [legalEntity()])">
+                            {{ __('patients.add_patient') }}
+                        </x-buttons.create>
                     @endcan
                 </div>
 

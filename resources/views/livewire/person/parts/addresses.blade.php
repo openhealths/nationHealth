@@ -9,7 +9,6 @@
             class="border-b border-gray-200 pb-8 last:border-b-0 last:pb-0 dark:border-gray-700"
         >
             <div class="form-row-3 mt-8">
-
                 @if (count($addresses) > 1)
                     <div class="flex items-start">
                         <button
@@ -64,10 +63,8 @@
             wire:click="addAddress"
             wire:target="addAddress"
             wire:loading.attr="disabled"
-            class="button-minor disabled:opacity-50"
+            class="item-add disabled:opacity-50"
         >
-            <span wire:target="addAddress" wire:loading.remove>@icon('plus', 'w-4 h-4 mr-2')</span>
-            <span wire:target="addAddress" wire:loading>@icon('refresh', 'w-4 h-4 mr-2 animate-spin')</span>
             {{ __('forms.addresses.add') }}
         </button>
     </div>
