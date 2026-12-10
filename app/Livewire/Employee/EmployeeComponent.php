@@ -269,31 +269,9 @@ abstract class EmployeeComponent extends Component
         return '';
     }
 
-    /**
-     * Load active divisions; a name shared by several divisions is labelled with the division address.
-     *
-     * @param  LegalEntity  $legalEntity
-     * @return void
-     */
     protected function loadDivisions(LegalEntity $legalEntity): void
     {
-        $divisions = $legalEntity->divisions()->where('status', Status::ACTIVE)->with('addresses')->get(['id', 'name']);
-        $nameCounts = $divisions->countBy('name');
-
-        $this->divisions = $divisions->map(static function ($division) use ($nameCounts): array {
-            $address = $division->addresses->first();
-            $addressLine = $address
-                ? trim(implode(', ', array_filter([$address->settlement, trim($address->street . ' ' . $address->building)])))
-                : '';
-
-            return [
-                'id' => $division->id,
-                'name' => $division->name,
-                'label' => $nameCounts[$division->name] > 1 && $addressLine !== ''
-                    ? $division->name . ' (' . $addressLine . ')'
-                    : $division->name,
-            ];
-        })->all();
+        $this->divisions = $legalEntity->divisions()->where('status', Status::ACTIVE)->get(['id', 'name'])->toArray();
     }
 
     /**

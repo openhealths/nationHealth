@@ -179,7 +179,7 @@
                                     >
                                         <option value="">Всі підрозділи</option>
                                         @foreach ($divisions ?? [] as $division)
-                                            <option value="{{ $division['id'] }}">{{ $division['label'] ?? $division['name'] }}</option>
+                                            <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
                                         @endforeach
                                     </select>
                                     <label for="filter_division" class="label">Медичний заклад</label>
