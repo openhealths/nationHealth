@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Casts\EHealthTimestampCast;
+use App\Casts\UtcDateTimeCast;
 use App\Enums\EmployeeRole\Status;
 use App\Models\Employee\Employee;
 use Database\Factories\EmployeeRoleFactory;
@@ -17,9 +17,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EmployeeRole extends Model
 {
+    use HasCamelCasing;
     /** @use HasFactory<EmployeeRoleFactory> */
     use HasFactory;
-    use HasCamelCasing;
 
     protected $fillable = [
         'uuid',
@@ -32,21 +32,21 @@ class EmployeeRole extends Model
         'ehealth_inserted_at',
         'ehealth_inserted_by',
         'ehealth_updated_at',
-        'ehealth_updated_by'
+        'ehealth_updated_by',
     ];
 
     protected $hidden = [
         'id',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $casts = [
-        'start_date' => 'immutable_datetime',
-        'end_date' => 'immutable_datetime',
-        'ehealth_inserted_at' => EHealthTimestampCast::class,
-        'ehealth_updated_at' => EHealthTimestampCast::class,
-        'status' => Status::class
+        'start_date' => UtcDateTimeCast::class,
+        'end_date' => UtcDateTimeCast::class,
+        'ehealth_inserted_at' => UtcDateTimeCast::class,
+        'ehealth_updated_at' => UtcDateTimeCast::class,
+        'status' => Status::class,
     ];
 
     public function employee(): BelongsTo
@@ -93,11 +93,11 @@ class EmployeeRole extends Model
             'employee.party:id,first_name,last_name,second_name',
             'healthcareService:id,legal_entity_id,division_id,speciality_type,providing_condition',
             'healthcareService.legalEntity:id',
-            'healthcareService.division:id,name'
+            'healthcareService.division:id,name',
         ])
             ->whereHas(
                 'healthcareService',
-                fn (Builder $healthcareServiceQuery) => $healthcareServiceQuery->whereLegalEntityId(legalEntity()->id)
+                fn(Builder $healthcareServiceQuery) => $healthcareServiceQuery->whereLegalEntityId(legalEntity()->id),
             )
             ->latest();
     }
@@ -115,7 +115,7 @@ class EmployeeRole extends Model
         if ($employeeUuid) {
             $query->whereHas(
                 'employee',
-                fn (Builder $employeeQuery) => $employeeQuery->whereUuid($employeeUuid)
+                fn(Builder $employeeQuery) => $employeeQuery->whereUuid($employeeUuid),
             );
         }
 
@@ -135,7 +135,7 @@ class EmployeeRole extends Model
         if ($healthcareServiceUuid) {
             $query->whereHas(
                 'healthcareService',
-                fn (Builder $healthcareServiceQuery) => $healthcareServiceQuery->whereUuid($healthcareServiceUuid)
+                fn(Builder $healthcareServiceQuery) => $healthcareServiceQuery->whereUuid($healthcareServiceUuid),
             );
         }
 

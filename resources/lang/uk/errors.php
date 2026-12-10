@@ -25,8 +25,8 @@ return [
     'database' => [
         'messages' => [
             'save_error' => 'Не вдалося зберегти дані в БД',
-            'load_error' => 'Не вдалося завантажити дані з БД'
-        ]
+            'load_error' => 'Не вдалося завантажити дані з БД',
+        ],
     ],
 
     'ehealth' => [
@@ -122,8 +122,10 @@ return [
             'invalid_legal_entity_type' => 'Недопустимий тип юридичної особи',
             'action_not_allowed' => 'Користувачу заборонено виконувати цю дію',
             'legal_entity_must_be_active' => 'Запис про заклад (НМП) має бути активним',
+            'legal_entity_must_be_active_or_suspended' => 'Заклад повинен мати статус «Активний» або «Призупинений»',
             'legal_entity_is_not_active' => 'Заклад, від імені якого виконується запит, не є активним',
             'request_parameters_validation_error' => 'Помилка валідації параметрів запиту',
+            'validation_failed' => 'Помилка валідації',
             'invalid_signature' => 'Некоректний КЕП',
             'verification_code_invalid' => 'Недійсний код підтвердження',
             'invalid_scope' => 'Недійсний доступ',

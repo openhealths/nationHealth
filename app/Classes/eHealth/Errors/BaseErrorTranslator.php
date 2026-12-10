@@ -28,9 +28,9 @@ class BaseErrorTranslator implements ApiErrorTranslator
                 $placeholders = array_filter($matches, is_string(...), ARRAY_FILTER_USE_KEY);
 
                 return str_replace(
-                    array_map(static fn (string $name): string => ":$name", array_keys($placeholders)),
+                    array_map(static fn(string $name): string => ":$name", array_keys($placeholders)),
                     $placeholders,
-                    $translation
+                    $translation,
                 );
             }
         }
@@ -71,6 +71,7 @@ class BaseErrorTranslator implements ApiErrorTranslator
             'Legal entity with such id is not found' => __('errors.ehealth.messages.legal_entity_not_found'),
             'client_id refers to legal entity that is not active' => __('errors.ehealth.messages.legal_entity_not_active'),
             'Legal entity must be ACTIVE' => __('errors.ehealth.messages.legal_entity_must_be_active'),
+            'Legal entity must be ACTIVE or SUSPENDED' => __('errors.ehealth.messages.legal_entity_must_be_active_or_suspended'),
             'Legal entity is not active' => __('errors.ehealth.messages.legal_entity_is_not_active'),
             'Invalid legal entity type' => __('errors.ehealth.messages.invalid_legal_entity_type'),
             'Division not found' => __('errors.ehealth.messages.division_not_found'),
@@ -80,6 +81,7 @@ class BaseErrorTranslator implements ApiErrorTranslator
             'value is not allowed in enum' => __('errors.ehealth.messages.value_not_allowed_in_enum'),
             'Request validation fails' => __('errors.ehealth.messages.validation_error'),
             'Validation error' => __('errors.ehealth.messages.request_parameters_validation_error'),
+            'Validation fails' => __('errors.ehealth.messages.validation_failed'),
             'required property issued_by was not present' => __('validation.custom.employee.document_issuer_required'),
             'Employee not found' => __('errors.ehealth.messages.employee_not_found'),
             'Invalid author employee type' => __('errors.ehealth.messages.invalid_author_employee_type'),
@@ -128,7 +130,7 @@ class BaseErrorTranslator implements ApiErrorTranslator
             'expected a minimum of {min} items but got {actual}' => __('errors.ehealth.messages.too_few_items'),
             'expected the value to be <= {max}' => __('errors.ehealth.messages.value_too_large'),
             'expected the value to be >= {min}' => __('errors.ehealth.messages.value_too_small'),
-            'expected value to have a maximum length of {max} but was {actual}' => __('errors.ehealth.messages.value_too_long')
+            'expected value to have a maximum length of {max} but was {actual}' => __('errors.ehealth.messages.value_too_long'),
         ];
     }
 

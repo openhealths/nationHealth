@@ -1,4 +1,3 @@
-@use('App\Enums\EmployeeRole\Status')
 @use('App\Enums\JobStatus')
 @use('App\Models\EmployeeRole')
 
@@ -34,7 +33,7 @@
                     <div>
                         <div class="form-row-3">
                             <x-forms.combobox
-                                :options="$employees"
+                                :options="$this->employees"
                                 bind="employeeIdFilter"
                                 bindValue="uuid"
                                 bindParam="label"
@@ -44,7 +43,7 @@
 
                         <div class="form-row-3">
                             <x-forms.combobox
-                                :options="$healthcareServices"
+                                :options="$this->healthcareServices"
                                 bind="healthcareServiceIdFilter"
                                 bindValue="uuid"
                                 bindParam="label"
@@ -55,7 +54,7 @@
                         @php
                             $statusOptions = [
                                 'ACTIVE' => __('forms.status.active'),
-                                'INACTIVE' => __('forms.status.non_active')
+                                'INACTIVE' => __('forms.status.non_active'),
                             ];
                         @endphp
 
@@ -110,89 +109,83 @@
                             <td>
                                 {{ $dictionaries['SPECIALITY_TYPE'][$employeeRole->healthcareService->specialityType] }}
                             </td>
-                            <td>
-                                {{ $employeeRole->healthcareService->division->name }}
-                            </td>
+                            <td>{{ $employeeRole->healthcareService->division->name }}</td>
                             <td>
                                 {{ $dictionaries['PROVIDING_CONDITION'][$employeeRole->healthcareService->providingCondition] }}
                             </td>
                             <td>{{ formatDisplayDate($employeeRole->startDate) }}</td>
-                            <td>
-                                {{ formatDisplayDate($employeeRole->endDate) ?: '-' }}
-                            </td>
+                            <td>{{ formatDisplayDate($employeeRole->endDate) ?: '-' }}</td>
                             <td>
                                 <span class="{{ $employeeRole->status->color() }}">
                                     {{ $employeeRole->status->label() }}
                                 </span>
                             </td>
                             <td class="index-table-td-actions">
-                                @if ($employeeRole->status === Status::ACTIVE)
-                                    <div class="relative flex justify-center">
-                                        <div
-                                            x-data="{
-                                                open: false,
-                                                show: false,
-                                                toggle() {
-                                                    this.open
-                                                        ? this.close()
-                                                        : (this.$refs.button.focus(), (this.open = true));
-                                                },
-                                                close(focusAfter) {
-                                                    if (! this.open) return;
-                                                    this.open = false;
-                                                    focusAfter && focusAfter.focus();
-                                                },
-                                            }"
-                                            @keydown.escape.prevent.stop="close($refs.button)"
-                                            @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                            x-id="['dropdown-button']"
-                                            class="relative"
+                                <div class="relative flex justify-center">
+                                    <div
+                                        x-data="{
+                                            open: false,
+                                            show: false,
+                                            toggle() {
+                                                this.open
+                                                    ? this.close()
+                                                    : (this.$refs.button.focus(), (this.open = true));
+                                            },
+                                            close(focusAfter) {
+                                                if (! this.open) return;
+                                                this.open = false;
+                                                focusAfter && focusAfter.focus();
+                                            },
+                                        }"
+                                        @keydown.escape.prevent.stop="close($refs.button)"
+                                        @focusin.window="! $refs.panel.contains($event.target) && close()"
+                                        x-id="['dropdown-button']"
+                                        class="relative"
+                                    >
+                                        <button
+                                            @click="toggle()"
+                                            x-ref="button"
+                                            :aria-expanded="open"
+                                            :aria-controls="$id('dropdown-button')"
+                                            type="button"
+                                            class="hover:text-primary cursor-pointer"
                                         >
-                                            <button
-                                                @click="toggle()"
-                                                x-ref="button"
-                                                :aria-expanded="open"
-                                                :aria-controls="$id('dropdown-button')"
-                                                type="button"
-                                                class="hover:text-primary cursor-pointer"
-                                            >
-                                                @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                            </button>
+                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                        </button>
 
-                                            <div
-                                                x-show="open"
-                                                x-cloak
-                                                x-ref="panel"
-                                                x-transition.origin.top.left
-                                                @click.outside="close($refs.button)"
-                                                :id="$id('dropdown-button')"
-                                                class="absolute right-0 z-50 mt-2 w-auto max-w-[20rem] min-w-40 rounded-md border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-700"
-                                            >
-                                                @can('view', $employeeRole)
-                                                    <a
-                                                        href="{{ route('employee-role.view', [legalEntity(), $employeeRole->id]) }}"
-                                                        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                    >
-                                                        @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
-                                                        {{ __('forms.view') }}
-                                                    </a>
-                                                @endcan
+                                        <div
+                                            x-show="open"
+                                            x-cloak
+                                            x-ref="panel"
+                                            x-transition.origin.top.left
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            class="absolute right-0 z-50 mt-2 w-auto max-w-[20rem] min-w-40 rounded-md border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-700"
+                                        >
+                                            @can('view', $employeeRole)
+                                                <a
+                                                    href="{{ route('employee-role.view', [legalEntity(), $employeeRole->id]) }}"
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                    {{ __('forms.view') }}
+                                                </a>
+                                            @endcan
 
-                                                @can('deactivate', $employeeRole)
-                                                    <button
-                                                        @click.prevent="show = true"
-                                                        class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
-                                                    >
-                                                        @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
-                                                        {{ __('forms.deactivate') }}
-                                                    </button>
+                                            @can('deactivate', $employeeRole)
+                                                <button
+                                                    @click.prevent="show = true"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
+                                                    {{ __('forms.deactivate') }}
+                                                </button>
 
-                                                    @include('livewire.employee-role.modals.deactivate-modal')
-                                                @endcan
-                                            </div>
+                                                @include('livewire.employee-role.modals.deactivate-modal')
+                                            @endcan
                                         </div>
                                     </div>
-                                @endif
+                                </div>
                             </td>
                         </tr>
                     @endforeach

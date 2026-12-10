@@ -4,40 +4,41 @@ declare(strict_types=1);
 
 namespace App\Livewire\EmployeeRole;
 
+use App\Classes\eHealth\EHealth;
+use App\Dto\EmployeeRole\Model as EmployeeRoleData;
+use App\Enums\JobStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
-use Throwable;
-use App\Models\User;
-use Livewire\Component;
-use App\Enums\JobStatus;
-use App\Traits\FormTrait;
-use Illuminate\Bus\Batch;
-use Illuminate\View\View;
-use App\Models\LegalEntity;
+use App\Jobs\EmployeeRoleSync;
+use App\Models\Employee\Employee;
 use App\Models\EmployeeRole;
 use App\Models\HealthcareService;
-use App\Models\Employee\Employee;
-use Illuminate\Database\Eloquent\Builder;
-use Livewire\WithPagination;
-use App\Jobs\EmployeeRoleSync;
+use App\Models\LegalEntity;
+use App\Models\User;
+use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
-use App\Classes\eHealth\EHealth;
+use App\Traits\BatchLegalEntityQueries;
+use App\Traits\FormTrait;
+use Illuminate\Bus\Batch;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
+use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
-use Illuminate\Support\Facades\Bus;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Session;
-use App\Traits\BatchLegalEntityQueries;
-use App\Notifications\SyncNotification;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Livewire\Component;
+use Livewire\WithPagination;
+use Throwable;
 
 class EmployeeRoleIndex extends Component
 {
     use BatchLegalEntityQueries;
-    use WithPagination;
     use FormTrait;
+    use WithPagination;
 
     protected const string BATCH_NAME = 'EmployeeRoleSync';
 
@@ -64,20 +65,6 @@ class EmployeeRoleIndex extends Component
      */
     #[Url(as: 'status')]
     public array $statusFilter = ['ACTIVE'];
-
-    /**
-     * Employees that have roles in the current legal entity (filter options).
-     *
-     * @var array
-     */
-    public array $employees = [];
-
-    /**
-     * Healthcare services that have roles in the current legal entity (filter options).
-     *
-     * @var array
-     */
-    public array $healthcareServices = [];
 
     protected array $dictionaryNames = ['SPECIALITY_TYPE', 'PROVIDING_CONDITION'];
 
@@ -130,20 +117,29 @@ class EmployeeRoleIndex extends Component
         unset($this->isSync);
     }
 
-    public function mount(LegalEntity $legalEntity): void
+    public function mount(): void
     {
         $this->getDictionary();
 
-        $roleKeys = EmployeeRole::whereHas(
-            'healthcareService',
-            static fn (Builder $query) => $query->whereLegalEntityId($legalEntity->id)
-        )
-            ->get(['employee_id', 'healthcare_service_id']);
+        $this->syncStatus = $this->getSyncStatus();
+    }
 
-        $this->employees = Employee::whereIn('id', $roleKeys->pluck('employee_id')->unique())
+    /**
+     * Employees that have roles in the current legal entity (filter options).
+     *
+     * @return array
+     */
+    #[Computed]
+    public function employees(): array
+    {
+        $employeeIds = EmployeeRole::query()
+            ->whereHas('healthcareService', static fn(Builder $query): Builder => $query->whereLegalEntityId(legalEntity()->id))
+            ->select('employee_id');
+
+        return Employee::whereIn('id', $employeeIds)
             ->with([
                 'party:id,first_name,last_name,second_name',
-                'specialities:specialityable_id,specialityable_type,speciality,speciality_officio'
+                'specialities:specialityable_id,specialityable_type,speciality,speciality_officio',
             ])
             ->get(['id', 'uuid', 'party_id'])
             ->map(function (Employee $employee): array {
@@ -154,12 +150,22 @@ class EmployeeRoleIndex extends Component
 
                 return [
                     'uuid' => $employee->uuid,
-                    'label' => $employee->fullName . $specialitySuffix
+                    'label' => $employee->fullName . $specialitySuffix,
                 ];
             })
             ->toArray();
+    }
 
-        $this->healthcareServices = HealthcareService::whereIn('id', $roleKeys->pluck('healthcare_service_id')->unique())
+    /**
+     * Healthcare services that have roles in the current legal entity (filter options).
+     *
+     * @return array
+     */
+    #[Computed]
+    public function healthcareServices(): array
+    {
+        return HealthcareService::whereLegalEntityId(legalEntity()->id)
+            ->whereIn('id', EmployeeRole::query()->select('healthcare_service_id'))
             ->with('division:id,name')
             ->get(['id', 'uuid', 'speciality_type', 'division_id'])
             ->map(function (HealthcareService $healthcareService): array {
@@ -169,12 +175,10 @@ class EmployeeRoleIndex extends Component
 
                 return [
                     'uuid' => $healthcareService->uuid,
-                    'label' => $specialityPrefix . $healthcareService->division->name
+                    'label' => $specialityPrefix . $healthcareService->division->name,
                 ];
             })
             ->toArray();
-
-        $this->syncStatus = $this->getSyncStatus();
     }
 
     public function applyFilters(): void
@@ -218,7 +222,10 @@ class EmployeeRoleIndex extends Component
         }
 
         try {
-            Repository::employeeRole()->update($employeeRole, $response->validate());
+            Repository::employeeRole()->update(
+                $employeeRole,
+                objectMapper()->map($response->validate(), EmployeeRoleData::class),
+            );
 
             $this->dispatch('deactivate-success');
             Session::flash('success', __('employee-roles.success.deactivated'));
@@ -272,14 +279,12 @@ class EmployeeRoleIndex extends Component
         }
 
         try {
-            $validated = $response->validate();
-
-            Repository::employeeRole()->sync($response->map($validated));
+            Repository::employeeRole()->sync($response->validate());
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors(
                 $exception,
                 'Error while synchronizing employee roles with eHealth: ',
-                __('employee-roles.errors.sync_failed')
+                __('employee-roles.errors.sync_failed'),
             );
 
             return;
@@ -339,7 +344,7 @@ class EmployeeRoleIndex extends Component
                     $user,
                     $encryptedToken,
                     legalEntity(),
-                    fn () => legalEntity()?->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE_ROLE)
+                    fn() => legalEntity()?->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE_ROLE),
                 )) {
                     return true;
                 }
@@ -363,11 +368,11 @@ class EmployeeRoleIndex extends Component
             ->withOption('legal_entity_id', legalEntity()->id)
             ->withOption('token', Crypt::encryptString($token))
             ->withOption('user', $user)
-            ->then(fn () => $user->notify(new SyncNotification('employee_role', 'completed')))
+            ->then(fn() => $user->notify(new SyncNotification('employee_role', 'completed')))
             ->catch(function (Batch $batch, Throwable $exception) use ($user) {
                 Log::error('Employee Role sync batch failed.', [
                     'batch_id' => $batch->id,
-                    'exception' => $exception
+                    'exception' => $exception,
                 ]);
 
                 $user->notify(new SyncNotification('employee_role', 'failed'));
