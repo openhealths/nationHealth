@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Enums\EmployeeRole\Status;
+use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\EmployeeRole;
 use App\Models\HealthcareService;
+use App\Models\LegalEntity;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -29,7 +31,7 @@ class EmployeeRoleFactory extends Factory
         return [
             'uuid' => $this->faker->uuid(),
             'employee_id' => Employee::factory(),
-            'healthcare_service_id' => static fn (array $attributes): int => HealthcareService::factory()
+            'healthcare_service_id' => static fn(array $attributes): int => HealthcareService::factory()
                 ->create(['division_id' => Employee::whereKey($attributes['employee_id'])->value('division_id')])
                 ->id,
             'start_date' => $startDate,
@@ -38,7 +40,18 @@ class EmployeeRoleFactory extends Factory
             'ehealth_inserted_at' => $startDate,
             'ehealth_inserted_by' => $this->faker->uuid(),
             'ehealth_updated_at' => $startDate,
-            'ehealth_updated_by' => $this->faker->uuid()
+            'ehealth_updated_by' => $this->faker->uuid(),
         ];
+    }
+
+    /**
+     * Role of an employee working in a division of the legal entity.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @return static
+     */
+    public function ofLegalEntity(LegalEntity $legalEntity): static
+    {
+        return $this->for(Employee::factory()->for(Division::factory()->for($legalEntity)));
     }
 }

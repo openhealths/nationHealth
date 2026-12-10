@@ -142,11 +142,18 @@ class EmployeeRole extends Model
         return $query;
     }
 
+    /**
+     * Filter by the selected status (used as status in the request), all statuses when none is selected.
+     *
+     * @param  Builder  $query
+     * @param  string|null  $status
+     * @return Builder
+     */
     #[Scope]
-    protected function filterByStatus(Builder $query, array $status): Builder
+    protected function filterByStatus(Builder $query, ?string $status): Builder
     {
         if ($status) {
-            $query->whereIn('status', $status);
+            $query->whereStatus($status);
         }
 
         return $query;

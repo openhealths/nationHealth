@@ -36,5 +36,5 @@
         </div>
     </form>
 
-    <livewire:components.x-message :key="time()" />
+    <livewire:components.x-message :key="now()->timestamp" />
 </section>

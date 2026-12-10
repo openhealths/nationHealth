@@ -29,11 +29,19 @@ class EmployeeRoleCreate extends Component
 
     public Form $form;
 
-    public array $dictionaryNames = ['POSITION', 'SPECIALITY_TYPE'];
+    public array $dictionaryNames = ['POSITION', 'SPECIALITY_TYPE', 'PROVIDING_CONDITION'];
 
+    /**
+     * Load the dictionaries with deactivated values too: the page only names the values of the employees and services
+     * and offers none of them for selection.
+     *
+     * @return void
+     */
     public function mount(): void
     {
-        $this->getDictionary();
+        $this->dictionaries = dictionary()->basics()
+            ->getMultipleFormatted($this->dictionaryNames, onlyActive: false)
+            ->toArray();
     }
 
     /**
@@ -54,25 +62,24 @@ class EmployeeRoleCreate extends Component
     }
 
     /**
-     * Active healthcare services of the legal entity for which a role can be created.
+     * Active healthcare services of the legal entity for which a role can be created. The label names the providing
+     * condition too, since one division can have services of the same speciality with different conditions.
      *
      * @return array
      */
     #[Computed]
     public function healthcareServices(): array
     {
-        return HealthcareService::active()
-            ->get()
-            ->map(function (HealthcareService $healthcareService): array {
-                $specialityPrefix = $healthcareService->specialityType
-                    ? ($this->dictionaries['SPECIALITY_TYPE'][$healthcareService->specialityType] ?? '') . ' - '
-                    : '';
-
-                return [
-                    'uuid' => $healthcareService->uuid,
-                    'label' => $specialityPrefix . $healthcareService->division->name,
-                ];
-            })
+        return Repository::healthcareService()
+            ->forEmployeeRoles(legalEntity(), onlyActive: true)
+            ->map(fn(HealthcareService $healthcareService): array => [
+                'uuid' => $healthcareService->uuid,
+                'label' => $this->dictionaries['SPECIALITY_TYPE'][$healthcareService->specialityType]
+                    . ' - ' . $healthcareService->division->name
+                    . ($healthcareService->providingCondition
+                        ? ' - ' . $this->dictionaries['PROVIDING_CONDITION'][$healthcareService->providingCondition]
+                        : ''),
+            ])
             ->toArray();
     }
 

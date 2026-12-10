@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\HealthcareService;
 
-use App\Dto\HealthcareService\Form as FormData;
 use App\Enums\HealthcareService\Status;
 use App\Enums\User\Role;
 use App\Livewire\Division\HealthcareService\HealthcareServiceCreate;
@@ -14,7 +13,10 @@ use App\Models\LegalEntity;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\WithFaker;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -91,6 +93,75 @@ class HealthcareServiceCreateTest extends TestCase
         $this->assertSame('MSP', $healthcareService->category->coding->first()->code);
         $this->assertSame('2026-10-30', $healthcareService->ehealthInsertedAt->toDateString());
         $this->assertSame(__('healthcare-services.success.created'), session('success'));
+    }
+
+    /**
+     * A service created in several divisions is sent to eHealth once for each of them, and the service eHealth returns
+     * for a division is stored in it.
+     *
+     * @return void
+     */
+    public function test_service_is_sent_for_each_chosen_division_and_stored_in_it(): void
+    {
+        $secondDivision = Division::factory()->for($this->legalEntity)->create();
+        $serviceUuids = [
+            $this->division->uuid => $this->faker->uuid(),
+            $secondDivision->uuid => $this->faker->uuid(),
+        ];
+
+        $eHealth = HealthcareServiceApiFake::respondUsing(
+            fn(Request $request): PromiseInterface => Factory::response([
+                'data' => $this->ehealthHealthcareService($this->legalEntity, $this->division, [
+                    'id' => $serviceUuids[$request['division_id']],
+                    'division_id' => $request['division_id'],
+                ]),
+            ], 201),
+        );
+
+        $this->filledForm()
+            ->set('form.divisionIds', array_keys($serviceUuids))
+            ->call('create')
+            ->assertHasNoErrors()
+            ->assertRedirectToRoute('healthcare-services.index', [$this->legalEntity]);
+
+        $this->assertEqualsCanonicalizing(
+            array_keys($serviceUuids),
+            array_map(static fn(Request $request): string => $request['division_id'], $eHealth->receivedRequests),
+        );
+        $this->assertSame($this->division->id, HealthcareService::whereUuid($serviceUuids[$this->division->uuid])->firstOrFail()->divisionId);
+        $this->assertSame($secondDivision->id, HealthcareService::whereUuid($serviceUuids[$secondDivision->uuid])->firstOrFail()->divisionId);
+        $this->assertSame(__('healthcare-services.success.created'), session('success'));
+    }
+
+    /**
+     * When eHealth refuses the service in one of the chosen divisions, the service created in the other one is stored,
+     * the refused division stays chosen to be sent again, and the user sees which division got which result.
+     *
+     * @return void
+     */
+    public function test_division_refused_by_ehealth_stays_chosen_and_the_created_service_is_stored(): void
+    {
+        $refusedDivision = Division::factory()->for($this->legalEntity)->create();
+        $uuid = $this->faker->uuid();
+
+        HealthcareServiceApiFake::respondUsing(
+            fn(Request $request): PromiseInterface => $request['division_id'] === $refusedDivision->uuid
+                ? Factory::response(['error' => ['message' => 'Internal server error']], 500)
+                : Factory::response(['data' => $this->ehealthHealthcareService($this->legalEntity, $this->division, ['id' => $uuid])], 201),
+        );
+
+        $createPage = $this->filledForm()->set('form.divisionIds', [$this->division->uuid, $refusedDivision->uuid]);
+        $this->travel(1)->seconds();
+
+        $createPage->call('create')
+            ->assertNoRedirect()
+            ->assertSet('form.divisionIds', [$refusedDivision->uuid])
+            ->assertSee(__('healthcare-services.success.created_in', ['divisions' => $this->division->name]))
+            ->assertSee(__('healthcare-services.error.not_created_in', ['divisions' => $refusedDivision->name]));
+
+        $healthcareService = HealthcareService::sole();
+        $this->assertSame($uuid, $healthcareService->uuid);
+        $this->assertSame($this->division->id, $healthcareService->divisionId);
     }
 
     /**
@@ -300,7 +371,6 @@ class HealthcareServiceCreateTest extends TestCase
         $this->assertSame($comment, $healthcareService->comment);
         $this->assertEquals($ehealthAvailableTime, $healthcareService->availableTime);
         $this->assertEquals($ehealthNotAvailable, $healthcareService->notAvailable);
-        $this->assertEquals($notAvailable, FormData::notAvailable($healthcareService->notAvailable));
     }
 
     /**

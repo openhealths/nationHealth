@@ -4,27 +4,40 @@ declare(strict_types=1);
 
 namespace Tests\Feature\EmployeeRole;
 
-use App\Classes\eHealth\Api\EmployeeRole as EmployeeRoleApi;
 use App\Enums\EmployeeRole\Status;
+use App\Enums\User\Role;
 use App\Livewire\EmployeeRole\EmployeeRoleView;
 use App\Models\EmployeeRole;
-use GuzzleHttp\Promise\PromiseInterface;
+use App\Models\LegalEntity;
+use App\Models\User;
 use Illuminate\Foundation\Testing\WithFaker;
-use Illuminate\Http\Client\Factory;
-use Illuminate\Http\Client\Request;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Tests\Concerns\MocksBasicDictionaries;
 use Tests\Concerns\RefreshInstalledDatabase;
 use Tests\TestCase;
 
 /**
  * Refreshing an employee role from eHealth on its view page.
  *
- * Only the HTTP transport is faked: the eHealth client still builds the request, validates the response and the
- * repository writes it, so the test covers the whole path from the API answer to the stored record.
+ * Only what lies outside the application is faked: eHealth answers through a stubbed HTTP client, and the
+ * dictionaries, which the application downloads from eHealth, are put straight into the cache it reads them from.
+ * The eHealth client still builds the request and validates the response, and the repository writes it, so the test
+ * covers the whole path from the API answer to the stored record.
  */
 class EmployeeRoleViewSyncTest extends TestCase
 {
+    use MocksBasicDictionaries;
+    use PreparesEmployeeRoleTests;
     use RefreshInstalledDatabase;
     use WithFaker;
+
+    /**
+     * Legal entity the user works in.
+     *
+     * @var LegalEntity
+     */
+    private LegalEntity $legalEntity;
 
     /**
      * Role that exists locally as ACTIVE before every test.
@@ -34,11 +47,11 @@ class EmployeeRoleViewSyncTest extends TestCase
     private EmployeeRole $employeeRole;
 
     /**
-     * Requests the faked eHealth client received.
+     * Owner of the legal entity, who opens the role's page.
      *
-     * @var Request[]
+     * @var User
      */
-    private array $sentRequests = [];
+    private User $owner;
 
     /**
      * A role deactivated in eHealth becomes inactive locally after sync.
@@ -48,28 +61,30 @@ class EmployeeRoleViewSyncTest extends TestCase
     public function test_sync_stores_the_role_as_returned_by_ehealth(): void
     {
         $updatedBy = $this->faker->uuid();
-
-        $this->fakeEHealthResponse(200, [
-            'data' => $this->ehealthEmployeeRole([
+        $eHealth = EmployeeRoleApiFake::respond(200, [
+            'data' => $this->ehealthStoredEmployeeRole($this->employeeRole, [
                 'status' => Status::INACTIVE->value,
                 'is_active' => false,
                 'end_date' => '2026-10-20',
-                'updated_by' => $updatedBy
-            ])
+                'updated_by' => $updatedBy,
+            ]),
         ]);
 
-        $this->employeeRoleView()->sync();
+        $viewPage = $this->viewPage();
+        $this->travel(1)->seconds();
+
+        $viewPage->call('sync')
+            ->assertSee(__('employee-roles.success.synced'));
 
         $employeeRole = $this->employeeRole->fresh();
         $this->assertSame(Status::INACTIVE, $employeeRole->status);
         $this->assertFalse($employeeRole->isActive);
         $this->assertSame('2026-10-20', $employeeRole->endDate->toDateString());
         $this->assertSame($updatedBy, $employeeRole->ehealthUpdatedBy);
-        $this->assertSame(__('employee-roles.success.synced'), session('success'));
 
-        $this->assertCount(1, $this->sentRequests);
-        $this->assertSame('GET', $this->sentRequests[0]->method());
-        $this->assertStringEndsWith("/api/employee_roles/{$this->employeeRole->uuid}", $this->sentRequests[0]->url());
+        $this->assertCount(1, $eHealth->receivedRequests);
+        $this->assertSame('GET', $eHealth->receivedRequests[0]->method());
+        $this->assertStringEndsWith("/api/employee_roles/{$this->employeeRole->uuid}", $eHealth->receivedRequests[0]->url());
     }
 
     /**
@@ -79,13 +94,16 @@ class EmployeeRoleViewSyncTest extends TestCase
      */
     public function test_failed_ehealth_request_leaves_the_role_unchanged(): void
     {
-        $this->fakeEHealthResponse(500, ['error' => ['message' => 'Internal server error']]);
+        EmployeeRoleApiFake::respond(500, ['error' => ['message' => 'Internal server error']]);
 
-        $this->employeeRoleView()->sync();
+        $viewPage = $this->viewPage();
+        $this->travel(1)->seconds();
+
+        $viewPage->call('sync')
+            ->assertSee('500: Internal server error')
+            ->assertDontSee(__('employee-roles.success.synced'));
 
         $this->assertRoleUnchanged();
-        $this->assertNull(session('success'));
-        $this->assertSame('500: Internal server error', session('error'));
     }
 
     /**
@@ -95,20 +113,24 @@ class EmployeeRoleViewSyncTest extends TestCase
      */
     public function test_invalid_ehealth_response_leaves_the_role_unchanged(): void
     {
-        $invalidEmployeeRole = $this->ehealthEmployeeRole(['status' => Status::INACTIVE->value]);
+        $invalidEmployeeRole = $this->ehealthStoredEmployeeRole($this->employeeRole, ['status' => Status::INACTIVE->value]);
         unset($invalidEmployeeRole['is_active']);
 
-        $this->fakeEHealthResponse(200, ['data' => $invalidEmployeeRole]);
+        EmployeeRoleApiFake::respond(200, ['data' => $invalidEmployeeRole]);
 
-        $this->employeeRoleView()->sync();
+        $viewPage = $this->viewPage();
+        $this->travel(1)->seconds();
+
+        $viewPage->call('sync')
+            ->assertSee(__('messages.database_error'))
+            ->assertDontSee(__('employee-roles.success.synced'));
 
         $this->assertRoleUnchanged();
-        $this->assertNull(session('success'));
-        $this->assertSame(__('messages.database_error'), session('error'));
     }
 
     /**
-     * Create the locally stored role that the tests synchronize.
+     * Create the legal entity with its owner and the active role stored locally, and cache the dictionaries the page
+     * uses.
      *
      * @return void
      */
@@ -116,11 +138,18 @@ class EmployeeRoleViewSyncTest extends TestCase
     {
         parent::setUp();
 
-        $this->employeeRole = EmployeeRole::factory()->create([
-            'status' => Status::ACTIVE,
-            'is_active' => true,
-            'end_date' => null
-        ]);
+        $this->legalEntity = LegalEntity::factory()->create();
+        $this->employeeRole = EmployeeRole::factory()
+            ->ofLegalEntity($this->legalEntity)
+            ->create([
+                'status' => Status::ACTIVE,
+                'is_active' => true,
+                'end_date' => null,
+            ]);
+
+        $this->owner = $this->userWithRole($this->legalEntity, Role::OWNER);
+
+        $this->mockBasicDictionaries();
     }
 
     /**
@@ -138,64 +167,13 @@ class EmployeeRoleViewSyncTest extends TestCase
     }
 
     /**
-     * Make the eHealth employee role client answer every request with the given response, without network access.
+     * View page of the stored role, opened by the owner.
      *
-     * @param  int  $status
-     * @param  array  $body
-     * @return void
+     * @return Testable
      */
-    private function fakeEHealthResponse(int $status, array $body): void
+    private function viewPage(): Testable
     {
-        $employeeRoleApi = new EmployeeRoleApi($this->app->make(Factory::class))
-            ->stub([
-                function (Request $request) use ($status, $body): PromiseInterface {
-                    $this->sentRequests[] = $request;
-
-                    return Factory::response($body, $status);
-                }
-            ])
-            ->preventStrayRequests();
-
-        $this->app->instance(EmployeeRoleApi::class, $employeeRoleApi);
-    }
-
-    /**
-     * Component instance for the stored role, in the state Livewire restores between requests.
-     *
-     * The component is called directly instead of through Livewire::test(), because mount() and render() load
-     * dictionaries, which this test does not cover.
-     *
-     * @return EmployeeRoleView
-     */
-    private function employeeRoleView(): EmployeeRoleView
-    {
-        $employeeRoleView = new EmployeeRoleView();
-        $employeeRoleView->employeeRoleId = $this->employeeRole->id;
-        $employeeRoleView->employeeRoleUuid = $this->employeeRole->uuid;
-
-        return $employeeRoleView;
-    }
-
-    /**
-     * Employee role in the shape the eHealth "get employee role by id" endpoint returns it.
-     *
-     * @param  array  $overrides
-     * @return array
-     */
-    private function ehealthEmployeeRole(array $overrides = []): array
-    {
-        return array_replace([
-            'id' => $this->employeeRole->uuid,
-            'employee_id' => $this->employeeRole->employee->uuid,
-            'healthcare_service_id' => $this->employeeRole->healthcareService->uuid,
-            'start_date' => '2026-01-01T00:00:00.000000Z',
-            'end_date' => null,
-            'status' => Status::ACTIVE->value,
-            'is_active' => true,
-            'inserted_at' => '2026-01-01T00:00:00.000000Z',
-            'inserted_by' => $this->faker->uuid(),
-            'updated_at' => '2026-10-20T10:00:00.000000Z',
-            'updated_by' => $this->faker->uuid()
-        ], $overrides);
+        return Livewire::actingAs($this->owner)
+            ->test(EmployeeRoleView::class, ['legalEntity' => $this->legalEntity, 'employeeRole' => $this->employeeRole]);
     }
 }
