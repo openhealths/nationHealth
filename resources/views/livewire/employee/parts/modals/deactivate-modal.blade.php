@@ -65,6 +65,8 @@
                                         <input type="date"
                                                id="deactivation-end-date"
                                                wire:model="deactivationEndDate"
+                                               @if($deactivationEarliestEndDate !== '') min="{{ $deactivationEarliestEndDate }}" @endif
+                                               max="{{ now('Europe/Kyiv')->format('Y-m-d') }}"
                                                class="input w-full px-3 py-2 text-sm"
                                         />
                                     </div>
