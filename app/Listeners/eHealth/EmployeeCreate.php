@@ -18,17 +18,22 @@ use App\Classes\eHealth\EHealth;
 use App\Events\EHealthUserLogin;
 use App\Repositories\Repository;
 use App\Models\Employee\Employee;
+use App\Models\LegalEntity;
+use App\Jobs\EmployeeDetailsUpsert;
+use App\Traits\BatchLegalEntityQueries;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Models\Employee\EmployeeRequest;
 use App\Services\Employee\EmployeeRequestMatcher;
-use App\Services\Employee\EmployeeRequestProcessor;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 
 class EmployeeCreate
 {
+    use BatchLegalEntityQueries;
+
     /**
      * @throws Throwable
      */
@@ -144,15 +149,13 @@ class EmployeeCreate
         // Apply after confirmation via EmployeeRequestActualize / manual sync under a scoped role.
 
         $matched = 0;
-        $createdEmployees = [];
 
         DB::transaction(function () use (
             $user,
             $employees,
             $employeeRequests,
             $event,
-            &$matched,
-            &$createdEmployees
+            &$matched
         ) {
             // Exclude pending edits before matching: their revision often has new party names /
             // null start_date, and the fragile matcher fallback must not run (or crash) for
@@ -277,14 +280,9 @@ class EmployeeCreate
                 );
 
                 $employeeRequest->revision->update(['status' => RevisionStatus::APPLIED]);
-                $createdEmployees[] = $newEmployee;
                 $matched++;
             }
         });
-
-        foreach ($createdEmployees as $createdEmployee) {
-            app(EmployeeRequestProcessor::class)->syncEmployeeDetails($createdEmployee);
-        }
 
         if ($matched === 0) {
             Log::warning('[EmployeeCreate] Remote employees found but none matched local requests.', [
@@ -308,6 +306,17 @@ class EmployeeCreate
 
         if ($user?->party) {
             Repository::party()->syncUserEmployeesAndRoles($user->party, $event->legalEntity);
+        }
+
+        if ($matched > 0) {
+            Bus::batch($this->getEmployeeDetailsStartJob($event->legalEntity, null))
+                ->name(EmployeeDetailsUpsert::BATCH_NAME)
+                ->withOption('legal_entity_id', $event->legalEntity->id)
+                ->withOption('token', $event->token)
+                ->withOption('user', $user)
+                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE)
+                ->onQueue('sync')
+                ->dispatch();
         }
     }
 
