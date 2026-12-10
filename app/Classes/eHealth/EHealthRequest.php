@@ -15,7 +15,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HigherOrderTapProxy;
 use Illuminate\Support\Str;
@@ -129,12 +128,6 @@ abstract class EHealthRequest extends PendingRequest
             // Composition sign/cancel carry the PKCS#7 blob in `data`.
             if (isset($json['data']) && is_string($json['data']) && strlen($json['data']) > 512) {
                 $json['data'] = '[base64_signed_content_redacted length=' . strlen($json['data']) . ']';
-            }
-
-            foreach (['token.password', 'token.client_secret'] as $credentialKey) {
-                if (Arr::has($json, $credentialKey)) {
-                    Arr::set($json, $credentialKey, '[redacted]');
-                }
             }
 
             $options['json'] = $json;

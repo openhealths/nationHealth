@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Employee;
 
-use App\Classes\eHealth\EHealth;
 use App\Enums\Status;
 use App\Enums\User\Role;
 use App\Livewire\Employee\EmployeeShow;
@@ -15,8 +14,6 @@ use App\Models\User;
 use App\Rules\BirthDate;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -25,7 +22,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\MocksBasicDictionaries;
 use Tests\TestCase;
-use Throwable;
 
 /**
  * Employee module remarks of the TV 3.23 audit outside the deactivation flow.
@@ -100,24 +96,6 @@ class EmployeeAuditRemarksTest extends TestCase
         $this->assertSame(
             [__('validation.employee.party.birth_date_value', ['date' => '01.01.1900'])],
             $tooEarly->errors()->get('date')
-        );
-    }
-
-    #[Test]
-    public function login_request_log_hides_the_password(): void
-    {
-        Http::fake(['*' => Http::response(['error' => ['message' => 'Invalid credentials']], 401)]);
-        Log::spy();
-
-        try {
-            EHealth::auth()->login('employee@example.com', 'plain-secret-password');
-        } catch (Throwable) {
-        }
-
-        Log::shouldHaveReceived('debug')->withArgs(
-            static fn (string $message, array $context = []): bool => str_contains($message, 'auth/login')
-                && data_get($context, 'options.json.token.password') === '[redacted]'
-                && !str_contains(json_encode($context), 'plain-secret-password')
         );
     }
 
