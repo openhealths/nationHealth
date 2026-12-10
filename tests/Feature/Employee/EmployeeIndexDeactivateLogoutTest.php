@@ -81,7 +81,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
             ->set('deactivationEndDate', \Illuminate\Support\Carbon::now('Europe/Kyiv')->format('Y-m-d'))
             ->call('deactivate')
             ->assertNoRedirect()
-            ->assertDispatched('flashMessage');
+            ->assertSee(__('employees.dismissalSuccess'));
 
         $this->assertAuthenticatedAs($user, 'ehealth');
     }

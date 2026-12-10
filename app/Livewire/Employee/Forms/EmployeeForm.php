@@ -154,33 +154,34 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Custom attributes for validation errors.
+     * Field names for validation errors, keyed by the unprefixed rule keys the form object validates.
+     *
+     * @return array<string, string>
      */
     public function validationAttributes(): array
     {
         return [
-            'form.position' => __('forms.position'),
-            'form.employeeType' => __('employees.employee_type'),
-            'form.startDate' => __('forms.start_date'),
-            'form.endDate' => __('forms.end_date'),
-            'form.divisionId' => __('forms.division'),
-            'form.party.lastName' => __('forms.party.lastName'),
-            'form.party.firstName' => __('forms.party.firstName'),
-            'form.party.secondName' => __('forms.party.secondName'),
-            'form.party.gender' => __('forms.party.gender'),
-            'form.party.birthDate' => __('forms.party.birthDate'),
-            'form.party.taxId' => __('forms.party.taxId'),
-            'form.party.noTaxId' => __('forms.party.noTaxId'),
-            'form.party.email' => __('forms.party.email'),
-            'form.party.workingExperience' => __('forms.working_experience'),
-            'form.party.aboutMyself' => __('forms.about_myself'),
-            'form.party.phones.*.number' => __('forms.phone_number'),
-            'form.party.phones.*.type' => __('forms.phone_type'),
-            'form.documents.*.number' => __('forms.document_number'),
-            'form.documents.*.type' => __('forms.document_type'),
-            'form.documents.*.issuedAt' => __('forms.document_issued_at'),
-            'form.documents.*.expirationDate' => __('forms.document_expiration_date'),
-            'form.documents.*.issuedBy' => __('forms.document_issued_by'),
+            'position' => __('forms.position'),
+            'employeeType' => __('forms.employee_type'),
+            'startDate' => __('forms.start_date_work'),
+            'endDate' => __('forms.end_date'),
+            'divisionId' => __('forms.division'),
+            'party.lastName' => __('forms.last_name'),
+            'party.firstName' => __('forms.first_name'),
+            'party.secondName' => __('forms.second_name'),
+            'party.gender' => __('forms.party.gender'),
+            'party.birthDate' => __('forms.birth_date'),
+            'party.taxId' => __('forms.tax_id'),
+            'party.noTaxId' => __('forms.no_tax_id'),
+            'party.email' => __('forms.party.email'),
+            'party.workingExperience' => __('forms.working_experience'),
+            'party.aboutMyself' => __('forms.about_myself'),
+            'party.phones.*.number' => __('forms.phone_number'),
+            'party.phones.*.type' => __('forms.phone_type'),
+            'documents.*.number' => __('forms.document_number'),
+            'documents.*.type' => __('forms.document_type'),
+            'documents.*.issuedAt' => __('forms.document_issued_at'),
+            'documents.*.issuedBy' => __('forms.document_issued_by'),
             'doctor.specialities' => __('forms.specialities'),
             'doctor.specialities.*.speciality' => __('forms.speciality'),
             'doctor.specialities.*.specialityOfficio' => __('forms.speciality_officio'),
@@ -190,15 +191,6 @@ class EmployeeForm extends BaseForm
             'doctor.specialities.*.attestationDate' => __('forms.attestation_date'),
             'doctor.specialities.*.validToDate' => __('forms.valid_until'),
             'doctor.specialities.*.certificateNumber' => __('forms.certificate_number'),
-            'form.doctor.specialities' => __('forms.specialities'),
-            'form.doctor.specialities.*.speciality' => __('forms.speciality'),
-            'form.doctor.specialities.*.specialityOfficio' => __('forms.speciality_officio'),
-            'form.doctor.specialities.*.level' => __('forms.speciality_level'),
-            'form.doctor.specialities.*.qualificationType' => __('forms.qualificationType'),
-            'form.doctor.specialities.*.attestationName' => __('forms.attestationName'),
-            'form.doctor.specialities.*.attestationDate' => __('forms.attestation_date'),
-            'form.doctor.specialities.*.validToDate' => __('forms.valid_until'),
-            'form.doctor.specialities.*.certificateNumber' => __('forms.certificate_number'),
         ];
     }
 
