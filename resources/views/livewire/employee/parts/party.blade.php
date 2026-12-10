@@ -132,7 +132,6 @@
             <div class="form-group group relative z-0">
                 <input
                     x-model="taxId"
-                    x-on:change="$wire.$refresh()"
                     required
                     id="taxId"
                     type="text"
@@ -149,9 +148,6 @@
                 @error('form.party.taxId')
                     <p class="text-error">{{ $message }}</p>
                 @enderror
-                @if ($this->taxIdWarning)
-                    <p class="mt-1 text-sm text-yellow-700 dark:text-yellow-400">{{ $this->taxIdWarning }}</p>
-                @endif
             </div>
 
             <div class="form-group group">
