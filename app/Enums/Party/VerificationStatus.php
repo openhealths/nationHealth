@@ -20,6 +20,16 @@ enum VerificationStatus: string
     case NOT_VERIFIED = 'NOT_VERIFIED';
     case VERIFICATION_NEEDED = 'VERIFICATION_NEEDED';
     case VERIFICATION_NOT_NEEDED = 'VERIFICATION_NOT_NEEDED';
+    case IN_REVIEW = 'IN_REVIEW';
+
+    /**
+     * Statuses offered by the DRACS death status filter of the verification list.
+     */
+    public const array DRACS_DEATH_FILTER_OPTIONS = [
+        self::VERIFIED,
+        self::NOT_VERIFIED,
+        self::VERIFICATION_NEEDED,
+    ];
 
     /**
      * Returns the translated label for status.
@@ -36,7 +46,7 @@ enum VerificationStatus: string
     {
         return match ($this) {
             self::VERIFIED => 'badge-green',
-            self::VERIFICATION_NEEDED => 'badge-yellow',
+            self::VERIFICATION_NEEDED, self::IN_REVIEW => 'badge-yellow',
             self::NOT_VERIFIED => 'badge-red',
             self::VERIFICATION_NOT_NEEDED => 'badge-dark',
         };

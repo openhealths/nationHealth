@@ -36,9 +36,9 @@
                             class="input-select peer px-4 py-2"
                         >
                             <option value="">{{ __('forms.all') }}</option>
-                            @foreach (['VERIFIED', 'NOT_VERIFIED', 'VERIFICATION_NEEDED'] as $statusCode)
-                                <option value="{{ $statusCode }}">
-                                    {{ $dictionaries['PARTY_VERIFICATION_STATUSES'][$statusCode] ?? __('party_verification.statuses.' . $statusCode) }}
+                            @foreach (VerificationStatus::DRACS_DEATH_FILTER_OPTIONS as $filterStatus)
+                                <option value="{{ $filterStatus->value }}">
+                                    {{ $dictionaries['PARTY_VERIFICATION_STATUSES'][$filterStatus->value] ?? $filterStatus->label() }}
                                 </option>
                             @endforeach
                         </select>
@@ -51,7 +51,6 @@
             </div>
 
             @forelse ($verifications as $item)
-                @php($overallStatus = VerificationStatus::tryFrom((string) $item['verification_status']))
                 <fieldset
                     wire:key="verif-{{ $item['party_id'] }}"
                     class="mt-6 mb-8 min-w-0 max-w-6xl rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"

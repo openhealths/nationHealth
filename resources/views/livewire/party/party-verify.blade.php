@@ -1,4 +1,5 @@
 @use(App\Enums\Party\DracsDeathVerificationReason)
+@use(App\Enums\Party\VerificationStatus)
 @use(App\Models\Relations\Party)
 
 <div x-data="{ showUpdateModal: false }" x-effect="showUpdateModal = $wire.showUpdateModal">
@@ -58,7 +59,7 @@
                     <td class="text-gray-500 dark:text-gray-400">
                         @if (!empty($comment))
                             <span class="font-semibold text-gray-700 dark:text-gray-300">{{ $comment }}</span>
-                        @elseif ($status === 'NOT_VERIFIED')
+                        @elseif ($status === VerificationStatus::NOT_VERIFIED->value)
                             {{ __('party_verification.recommendations.' . $key, ['result' => $result]) }}
                         @else
                             <span>-</span>
@@ -77,7 +78,7 @@
         {{-- 2. Warning Block (3.23 п.3.2.2: drfo / dracs_death / dms_passport) --}}
         @php
             $warningStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
-                ->filter(fn (string $stream) => data_get($verificationDetails, "details.{$stream}.verification_status") === 'NOT_VERIFIED')
+                ->filter(fn (string $stream) => data_get($verificationDetails, "details.{$stream}.verification_status") === VerificationStatus::NOT_VERIFIED->value)
                 ->values();
         @endphp
         @if ($warningStreams->isNotEmpty())

@@ -33,6 +33,7 @@ return [
         'NOT_VERIFIED' => 'Не верифіковано',
         'VERIFICATION_NEEDED' => 'Потребує верифікації',
         'VERIFICATION_NOT_NEEDED' => 'Не потребує верифікації',
+        'IN_REVIEW' => 'На верифікації',
     ],
 
     // Types of checks (Streams)
