@@ -97,7 +97,7 @@ class PartyVerify extends Component
     }
 
     /**
-     * Loads and filters verification details for the party from the eHealth API.
+     * Loads and filters verification details for the party from the eHealth API and stores them in the verification cache.
      *
      * @return void
      */
@@ -125,6 +125,9 @@ class PartyVerify extends Component
 
             $this->verificationDetails = $data['data'] ?? $data;
 
+            if (!empty($this->verificationDetails['verification_status'])) {
+                PartyVerificationCache::put($this->party->uuid, $this->verificationDetails);
+            }
         } catch (\Throwable $e) {
             $this->verificationDetails = [];
         }
@@ -163,13 +166,6 @@ class PartyVerify extends Component
             $response = EHealth::party()->getDetails($this->party->uuid);
 
             $this->processPartyVerificationDetail($this->party->uuid, $response, $this->legalEntity);
-
-            $payload = $response->json();
-            $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
-
-            if (is_array($data)) {
-                PartyVerificationCache::put($this->party->uuid, $data);
-            }
 
             $this->loadVerificationDetails();
             $this->party->refresh();

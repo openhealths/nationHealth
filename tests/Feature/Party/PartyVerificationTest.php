@@ -713,4 +713,39 @@ class PartyVerificationTest extends TestCase
             ->set('dracsDeathStatus', 'NOT_VERIFIED')
             ->assertDontSee($party->fullName);
     }
+
+    public function test_party_verify_refreshes_cached_directions_after_updating_the_death_status(): void
+    {
+        ['legalEntity' => $legalEntity, 'party' => $party] = $this->createVerificationFixture('NOT_VERIFIED');
+
+        $details = static fn (string $deathStatus): array => [
+            'verification_status' => $deathStatus,
+            'details' => [
+                'drfo' => ['verification_status' => 'VERIFIED', 'verification_reason' => 'AUTO'],
+                'dracs_death' => ['verification_status' => $deathStatus, 'verification_reason' => 'ONLINE_TRIGGERED'],
+            ],
+        ];
+
+        $beforeUpdate = Mockery::mock(EHealthResponse::class);
+        $beforeUpdate->shouldReceive('json')->andReturn($details('NOT_VERIFIED'));
+        $afterUpdate = Mockery::mock(EHealthResponse::class);
+        $afterUpdate->shouldReceive('json')->andReturn($details('VERIFIED'));
+
+        $mockPartyApi = Mockery::mock(PartyApi::class);
+        $mockPartyApi->shouldReceive('getDetails')->with($party->uuid)->andReturn($beforeUpdate, $afterUpdate);
+        $mockPartyApi->shouldReceive('update')->once()->andReturn(Mockery::mock(EHealthResponse::class));
+        $this->instance(PartyApi::class, $mockPartyApi);
+
+        $component = Livewire::test(PartyVerify::class, ['legalEntity' => $legalEntity, 'party' => $party]);
+
+        $this->assertSame('NOT_VERIFIED', PartyVerificationCache::get($party->uuid)['details']['dracs_death']['verification_status']);
+
+        $component->call('checkAndOpenModal')
+            ->set('reason', 'MANUAL_NO_DEATH_RECORD')
+            ->call('updateStatus')
+            ->assertHasNoErrors();
+
+        $this->assertSame('VERIFIED', PartyVerificationCache::get($party->uuid)['details']['dracs_death']['verification_status']);
+        $this->assertSame('VERIFIED', $party->fresh()->verification_status);
+    }
 }
