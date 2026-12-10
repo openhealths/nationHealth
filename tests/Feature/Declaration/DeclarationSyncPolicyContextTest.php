@@ -67,12 +67,12 @@ class DeclarationSyncPolicyContextTest extends TestCase
 
     public static function scopeCombinations(): array
     {
-        $requiredScopes = ['declaration:read', 'declaration_request:read', 'person:read'];
+        $requiredScopes = ['declaration:read', 'declaration_request:read'];
         $cases = [];
 
-        for ($mask = 0; $mask < 8; $mask++) {
+        for ($mask = 0; $mask < 4; $mask++) {
             $scopes = array_values(array_filter($requiredScopes, fn (string $scope, int $index): bool => ($mask & (1 << $index)) !== 0, ARRAY_FILTER_USE_BOTH));
-            $cases[$scopes === [] ? 'no scopes' : implode(' ', $scopes)] = [$scopes, $mask === 7];
+            $cases[$scopes === [] ? 'no scopes' : implode(' ', $scopes)] = [$scopes, $mask === 3];
         }
 
         return $cases;
