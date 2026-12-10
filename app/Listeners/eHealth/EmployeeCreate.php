@@ -18,6 +18,10 @@ use App\Classes\eHealth\EHealth;
 use App\Events\EHealthUserLogin;
 use App\Repositories\Repository;
 use App\Models\Employee\Employee;
+use App\Models\LegalEntity;
+use App\Jobs\EmployeeDetailsUpsert;
+use App\Traits\BatchLegalEntityQueries;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use App\Enums\Employee\RequestStatus;
@@ -28,6 +32,8 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 
 class EmployeeCreate
 {
+    use BatchLegalEntityQueries;
+
     /**
      * @throws Throwable
      */
@@ -224,7 +230,7 @@ class EmployeeCreate
                 $dataFromRevision = EHealth::employeeRequest()->mapCreate($employeeRequest->revision->data);
                 $dataFromEHealth = Arr::only(
                     $eHealthEmployee,
-                    ['uuid', 'status', 'position', 'employee_type', 'start_date', 'end_date', 'is_active']
+                    ['uuid', 'status', 'position', 'employee_type', 'start_date', 'end_date']
                 );
 
                 $newEmployee = Employee::updateOrCreate(
@@ -237,7 +243,7 @@ class EmployeeCreate
                 );
 
                 $newEmployee->insertedAt ??= ($employeeRequest->appliedAt ?? Carbon::now());
-                $newEmployee->status ??= JobStatus::PARTIAL;
+                $newEmployee->syncStatus ??= JobStatus::PARTIAL;
                 $newEmployee->divisionUuid ??= ($employeeRequest->divisionUuid ?? null);
 
                 $cleanPartyFromRevision = $dataFromRevision['party'];
@@ -300,6 +306,17 @@ class EmployeeCreate
 
         if ($user?->party) {
             Repository::party()->syncUserEmployeesAndRoles($user->party, $event->legalEntity);
+        }
+
+        if ($matched > 0) {
+            Bus::batch($this->getEmployeeDetailsStartJob($event->legalEntity, null))
+                ->name(EmployeeDetailsUpsert::BATCH_NAME)
+                ->withOption('legal_entity_id', $event->legalEntity->id)
+                ->withOption('token', $event->token)
+                ->withOption('user', $user)
+                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE)
+                ->onQueue('sync')
+                ->dispatch();
         }
     }
 

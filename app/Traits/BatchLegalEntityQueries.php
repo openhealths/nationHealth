@@ -32,6 +32,7 @@ use App\Models\User;
 use Closure;
 use Exception;
 use Illuminate\Bus\BatchRepository;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -332,7 +333,8 @@ trait BatchLegalEntityQueries
     }
 
     /**
-     * Creates a chain of EmployeeDetailsUpsert jobs for all employees with PARTIAL sync status.
+     * Creates a chain of EmployeeDetailsUpsert jobs for all employees with PARTIAL or no sync status.
+     * A position created from an applied employee request has no sync status until Get Employee details is stored.
      *
      * Jobs are created in reverse order, each next job receives the previous one as nextEntity.
      * Returns the first job in the chain (or null if there are no employees).
@@ -351,7 +353,7 @@ trait BatchLegalEntityQueries
 
         $models = Employee::with('party')
             ->filterByLegalEntityId($legalEntity->id)
-            ->filterBySyncStatus(JobStatus::PARTIAL)
+            ->where(static fn (Builder $query) => $query->filterBySyncStatus(JobStatus::PARTIAL)->orWhereNull('sync_status'))
             ->get();
 
         foreach ($models->reverse() as $index => $model) {

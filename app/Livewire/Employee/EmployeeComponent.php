@@ -8,6 +8,7 @@ use App\Classes\eHealth\EHealth;
 use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
+use App\Enums\JobStatus;
 use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
@@ -281,6 +282,8 @@ abstract class EmployeeComponent extends Component
                     $validatedData['scienceDegree'] ?? null
                 );
             });
+
+            $employee->setSyncStatus(JobStatus::COMPLETED);
 
             $this->dispatch('flashMessage', [
                 'message' => __('employees.sync.employee_updated'),

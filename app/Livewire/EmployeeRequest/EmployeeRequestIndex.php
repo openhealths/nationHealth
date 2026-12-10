@@ -186,6 +186,11 @@ class EmployeeRequestIndex extends EmployeeComponent
                 'type' => $type,
             ]);
 
+            $appliedEmployee = $localRequest->refresh()->employee;
+            if ($result['outcome'] === EmployeeRequestProcessor::OUTCOME_APPROVED && $appliedEmployee) {
+                $this->syncEmployeeData($appliedEmployee);
+            }
+
             unset($this->requests);
         } catch (\Exception $e) {
             Log::error('[SyncOne] ERROR: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
@@ -290,7 +295,8 @@ class EmployeeRequestIndex extends EmployeeComponent
                 ->name(self::BATCH_NAME)
                 ->dispatch();
         } else {
-            $batch = Bus::batch($this->getEmployeeRequestDetailsStartJob($this->legalEntity, null))
+            $employeeDetails = $this->getEmployeeDetailsStartJob($this->legalEntity, null);
+            $batch = Bus::batch($this->getEmployeeRequestDetailsStartJob($this->legalEntity, $employeeDetails) ?? $employeeDetails)
                 ->withOption('legal_entity_id', $this->legalEntity->id)
                 ->withOption('token', Crypt::encryptString($token))
                 ->withOption('user', $user)
