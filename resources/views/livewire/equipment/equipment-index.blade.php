@@ -70,15 +70,11 @@
                         {{ __('forms.reset_all_filters') }}
                     </button>
 
-                    <button
-                        type="button"
+                    <x-buttons.additional-filters
                         @click="showFilter = ! showFilter"
-                        :aria-expanded="showFilter"
-                        class="button-minor flex items-center justify-center gap-2"
-                    >
-                        @icon('adjustments', 'w-4 h-4')
-                        <span>{{ __('forms.additional_search_parameters') }}</span>
-                    </button>
+                        x-bind:aria-expanded="showFilter"
+                        class="justify-center"
+                    />
                 </div>
 
                 {{-- Additional filters --}}

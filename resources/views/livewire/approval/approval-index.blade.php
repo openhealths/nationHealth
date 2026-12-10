@@ -3,19 +3,29 @@
 
 <div>
     <livewire:components.x-message :key="time()" />
-    <x-header-navigation class="items-start" x-data="{ showFilter: false }"
+    <x-header-navigation
+        class="items-start"
+        x-data="{ showFilter: false }"
         :breadcrumbs="[
             ['label' => __('forms.home'), 'url' => route('dashboard', [legalEntity()])],
             ['label' => __('patients.data_access')]
         ]"
     >
-
         <x-slot name="title">{{ __('approval.data_access_list') }}</x-slot>
 
-        <div class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap" x-data="{ patientId: $wire.entangle('filterPatientId') }">
-            <button type="button" wire:click="sync" wire:loading.attr="disabled" wire:target="sync" :disabled="!patientId"
-                class="flex items-center gap-2 whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-medium text-white"
-                :class="patientId ? 'button-sync' : 'bg-gray-500 cursor-not-allowed'">
+        <div
+            class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap"
+            x-data="{ patientId: $wire.entangle('filterPatientId') }"
+        >
+            <button
+                type="button"
+                wire:click="sync"
+                wire:loading.attr="disabled"
+                wire:target="sync"
+                :disabled="! patientId"
+                class="flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium whitespace-nowrap text-white"
+                :class="patientId ? 'button-sync' : 'bg-gray-500 cursor-not-allowed'"
+            >
                 @icon('refresh', 'w-4 h-4')
                 <span x-text="patientId ? @js(__('forms.synchronise_with_eHealth')) : @js(__('approval.select_patient_to_sync'))"></span>
             </button>
@@ -36,14 +46,10 @@
                                     x-on:input="value = ''"
                                 />
                             </div>
-                            <button
-                                type="button"
-                                class="button-minor flex w-full items-center justify-center gap-2 self-stretch lg:w-auto lg:self-auto"
-                                @click="showFilter = !showFilter"
-                            >
-                                @icon('adjustments', 'w-4 h-4')
-                                <span>{{ __('forms.additional_search_parameters') }}</span>
-                            </button>
+                            <x-buttons.additional-filters
+                                class="w-full justify-center self-stretch lg:w-auto lg:self-auto"
+                                @click="showFilter = ! showFilter"
+                            />
                         </div>
 
                         <div x-cloak x-show="showFilter" x-transition class="mt-1 w-full pt-0">
@@ -72,7 +78,6 @@
                             </div>
 
                             <div class="form-row-3 mt-4">
-                                
                                 <x-forms.combobox
                                     :options="$booleanOptions"
                                     bind="filterIsVerified"
@@ -121,9 +126,9 @@
         </x-slot>
     </x-header-navigation>
 
-    <div class="flow-root mt-8 shift-content pl-3.5">
+    <div class="shift-content mt-8 flow-root pl-3.5">
         <div class="max-w-7xl contain-layout">
-            @if($this->paginatedApprovals->isNotEmpty())
+            @if ($this->paginatedApprovals->isNotEmpty())
                 <x-tables.index
                     :paginator="$this->paginatedApprovals"
                     class="overflow-x-auto"
@@ -159,17 +164,17 @@
                         @endphp
                         <tr wire:key="approval-row-{{ $remote ? $approval['id'] : $approval->uuid }}">
                             <td class="index-table-td-primary">
-                                {{ $patient->fullName }}<br>
+                                {{ $patient->fullName }}<br />
                                 <span class="text-xs text-gray-500">{{ $patient->birthDate }} р.н.</span>
                             </td>
                             <td>
-                                {{ $recipientLabel }}<br>
+                                {{ $recipientLabel }}<br />
                                 {{ data_get($approval, 'grantedTo.displayValue') ?? '-' }}
                             </td>
                             <td>{{ $type ? __('approval.resource_types.'.$type) : '-' }}</td>
                             <td>
                                 @if (count($names) > 1)
-                                    <ul class="list-disc pl-4 space-y-1">
+                                    <ul class="list-disc space-y-1 pl-4">
                                         @foreach ($names as $name)
                                             <li class="min-w-0">
                                                 <span class="line-clamp-2 break-words" title="{{ $name }}">
@@ -192,17 +197,13 @@
                                 @if ($expiresAt === null)
                                     -
                                 @elseif ($isExpired)
-                                    <span class="badge-red rounded-lg">
-                                        {{ __('approval.expired_short') }}
-                                    </span>
+                                    <span class="badge-red rounded-lg"> {{ __('approval.expired_short') }} </span>
                                 @else
                                     {{ Carbon::parse($expiresAt)->setTimezone(config('app.timezone'))->format('d.m.Y') }}
                                 @endif
                             </td>
 
-                            <td>
-                                {{ __('patients.'.data_get($approval, 'accessLevel')) }}
-                            </td>
+                            <td>{{ __('patients.'.data_get($approval, 'accessLevel')) }}</td>
 
                             <td class="whitespace-nowrap">
                                 @if ($isVerified === true)
@@ -214,25 +215,39 @@
                                 @endif
                             </td>
                             <td class="index-table-td-actions relative">
-                                <div class="flex justify-center relative">
+                                <div class="relative flex justify-center">
                                     <div
                                         x-data="{
                                             open: false,
 
                                             toggle() {
-                                                if (this.open) { return this.close(); }
+                                                if (this.open) {
+                                                    return this.close();
+                                                }
                                                 this.open = true;
-                                                this.$nextTick(() => this.$refs.panel.querySelector('a, button')?.focus());
+                                                this.$nextTick(() =>
+                                                    this.$refs.panel.querySelector('a, button')?.focus(),
+                                                );
                                             },
 
                                             close(focusAfter) {
-                                                if (!this.open) return;
+                                                if (! this.open) return;
                                                 this.open = false;
                                                 focusAfter && focusAfter.focus();
-                                            }
+                                            },
+
+                                            closeOnFocusOutside(event) {
+                                                if (
+                                                    this.open &&
+                                                    ! this.$refs.button.contains(event.target) &&
+                                                    ! this.$refs.panel.contains(event.target)
+                                                ) {
+                                                    this.close();
+                                                }
+                                            },
                                         }"
-                                        @keydown.escape.window="if (open) close($refs.button)"
-                                        @focusin.window="if (open && !$refs.button.contains($event.target) && !$refs.panel.contains($event.target)) close()"
+                                        @keydown.escape.window="if (open) close($refs.button);"
+                                        @focusin.window="closeOnFocusOutside($event)"
                                         class="relative"
                                     >
                                         <button
@@ -247,20 +262,27 @@
                                         </button>
 
                                         <div
-                                            :hidden="!open"
+                                            :hidden="! open"
                                             x-cloak
                                             x-ref="panel"
                                             x-anchor.fixed.bottom-end.offset.4="$refs.button"
-                                            @click.outside="if (!$refs.button.contains($event.target)) close()"
+                                            @click.outside="if (! $refs.button.contains($event.target)) close();"
                                             class="dropdown-menu mt-0! w-max"
                                         >
                                             @if ($local)
-                                                <a href="{{ route('data-access.view', [legalEntity(), $local->id]) }}" class="flex whitespace-nowrap items-center gap-2 w-full first-of-type:rounded-t-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600">
+                                                <a
+                                                    href="{{ route('data-access.view', [legalEntity(), $local->id]) }}"
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm whitespace-nowrap text-gray-600 first-of-type:rounded-t-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
                                                     @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
                                                     {{ __('forms.view_details') }}
                                                 </a>
                                             @else
-                                                <button type="button" wire:click="view('{{ $approval['id'] }}')" class="flex whitespace-nowrap items-center gap-2 w-full first-of-type:rounded-t-md px-4 py-2.5 text-left text-sm text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600">
+                                                <button
+                                                    type="button"
+                                                    wire:click="view('{{ $approval['id'] }}')"
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm whitespace-nowrap text-gray-600 first-of-type:rounded-t-md hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
                                                     @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
                                                     {{ __('forms.view_details') }}
                                                 </button>
@@ -269,7 +291,7 @@
                                                 <button
                                                     type="button"
                                                     wire:click="{{ $remote ? 'confirmCancelSearchedApproval(\''.$approval['id'].'\')' : 'confirmCancelApproval('.$approval->id.')' }}"
-                                                    class="flex whitespace-nowrap items-center gap-2 w-full last-of-type:rounded-b-md px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-gray-600"
+                                                    class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm whitespace-nowrap text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:hover:bg-gray-600"
                                                 >
                                                     @icon('cancel', 'w-5 h-5 text-red-600')
                                                     {{ __('approval.revoke_access') }}
@@ -289,19 +311,13 @@
     </div>
 
     <x-confirmation-modal wire:model.live="showCancelApprovalModal" maxWidth="md">
-        <x-slot name="title">
-            {{ __('approval.messages.cancel_confirm') }}
-        </x-slot>
+        <x-slot name="title">{{ __('approval.messages.cancel_confirm') }}</x-slot>
 
-        <x-slot name="content">
-            {{ __('approval.messages.cancel_irreversible') }}
-        </x-slot>
+        <x-slot name="content">{{ __('approval.messages.cancel_irreversible') }}</x-slot>
 
         <x-slot name="footer">
             <div class="flex w-full items-center justify-between">
-                <x-secondary-button
-                    wire:click="$set('showCancelApprovalModal', false)"
-                >
+                <x-secondary-button wire:click="$set('showCancelApprovalModal', false)">
                     {{ __('forms.cancel') }}
                 </x-secondary-button>
 

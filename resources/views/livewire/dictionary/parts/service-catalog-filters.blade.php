@@ -26,9 +26,7 @@
                         wire:keydown.enter.prevent="search"
                     />
 
-                    <label for="serviceSearchCode{{ $componentId }}" class="label">
-                        {{ __('forms.code') }}
-                    </label>
+                    <label for="serviceSearchCode{{ $componentId }}" class="label"> {{ __('forms.code') }} </label>
                 </div>
 
                 <div class="form-group group w-full">
@@ -41,9 +39,7 @@
                         wire:keydown.enter.prevent="search"
                     />
 
-                    <label for="serviceSearchName{{ $componentId }}" class="label">
-                        {{ __('forms.name') }}
-                    </label>
+                    <label for="serviceSearchName{{ $componentId }}" class="label"> {{ __('forms.name') }} </label>
                 </div>
             </div>
         </div>
@@ -63,10 +59,7 @@
             {{ __('forms.reset_all_filters') }}
         </button>
 
-        <button type="button" class="button-minor flex items-center gap-2" @click="showFilter = ! showFilter">
-            @icon('adjustments', 'w-4 h-4')
-            <span>{{ __('forms.additional_search_parameters') }}</span>
-        </button>
+        <x-buttons.additional-filters @click="showFilter = ! showFilter" />
     </div>
 
     <div
@@ -116,14 +109,10 @@
                     id="filterServiceCategory{{ $componentId }}"
                     class="peer input-select w-full"
                 >
-                    <option value="">
-                        {{ __('forms.select') }}
-                    </option>
+                    <option value="">{{ __('forms.select') }}</option>
 
                     @foreach ($categoryOptions as $value => $label)
-                        <option value="{{ $value }}">
-                            {{ $label }}
-                        </option>
+                        <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>
 
@@ -138,13 +127,9 @@
                     id="filterServiceGroupActive{{ $componentId }}"
                     class="peer input-select w-full"
                 >
-                    <option value="">
-                        {{ __('forms.select') }}
-                    </option>
+                    <option value="">{{ __('forms.select') }}</option>
                     @foreach ($yesNo as $value => $label)
-                        <option value="{{ $value }}">
-                            {{ $label }}
-                        </option>
+                        <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>
 
@@ -159,13 +144,9 @@
                     id="filterServiceActive{{ $componentId }}"
                     class="peer input-select w-full"
                 >
-                    <option value="">
-                        {{ __('forms.select') }}
-                    </option>
+                    <option value="">{{ __('forms.select') }}</option>
                     @foreach ($yesNo as $value => $label)
-                        <option value="{{ $value }}">
-                            {{ $label }}
-                        </option>
+                        <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>
 
@@ -181,13 +162,9 @@
                         id="filterAllowedForEn{{ $componentId }}"
                         class="peer input-select w-full"
                     >
-                        <option value="">
-                            {{ __('forms.select') }}
-                        </option>
+                        <option value="">{{ __('forms.select') }}</option>
                         @foreach ($yesNo as $value => $label)
-                            <option value="{{ $value }}">
-                                {{ $label }}
-                            </option>
+                            <option value="{{ $value }}">{{ $label }}</option>
                         @endforeach
                     </select>
 

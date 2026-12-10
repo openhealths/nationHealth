@@ -72,14 +72,10 @@
                                 <label for="searchByName" class="label"> {{ __('forms.search_by_name') }} </label>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            class="button-minor flex h-11.5 w-full items-center justify-center gap-2 self-stretch lg:w-auto lg:self-auto"
+                        <x-buttons.additional-filters
+                            class="w-full justify-center self-stretch lg:mb-3 lg:w-auto lg:self-auto"
                             @click="showFilter = ! showFilter"
-                        >
-                            @icon('adjustments', 'w-4 h-4')
-                            <span>{{ __('forms.additional_search_parameters') }}</span>
-                        </button>
+                        />
                     </div>
 
                     {{-- Filters --}}

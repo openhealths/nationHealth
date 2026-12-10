@@ -61,10 +61,7 @@
         <button type="button" wire:click="resetDeviceSearchFilters" class="button-primary-outline-red">
             {{ __('forms.reset_all_filters') }}
         </button>
-        <button type="button" class="button-minor flex items-center gap-2" @click="showFilter = ! showFilter">
-            @icon('adjustments', 'w-4 h-4')
-            <span>{{ __('forms.additional_search_parameters') }}</span>
-        </button>
+        <x-buttons.additional-filters @click="showFilter = ! showFilter" />
 
         <div x-show="showFilter" x-cloak x-transition class="mt-2 grid w-full grid-cols-1 gap-4 md:grid-cols-2">
             <div class="form-group group">
