@@ -10,15 +10,24 @@ use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\Party\VerificationStatus;
 use App\Enums\Status;
+use App\Enums\User\Role;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
+use App\Livewire\Actions\Logout;
 use App\Models\LegalEntity;
+use App\Models\Role as ModelsRole;
+use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
+use Exception;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -27,6 +36,7 @@ use Log;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use RuntimeException;
+use Spatie\Permission\PermissionRegistrar;
 use Throwable;
 
 abstract class EmployeeComponent extends Component
@@ -63,6 +73,16 @@ abstract class EmployeeComponent extends Component
     public array $divisions = [];
     public bool $showSignatureModal = false;
     public bool $showRequestPreviewModal = false;
+
+    public bool $showDeactivateModal = false;
+    public ?int $employeeIdToDeactivate = null;
+    public ?string $employeeToDeactivateName = null;
+    public bool $isDoctorToDeactivate = false;
+    public string $deactivationEndDate = '';
+    public string $deactivationStatus = Status::STOPPED->value;
+
+    /** Start date of the position to deactivate, the earliest allowed end date in the Y-m-d format. */
+    public string $deactivationEarliestEndDate = '';
 
     #[Locked]
     public ?array $dictionaryNames = [
@@ -441,5 +461,314 @@ abstract class EmployeeComponent extends Component
     {
         session()->flash('error', $message);
         $this->dispatch('flashMessage', ['message' => $message, 'type' => 'error']);
+    }
+
+    /**
+     * Open the deactivation dialog for an APPROVED employee the user may deactivate.
+     *
+     * @param  int  $id
+     * @return void
+     */
+    public function showModalDeactivate(int $id): void
+    {
+        $employee = Employee::find($id);
+
+        if (!$employee) {
+            return;
+        }
+
+        if (Auth::user()->cannot('deactivate', $employee)) {
+            Session::flash('error', __('employees.policy.deactivate_denied'));
+
+            return;
+        }
+
+        $this->employeeIdToDeactivate = $id;
+        $this->employeeToDeactivateName = $employee->full_name
+            ?? ($employee->last_name . ' ' . $employee->first_name);
+        $this->isDoctorToDeactivate = ($employee->employeeType ?? '') === Role::DOCTOR->value;
+        $this->deactivationStatus = Status::STOPPED->value;
+        $this->deactivationEarliestEndDate = $this->parseFlexibleDate($employee->startDate)?->format('Y-m-d') ?? '';
+        $this->deactivationEndDate = $this->defaultDeactivationEndDate($employee->startDate ?? '');
+        $this->showDeactivateModal = true;
+    }
+
+    /**
+     * Clear the end date for ENTERED_IN_ERROR and restore the default one for STOPPED.
+     *
+     * @param  string  $value
+     * @return void
+     */
+    public function updatedDeactivationStatus(string $value): void
+    {
+        if ($value === Status::ENTERED_IN_ERROR->value) {
+            $this->deactivationEndDate = '';
+        } elseif ($this->deactivationEndDate === '' && $this->employeeIdToDeactivate) {
+            $employee = Employee::find($this->employeeIdToDeactivate);
+            $this->deactivationEndDate = $this->defaultDeactivationEndDate($employee?->startDate ?? '');
+        }
+    }
+
+    /**
+     * Deactivate the selected employee in eHealth, then revoke its local roles and scopes.
+     * Logs out when the employee belongs to the party of the session user, because eHealth revokes the token.
+     *
+     * @return mixed Redirect of the logout, or null
+     */
+    public function deactivate(): mixed
+    {
+        $employee = Employee::find($this->employeeIdToDeactivate);
+
+        if (!$employee) {
+            $this->resetDeactivateState();
+
+            return null;
+        }
+
+        if (Auth::user()->cannot('deactivate', $employee)) {
+            Session::flash('error', __('employees.policy.deactivate_denied'));
+
+            return null;
+        }
+
+        $status = in_array($this->deactivationStatus, [Status::STOPPED->value, Status::ENTERED_IN_ERROR->value], true)
+            ? $this->deactivationStatus
+            : Status::STOPPED->value;
+        $formattedEndDate = null;
+
+        if ($status === Status::STOPPED->value) {
+            $today = $this->kyivToday();
+            $startDate = $this->parseFlexibleDate($employee->startDate);
+            $endDate = $this->parseFlexibleDate(trim($this->deactivationEndDate)) ?? $today;
+
+            if ($startDate && $endDate->lt($startDate)) {
+                $this->dispatch('flashMessage', ['message' => __('employees.deactivation_end_date_before_start'), 'type' => 'error']);
+
+                return null;
+            }
+
+            if ($endDate->gt($today)) {
+                $this->dispatch('flashMessage', ['message' => __('employees.deactivation_end_date_in_future'), 'type' => 'error']);
+
+                return null;
+            }
+
+            $formattedEndDate = $endDate->format('Y-m-d');
+        }
+
+        try {
+            EHealth::employee()->deactivate($employee->uuid, $formattedEndDate, $status);
+        } catch (Exception $exception) {
+            Log::error('Employee deactivation failed', [
+                'employee_id' => $employee->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            $this->dispatch('flashMessage', [
+                'message' => __('employees.requestError', ['error' => $this->translateRequestError($exception->getMessage())]),
+                'type' => 'error',
+            ]);
+            $this->resetDeactivateState();
+
+            return null;
+        }
+
+        $employee->update([
+            'status' => $status,
+            'end_date' => $formattedEndDate,
+            'is_active' => false,
+        ]);
+
+        $this->deactivateEmployeeRole($employee);
+        $this->resetDeactivateState();
+
+        $sessionUser = Auth::guard('ehealth')->user() ?? Auth::guard('web')->user();
+
+        if ($sessionUser instanceof User && (int) $employee->partyId === (int) $sessionUser->partyId) {
+            return app(Logout::class)(message: __('employees.dismissalSuccess'));
+        }
+
+        $this->completeDeactivation();
+
+        return null;
+    }
+
+    /**
+     * Report a successful deactivation of an employee of another party.
+     *
+     * @return void
+     */
+    protected function completeDeactivation(): void
+    {
+        $this->dispatch('flashMessage', ['message' => __('employees.dismissalSuccess'), 'type' => 'success']);
+    }
+
+    /**
+     * Close the deactivation dialog and reset its state.
+     *
+     * @return void
+     */
+    protected function resetDeactivateState(): void
+    {
+        $this->showDeactivateModal = false;
+        $this->employeeIdToDeactivate = null;
+        $this->employeeToDeactivateName = null;
+        $this->isDoctorToDeactivate = false;
+        $this->deactivationEndDate = '';
+        $this->deactivationEarliestEndDate = '';
+        $this->deactivationStatus = Status::STOPPED->value;
+    }
+
+    /**
+     * Revoke the Spatie role of the deactivated employee type for linked users,
+     * unless another APPROVED employee of the same type remains in this legal entity.
+     * Also drops stale direct eHealth scopes so the next login can resync them.
+     *
+     * @param  Employee  $employee
+     * @return void
+     */
+    protected function deactivateEmployeeRole(Employee $employee): void
+    {
+        $linkedUsers = $this->usersLinkedToEmployee($employee);
+
+        $employee->users()->detach();
+
+        if ($linkedUsers->isEmpty()) {
+            return;
+        }
+
+        $legalEntityId = (int) $employee->legalEntityId;
+        $guards = array_keys((array) config('auth.guards'));
+        $savedGuard = Auth::getDefaultDriver();
+        $employeeType = $employee->employeeType;
+
+        setPermissionsTeamId($legalEntityId);
+
+        foreach ($linkedUsers as $user) {
+            if (
+                is_string($employeeType)
+                && $employeeType !== ''
+                && !$employee->userHasOtherApprovedOfType((int) $user->id, $legalEntityId)
+            ) {
+                foreach ($guards as $guard) {
+                    Auth::shouldUse($guard);
+
+                    if ($user->hasRole($employeeType, $guard)) {
+                        $user->removeRole(ModelsRole::findByName($employeeType, $guard));
+                    }
+                }
+            }
+
+            $user->syncPermissions([]);
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+        }
+
+        Auth::shouldUse($savedGuard);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    /**
+     * Users bound to the employee via `user_id` or the `employee_users` pivot.
+     *
+     * @param  Employee  $employee
+     * @return Collection<int, User>
+     */
+    protected function usersLinkedToEmployee(Employee $employee): Collection
+    {
+        $users = collect();
+
+        if ($employee->userId) {
+            $owner = User::query()->without(['person'])->find($employee->userId);
+
+            if ($owner instanceof User) {
+                $users->push($owner);
+            }
+        }
+
+        return $users
+            ->concat($employee->users()->without(['person'])->get())
+            ->unique('id')
+            ->values();
+    }
+
+    /**
+     * Current calendar date in Europe/Kyiv, start of day.
+     *
+     * @return Carbon
+     */
+    protected function kyivToday(): Carbon
+    {
+        return Carbon::now('Europe/Kyiv')->startOfDay();
+    }
+
+    /**
+     * Parse a date from app display format, ISO, or Carbon into a Kyiv start-of-day value.
+     *
+     * @param  mixed  $value
+     * @return Carbon|null
+     */
+    protected function parseFlexibleDate(mixed $value): ?Carbon
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if ($value instanceof Carbon) {
+            return $value->copy()->timezone('Europe/Kyiv')->startOfDay();
+        }
+
+        $value = trim((string) $value);
+        $formats = array_unique([config('app.date_format'), 'Y-m-d', 'd.m.Y']);
+
+        foreach ($formats as $format) {
+            if ($format === '') {
+                continue;
+            }
+
+            try {
+                $parsed = Carbon::createFromFormat($format, $value, 'Europe/Kyiv');
+
+                if ($parsed !== false) {
+                    return $parsed->startOfDay();
+                }
+            } catch (Throwable) {
+            }
+        }
+
+        try {
+            return Carbon::parse($value, 'Europe/Kyiv')->startOfDay();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Default STOPPED end date in the Y-m-d format of the date input:
+     * today, or the employee start date when it is in the future.
+     *
+     * @param  mixed  $startDateRaw
+     * @return string
+     */
+    protected function defaultDeactivationEndDate(mixed $startDateRaw = ''): string
+    {
+        $today = $this->kyivToday();
+        $startDate = $this->parseFlexibleDate($startDateRaw);
+
+        return ($startDate && $today->lt($startDate) ? $startDate : $today)->format('Y-m-d');
+    }
+
+    /**
+     * Translate a known eHealth deactivation error.
+     *
+     * @param  string  $error
+     * @return string
+     */
+    protected function translateRequestError(string $error): string
+    {
+        if (str_contains($error, 'Missing allowances: employee:deactivate')) {
+            return __('employees.errors.missing_allowance_employee_deactivate');
+        }
+
+        return $error;
     }
 }
