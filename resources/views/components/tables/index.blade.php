@@ -13,7 +13,7 @@
                     <th scope="col" @class(['index-table-th', $column['class'] ?? ''])>
                         @foreach ((array) $column['label'] as $line)
                             @unless ($loop->first)
-                                <br>
+                                <br />
                             @endunless
                             {{ $line }}
                         @endforeach
@@ -29,7 +29,5 @@
 </div>
 
 @if ($paginator?->hasPages())
-    <div class="pagination">
-        {{ $paginator->links() }}
-    </div>
+    <div class="pagination">{{ $paginator->links() }}</div>
 @endif

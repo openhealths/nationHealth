@@ -91,11 +91,13 @@
             @endif
         </div>
         @if ($prototypeEnabled)
-            <x-electronic-signature-drawer model="showSignatureDrawer" :preview="true" idPrefix="referralPreview">
-                <x-slot name="header">
-                    <livewire:components.header :key="'referral-preview-signature-header'" />
-                </x-slot>
-            </x-electronic-signature-drawer>
+            <x-signature-drawer
+                model="showSignatureDrawer"
+                customWidth="w-full lg:w-[calc(100%-19.5rem)]"
+                overlayWidth="100%"
+                :stopClickPropagation="true"
+                zIndex="50"
+            />
             <template x-teleport="body">
                 <x-modal id="referralPreviewError" maxWidth="3xl" alpineModel="showErrorModal">
                     <section

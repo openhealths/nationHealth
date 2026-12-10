@@ -45,7 +45,7 @@ class BladeServiceProvider extends ServiceProvider
                 if (\$iconClass && \$svgContent) {
                     // Inject class attribute into SVG tag
                     \$svgContent = preg_replace(
-                        '/<svg(.*?)(class=\".*?\")?(.*?)>/',
+                        '/<svg(.*?)(class=\".*?\")?(.*?)>/s',
                         '<svg$1 class=\"' . e(\$iconClass) . '\"$3>',
                         \$svgContent
                     );

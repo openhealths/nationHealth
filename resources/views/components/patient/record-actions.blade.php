@@ -14,14 +14,14 @@
         },
 
         close(focusAfter) {
-            if (!this.open) return;
+            if (! this.open) return;
 
             this.open = false;
             focusAfter && focusAfter.focus();
-        }
+        },
     }"
     @keydown.escape.prevent.stop="close($refs.button)"
-    @focusin.window="!$el.contains($event.target) && close()"
+    @focusin.window="! $el.contains($event.target) && close()"
     x-id="['record-actions']"
     class="relative flex justify-center"
 >
@@ -42,9 +42,10 @@
         x-cloak
         x-ref="panel"
         x-transition.origin.top.right
+        x-anchor.fixed.bottom-end.offset.4="$refs.button"
         @click.outside="close($refs.button)"
         :id="$id('record-actions')"
-        class="absolute right-0 top-full z-50 mt-2 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-md dark:border-gray-600 dark:bg-gray-700"
+        class="z-50 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-md dark:border-gray-600 dark:bg-gray-700"
     >
         @if ($href)
             <a

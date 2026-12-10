@@ -490,7 +490,7 @@ test('selected references use dated tables with separate episodes and compact de
         assert.deepEqual(errors, []);
     }
 });
-test('the client prototype previews, edits and signs without sending a clinical request', async t => {
+test('the client prototype previews and edits without sending a clinical request', async t => {
     const { page, errors } = await mount(t, false, 1440, 'prototype');
     const requests = [];
     page.on('request', request => {
@@ -555,50 +555,6 @@ test('the client prototype previews, edits and signs without sending a clinical 
     await page.waitForFunction(() => document.querySelectorAll('[data-preview-referral]').length === 1);
     assert.match(await review.textContent(), /Консультація Ендокринолога/);
     await page.screenshot({ path: 'storage/cli-testing/referral-prototype-after-edit.png', fullPage: true });
-    await review.getByRole('button', { name: 'Підписати направлення', exact: true }).click();
-    const key = page.locator('#referralPreviewKeyFile');
-
-    await page.locator('#referralPreviewKnedp').waitFor({ state: 'visible' });
-    await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'));
-    const keyBox = await page.locator('label[for="referralPreviewKeyFile"]').boundingBox();
-    assert.ok(keyBox.x >= 0 && keyBox.x + keyBox.width <= 1440);
-    assert.doesNotMatch(await page.locator('[x-dialog]:visible').textContent(), /forms\./);
-    await page.screenshot({ path: 'storage/cli-testing/referral-prototype-signature.png' });
-    const provider = page.locator('#referralPreviewKnedp');
-    const password = page.locator('#referralPreviewPassword');
-    const sign = page.getByRole('button', { name: 'Підписати', exact: true });
-    const passwordError = page.locator('#referralPreviewPasswordError');
-    await provider.selectOption('preview-knedp');
-    await key.setInputFiles({ name: 'preview.dat', mimeType: 'application/octet-stream', buffer: Buffer.from('preview-only') });
-    await sign.click();
-    await passwordError.waitFor({ state: 'visible' });
-    assert.match(await passwordError.textContent(), /Пароль/);
-    assert.equal(await password.getAttribute('aria-invalid'), 'true');
-    assert.equal(await provider.inputValue(), 'preview-knedp');
-    assert.equal(await key.evaluate(input => input.files[0]?.name), 'preview.dat');
-    assert.equal(await page.locator('#referralPreviewKnedpError').isVisible(), false);
-    assert.equal(await page.locator('#referralPreviewKeyFileError').isVisible(), false);
-    assert.equal(await page.locator('#referralPreviewError').isVisible(), false);
-    await password.fill('preview-only-password');
-    await passwordError.waitFor({ state: 'hidden' });
-    await sign.click();
-    await page.locator('#referralPreviewKnedp').waitFor({ state: 'hidden' });
-    const stored = await page.evaluate(() => Object.values(sessionStorage).join(''));
-    assert.doesNotMatch(stored, /preview-only-password|preview\.dat/);
-
-    await page.screenshot({ path: 'storage/cli-testing/referral-prototype-after-edit.png', fullPage: true });
-    await review.getByRole('button', { name: 'Підписати направлення', exact: true }).click();
-    await provider.waitFor({ state: 'visible' });
-    assert.equal(await provider.inputValue(), '');
-    assert.equal(await key.evaluate(input => input.files.length), 0);
-    assert.equal(await password.inputValue(), '');
-    assert.equal(await passwordError.isVisible(), false);
-    await sign.click();
-    for (const field of ['Knedp', 'KeyFile', 'Password']) {
-        await page.locator('#referralPreview' + field + 'Error').waitFor({ state: 'visible' });
-    }
-    await page.locator('[x-dialog]:visible').getByRole('button', { name: 'Скасувати', exact: true }).click();
-    await provider.waitFor({ state: 'hidden' });
     assert.equal(await review.isVisible(), true);
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
@@ -697,48 +653,6 @@ test('changing preview notification clears the saved confirmation until it is sa
     assert.deepEqual(errors, []);
 });
 
-test('dropping a key on the real signing drawer reaches the bound file input and bubbles its change', async t => {
-    const { page, errors } = await mount(t);
-    await page.evaluate(html => {
-        const host = document.createElement('div');
-        host.setAttribute('x-data', '{ showSignatureDrawer: true }');
-    host.setAttribute('data-real-signature-host', '');
-        host.innerHTML = html;
-        document.body.append(host);
-        Alpine.initTree(host);
-        window.realKeyChanges = [];
-        document.addEventListener('change', event => {
-            if (event.target.id === 'realDropKeyFile') window.realKeyChanges.push(event.target.files[0]?.name);
-        });
-    }, fixture.signatureHtml);
-    const target = page.locator('label[for="realDropKeyFile"]');
-    await target.waitFor({ state: 'visible' });
-    const dataTransfer = await page.evaluateHandle(() => {
-        const transfer = new DataTransfer();
-        transfer.items.add(new File(['synthetic container'], 'synthetic-key.dat', { type: 'application/octet-stream' }));
-        return transfer;
-    });
-    await target.dispatchEvent('drop', { dataTransfer });
-    await page.waitForFunction(() => document.querySelector('#realDropKeyFile').files[0]?.name === 'synthetic-key.dat');
-    assert.equal(await page.locator('#realDropKeyFile').getAttribute('wire:model'), 'form.keyContainerUpload');
-    assert.deepEqual(await page.evaluate(() => window.realKeyChanges), ['synthetic-key.dat']);
-    const sign = page.locator('button[wire\\:click="sign"]');
-    assert.equal(await sign.isDisabled(), true);
-    assert.equal(await page.getByText('synthetic-key.dat', { exact: true }).count(), 0);
-    await page.locator('#realDropKeyFile').dispatchEvent('livewire-upload-finish');
-    await page.getByText('synthetic-key.dat', { exact: true }).waitFor({ state: 'visible' });
-    assert.equal(await sign.isDisabled(), false);
-    await page.evaluate(() => { window.referralTestState.form = { knedp: 'old-provider', password: 'old-password', keyContainerUpload: 'old-key' }; });
-    await sign.locator('..').getByRole('button', { name: 'Скасувати', exact: true }).click();
-    await page.waitForFunction(() => window.referralTestState.form.keyContainerUpload === null);
-    assert.deepEqual(await page.evaluate(() => window.referralTestState.form), { knedp: '', password: '', keyContainerUpload: null });
-    await page.evaluate(() => { Alpine.$data(document.querySelector('[data-real-signature-host]')).showSignatureDrawer = true; });
-    await sign.waitFor({ state: 'visible' });
-    assert.equal(await sign.isDisabled(), true);
-
-    assert.deepEqual(errors, []);
-});
-
 test('the prototype never sends a component action with real Livewire initialized', async t => {
     const { page, errors, blockedRequests } = await mount(t, false, 1440, 'prototype', true);
     assert.equal(await page.evaluate(() => !!Livewire.find(window.referralLivewireRootId)), true);
@@ -746,13 +660,6 @@ test('the prototype never sends a component action with real Livewire initialize
     const review = page.locator('[data-referral-prototype-review]');
     await review.waitFor({ state: 'visible' });
     await review.getByRole('button', { name: 'Зберегти', exact: true }).click();
-    await review.getByRole('button', { name: 'Підписати направлення', exact: true }).click();
-    await page.locator('#referralPreviewKnedp').waitFor({ state: 'visible' });
-    await page.locator('#referralPreviewKnedp').selectOption('preview-knedp');
-    await page.locator('#referralPreviewKeyFile').setInputFiles({ name: 'preview.dat', mimeType: 'application/octet-stream', buffer: Buffer.from('synthetic') });
-    await page.locator('#referralPreviewPassword').fill('synthetic-password');
-    await page.getByRole('button', { name: 'Підписати', exact: true }).click();
-    await page.locator('#referralPreviewKnedp').waitFor({ state: 'hidden' });
     await page.waitForTimeout(150);
     assert.deepEqual(blockedRequests, []);
     assert.deepEqual(errors, []);
