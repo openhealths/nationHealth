@@ -22,7 +22,6 @@ use App\Models\Role as ModelsRole;
 use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
-use Collator;
 use Exception;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -132,21 +131,10 @@ abstract class EmployeeComponent extends Component
         }
     }
 
-    /**
-     * Positions allowed for each employee type, sorted by their Ukrainian names.
-     *
-     * @return array<string, array<string, string>>
-     */
     #[Computed]
     public function employeeTypePosition(): array
     {
-        $collator = new Collator('uk_UA');
-
-        return array_map(static function (array $positions) use ($collator): array {
-            uasort($positions, static fn ($left, $right): int => $collator->compare((string) $left, (string) $right));
-
-            return $positions;
-        }, $this->form->optionsByEmployeeType('POSITION'));
+        return $this->form->optionsByEmployeeType('POSITION');
     }
 
     #[Computed]
