@@ -338,7 +338,7 @@ class EmployeeIndex extends EmployeeComponent
      */
     public function closeModal(): void
     {
-        $this->resetDeactivateState();
+        $this->closeDeactivation();
         $this->reset('dismissalMessageType');
     }
 

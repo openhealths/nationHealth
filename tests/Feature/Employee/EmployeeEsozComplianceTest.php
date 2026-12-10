@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -71,15 +72,16 @@ class EmployeeEsozComplianceTest extends TestCase
             ->assertNotDispatched('flashMessage');
         $this->assertFalse(Session::has('error'));
         $component->call('$refresh')->assertDontSee(__('employees.policy.deactivate_denied'))
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationStatus', Status::ENTERED_IN_ERROR->value)
+            ->set('deactivation.status', Status::ENTERED_IN_ERROR->value)
             ->call('deactivate')
             ->assertStatus(200)
-            ->assertSee(__('employees.policy.deactivate_denied'))
             ->assertNotDispatched('flashMessage')
             ->assertNoRedirect();
 
         $this->assertSame($before, $employee->fresh()->getRawOriginal());
+
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+        $component->set('deactivation.employeeId', $employee->id);
     }
 
     public static function allowedDeactivations(): array
@@ -103,8 +105,8 @@ class EmployeeEsozComplianceTest extends TestCase
         Livewire::test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
             ->call('showModalDeactivate', $employee->id)
             ->assertSet('showDeactivateModal', true)
-            ->set('deactivationStatus', $status->value)
-            ->set('deactivationEndDate', '2024-02-29')
+            ->set('deactivation.status', $status->value)
+            ->set('deactivation.endDate', '2024-02-29')
             ->call('deactivate')
             ->assertStatus(200)
             ->assertSet('showDeactivateModal', false);

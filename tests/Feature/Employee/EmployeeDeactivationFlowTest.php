@@ -169,11 +169,11 @@ class EmployeeDeactivationFlowTest extends TestCase
         Livewire::actingAs($sessionUser, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
             ->call('showModalDeactivate', $employee->id)
-            ->assertSet('deactivationEndDate', now('Europe/Kyiv')->format('Y-m-d'))
-            ->assertSet('deactivationEarliestEndDate', '2020-01-01')
-            ->set('deactivationEndDate', now('Europe/Kyiv')->addDay()->format('Y-m-d'))
+            ->assertSet('deactivation.endDate', now('Europe/Kyiv')->format('Y-m-d'))
+            ->assertSet('deactivation.startDate', '2020-01-01')
+            ->set('deactivation.endDate', now('Europe/Kyiv')->addDay()->format('Y-m-d'))
             ->call('deactivate')
-            ->assertHasErrors(['deactivationEndDate'])
+            ->assertHasErrors(['deactivation.endDate'])
             ->assertSet('showDeactivateModal', true)
             ->assertSee(__('employees.deactivation_end_date_in_future'));
 
