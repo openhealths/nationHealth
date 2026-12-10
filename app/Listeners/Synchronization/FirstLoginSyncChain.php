@@ -69,7 +69,7 @@ class FirstLoginSyncChain
                 nextEntity: $nextJob,
                 isFirstLogin: true
             );
-            PartyVerificationBulkAccess::markSynced($legalEntity);
+            PartyVerificationBulkAccess::markSynced($legalEntity, PartyVerificationBulkAccess::RETRY_AFTER_SECONDS);
         }
 
         $nextJob = new EmployeeSync(

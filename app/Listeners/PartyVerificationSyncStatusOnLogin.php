@@ -54,14 +54,6 @@ class PartyVerificationSyncStatusOnLogin
             return;
         }
 
-        if (PartyVerificationBulkAccess::isBulkSyncInProgress($legalEntity)) {
-            Log::info('Party verification sync skipped: already PROCESSING.', [
-                'legal_entity_id' => $legalEntity->id,
-            ]);
-
-            return;
-        }
-
         $user = $event->user;
 
         try {
@@ -90,7 +82,7 @@ class PartyVerificationSyncStatusOnLogin
                 ->onQueue('sync')
                 ->dispatch();
 
-            PartyVerificationBulkAccess::markSynced($legalEntity);
+            PartyVerificationBulkAccess::markSynced($legalEntity, PartyVerificationBulkAccess::RETRY_AFTER_SECONDS);
             $user->notify(new SyncNotification('party_verification', 'started'));
         } catch (Throwable $e) {
             Log::error('Failed to queue party verification sync on login.', [

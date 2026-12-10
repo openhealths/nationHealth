@@ -104,6 +104,14 @@ class PartyVerificationIndex extends Component
             }
 
             $this->syncViaDetails($user, $token);
+        } catch (Throwable $e) {
+            Log::error('Party verification sync failed while processing the eHealth response.', [
+                'error' => $e->getMessage(),
+                'exception' => $e::class,
+                'legal_entity_id' => $this->legalEntity->id,
+            ]);
+            $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_PARTY_VERIFICATION);
+            $this->notifyFlash(__('party_verification.messages.sync_failed'), 'error');
         } finally {
             $this->isSyncing = false;
         }
@@ -144,9 +152,9 @@ class PartyVerificationIndex extends Component
             }
         }
 
-        PartyVerificationBulkAccess::markSynced($this->legalEntity);
-
         if ($response->isNotLast()) {
+            PartyVerificationBulkAccess::markSynced($this->legalEntity, PartyVerificationBulkAccess::RETRY_AFTER_SECONDS);
+
             Bus::batch([
                 new PartyVerificationSync(
                     legalEntity: $this->legalEntity,
@@ -169,6 +177,7 @@ class PartyVerificationIndex extends Component
             return;
         }
 
+        PartyVerificationBulkAccess::markSynced($this->legalEntity);
         $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_PARTY_VERIFICATION);
         $this->notifyFlash(__('party_verification.messages.sync_success'));
     }

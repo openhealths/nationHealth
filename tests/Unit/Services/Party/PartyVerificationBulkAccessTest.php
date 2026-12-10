@@ -49,8 +49,11 @@ class PartyVerificationBulkAccessTest extends TestCase
         PartyVerificationBulkAccess::markSynced($legalEntity);
         $this->assertFalse(PartyVerificationBulkAccess::shouldQueueLoginSync($scopes, $legalEntity));
 
+        PartyVerificationBulkAccess::markSynced($legalEntity, PartyVerificationBulkAccess::RETRY_AFTER_SECONDS);
+        $this->assertFalse(PartyVerificationBulkAccess::shouldQueueLoginSync($scopes, $legalEntity));
+
         Cache::forget(PartyVerificationBulkAccess::cacheKey($legalEntity->id));
         $legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_PARTY_VERIFICATION);
-        $this->assertFalse(PartyVerificationBulkAccess::shouldQueueLoginSync($scopes, $legalEntity->fresh()));
+        $this->assertTrue(PartyVerificationBulkAccess::shouldQueueLoginSync($scopes, $legalEntity->fresh()));
     }
 }

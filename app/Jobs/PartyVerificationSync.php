@@ -52,6 +52,10 @@ class PartyVerificationSync extends EHealthJob
                 PartyVerificationCache::put($partyUuid, $item);
             }
         }
+
+        if (!$response->isNotLast()) {
+            PartyVerificationBulkAccess::markSynced($this->legalEntity);
+        }
     }
 
     protected function getAdditionalMiddleware(): array

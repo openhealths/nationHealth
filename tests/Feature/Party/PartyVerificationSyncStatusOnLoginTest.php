@@ -244,7 +244,7 @@ class PartyVerificationSyncStatusOnLoginTest extends TestCase
     }
 
     #[Test]
-    public function login_skips_when_party_verification_already_processing(): void
+    public function login_requeues_party_verification_left_in_processing_without_a_recent_attempt(): void
     {
         Bus::fake();
 
@@ -263,7 +263,8 @@ class PartyVerificationSyncStatusOnLoginTest extends TestCase
 
         event($event);
 
-        $this->assertPartyVerificationSyncNotQueued();
+        Bus::assertBatched(fn ($batch): bool => $batch->name === 'Party Verification Status Sync');
+        $this->assertTrue(PartyVerificationBulkAccess::wasSyncedRecently($legalEntity));
     }
 
     #[Test]

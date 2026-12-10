@@ -6,6 +6,7 @@ namespace Tests\Feature\Party;
 
 use App\Classes\eHealth\Api\Party as PartyApi;
 use App\Classes\eHealth\EHealthResponse;
+use App\Enums\JobStatus;
 use App\Enums\Party\VerificationDirection;
 use App\Jobs\PartyVerificationDetailsUpsert;
 use App\Jobs\PartyVerificationSync;
@@ -15,13 +16,17 @@ use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Models\User;
+use App\Services\Party\PartyVerificationBulkAccess;
 use App\Services\Party\PartyVerificationCache;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Mockery;
+use ReflectionMethod;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -747,5 +752,51 @@ class PartyVerificationTest extends TestCase
 
         $this->assertSame('VERIFIED', PartyVerificationCache::get($party->uuid)['details']['dracs_death']['verification_status']);
         $this->assertSame('VERIFIED', $party->fresh()->verification_status);
+    }
+
+    public function test_verification_index_marks_the_sync_failed_when_the_list_response_is_invalid(): void
+    {
+        ['legalEntity' => $legalEntity] = $this->createVerificationFixture('VERIFICATION_NEEDED');
+
+        $this->withSession([
+            config('ehealth.api.oauth.bearer_token') => 'test-token',
+            config('ehealth.api.oauth.token_scopes') => [PartyVerificationSync::SCOPE_REQUIRED],
+        ]);
+
+        $mockResponse = Mockery::mock(EHealthResponse::class);
+        $mockResponse->shouldReceive('validate')->andThrow(ValidationException::withMessages(['data' => 'The data field must be present.']));
+
+        $mockPartyApi = Mockery::mock(PartyApi::class);
+        $mockPartyApi->shouldReceive('getMany')->once()->andReturn($mockResponse);
+        $this->instance(PartyApi::class, $mockPartyApi);
+
+        Livewire::test(PartyVerificationIndex::class, ['legalEntity' => $legalEntity])
+            ->call('sync')
+            ->assertHasNoErrors()
+            ->assertDispatched('flashMessage', function (string $eventName, array $params): bool {
+                $payload = isset($params['message']) ? $params : ($params[0] ?? []);
+
+                return ($payload['message'] ?? null) === __('party_verification.messages.sync_failed')
+                    && ($payload['type'] ?? null) === 'error';
+            });
+
+        $this->assertSame(JobStatus::FAILED->value, $legalEntity->fresh()->getEntityStatus(LegalEntity::ENTITY_PARTY_VERIFICATION));
+        $this->assertFalse(PartyVerificationBulkAccess::wasSyncedRecently($legalEntity));
+    }
+
+    public function test_party_verification_list_validation_skips_invalid_items(): void
+    {
+        $validItem = ['party_id' => (string) Str::uuid(), 'verification_status' => 'VERIFIED'];
+        $response = new EHealthResponse(new Response(200, [], json_encode([
+            'data' => [
+                $validItem,
+                ['employee_id' => (string) Str::uuid(), 'verification_status' => 'VERIFIED'],
+                ['party_id' => 'not-a-uuid', 'verification_status' => 'VERIFIED'],
+            ],
+        ])));
+
+        $items = (new ReflectionMethod(PartyApi::class, 'validateMany'))->invoke(new PartyApi(), $response);
+
+        $this->assertSame([$validItem], $items);
     }
 }
