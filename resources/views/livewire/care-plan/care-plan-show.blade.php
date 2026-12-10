@@ -132,17 +132,11 @@
                         </button>
                     @endif
 
-                    @if ($this->canManageActivities && in_array(strtolower((string)$status), [CarePlanStatus::ACTIVE->value, 'new', 'pending']))
+                    @if ($this->canManageActivities && in_array(strtolower((string) $status), [CarePlanStatus::ACTIVE->value, 'new', 'pending']))
                         <div class="relative">
-                            <button
-                                type="button"
-                                @click="openDropdown = ! openDropdown"
-                                @click.away="openDropdown = false"
-                                class="button-primary flex items-center justify-center gap-2"
-                            >
-                                @icon('plus', 'w-4 h-4')
-                                <span>{{ __('care-plan.new_prescription') }}</span>
-                            </button>
+                            <x-buttons.create @click="openDropdown = ! openDropdown" @click.away="openDropdown = false">
+                                {{ __('care-plan.new_prescription') }}
+                            </x-buttons.create>
 
                             <div
                                 x-show="openDropdown"
@@ -493,7 +487,7 @@
                         :record-id="$carePlan->id"
                         :record-status-label="CarePlanStatus::labelFor($carePlan->status)"
                         :edit-url="$this->canSignPlan && auth()->user()->can('update', $carePlan) ? route('care-plans.edit', [legalEntity(), $carePlan->id]) : null"
-                        :key="'plan-submission-'.$carePlan->id.'-'.($planSubmission['status'] ?? 'draft')"
+                        :key="'plan-submission-' . $carePlan->id . '-' . ($planSubmission['status'] ?? 'draft')"
                     />
                 </div>
 
@@ -514,7 +508,7 @@
                 @endif
                 @if ($carePlan->status !== CarePlanStatus::DRAFT->value && ($planSubmission['status'] ?? null) !== JobStatus::PENDING->value)
                     <div class="mb-6">
-                        @livewire('care-plan.care-plan-approvals', ['carePlan' => $carePlan], key('care-plan-approvals-'.$carePlan->id.'-'.$carePlan->status))
+                        @livewire('care-plan.care-plan-approvals', ['carePlan' => $carePlan], key('care-plan-approvals-' . $carePlan->id . '-' . $carePlan->status))
                     </div>
                 @endif
 
@@ -625,9 +619,7 @@
                                         {{ $activity->quantity ?? '-' }}
                                     @endif
                                 </td>
-                                <td>
-                                    {{ $activity->scheduled_period_start?->format('d.m.Y') }}
-                                </td>
+                                <td>{{ $activity->scheduled_period_start?->format('d.m.Y') }}</td>
                                 <td>
                                     @php
                                         $activityStatus = is_array($activity->status) ? ($activity->status['coding'][0]['code'] ?? ($activity->status['text'] ?? '')) : $activity->status;
@@ -640,9 +632,7 @@
                                             : ($activityStatusEnum?->color()
                                                 ?? (in_array(strtoupper($activityStatus), ['NEW', 'DRAFT']) ? 'badge-yellow' : 'badge-green'));
                                     @endphp
-                                    <span class="{{ $activityBadgeColor }}">
-                                        {{ $activityStatusDisplay }}
-                                    </span>
+                                    <span class="{{ $activityBadgeColor }}"> {{ $activityStatusDisplay }} </span>
                                 </td>
                                 <td class="text-right">
                                     <div

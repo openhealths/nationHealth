@@ -12,13 +12,9 @@
     <x-slot name="headerActions">
         @if ($person)
             @can('create', DeviceRequestRequest::class)
-                <a
-                    class="button-primary flex items-center gap-2"
-                    href="{{ route('persons.device-requests.create', ['legalEntity' => $legalEntity, 'person' => $person]) }}"
-                >
-                    @icon('plus', 'w-4 h-4')
+                <x-buttons.create :href="route('persons.device-requests.create', ['legalEntity' => $legalEntity, 'person' => $person])">
                     {{ __('device-requests.labels.create') }}
-                </a>
+                </x-buttons.create>
             @endcan
         @endif
     </x-slot>
@@ -286,15 +282,9 @@
                             <td>
                                 {{ data_get($record, 'quantity.value', '-') }} {{ data_get($record, 'quantity.unit', data_get($record, 'quantity.code')) }}
                             </td>
-                            <td>
-                                {{ data_get($record, 'program.display_value', '-') }}
-                            </td>
-                            <td>
-                                {{ data_get($record, 'requester.display_value', '-') }}
-                            </td>
-                            <td>
-                                {{ data_get($record, 'requester_legal_entity.display_value', '-') }}
-                            </td>
+                            <td>{{ data_get($record, 'program.display_value', '-') }}</td>
+                            <td>{{ data_get($record, 'requester.display_value', '-') }}</td>
+                            <td>{{ data_get($record, 'requester_legal_entity.display_value', '-') }}</td>
                             <td class="index-table-td-actions">
                                 <button
                                     type="button"

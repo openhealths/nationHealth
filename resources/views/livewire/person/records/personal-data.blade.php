@@ -16,13 +16,9 @@
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
             @can('create', Encounter::class)
-                <a
-                    href="{{ route('persons.encounters.create', [legalEntity(), 'person' => $personId]) }}"
-                    class="button-primary flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-                >
-                    @icon('plus', 'w-4 h-4')
+                <x-buttons.create :href="route('persons.encounters.create', [legalEntity(), 'person' => $personId])">
                     {{ __('encounters.new') }}
-                </a>
+                </x-buttons.create>
             @endcan
 
             <div x-data="{ open: false }" class="relative">

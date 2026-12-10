@@ -2,6 +2,7 @@
     use App\Enums\DetectedIssue\Status;
     use App\Models\MedicalEvents\Sql\DetectedIssue;
     use App\Models\MedicalEvents\Sql\Device;
+    use App\Models\MedicalEvents\Sql\Encounter;
 @endphp
 
 <x-layouts.patient
@@ -12,10 +13,17 @@
 >
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="button-primary flex items-center gap-2 px-5 py-2 text-sm shadow-sm">
-                @icon('plus', 'w-4 h-4')
-                <span>{{ __('encounters.new') }}</span>
-            </button>
+            @if ($this->canCreateMedicalEvent(Encounter::class))
+                <x-buttons.create
+                    :href="
+                        $prepersonId
+                        ? route('prepersons.encounters.create', [legalEntity(), 'preperson' => $prepersonId])
+                        : route('persons.encounters.create', [legalEntity(), 'person' => $personId])
+                    "
+                >
+                    {{ __('encounters.new') }}
+                </x-buttons.create>
+            @endif
             <button type="button" class="button-primary-outline m-0! px-4 py-2 text-sm shadow-sm">
                 {{ __('patients.data_access') }}
             </button>
@@ -447,6 +455,6 @@
     </div>
 
     @include('livewire.encounter-package.encounter-cancellation', [
-        'note' => __('medical-events.messages.cancel_device_group_warning')
+        'note' => __('medical-events.messages.cancel_device_group_warning'),
     ])
 </x-layouts.patient>

@@ -31,20 +31,16 @@
             @if ($this->canCreateMedicalEvents && Auth::user()->can('createNewborn', Composition::class))
                 <a
                     href="{{ $this->createNewbornUrl }}"
-                    class="button-primary-outline flex items-center gap-2 px-5 py-2 text-sm shadow-sm"
+                    class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 transition-colors hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
                 >
                     @icon('plus', 'w-4 h-4')
                     {{ __('compositions.actions.create_newborn') }}
                 </a>
             @endif
             @if ($this->canCreateMedicalEvents && Auth::user()->can('createTempDisability', Composition::class))
-                <a
-                    href="{{ $this->createTempDisabilityUrl }}"
-                    class="button-primary flex items-center gap-2 px-5 py-2 text-sm shadow-sm"
-                >
-                    @icon('plus', 'w-4 h-4')
+                <x-buttons.create :href="$this->createTempDisabilityUrl">
                     {{ __('compositions.actions.create_temp_disability') }}
-                </a>
+                </x-buttons.create>
             @endif
         </div>
     </x-slot>

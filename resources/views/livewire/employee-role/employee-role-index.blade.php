@@ -7,13 +7,9 @@
 
         <div class="mt-3 ml-0 flex flex-col gap-2 self-start pl-4 sm:flex-row sm:flex-wrap sm:pl-0">
             @can('create', EmployeeRole::class)
-                <a
-                    href="{{ route('employee-role.create', [legalEntity()]) }}"
-                    class="button-primary flex items-center gap-2"
-                >
-                    @icon('plus', 'w-4 h-4')
+                <x-buttons.create :href="route('employee-role.create', [legalEntity()])">
                     {{ __('employee-roles.new') }}
-                </a>
+                </x-buttons.create>
             @endcan
 
             <button

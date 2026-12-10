@@ -39,9 +39,8 @@
         </div>
     </div>
 
-    <a href="{{ route('persons.personal-data', [legalEntity(), $personId]) }}" class="button-primary gap-2">
-        @icon('plus', 'w-4 h-4')
+    <x-buttons.create :href="route('persons.personal-data', [legalEntity(), $personId])">
         {{ __('forms.new_auth_method') }}
-    </a>
+    </x-buttons.create>
     @endif
 </fieldset>
