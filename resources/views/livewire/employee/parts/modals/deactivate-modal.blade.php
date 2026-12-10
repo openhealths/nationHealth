@@ -28,13 +28,13 @@
                              x-trap.noscroll.inert="show"
                              class="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white p-6 text-center shadow-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800"
                         >
-                            @if($employeeToDeactivateName)
+                            @if($this->deactivation->employeeName !== '')
                                 <h2 class="text-xl font-bold text-gray-900 dark:text-white">
-                                    {{ __('employees.modals.deactivate.title_with_name', ['name' => $employeeToDeactivateName]) }}
+                                    {{ __('employees.modals.deactivate.title_with_name', ['name' => $this->deactivation->employeeName]) }}
                                 </h2>
 
                                 <div role="alert" class="mt-4 p-4 mb-4 text-sm text-yellow-800 rounded-lg bg-yellow-50 dark:bg-gray-800 dark:text-yellow-300">
-                                    @if($isDoctorToDeactivate ?? false)
+                                    @if($this->deactivation->isDoctor)
                                         {{ __('employees.dismissal_warning_doctor') }}
                                     @else
                                         {{ __('employees.dismissal_warning') }}
@@ -46,7 +46,7 @@
                                         {{ __('forms.status.label') }}
                                     </label>
                                     <select id="deactivation-status"
-                                            wire:model.live="deactivationStatus"
+                                            wire:model.live="deactivation.status"
                                             class="input w-full px-3 py-2 text-sm"
                                     >
                                         <option value="{{ Status::STOPPED->value }}">
@@ -58,19 +58,19 @@
                                     </select>
                                 </div>
 
-                                @if($deactivationStatus === Status::STOPPED->value)
+                                @if($this->deactivation->status === Status::STOPPED->value)
                                     <div class="mt-4 text-left">
                                         <label for="deactivation-end-date" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                             {{ __('forms.end_date') }}
                                         </label>
                                         <input type="date"
                                                id="deactivation-end-date"
-                                               wire:model="deactivationEndDate"
-                                               @if($deactivationEarliestEndDate !== '') min="{{ $deactivationEarliestEndDate }}" @endif
-                                               max="{{ now('Europe/Kyiv')->format('Y-m-d') }}"
+                                               wire:model="deactivation.endDate"
+                                               @if($this->deactivation->startDate !== '') min="{{ $this->deactivation->startDate }}" @endif
+                                               max="{{ now()->toDateString() }}"
                                                class="input w-full px-3 py-2 text-sm"
                                         />
-                                        @error('deactivationEndDate')
+                                        @error('deactivation.endDate')
                                             <p class="text-error">{{ $message }}</p>
                                         @enderror
                                     </div>

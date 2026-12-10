@@ -23,7 +23,6 @@ use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
 use Exception;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +30,7 @@ use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use App\Livewire\Employee\Forms\EmployeeDeactivationForm;
 use App\Livewire\Employee\Forms\EmployeeForm as Form;
 use Log;
 use Psr\Container\ContainerExceptionInterface;
@@ -75,14 +75,8 @@ abstract class EmployeeComponent extends Component
     public bool $showRequestPreviewModal = false;
 
     public bool $showDeactivateModal = false;
-    public ?int $employeeIdToDeactivate = null;
-    public ?string $employeeToDeactivateName = null;
-    public bool $isDoctorToDeactivate = false;
-    public string $deactivationEndDate = '';
-    public string $deactivationStatus = Status::STOPPED->value;
 
-    /** Start date of the position to deactivate, the earliest allowed end date in the Y-m-d format. */
-    public string $deactivationEarliestEndDate = '';
+    public EmployeeDeactivationForm $deactivation;
 
     #[Locked]
     public ?array $dictionaryNames = [
@@ -483,30 +477,17 @@ abstract class EmployeeComponent extends Component
             return;
         }
 
-        $this->employeeIdToDeactivate = $id;
-        $this->employeeToDeactivateName = $employee->full_name
-            ?? ($employee->last_name . ' ' . $employee->first_name);
-        $this->isDoctorToDeactivate = ($employee->employeeType ?? '') === Role::DOCTOR->value;
-        $this->deactivationStatus = Status::STOPPED->value;
-        $this->deactivationEarliestEndDate = $this->parseFlexibleDate($employee->startDate)?->format('Y-m-d') ?? '';
-        $this->deactivationEndDate = $this->defaultDeactivationEndDate($employee->startDate ?? '');
-        $this->showDeactivateModal = true;
-    }
+        $startDate = toIsoDate($employee->startDate) ?? '';
+        $today = now()->toDateString();
 
-    /**
-     * Clear the end date for ENTERED_IN_ERROR and restore the default one for STOPPED.
-     *
-     * @param  string  $value
-     * @return void
-     */
-    public function updatedDeactivationStatus(string $value): void
-    {
-        if ($value === Status::ENTERED_IN_ERROR->value) {
-            $this->deactivationEndDate = '';
-        } elseif ($this->deactivationEndDate === '' && $this->employeeIdToDeactivate) {
-            $employee = Employee::find($this->employeeIdToDeactivate);
-            $this->deactivationEndDate = $this->defaultDeactivationEndDate($employee?->startDate ?? '');
-        }
+        $this->deactivation->reset();
+        $this->resetErrorBag(['deactivation.status', 'deactivation.endDate']);
+        $this->deactivation->employeeId = $employee->id;
+        $this->deactivation->employeeName = $employee->full_name ?? ($employee->last_name . ' ' . $employee->first_name);
+        $this->deactivation->isDoctor = $employee->employeeType === Role::DOCTOR->value;
+        $this->deactivation->startDate = $startDate;
+        $this->deactivation->endDate = $startDate > $today ? $startDate : $today;
+        $this->showDeactivateModal = true;
     }
 
     /**
@@ -520,10 +501,10 @@ abstract class EmployeeComponent extends Component
      */
     public function deactivate(): mixed
     {
-        $employee = Employee::find($this->employeeIdToDeactivate);
+        $employee = Employee::find($this->deactivation->employeeId);
 
         if (!$employee) {
-            $this->resetDeactivateState();
+            $this->closeDeactivation();
 
             return null;
         }
@@ -534,40 +515,19 @@ abstract class EmployeeComponent extends Component
             return null;
         }
 
-        $status = in_array($this->deactivationStatus, [Status::STOPPED->value, Status::ENTERED_IN_ERROR->value], true)
-            ? $this->deactivationStatus
-            : Status::STOPPED->value;
-        $formattedEndDate = null;
-
-        if ($status === Status::STOPPED->value) {
-            $today = $this->kyivToday();
-            $startDate = $this->parseFlexibleDate($employee->startDate);
-            $endDate = $this->parseFlexibleDate(trim($this->deactivationEndDate)) ?? $today;
-
-            if ($startDate && $endDate->lt($startDate)) {
-                $this->addError('deactivationEndDate', __('employees.deactivation_end_date_before_start'));
-
-                return null;
-            }
-
-            if ($endDate->gt($today)) {
-                $this->addError('deactivationEndDate', __('employees.deactivation_end_date_in_future'));
-
-                return null;
-            }
-
-            $formattedEndDate = $endDate->format('Y-m-d');
-        }
+        $validated = $this->deactivation->validate();
+        $status = $validated['status'];
+        $endDate = $status === Status::STOPPED->value ? toIsoDate($validated['endDate']) : null;
 
         try {
-            EHealth::employee()->deactivate($employee->uuid, $formattedEndDate, $status);
+            EHealth::employee()->deactivate($employee->uuid, $endDate, $status);
         } catch (Exception $exception) {
             Log::error('Employee deactivation failed', [
                 'employee_id' => $employee->id,
                 'error' => $exception->getMessage(),
             ]);
 
-            $this->resetDeactivateState();
+            $this->closeDeactivation();
 
             if ($exception instanceof EHealthResponseException && $exception->getCode() === 401) {
                 return app(Logout::class)(message: __('errors.ehealth.messages.invalid_access_token'));
@@ -580,12 +540,12 @@ abstract class EmployeeComponent extends Component
 
         $employee->update([
             'status' => $status,
-            'end_date' => $formattedEndDate,
+            'end_date' => $endDate,
             'is_active' => false,
         ]);
 
         $this->deactivateEmployeeRole($employee);
-        $this->resetDeactivateState();
+        $this->closeDeactivation();
 
         $sessionUser = Auth::guard('ehealth')->user() ?? Auth::guard('web')->user();
 
@@ -609,20 +569,15 @@ abstract class EmployeeComponent extends Component
     }
 
     /**
-     * Close the deactivation dialog and reset its state.
+     * Close the deactivation dialog and reset its form.
      *
      * @return void
      */
-    protected function resetDeactivateState(): void
+    public function closeDeactivation(): void
     {
         $this->showDeactivateModal = false;
-        $this->employeeIdToDeactivate = null;
-        $this->employeeToDeactivateName = null;
-        $this->isDoctorToDeactivate = false;
-        $this->deactivationEndDate = '';
-        $this->deactivationEarliestEndDate = '';
-        $this->deactivationStatus = Status::STOPPED->value;
-        $this->resetErrorBag('deactivationEndDate');
+        $this->deactivation->reset();
+        $this->resetErrorBag(['deactivation.status', 'deactivation.endDate']);
     }
 
     /**
@@ -703,72 +658,6 @@ abstract class EmployeeComponent extends Component
             ->concat($employee->users()->without(['person'])->get())
             ->unique('id')
             ->values();
-    }
-
-    /**
-     * Current calendar date in Europe/Kyiv, start of day.
-     *
-     * @return Carbon
-     */
-    protected function kyivToday(): Carbon
-    {
-        return Carbon::now('Europe/Kyiv')->startOfDay();
-    }
-
-    /**
-     * Parse a date from app display format, ISO, or Carbon into a Kyiv start-of-day value.
-     *
-     * @param  mixed  $value
-     * @return Carbon|null
-     */
-    protected function parseFlexibleDate(mixed $value): ?Carbon
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        if ($value instanceof Carbon) {
-            return $value->copy()->timezone('Europe/Kyiv')->startOfDay();
-        }
-
-        $value = trim((string) $value);
-        $formats = array_unique([config('app.date_format'), 'Y-m-d', 'd.m.Y']);
-
-        foreach ($formats as $format) {
-            if ($format === '') {
-                continue;
-            }
-
-            try {
-                $parsed = Carbon::createFromFormat($format, $value, 'Europe/Kyiv');
-
-                if ($parsed !== false) {
-                    return $parsed->startOfDay();
-                }
-            } catch (Throwable) {
-            }
-        }
-
-        try {
-            return Carbon::parse($value, 'Europe/Kyiv')->startOfDay();
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    /**
-     * Default STOPPED end date in the Y-m-d format of the date input:
-     * today, or the employee start date when it is in the future.
-     *
-     * @param  mixed  $startDateRaw
-     * @return string
-     */
-    protected function defaultDeactivationEndDate(mixed $startDateRaw = ''): string
-    {
-        $today = $this->kyivToday();
-        $startDate = $this->parseFlexibleDate($startDateRaw);
-
-        return ($startDate && $today->lt($startDate) ? $startDate : $today)->format('Y-m-d');
     }
 
     /**

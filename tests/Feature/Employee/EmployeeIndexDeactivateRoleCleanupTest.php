@@ -60,8 +60,8 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
-            ->set('employeeIdToDeactivate', $employeeToDeactivate->id)
-            ->set('deactivationEndDate', now('Europe/Kyiv')->format(config('app.date_format')))
+            ->call('showModalDeactivate', $employeeToDeactivate->id)
+            ->set('deactivation.endDate', now('Europe/Kyiv')->format(config('app.date_format')))
             ->call('deactivate');
 
         setPermissionsTeamId($legalEntity->id);
@@ -82,8 +82,8 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationEndDate', now('Europe/Kyiv')->format(config('app.date_format')))
+            ->call('showModalDeactivate', $employee->id)
+            ->set('deactivation.endDate', now('Europe/Kyiv')->format(config('app.date_format')))
             ->call('deactivate');
 
         setPermissionsTeamId($legalEntity->id);
@@ -105,8 +105,8 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationEndDate', now('Europe/Kyiv')->format(config('app.date_format')))
+            ->call('showModalDeactivate', $employee->id)
+            ->set('deactivation.endDate', now('Europe/Kyiv')->format(config('app.date_format')))
             ->call('deactivate');
 
         setPermissionsTeamId($legalEntity->id);
@@ -126,8 +126,8 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationEndDate', now('Europe/Kyiv')->format(config('app.date_format')))
+            ->call('showModalDeactivate', $employee->id)
+            ->set('deactivation.endDate', now('Europe/Kyiv')->format(config('app.date_format')))
             ->call('deactivate');
     }
 

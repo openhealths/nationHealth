@@ -60,8 +60,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationEndDate', \Illuminate\Support\Carbon::now('Europe/Kyiv')->format('Y-m-d'))
+            ->call('showModalDeactivate', $employee->id)
             ->call('deactivate');
     }
 
@@ -77,8 +76,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationEndDate', \Illuminate\Support\Carbon::now('Europe/Kyiv')->format('Y-m-d'))
+            ->call('showModalDeactivate', $employee->id)
             ->call('deactivate')
             ->assertNoRedirect()
             ->assertSee(__('employees.dismissalSuccess'));
