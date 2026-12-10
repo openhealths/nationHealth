@@ -96,7 +96,7 @@
                             <dd>{{ $this->form->party['aboutMyself'] ?: '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.role') }}</dt>
+                            <dt class="font-medium text-gray-500">{{ __('forms.employee_type') }}</dt>
                             <dd>
                                 {{ $this->dictionaries['EMPLOYEE_TYPE'][$this->form->employeeType] ?? ($this->form->employeeType ?: '—') }}
                             </dd>

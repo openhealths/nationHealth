@@ -7,7 +7,7 @@
 @use('App\Models\Employee\EmployeeRequest')
 
 <div>
-    <livewire:components.x-message :key="(string) str()->uuid()" />
+    <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
     @php
         $currentUser = auth()->user();
         // We cache the hospital ID so as not to call the legalEntity() function 100 times in a loop
@@ -179,7 +179,7 @@
                                     >
                                         <option value="">Всі підрозділи</option>
                                         @foreach ($divisions ?? [] as $division)
-                                            <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
+                                            <option value="{{ $division['id'] }}">{{ $division['label'] ?? $division['name'] }}</option>
                                         @endforeach
                                     </select>
                                     <label for="filter_division" class="label">Медичний заклад</label>
@@ -442,7 +442,7 @@
                                     <thead class="thead-input">
                                         <tr>
                                             <th scope="col" class="th-input w-[25%]">{{ __('forms.position') }}</th>
-                                            <th scope="col" class="th-input w-[29%]">{{ __('forms.role') }}</th>
+                                            <th scope="col" class="th-input w-[29%]">{{ __('forms.employee_type') }}</th>
                                             <th scope="col" class="th-input w-[15%]">{{ __('forms.division') }}</th>
                                             <th scope="col" class="th-input w-[24%]">{{ __('forms.email') }}</th>
                                             <th scope="col" class="th-input w-[10%]">{{ __('forms.status.label') }}</th>

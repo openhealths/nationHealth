@@ -31,12 +31,12 @@
 
                     <div class="form-group group">
                         <select wire:model.live="status" class="input-select peer">
-                            <option value="">Всі статуси</option>
+                            <option value="">{{ __('employees.all_statuses') }}</option>
                             @foreach ($statuses as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>
                             @endforeach
                         </select>
-                        <label class="label">Статус</label>
+                        <label class="label">{{ __('forms.status.label') }}</label>
                     </div>
                 </div>
             </div>
@@ -51,7 +51,7 @@
                     :columns="[
                         ['label' => __('forms.request_id'), 'class' => 'w-[12%]'],
                         ['label' => __('forms.full_name'), 'class' => 'w-[20%]'],
-                        ['label' => __('forms.role'), 'class' => 'w-[15%]'],
+                        ['label' => __('forms.position'), 'class' => 'w-[15%]'],
                         ['label' => __('forms.division'), 'class' => 'w-[14%]'],
                         ['label' => __('forms.inserted_at'), 'class' => 'w-[13%]'],
                         ['label' => __('forms.status.label'), 'class' => 'w-[16%]'],
@@ -71,7 +71,7 @@
                                     $partyData = $data['party'] ?? [];
                                     $fullName = trim(($partyData['last_name'] ?? '') . ' ' . ($partyData['first_name'] ?? '') . ' ' . ($partyData['second_name'] ?? ''));
                                 @endphp
-                                <span title="{{ $fullName }}">{{ $fullName ?: 'N/A' }}</span>
+                                <span title="{{ $fullName }}">{{ $fullName ?: '—' }}</span>
                             </td>
 
                             <td>
@@ -79,12 +79,12 @@
                                     $posCode = $data['employee_request_data']['position'] ?? ($data['position'] ?? null);
                                     $posName = $dictionaries['POSITION'][$posCode] ?? $posCode;
                                 @endphp
-                                <span title="{{ $posName }}">{{ $posName ?: 'N/A' }}</span>
+                                <span title="{{ $posName }}">{{ $posName ?: '—' }}</span>
                             </td>
 
                             <td>
                                 <span title="{{ $request->division->name ?? '' }}">
-                                    {{ $request->division->name ?? 'N/A' }}
+                                    {{ $request->division->name ?? '—' }}
                                 </span>
                             </td>
 

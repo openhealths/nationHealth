@@ -1,10 +1,12 @@
 @php
     use App\Enums\Status;
     use App\Enums\User\Role;
+    use App\Models\Employee\Employee;
+    use App\Models\Employee\EmployeeRequest;
 
     $user = auth()->user();
-    $isEmployee = $position instanceof \App\Models\Employee\Employee;
-    $isRequest = $position instanceof \App\Models\Employee\EmployeeRequest;
+    $isEmployee = $position instanceof Employee;
+    $isRequest = $position instanceof EmployeeRequest;
     $status = $position->status?->value ?? null;
 
     // Checking if the employee is the owner

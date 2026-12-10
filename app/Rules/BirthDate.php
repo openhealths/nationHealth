@@ -38,8 +38,12 @@ class BirthDate implements ValidationRule
         $birthDate = Carbon::parse($value);
         $minDate = Carbon::parse(self::MIN_DATE);
 
-        if ($birthDate->lte($minDate) || $birthDate->gt(Carbon::now())) {
-            $fail(__('validation.employee.party.birth_date_value'));
+        if ($birthDate->lte($minDate)) {
+            $fail(__('validation.employee.party.birth_date_value', ['date' => self::MIN_DATE]));
+        }
+
+        if ($birthDate->gt(Carbon::now())) {
+            $fail(__('validation.employee.party.birth_date_future'));
         }
 
         $user = User::where('email', $this->email)->first();

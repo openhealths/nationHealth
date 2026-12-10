@@ -22,6 +22,7 @@ use App\Models\Role as ModelsRole;
 use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
+use Collator;
 use Exception;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -131,10 +132,21 @@ abstract class EmployeeComponent extends Component
         }
     }
 
+    /**
+     * Positions allowed for each employee type, sorted by their Ukrainian names.
+     *
+     * @return array<string, array<string, string>>
+     */
     #[Computed]
     public function employeeTypePosition(): array
     {
-        return $this->form->optionsByEmployeeType('POSITION');
+        $collator = new Collator('uk_UA');
+
+        return array_map(static function (array $positions) use ($collator): array {
+            uasort($positions, static fn ($left, $right): int => $collator->compare((string) $left, (string) $right));
+
+            return $positions;
+        }, $this->form->optionsByEmployeeType('POSITION'));
     }
 
     #[Computed]
@@ -257,9 +269,31 @@ abstract class EmployeeComponent extends Component
         return '';
     }
 
+    /**
+     * Load active divisions; a name shared by several divisions is labelled with the division address.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @return void
+     */
     protected function loadDivisions(LegalEntity $legalEntity): void
     {
-        $this->divisions = $legalEntity->divisions()->where('status', Status::ACTIVE)->get(['id', 'name'])->toArray();
+        $divisions = $legalEntity->divisions()->where('status', Status::ACTIVE)->with('addresses')->get(['id', 'name']);
+        $nameCounts = $divisions->countBy('name');
+
+        $this->divisions = $divisions->map(static function ($division) use ($nameCounts): array {
+            $address = $division->addresses->first();
+            $addressLine = $address
+                ? trim(implode(', ', array_filter([$address->settlement, trim($address->street . ' ' . $address->building)])))
+                : '';
+
+            return [
+                'id' => $division->id,
+                'name' => $division->name,
+                'label' => $nameCounts[$division->name] > 1 && $addressLine !== ''
+                    ? $division->name . ' (' . $addressLine . ')'
+                    : $division->name,
+            ];
+        })->all();
     }
 
     /**
@@ -464,6 +498,42 @@ abstract class EmployeeComponent extends Component
     }
 
     /**
+     * Non-blocking warning for an RNOKPP whose check digit fails or whose first five digits
+     * do not encode the entered birth date (days since 31.12.1899).
+     *
+     * @return string|null
+     */
+    #[Computed]
+    public function taxIdWarning(): ?string
+    {
+        $taxId = (string) ($this->form->party['taxId'] ?? '');
+
+        if (($this->form->party['noTaxId'] ?? false) || preg_match('/^\d{10}$/', $taxId) !== 1) {
+            return null;
+        }
+
+        $digits = array_map('intval', str_split($taxId));
+        $sum = 0;
+
+        foreach ([-1, 5, 7, 9, 4, 6, 10, 5, 7] as $index => $weight) {
+            $sum += $digits[$index] * $weight;
+        }
+
+        if (((($sum % 11) + 11) % 11) % 10 !== $digits[9]) {
+            return __('employees.tax_id_checksum_warning');
+        }
+
+        $birthDate = $this->parseFlexibleDate($this->form->party['birthDate'] ?? null);
+        $encodedBirthDate = Carbon::create(1899, 12, 31, 0, 0, 0, 'Europe/Kyiv')->addDays((int) substr($taxId, 0, 5));
+
+        if ($birthDate && !$encodedBirthDate->isSameDay($birthDate)) {
+            return __('employees.tax_id_birth_date_warning');
+        }
+
+        return null;
+    }
+
+    /**
      * Open the deactivation dialog for an APPROVED employee the user may deactivate.
      *
      * @param  int  $id
@@ -511,7 +581,10 @@ abstract class EmployeeComponent extends Component
 
     /**
      * Deactivate the selected employee in eHealth, then revoke its local roles and scopes.
-     * Logs out when the employee belongs to the party of the session user, because eHealth revokes the token.
+     * Logs out when the employee belongs to the party of the session user or the eHealth token is no longer valid,
+     * because eHealth revokes the role and the token of that user.
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/employees/{id}/actions/deactivate
      *
      * @return mixed Redirect of the logout, or null
      */
@@ -542,13 +615,13 @@ abstract class EmployeeComponent extends Component
             $endDate = $this->parseFlexibleDate(trim($this->deactivationEndDate)) ?? $today;
 
             if ($startDate && $endDate->lt($startDate)) {
-                $this->dispatch('flashMessage', ['message' => __('employees.deactivation_end_date_before_start'), 'type' => 'error']);
+                $this->addError('deactivationEndDate', __('employees.deactivation_end_date_before_start'));
 
                 return null;
             }
 
             if ($endDate->gt($today)) {
-                $this->dispatch('flashMessage', ['message' => __('employees.deactivation_end_date_in_future'), 'type' => 'error']);
+                $this->addError('deactivationEndDate', __('employees.deactivation_end_date_in_future'));
 
                 return null;
             }
@@ -564,11 +637,13 @@ abstract class EmployeeComponent extends Component
                 'error' => $exception->getMessage(),
             ]);
 
-            $this->dispatch('flashMessage', [
-                'message' => __('employees.requestError', ['error' => $this->translateRequestError($exception->getMessage())]),
-                'type' => 'error',
-            ]);
             $this->resetDeactivateState();
+
+            if ($exception instanceof EHealthResponseException && $exception->getCode() === 401) {
+                return app(Logout::class)(message: __('errors.ehealth.messages.invalid_access_token'));
+            }
+
+            Session::flash('error', __('employees.requestError', ['error' => $this->translateRequestError($exception->getMessage())]));
 
             return null;
         }
@@ -600,7 +675,7 @@ abstract class EmployeeComponent extends Component
      */
     protected function completeDeactivation(): void
     {
-        $this->dispatch('flashMessage', ['message' => __('employees.dismissalSuccess'), 'type' => 'success']);
+        Session::flash('success', __('employees.dismissalSuccess'));
     }
 
     /**
@@ -617,12 +692,14 @@ abstract class EmployeeComponent extends Component
         $this->deactivationEndDate = '';
         $this->deactivationEarliestEndDate = '';
         $this->deactivationStatus = Status::STOPPED->value;
+        $this->resetErrorBag('deactivationEndDate');
     }
 
     /**
      * Revoke the Spatie role of the deactivated employee type for linked users,
      * unless another APPROVED employee of the same type remains in this legal entity.
-     * Also drops stale direct eHealth scopes so the next login can resync them.
+     * Keeps only the direct eHealth scopes granted by the remaining roles, so the next login
+     * does not request scopes eHealth no longer allows.
      *
      * @param  Employee  $employee
      * @return void
@@ -657,13 +734,20 @@ abstract class EmployeeComponent extends Component
                         $user->removeRole(ModelsRole::findByName($employeeType, $guard));
                     }
                 }
+
+                Auth::shouldUse($savedGuard);
             }
 
-            $user->syncPermissions([]);
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+            $user->syncPermissions(
+                $user->getDirectPermissions()->pluck('name')
+                    ->intersect($user->getPermissionsViaRoles()->pluck('name'))
+                    ->values()
+                    ->all()
+            );
             $user->unsetRelation('roles')->unsetRelation('permissions');
         }
 
-        Auth::shouldUse($savedGuard);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
@@ -767,6 +851,10 @@ abstract class EmployeeComponent extends Component
     {
         if (str_contains($error, 'Missing allowances: employee:deactivate')) {
             return __('employees.errors.missing_allowance_employee_deactivate');
+        }
+
+        if (preg_match("/Owner( employees)? can[’']t be deactivated/u", $error) === 1) {
+            return __('employees.policy.deactivate_owner_denied');
         }
 
         return $error;
