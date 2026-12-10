@@ -6,10 +6,14 @@ namespace App\Services\Employee;
 
 use App\Classes\eHealth\EHealth;
 use App\Core\Arr;
+use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Employee\RequestStatus as LocalStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\JobStatus;
 use App\Enums\Status;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthResponseException;
+use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
@@ -18,6 +22,7 @@ use App\Models\Role;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -25,6 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Spatie\Permission\Guard;
+use UnexpectedValueException;
 
 class EmployeeRequestProcessor
 {
@@ -183,7 +189,7 @@ class EmployeeRequestProcessor
             'eHealth_status' => $eHealthData['status'] ?? 'N/A',
         ]);
 
-        DB::transaction(function () use ($request, $eHealthData) {
+        $employee = DB::transaction(function () use ($request, $eHealthData): Employee {
             // 1. Prepare Local Data (Source of Truth for content)
             $revisionData = $request->revision->data;
             $mappedLocalData = EHealth::employeeRequest()->mapCreate($revisionData);
@@ -335,7 +341,47 @@ class EmployeeRequestProcessor
             }
 
             $this->markOlderPendingEditsSuperseded($request);
+
+            return $employee;
         });
+
+        $this->syncEmployeeDetails($employee, $this->token);
+    }
+
+    /**
+     * Stores status, dates and is_active of the position from Get Employee details.
+     * Employee Request data and Get Employees list do not contain is_active.
+     * A failed request leaves the position PARTIAL for the next employee details sync.
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/GET/api/employees/{employee_id}
+     *
+     * @param  Employee  $employee  Stored position with the eHealth uuid.
+     * @param  string|null  $token  Access token; null uses the session token.
+     * @return void
+     */
+    public function syncEmployeeDetails(Employee $employee, ?string $token = null): void
+    {
+        try {
+            $client = EHealth::employee();
+            if ($token !== null) {
+                $client->withToken($token);
+            }
+
+            $details = $client->getDetails($employee->uuid, groupByEntities: true)->validate();
+
+            Repository::employee()->updateEmployeeData(
+                $employee,
+                objectMapper()->map($details['employee'], EmployeeData::class)
+            );
+            $employee->setSyncStatus(JobStatus::COMPLETED);
+        } catch (EHealthConnectionException|EHealthResponseException|EHealthValidationException|ModelNotFoundException|UnexpectedValueException $exception) {
+            Log::warning('[EmployeeRequestProcessor] Employee details are not stored, the position stays PARTIAL.', [
+                'employee_id' => $employee->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            $employee->setSyncStatus(JobStatus::PARTIAL);
+        }
     }
 
     /**

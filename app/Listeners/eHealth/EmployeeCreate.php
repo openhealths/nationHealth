@@ -24,6 +24,7 @@ use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Models\Employee\EmployeeRequest;
 use App\Services\Employee\EmployeeRequestMatcher;
+use App\Services\Employee\EmployeeRequestProcessor;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 
 class EmployeeCreate
@@ -143,13 +144,15 @@ class EmployeeCreate
         // Apply after confirmation via EmployeeRequestActualize / manual sync under a scoped role.
 
         $matched = 0;
+        $createdEmployees = [];
 
         DB::transaction(function () use (
             $user,
             $employees,
             $employeeRequests,
             $event,
-            &$matched
+            &$matched,
+            &$createdEmployees
         ) {
             // Exclude pending edits before matching: their revision often has new party names /
             // null start_date, and the fragile matcher fallback must not run (or crash) for
@@ -224,7 +227,7 @@ class EmployeeCreate
                 $dataFromRevision = EHealth::employeeRequest()->mapCreate($employeeRequest->revision->data);
                 $dataFromEHealth = Arr::only(
                     $eHealthEmployee,
-                    ['uuid', 'status', 'position', 'employee_type', 'start_date', 'end_date', 'is_active']
+                    ['uuid', 'status', 'position', 'employee_type', 'start_date', 'end_date']
                 );
 
                 $newEmployee = Employee::updateOrCreate(
@@ -237,7 +240,7 @@ class EmployeeCreate
                 );
 
                 $newEmployee->insertedAt ??= ($employeeRequest->appliedAt ?? Carbon::now());
-                $newEmployee->status ??= JobStatus::PARTIAL;
+                $newEmployee->syncStatus ??= JobStatus::PARTIAL;
                 $newEmployee->divisionUuid ??= ($employeeRequest->divisionUuid ?? null);
 
                 $cleanPartyFromRevision = $dataFromRevision['party'];
@@ -274,9 +277,14 @@ class EmployeeCreate
                 );
 
                 $employeeRequest->revision->update(['status' => RevisionStatus::APPLIED]);
+                $createdEmployees[] = $newEmployee;
                 $matched++;
             }
         });
+
+        foreach ($createdEmployees as $createdEmployee) {
+            app(EmployeeRequestProcessor::class)->syncEmployeeDetails($createdEmployee);
+        }
 
         if ($matched === 0) {
             Log::warning('[EmployeeCreate] Remote employees found but none matched local requests.', [
