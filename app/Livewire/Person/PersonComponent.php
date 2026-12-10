@@ -17,7 +17,6 @@ use App\Livewire\Person\Traits\SearchesConfidantPerson;
 use App\Models\Person\Person;
 use App\Models\Person\PersonRequest;
 use App\Models\Relations\Address;
-use App\Notifications\NhsVerificationNeededNotification;
 use App\Repositories\Repository;
 use App\Traits\Addresses\BaseAddress;
 use App\Traits\FormTrait;
@@ -45,6 +44,11 @@ class PersonComponent extends Component
     use WithFileUploads;
 
     private const int SMS_RESEND_LIMIT = 1;
+
+    /**
+     * How long the resend is remembered for a person request: longer than anyone works with the request.
+     */
+    private const int SMS_RESEND_DECAY_SECONDS = 86_400;
 
     /**
      * Addresses of the person, exactly one of which has to be the address of residence.
@@ -401,7 +405,10 @@ class PersonComponent extends Component
         $this->viewState = 'new';
 
         if ($this->form->needsNhsVerification()) {
-            Auth::user()->notify(new NhsVerificationNeededNotification());
+            Session::flash(
+                'warning',
+                __('patient-verifications.warning_title') . ' ' . __('patient-verifications.warning_message'),
+            );
         }
     }
 
@@ -685,9 +692,9 @@ class PersonComponent extends Component
             return;
         }
 
-        $rateLimitKey = 'resend-sms-session:' . Auth::id() . ':' . $this->form->person['id'];
+        $rateLimitKey = 'resend-person-request-sms:' . $this->form->person['id'];
 
-        // Check if SMS has already been resent in this session (single resend rule)
+        // The SMS may be re-sent only once per person request, whoever re-sends it
         if (RateLimiter::tooManyAttempts($rateLimitKey, self::SMS_RESEND_LIMIT)) {
             Session::flash('error', __('validation.custom.person.sms_already_resent'));
 
@@ -702,8 +709,7 @@ class PersonComponent extends Component
             return;
         }
 
-        // Mark SMS as sent for this session (no expiration - persists until cache clear)
-        RateLimiter::hit($rateLimitKey);
+        RateLimiter::hit($rateLimitKey, self::SMS_RESEND_DECAY_SECONDS);
 
         Session::flash('success', __('patients.messages.sms_sent_successfully'));
     }

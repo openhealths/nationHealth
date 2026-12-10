@@ -15,7 +15,6 @@ use App\Livewire\Person\Traits\ManagesConfidantPersonRelationships;
 use App\Models\LegalEntity;
 use App\Models\Person\Person;
 use App\Models\Person\PersonRequest;
-use App\Notifications\NhsVerificationNeededNotification;
 use App\Repositories\Repository;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -259,7 +258,10 @@ class PersonUpdate extends PersonComponent
         $this->showAuthMethodModal = false;
 
         if ($this->form->needsNhsVerification()) {
-            Auth::user()->notify(new NhsVerificationNeededNotification());
+            Session::flash(
+                'warning',
+                __('patient-verifications.warning_title') . ' ' . __('patient-verifications.warning_message'),
+            );
         }
     }
 

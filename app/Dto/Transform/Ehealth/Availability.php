@@ -25,11 +25,11 @@ class Availability
         }
 
         return collect($availableTime)
-            ->map(static fn (array $item): array => [
+            ->map(static fn(array $item): array => [
                 'days_of_week' => $item['daysOfWeek'],
-                'all_day' => $item['allDay'],
+                'all_day' => $item['allDay'] ?? null,
                 'available_start_time' => $item['availableStartTime'] ?? null,
-                'available_end_time' => $item['availableEndTime'] ?? null
+                'available_end_time' => $item['availableEndTime'] ?? null,
             ])
             ->values()
             ->all();
@@ -45,12 +45,12 @@ class Availability
     public static function notAvailable(?array $notAvailable): array
     {
         return collect($notAvailable)
-            ->map(static fn (array $item): array => [
+            ->map(static fn(array $item): array => [
                 'description' => $item['description'],
                 'during' => [
                     'start' => LocalDateTime::toUtc($item['during']['startDate'], $item['during']['startTime']),
-                    'end' => LocalDateTime::toUtc($item['during']['endDate'], $item['during']['endTime'])
-                ]
+                    'end' => LocalDateTime::toUtc($item['during']['endDate'], $item['during']['endTime']),
+                ],
             ])
             ->values()
             ->all();

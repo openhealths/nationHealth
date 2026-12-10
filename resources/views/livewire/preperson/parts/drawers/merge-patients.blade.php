@@ -55,13 +55,19 @@
 
                     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 pb-4 dark:border-gray-700">
                         <div class="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
-                            <span class="flex items-center gap-1.5" x-show="patient.birthDate">
-                                @icon('calendar-outline', 'w-6 h-6 text-gray-800 dark:text-white')
+                            <span
+                                class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300"
+                                x-show="patient.birthDate"
+                            >
+                                @icon('calendar-outline', 'w-6 h-6')
                                 <span x-text="'{{ __('forms.birth_date_abbreviated') }} ' + patient.birthDate"></span>
                             </span>
 
-                            <span class="flex min-w-0 items-center gap-1.5" x-show="patient.phones?.[0]?.number">
-                                @icon('tabler-phone', 'w-6 h-6 text-gray-800 dark:text-white')
+                            <span
+                                class="flex min-w-0 items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300"
+                                x-show="patient.phones?.[0]?.number"
+                            >
+                                @icon('tabler-phone', 'w-6 h-6')
                                 <a
                                     :href="'tel:' + patient.phones?.[0]?.number"
                                     class="truncate text-base font-medium text-gray-900 hover:underline dark:text-gray-200"
@@ -69,11 +75,14 @@
                                 ></a>
                             </span>
 
-                            <span class="flex items-center gap-1.5" x-show="patient.gender">
+                            <span
+                                class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300"
+                                x-show="patient.gender"
+                            >
                                 @foreach (Gender::cases() as $gender)
                                     <template x-if="patient.gender?.toUpperCase() === '{{ $gender->value }}'">
                                         <span class="flex items-center gap-1.5">
-                                            @icon($gender->icon(), 'w-6 h-6 text-gray-800 dark:text-white')
+                                            @icon($gender->icon(), 'w-6 h-6')
                                             <span>{{ $gender->label() }}</span>
                                         </span>
                                     </template>

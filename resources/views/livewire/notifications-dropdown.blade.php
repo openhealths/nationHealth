@@ -1,34 +1,13 @@
 <div
     data-total-unread-count="{{ $this->totalUnreadCount }}"
-    data-verification-warning-title="{{ __('patient-verifications.warning_title') }}"
-    data-verification-warning-message="{{ __('patient-verifications.warning_message') }}"
-    data-just-now="{{ __('notifications.just_now') }}"
     x-data="{
         open: false,
-        clientNotifications: [],
-
-        addNotification(title, message) {
-            this.clientNotifications.unshift({
-                id: 'client-' + Date.now(),
-                title: title,
-                message: message,
-                time: this.$root.dataset.justNow,
-            });
-            this.open = true;
-        },
-
-        removeNotification(id) {
-            this.clientNotifications = this.clientNotifications.filter((notification) => notification.id !== id);
-        },
 
         get totalCount() {
-            return Number(this.$root.dataset.totalUnreadCount) + this.clientNotifications.length;
+            return Number(this.$root.dataset.totalUnreadCount);
         },
     }"
     @open-notifications.window="open = true"
-    @show-patient-verification-notification.window="
-        addNotification($root.dataset.verificationWarningTitle, $root.dataset.verificationWarningMessage)
-    "
     class="relative"
 >
     <button
@@ -62,10 +41,7 @@
             <button
                 x-show="totalCount > 0"
                 x-cloak
-                @click="
-                    clientNotifications = [];
-                    $wire.markAllAsRead();
-                "
+                @click="$wire.markAllAsRead()"
                 type="button"
                 class="text-sm text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
             >
@@ -74,44 +50,6 @@
         </div>
 
         <div class="space-y-3 p-4">
-            {{-- Dynamic / client notifications --}}
-            <template x-for="item in clientNotifications" :key="item.id">
-                <div class="relative rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-600 dark:bg-gray-700">
-                    <div class="relative flex items-start gap-3">
-                        <div class="mt-0.5 shrink-0 text-red-600">
-                            @icon('alert-circle', 'w-5 h-5')
-                        </div>
-
-                        <div class="min-w-0 flex-1 overflow-hidden">
-                            <h4
-                                class="pr-6 text-sm leading-tight font-semibold text-gray-900 dark:text-white"
-                                x-text="item.title"
-                            ></h4>
-                            <p
-                                class="mt-1 text-xs leading-snug wrap-break-word text-gray-700 dark:text-gray-300"
-                                x-text="item.message"
-                            ></p>
-                            <small
-                                class="mt-2 block text-xs text-gray-400 dark:text-gray-500"
-                                x-text="item.time"
-                            ></small>
-                        </div>
-
-                        <button
-                            @click="removeNotification(item.id)"
-                            type="button"
-                            class="absolute top-0 right-0 shrink-0 text-gray-400 transition-colors hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-                            aria-label="Закрити"
-                        >
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            </template>
-
-            {{-- Backend database notifications --}}
             @foreach ($notifications as $notification)
                 @php
                     $iconType = $this->getNotificationIconType($notification);
@@ -172,13 +110,7 @@
             @endforeach
 
             @if ($notifications->isEmpty())
-                <div
-                    x-show="clientNotifications.length === 0"
-                    class="px-4 py-8 text-center text-gray-400 dark:text-gray-500"
-                    x-cloak
-                >
-                    {{ __('forms.empty') }}
-                </div>
+                <div class="px-4 py-8 text-center text-gray-400 dark:text-gray-500">{{ __('forms.empty') }}</div>
             @endif
         </div>
 

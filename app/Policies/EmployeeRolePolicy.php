@@ -81,6 +81,19 @@ class EmployeeRolePolicy
     }
 
     /**
+     * User allowed to get an employee role found in eHealth by its ID and store it. Unlike the whole synchronization,
+     * the read scope is enough, so that a user without the write scope can open the found roles.
+     */
+    public function syncByUuid(User $user): Response
+    {
+        if ($user->cannot('employee_role:read')) {
+            return Response::denyWithStatus(404);
+        }
+
+        return Response::allow();
+    }
+
+    /**
      * User allow to add an employee role
      */
     public function create(User $user): Response

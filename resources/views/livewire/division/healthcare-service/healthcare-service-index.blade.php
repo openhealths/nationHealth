@@ -127,7 +127,7 @@
                             // An action on a service that isn't stored yet stores it first, which is a synchronization of it
                             $showActions = $localService
                                 ? auth()->user()->canAny(['view', 'update', 'activate', 'deactivate', 'edit', 'delete'], $localService)
-                                : auth()->user()->can('sync', HealthcareService::class);
+                                : auth()->user()->can('syncByUuid', HealthcareService::class);
                         @endphp
 
                         {{-- A draft has no uuid, and a service found in eHealth has no local id --}}

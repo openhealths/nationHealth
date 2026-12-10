@@ -139,7 +139,7 @@ class HealthcareServiceForm extends Form
             'comment' => ['nullable', 'string'],
             'availableTime' => ['array', 'nullable'],
             'availableTime.*.daysOfWeek' => ['required', 'array', 'min:1', 'max:7'],
-            'availableTime.*.allDay' => ['required', 'boolean'],
+            'availableTime.*.allDay' => ['nullable', 'boolean'],
             'availableTime.*.availableStartTime' => [
                 'nullable',
                 'required_unless:availableTime.*.allDay,true',
@@ -204,6 +204,8 @@ class HealthcareServiceForm extends Form
             'typeCode.prohibited' => __('healthcare-services.validation.type_coding.prohibited_unless'),
             'licenseId.required' => __('healthcare-services.validation.license_id.required_if'),
             'licenseId.prohibited' => __('healthcare-services.validation.license_id.prohibited_if'),
+            'availableTime.*.availableStartTime.required_unless' => __('healthcare-services.validation.available_time.time_required'),
+            'availableTime.*.availableEndTime.required_unless' => __('healthcare-services.validation.available_time.time_required'),
             'availableTime.*.availableEndTime.after' => __('healthcare-services.validation.available_time.end_after_start'),
             'notAvailable.*.during.endDate.after_or_equal' => __('healthcare-services.validation.not_available.end_date_after_start_date'),
         ];

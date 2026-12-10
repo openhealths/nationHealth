@@ -283,7 +283,7 @@ class HealthcareServiceIndex extends Component
      */
     public function syncByUuid(string $uuid, ?string $page = null): ?int
     {
-        if (Auth::user()->cannot('sync', HealthcareService::class)) {
+        if (Auth::user()->cannot('syncByUuid', HealthcareService::class)) {
             Session::flash('error', __('healthcare-services.policy.sync'));
 
             return null;

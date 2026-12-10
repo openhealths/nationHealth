@@ -61,6 +61,19 @@ class HealthcareServicePolicy
     }
 
     /**
+     * User allowed to get a healthcare service found in eHealth by its ID and store it. Unlike the whole
+     * synchronization, the read scope is enough, so that a user without the write scope can open the found services.
+     */
+    public function syncByUuid(User $user): Response
+    {
+        if ($user->cannot('healthcare_service:read')) {
+            return Response::denyWithStatus(404);
+        }
+
+        return Response::allow();
+    }
+
+    /**
      * User allowed to view exactly that healthcare service.
      */
     public function view(User $user, HealthcareService $healthcareService): Response

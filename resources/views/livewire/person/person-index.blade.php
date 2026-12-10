@@ -66,14 +66,14 @@
                         <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
                             @if ($patient['birthDate'])
                                 <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                    @icon('calendar-outline', 'w-5 h-5 text-gray-800 dark:text-white')
+                                    @icon('calendar-outline', 'w-5 h-5')
                                     <span>{{ __('forms.birth_date_abbreviated') }} {{ $patient['birthDate'] }}</span>
                                 </span>
                             @endif
 
                             @if (isset($patient['phones'][0]['number']))
                                 <span class="flex min-w-0 items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                    @icon('tabler-phone', 'w-5 h-5 text-gray-800 dark:text-white')
+                                    @icon('tabler-phone', 'w-5 h-5')
                                     <a
                                         href="tel:{{ $patient['phones'][0]['number'] }}"
                                         class="truncate hover:underline"
@@ -87,10 +87,10 @@
                             @if (isset($patient['gender']))
                                 <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
                                     @if ($patient['gender'] === Gender::MALE->value)
-                                        @icon('men', 'w-5 h-5 text-gray-800 dark:text-white')
+                                        @icon('men', 'w-5 h-5')
                                         <span>{{ __('patients.male') }}</span>
                                     @elseif ($patient['gender'] === Gender::FEMALE->value)
-                                        @icon('women', 'w-5 h-5 text-gray-800 dark:text-white')
+                                        @icon('women', 'w-5 h-5')
                                         <span>{{ __('patients.female') }}</span>
                                     @endif
                                 </span>
