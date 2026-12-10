@@ -15,16 +15,24 @@ return new class extends Migration
     {
         Schema::table('device_request_requests', static function (Blueprint $table): void {
             $table->decimal('quantity', 15, 2)->nullable()->default(null)->change();
-            $table->json('request_payload')->nullable();
-            $table->json('remote_details')->nullable();
-            $table->timestamp('sms_resent_at')->nullable();
+            if (!Schema::hasColumn('device_request_requests', 'request_payload')) {
+                $table->json('request_payload')->nullable();
+            }
+            if (!Schema::hasColumn('device_request_requests', 'remote_details')) {
+                $table->json('remote_details')->nullable();
+            }
+            if (!Schema::hasColumn('device_request_requests', 'sms_resent_at')) {
+                $table->timestamp('sms_resent_at')->nullable();
+            }
         });
-        Schema::create('device_request_sms_resends', static function (Blueprint $table): void {
-            $table->uuid('device_request_uuid')->primary();
-            $table->uuid('person_uuid');
-            $table->timestamp('attempted_at');
-            $table->timestamp('confirmed_at')->nullable();
-        });
+        if (!Schema::hasTable('device_request_sms_resends')) {
+            Schema::create('device_request_sms_resends', static function (Blueprint $table): void {
+                $table->uuid('device_request_uuid')->primary();
+                $table->uuid('person_uuid');
+                $table->timestamp('attempted_at');
+                $table->timestamp('confirmed_at')->nullable();
+            });
+        }
     }
 
     /**
