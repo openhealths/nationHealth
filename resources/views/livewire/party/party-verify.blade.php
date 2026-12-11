@@ -48,7 +48,7 @@
                     </td>
 
                     {{-- Column 2: Status --}}
-                    <td>
+                    <td class="*:inline-block">
                         <x-verification-status-badge
                             :status="$status"
                             :label="$dictionaries[VerificationStatus::DICTIONARY][$status] ?? null"
