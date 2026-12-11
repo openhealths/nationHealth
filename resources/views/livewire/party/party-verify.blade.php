@@ -21,6 +21,11 @@
         @endif
 
         {{-- 1. Verification Details Table --}}
+        @if (!empty($verificationDetails['synced_at']))
+            <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                {{ __('party_verification.synced_at', ['date' => $verificationDetails['synced_at']]) }}
+            </p>
+        @endif
         <x-tables.index
             :columns="[
                 ['label' => __('party_verification.label'), 'class' => 'w-1/5'],
@@ -31,7 +36,7 @@
             class="overflow-x-auto"
             table-class="min-w-full! table-auto!"
         >
-            {{-- Verification directions are limited by the response validation in Party::validateDetails() --}}
+            {{-- Verification directions are ordered in PartyVerify::loadVerificationDetails() --}}
             @forelse ($verificationDetails['details'] ?? [] as $key => $details)
                 @php
                     $status = data_get($details, 'verification_status');

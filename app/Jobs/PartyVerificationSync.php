@@ -9,7 +9,6 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Core\EHealthJob;
 use App\Models\LegalEntity;
 use App\Services\Party\PartyVerificationBulkAccess;
-use App\Services\Party\PartyVerificationCache;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\ProcessesPartyVerificationResponses;
 use GuzzleHttp\Promise\PromiseInterface;
@@ -45,13 +44,7 @@ class PartyVerificationSync extends EHealthJob
             return;
         }
 
-        $eHealthStatuses = $response->map($response->validate());
-
-        $this->processPartyVerificationResponse($eHealthStatuses, $this->legalEntity);
-
-        foreach ($eHealthStatuses as $partyUuid => $item) {
-            PartyVerificationCache::put($partyUuid, $item);
-        }
+        $this->processPartyVerificationResponse($response->validate(), $this->legalEntity);
     }
 
     protected function getAdditionalMiddleware(): array

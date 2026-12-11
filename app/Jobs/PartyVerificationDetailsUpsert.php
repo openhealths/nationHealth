@@ -9,7 +9,6 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Core\EHealthJob;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
-use App\Services\Party\PartyVerificationCache;
 use App\Traits\ProcessesPartyVerificationResponses;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -57,13 +56,6 @@ class PartyVerificationDetailsUpsert extends EHealthJob
         }
 
         $this->processPartyVerificationDetail($this->party->uuid, $response, $this->legalEntity);
-
-        $payload = $response->json();
-        $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
-
-        if (is_array($data)) {
-            PartyVerificationCache::put($this->party->uuid, $data);
-        }
     }
 
     protected function getAdditionalMiddleware(): array

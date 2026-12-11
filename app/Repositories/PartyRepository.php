@@ -7,6 +7,10 @@ use App\Enums\Status;
 use App\Enums\User\Role;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
+use App\Models\Relations\PartyVerificationDetail;
+use App\Dto\Party\Verification as VerificationData;
+use App\Dto\Party\VerificationDetail as VerificationDetailData;
+use Illuminate\Support\Collection;
 use App\Models\Employee\Employee;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -254,5 +258,51 @@ class PartyRepository
             'employeesToDelete' => $employeesToDelete,
             'employeesToSync' => $employeesToSync,
         ];
+    }
+
+    /**
+     * Store the overall verification status of each party and its result of each registry.
+     * Verifications of parties that are not stored locally are skipped; the last verification of a party wins.
+     * A complete verification also removes the stored results of registries it no longer contains.
+     *
+     * @param  Collection<int, VerificationData>  $verifications
+     * @param  bool  $isComplete  Whether each verification contains the result of every registry, as get by id and update do
+     * @return void
+     */
+    public function syncVerifications(Collection $verifications, bool $isComplete = false): void
+    {
+        DB::transaction(static function () use ($verifications, $isComplete): void {
+            $verifications = $verifications->keyBy('partyUuid');
+            $partyIds = Party::whereIn('uuid', $verifications->keys())->pluck('id', 'uuid');
+            $verifications = $verifications->only($partyIds->keys());
+
+            $verifications->groupBy('verificationStatus')
+                ->each(static fn (Collection $group, string $status) => Party::whereIn('uuid', $group->pluck('partyUuid'))
+                    ->update(['verification_status' => $status]));
+
+            $rows = $verifications->flatMap(static fn (VerificationData $data): array => array_map(
+                static fn (VerificationDetailData $detail): array => [
+                    ...objectMapper()->map($detail, PartyVerificationDetail::class)->getAttributes(),
+                    'party_id' => $partyIds[$data->partyUuid]
+                ],
+                $data->details
+            ))->all();
+
+            if ($isComplete) {
+                $verifications->each(static fn (VerificationData $data) => PartyVerificationDetail::where('party_id', $partyIds[$data->partyUuid])
+                    ->whereNotIn('source', array_map(static fn (VerificationDetailData $detail): string => $detail->source, $data->details))
+                    ->delete());
+            }
+
+            if ($rows === []) {
+                return;
+            }
+
+            PartyVerificationDetail::upsert(
+                $rows,
+                ['party_id', 'source'],
+                ['verification_status', 'verification_reason', 'verification_comment', 'result', 'status']
+            );
+        });
     }
 }

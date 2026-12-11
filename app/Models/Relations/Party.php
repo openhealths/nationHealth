@@ -120,6 +120,16 @@ class Party extends Model
         return $this->hasMany(EmployeeRequest::class, 'party_id');
     }
 
+    /**
+     * Verification results of the party for each eHealth registry.
+     *
+     * @return HasMany
+     */
+    public function verificationDetails(): HasMany
+    {
+        return $this->hasMany(PartyVerificationDetail::class);
+    }
+
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'documentable');
