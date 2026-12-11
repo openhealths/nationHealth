@@ -2,23 +2,25 @@
 @use('App\Models\Equipment')
 
 <section class="section-form">
-    <x-header-navigation x-data="{ showFilter: false }">
+    <x-header-navigation class="breadcrumb-form">
         <x-slot name="title">{{ $this->equipment->names()->first()->name }}</x-slot>
 
-        @can('sync', Equipment::class)
-            @if ($this->equipment->uuid)
-                <button
-                    type="button"
-                    wire:click="sync"
-                    wire:loading.attr="disabled"
-                    wire:target="sync"
-                    class="button-sync flex items-center gap-2 whitespace-nowrap"
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                </button>
-            @endif
-        @endcan
+        <x-slot name="actions">
+            @can('sync', Equipment::class)
+                @if ($this->equipment->uuid)
+                    <button
+                        type="button"
+                        wire:click="sync"
+                        wire:loading.attr="disabled"
+                        wire:target="sync"
+                        class="button-sync flex items-center gap-2 whitespace-nowrap"
+                    >
+                        @icon('refresh', 'w-4 h-4')
+                        <span>{{ __('forms.synchronise_with_eHealth') }}</span>
+                    </button>
+                @endif
+            @endcan
+        </x-slot>
     </x-header-navigation>
 
     <div class="form shift-content">

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Repositories\MedicalEvents;
 
+use App\Enums\ClinicalImpression\Status as ClinicalImpressionStatus;
 use App\Enums\DetectedIssue\Status as DetectedIssueStatus;
 use App\Enums\Device\Status as DeviceStatus;
 use App\Enums\DeviceAssociation\Status as DeviceAssociationStatus;
-use App\Enums\ClinicalImpression\Status as ClinicalImpressionStatus;
+use App\Enums\DeviceDispense\Status as DeviceDispenseStatus;
 use App\Enums\Episode\Status as EpisodeStatus;
 use App\Enums\Person\ConditionVerificationStatus;
 use App\Enums\Person\DiagnosticReportStatus;
@@ -53,12 +54,12 @@ class EncounterRepository extends BaseRepository
             ->findOrFail($id);
     }
 
-    /** @return \Illuminate\Support\Collection<int, Condition> */
-    public function primaryDiagnosisConditions(Encounter $encounter): \Illuminate\Support\Collection
+    /** @return Collection<int, Condition> */
+    public function primaryDiagnosisConditions(Encounter $encounter): Collection
     {
         $encounter->loadMissing(['diagnoses.role.coding']);
         $primaryDiagnoses = $encounter->diagnoses->filter(
-            static fn (EncounterDiagnose $diagnosis): bool => $diagnosis->role?->coding->contains('code', 'primary') === true
+            static fn(EncounterDiagnose $diagnosis): bool => $diagnosis->role?->coding->contains('code', 'primary') === true,
         );
         if ($primaryDiagnoses->count() !== 1) {
             return collect();
@@ -127,7 +128,7 @@ class EncounterRepository extends BaseRepository
             if (isset($data['incomingReferral'])) {
                 $incomingReferral = Repository::identifier()->store(
                     $data['incomingReferral']['identifier']['value'],
-                    $data['incomingReferral']['display_value'] ?? $data['incomingReferral']['displayValue'] ?? null
+                    $data['incomingReferral']['display_value'] ?? $data['incomingReferral']['displayValue'] ?? null,
                 );
                 Repository::codeableConcept()->attach($incomingReferral, $data['incomingReferral']);
             }
@@ -144,12 +145,12 @@ class EncounterRepository extends BaseRepository
                 'performer_id' => $performer->id,
                 'division_id' => $division->id ?? null,
                 'incoming_referral_id' => $incomingReferral->id ?? null,
-                'prescriptions' => $data['prescriptions'] ?? null
+                'prescriptions' => $data['prescriptions'] ?? null,
             ]);
 
             $encounter->period()->create([
                 'start' => $data['period']['start'],
-                'end' => $data['period']['end']
+                'end' => $data['period']['end'],
             ]);
 
             if (!empty($data['paperReferral'])) {
@@ -159,8 +160,8 @@ class EncounterRepository extends BaseRepository
             if (!empty($data['reasons'])) {
                 $encounter->reasons()->attach(
                     collect($data['reasons'])
-                        ->map(static fn (array $reasonData) => Repository::codeableConcept()->store($reasonData)->id)
-                        ->all()
+                        ->map(static fn(array $reasonData) => Repository::codeableConcept()->store($reasonData)->id)
+                        ->all(),
                 );
             }
 
@@ -173,15 +174,15 @@ class EncounterRepository extends BaseRepository
                 $encounter->diagnoses()->create([
                     'condition_id' => $condition->id,
                     'role_id' => $role->id,
-                    'rank' => $diagnoseData['rank'] ?? null
+                    'rank' => $diagnoseData['rank'] ?? null,
                 ]);
             }
 
             if (!empty($data['actions'])) {
                 $encounter->actions()->attach(
                     collect($data['actions'])
-                        ->map(static fn (array $actionData) => Repository::codeableConcept()->store($actionData)->id)
-                        ->all()
+                        ->map(static fn(array $actionData) => Repository::codeableConcept()->store($actionData)->id)
+                        ->all(),
                 );
             }
 
@@ -189,7 +190,7 @@ class EncounterRepository extends BaseRepository
                 foreach ($data['actionReferences'] as $actionReference) {
                     $identifier = Repository::identifier()->store(
                         $actionReference['identifier']['value'],
-                        $actionReference['display_value'] ?? null
+                        $actionReference['display_value'] ?? null,
                     );
                     Repository::codeableConcept()->attach($identifier, $actionReference);
                     $encounter->actionReferences()->attach($identifier->id);
@@ -200,7 +201,7 @@ class EncounterRepository extends BaseRepository
                 foreach ($data['participant'] as $participant) {
                     $identifier = Repository::identifier()->store(
                         $participant['identifier']['value'],
-                        $participant['display_value'] ?? null
+                        $participant['display_value'] ?? null,
                     );
                     Repository::codeableConcept()->attach($identifier, $participant);
                     $encounter->participants()->attach($identifier->id);
@@ -211,7 +212,7 @@ class EncounterRepository extends BaseRepository
                 foreach ($data['supportingInfo'] as $supporting) {
                     $identifier = Repository::identifier()->store(
                         $supporting['identifier']['value'],
-                        $supporting['display_value'] ?? null
+                        $supporting['display_value'] ?? null,
                     );
                     Repository::codeableConcept()->attach($identifier, $supporting);
                     $encounter->supportingInfo()->attach($identifier->id);
@@ -240,7 +241,7 @@ class EncounterRepository extends BaseRepository
                         : null,
                     'discharge_department_id' => isset($hospitalization['dischargeDepartment'])
                         ? Repository::coding()->store($hospitalization['dischargeDepartment']['coding'][0])->id
-                        : null
+                        : null,
                 ]);
             }
 
@@ -263,7 +264,7 @@ class EncounterRepository extends BaseRepository
         Device::class => ['status', DeviceStatus::ENTERED_IN_ERROR],
         DeviceAssociation::class => ['status', DeviceAssociationStatus::ENTERED_IN_ERROR],
         DetectedIssue::class => ['status', DetectedIssueStatus::ENTERED_IN_ERROR],
-        Specimen::class => ['status', SpecimenStatus::ENTERED_IN_ERROR]
+        Specimen::class => ['status', SpecimenStatus::ENTERED_IN_ERROR],
     ];
 
     /**
@@ -281,7 +282,8 @@ class EncounterRepository extends BaseRepository
         'devices' => [Device::class, 'status', DeviceStatus::ENTERED_IN_ERROR],
         'deviceAssociations' => [DeviceAssociation::class, 'status', DeviceAssociationStatus::ENTERED_IN_ERROR],
         'detectedIssues' => [DetectedIssue::class, 'status', DetectedIssueStatus::ENTERED_IN_ERROR],
-        'specimens' => [Specimen::class, 'status', SpecimenStatus::ENTERED_IN_ERROR]
+        'specimens' => [Specimen::class, 'status', SpecimenStatus::ENTERED_IN_ERROR],
+        'deviceDispenses' => [DeviceDispense::class, 'status', DeviceDispenseStatus::ENTERED_IN_ERROR],
     ];
 
     /**
@@ -303,7 +305,8 @@ class EncounterRepository extends BaseRepository
         'devices' => 'context',
         'deviceAssociations' => 'context',
         'detectedIssues' => 'encounter',
-        'specimens' => 'context'
+        'specimens' => 'context',
+        'deviceDispenses' => 'encounter',
     ];
 
     /**
@@ -367,15 +370,17 @@ class EncounterRepository extends BaseRepository
      * @param  string  $encounterId  eHealth ID of the encounter the records belong to
      * @param  array  $recordIds  eHealth IDs of the records, keyed by package section
      * @param  string  $explanatoryLetter
+     * @param  array  $statusReasons  Optional status reasons keyed by package section
      * @return void
      * @throws Throwable
      */
     public function markRecordsAsEnteredInError(
         string $encounterId,
         array $recordIds,
-        string $explanatoryLetter
+        string $explanatoryLetter,
+        array $statusReasons = [],
     ): void {
-        DB::transaction(static function () use ($encounterId, $recordIds, $explanatoryLetter): void {
+        DB::transaction(static function () use ($encounterId, $recordIds, $explanatoryLetter, $statusReasons): void {
             foreach (self::SEPARATELY_CANCELLED_STATUSES as $packageKey => [$model, $statusField, $status]) {
                 $uuids = $recordIds[$packageKey] ?? [];
 
@@ -383,13 +388,20 @@ class EncounterRepository extends BaseRepository
                     continue;
                 }
 
+                $attributes = [
+                    $statusField => $status->value,
+                    'explanatory_letter' => $explanatoryLetter,
+                ];
+
+                if (isset($statusReasons[$packageKey]) && $packageKey === 'deviceDispenses') {
+                    $attributes['status_reason_id'] = Repository::codeableConcept()
+                        ->store($statusReasons[$packageKey])->id;
+                }
+
                 $model::forEncounter($encounterId)
                     ->whereIn('uuid', $uuids)
                     ->where($statusField, '!=', $status->value)
-                    ->update([
-                        $statusField => $status->value,
-                        'explanatory_letter' => $explanatoryLetter
-                    ]);
+                    ->update($attributes);
             }
         });
     }
@@ -426,7 +438,7 @@ class EncounterRepository extends BaseRepository
     public function markAsEnteredInError(
         Encounter $encounter,
         array $cancellationReason,
-        string $explanatoryLetter
+        string $explanatoryLetter,
     ): void {
         DB::transaction(static function () use ($encounter, $cancellationReason, $explanatoryLetter): void {
             $encounter->loadMissing(['cancellationReason.coding']);
@@ -438,7 +450,7 @@ class EncounterRepository extends BaseRepository
             $encounter->update([
                 'status' => EncounterStatus::ENTERED_IN_ERROR->value,
                 'cancellation_reason_id' => $cancellationReasonModel->id,
-                'explanatory_letter' => $explanatoryLetter
+                'explanatory_letter' => $explanatoryLetter,
             ]);
 
             foreach (self::CANCELLED_STATUSES as $model => [$statusField, $cancelledStatus]) {
@@ -446,7 +458,7 @@ class EncounterRepository extends BaseRepository
                     ->where($statusField, '!=', $cancelledStatus->value)
                     ->update([
                         $statusField => $cancelledStatus->value,
-                        'explanatory_letter' => $explanatoryLetter
+                        'explanatory_letter' => $explanatoryLetter,
                     ]);
             }
         });
@@ -476,13 +488,13 @@ class EncounterRepository extends BaseRepository
                 DeviceDispense::forEncounter($encounter->uuid)->withAllRelations()->get(),
                 Specimen::forEncounter($encounter->uuid)->withAllRelations()->get(),
                 ClinicalImpression::forEncounter($encounter->uuid)->withAllRelations()->get(),
-                Episode::whereEncounterId($encounter->id)->whereStatus(EpisodeStatus::DRAFT)->withRelationships()->get()
+                Episode::whereEncounterId($encounter->id)->whereStatus(EpisodeStatus::DRAFT)->withRelationships()->get(),
             ])
                 ->collapse()
                 ->push(
                     Encounter::withRelationships()
                         ->with(['ehealthLinks.job', 'ehealthLinks.processingData'])
-                        ->findOrFail($encounter->id)
+                        ->findOrFail($encounter->id),
                 );
 
             // An episode eHealth accepted while rejecting the package stays, only its link to the draft goes
@@ -504,12 +516,12 @@ class EncounterRepository extends BaseRepository
     public function deleteWithLoadedRows(Collection $rows): void
     {
         while ($rows->isNotEmpty()) {
-            foreach ($rows->groupBy(static fn (Model $row): string => $row::class) as $levelRows) {
+            foreach ($rows->groupBy(static fn(Model $row): string => $row::class) as $levelRows) {
                 new EloquentCollection($levelRows)->toQuery()->delete();
             }
 
-            $rows = $rows->flatMap(static fn (Model $row): array => array_values(Arr::except($row->getRelations(), 'pivot')))
-                ->flatMap(static fn (mixed $related): Collection => Collection::wrap($related))
+            $rows = $rows->flatMap(static fn(Model $row): array => array_values(Arr::except($row->getRelations(), 'pivot')))
+                ->flatMap(static fn(mixed $related): Collection => Collection::wrap($related))
                 ->filter();
         }
     }
@@ -558,8 +570,8 @@ class EncounterRepository extends BaseRepository
                         'ehealthInsertedAt' => convertToAppDateFormat($encounter->period?->start),
                         'codeCode' => $coding?->code,
                         'codeSystem' => $coding?->system,
-                        'type' => 'encounter'
-                    ]
+                        'type' => 'encounter',
+                    ],
                 ];
             })
             ->toArray();
@@ -597,7 +609,7 @@ class EncounterRepository extends BaseRepository
                 $label = collect([
                     data_get($data, 'period.start'),
                     $dictionaries['eHealth/encounter_classes'][(string) data_get($data, 'class.code')] ?? null,
-                    $actionName ? "$actionCode $actionName" : null
+                    $actionName ? "$actionCode $actionName" : null,
                 ])->filter()->implode(' · ');
 
                 $data['name'] = $label ?: $encounter->uuid;
@@ -636,12 +648,12 @@ class EncounterRepository extends BaseRepository
                 $cancellationReason = $this->syncCodeableConcept(
                     $existing,
                     $data['cancellation_reason'] ?? null,
-                    'cancellationReason'
+                    'cancellationReason',
                 );
                 $performerSpeciality = $this->syncCodeableConcept(
                     $existing,
                     $data['performer_speciality'] ?? null,
-                    'performerSpeciality'
+                    'performerSpeciality',
                 );
 
                 $visit = $this->syncIdentifier($existing, $data['visit'] ?? null, 'visit');
@@ -655,12 +667,12 @@ class EncounterRepository extends BaseRepository
                 $incomingReferral = $this->syncIdentifier(
                     $existing,
                     $incomingReferralData,
-                    'incomingReferral'
+                    'incomingReferral',
                 );
                 $originEpisode = $this->syncIdentifier(
                     $existing,
                     $data['origin_episode'] ?? null,
-                    'originEpisode'
+                    'originEpisode',
                 );
                 $performer = $this->syncIdentifier($existing, $data['performer'] ?? null, 'performer');
                 $division = $this->syncIdentifier($existing, $data['division'] ?? null, 'division');
@@ -682,7 +694,7 @@ class EncounterRepository extends BaseRepository
                     'performer_id' => $performer?->id,
                     'division_id' => $division?->id,
                     'ehealth_inserted_at' => $data['ehealth_inserted_at'] ?? null,
-                    'ehealth_updated_at' => $data['ehealth_updated_at'] ?? null
+                    'ehealth_updated_at' => $data['ehealth_updated_at'] ?? null,
                 ];
 
                 if ($existing) {
@@ -690,7 +702,7 @@ class EncounterRepository extends BaseRepository
                     $encounter = $existing;
                 } else {
                     $encounter = $this->model->create(
-                        array_merge(['uuid' => $data['uuid']], $encounterData)
+                        array_merge(['uuid' => $data['uuid']], $encounterData),
                     );
                 }
 
@@ -699,27 +711,27 @@ class EncounterRepository extends BaseRepository
                 $this->syncPivot(
                     $encounter,
                     'reasons',
-                    $this->syncCodeableConcepts($existing, $data['reasons'] ?? null, 'reasons')
+                    $this->syncCodeableConcepts($existing, $data['reasons'] ?? null, 'reasons'),
                 );
                 $this->syncPivot(
                     $encounter,
                     'actions',
-                    $this->syncCodeableConcepts($existing, $data['actions'] ?? null, 'actions')
+                    $this->syncCodeableConcepts($existing, $data['actions'] ?? null, 'actions'),
                 );
                 $this->syncPivot(
                     $encounter,
                     'actionReferences',
-                    $this->syncIdentifiers($existing, $data['action_references'] ?? null, 'actionReferences')
+                    $this->syncIdentifiers($existing, $data['action_references'] ?? null, 'actionReferences'),
                 );
                 $this->syncPivot(
                     $encounter,
                     'participants',
-                    $this->syncIdentifiers($existing, $data['participant'] ?? null, 'participants')
+                    $this->syncIdentifiers($existing, $data['participant'] ?? null, 'participants'),
                 );
                 $this->syncPivot(
                     $encounter,
                     'supportingInfo',
-                    $this->syncIdentifiers($existing, $data['supporting_info'] ?? null, 'supportingInfo')
+                    $this->syncIdentifiers($existing, $data['supporting_info'] ?? null, 'supportingInfo'),
                 );
 
                 $this->syncDiagnoses($encounter, $data['diagnoses'] ?? []);
@@ -763,7 +775,7 @@ class EncounterRepository extends BaseRepository
                 $performerSpeciality = $this->syncCodeableConcept(
                     $existing,
                     $data['performer_speciality'],
-                    'performerSpeciality'
+                    'performerSpeciality',
                 );
                 $episode = $this->syncIdentifier($existing, $data['episode'], 'episode');
 
@@ -773,7 +785,7 @@ class EncounterRepository extends BaseRepository
                     'class_id' => $class->id,
                     'type_id' => $type->id,
                     'performer_speciality_id' => $performerSpeciality->id,
-                    'episode_id' => $episode->id
+                    'episode_id' => $episode->id,
                 ];
 
                 if ($existing) {
@@ -781,7 +793,7 @@ class EncounterRepository extends BaseRepository
                     $encounter = $existing;
                 } else {
                     $encounter = $this->model->create(
-                        array_merge(['uuid' => $data['uuid']], $encounterData)
+                        array_merge(['uuid' => $data['uuid']], $encounterData),
                     );
                 }
 
@@ -802,13 +814,13 @@ class EncounterRepository extends BaseRepository
         $existingDiagnoses = $encounter->relationLoaded('diagnoses') ? $encounter->diagnoses : collect();
 
         if (empty($diagnosesData)) {
-            $existingDiagnoses->each(fn (EncounterDiagnose $diagnose) => $diagnose->delete());
+            $existingDiagnoses->each(fn(EncounterDiagnose $diagnose) => $diagnose->delete());
 
             return;
         }
 
         $existingByConditionValue = $existingDiagnoses->keyBy(
-            fn (EncounterDiagnose $diagnose) => $diagnose->condition?->value
+            fn(EncounterDiagnose $diagnose) => $diagnose->condition?->value,
         );
 
         $newConditionValues = collect($diagnosesData)
@@ -817,9 +829,9 @@ class EncounterRepository extends BaseRepository
             ->toArray();
 
         $existingDiagnoses->filter(
-            fn (EncounterDiagnose $diagnose) => !in_array($diagnose->condition->value, $newConditionValues, true)
+            fn(EncounterDiagnose $diagnose) => !in_array($diagnose->condition->value, $newConditionValues, true),
         )
-            ->each(fn (EncounterDiagnose $diagnose) => $diagnose->delete());
+            ->each(fn(EncounterDiagnose $diagnose) => $diagnose->delete());
 
         foreach ($diagnosesData as $diagnoseData) {
             $conditionValue = $diagnoseData['condition']['identifier']['value'];
@@ -839,7 +851,7 @@ class EncounterRepository extends BaseRepository
                 $encounter->diagnoses()->create([
                     'condition_id' => $condition->id,
                     'role_id' => $role->id,
-                    'rank' => $diagnoseData['rank'] ?? null
+                    'rank' => $diagnoseData['rank'] ?? null,
                 ]);
             }
         }
@@ -865,22 +877,22 @@ class EncounterRepository extends BaseRepository
         $admitSource = $this->syncCoding(
             $existingHospitalization,
             $hospitalization['admit_source']['coding'][0] ?? null,
-            'admitSource'
+            'admitSource',
         );
         $reAdmission = $this->syncCoding(
             $existingHospitalization,
             $hospitalization['re_admission']['coding'][0] ?? null,
-            'reAdmission'
+            'reAdmission',
         );
         $dischargeDisposition = $this->syncCoding(
             $existingHospitalization,
             $hospitalization['discharge_disposition']['coding'][0] ?? null,
-            'dischargeDisposition'
+            'dischargeDisposition',
         );
         $dischargeDepartment = $this->syncCoding(
             $existingHospitalization,
             $hospitalization['discharge_department']['coding'][0] ?? null,
-            'dischargeDepartment'
+            'dischargeDepartment',
         );
         $destination = $this->syncIdentifier($existingHospitalization, $hospitalization['destination'] ?? null, 'destination');
 
@@ -890,7 +902,7 @@ class EncounterRepository extends BaseRepository
             're_admission_id' => $reAdmission?->id,
             'destination_id' => $destination?->id,
             'discharge_disposition_id' => $dischargeDisposition?->id,
-            'discharge_department_id' => $dischargeDepartment?->id
+            'discharge_department_id' => $dischargeDepartment?->id,
         ];
 
         if ($existingHospitalization) {
@@ -909,7 +921,7 @@ class EncounterRepository extends BaseRepository
     private function primaryConditionUuid(Encounter $encounter): ?string
     {
         return $encounter->diagnoses
-            ->first(static fn (EncounterDiagnose $diagnosis): bool => $diagnosis->role->coding->first()?->code === 'primary')
+            ->first(static fn(EncounterDiagnose $diagnosis): bool => $diagnosis->role->coding->first()?->code === 'primary')
             ?->condition
             ->value;
     }

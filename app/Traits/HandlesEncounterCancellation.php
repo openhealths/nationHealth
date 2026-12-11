@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Traits;
 
 use App\Classes\eHealth\EHealth;
-use App\Exceptions\Signature\SignatureException;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Exceptions\Signature\SignatureException;
 use App\Livewire\EncounterPackage\Forms\EncounterCancellationForm;
 use App\Models\MedicalEvents\Sql\Device;
 use App\Models\MedicalEvents\Sql\Encounter;
@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+
 use Throwable;
 
 /**
@@ -70,6 +71,16 @@ trait HandlesEncounterCancellation
         return $this->cancellingRecordId === ''
             ? []
             : [$this->cancellingRecordSection => [$this->cancellingRecordId]];
+    }
+
+    /**
+     * Status reasons for individual records, keyed by the encounter package section.
+     *
+     * @return array
+     */
+    protected function selectedCancellationStatusReasons(): array
+    {
+        return [];
     }
 
     /**
@@ -196,9 +207,9 @@ trait HandlesEncounterCancellation
         try {
             $validated = [
                 ...$this->encounterCancellationForm()->validate(
-                    $this->encounterCancellationForm()->cancellationRules()
+                    $this->encounterCancellationForm()->cancellationRules(),
                 ),
-                ...$this->form->validate($this->form->signingRules())
+                ...$this->form->validate($this->form->signingRules()),
             ];
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -221,7 +232,7 @@ trait HandlesEncounterCancellation
 
         $selectedRecords = Repository::encounter()->withWholeDeviceGroup(
             $encounter->uuid,
-            $this->selectedCancellationRecords()
+            $this->selectedCancellationRecords(),
         );
 
         $isDeviceGroupPicked = !empty($selectedRecords['devices'])
@@ -239,19 +250,19 @@ trait HandlesEncounterCancellation
                 ? $this->buildCancellationPackage(
                     $encounter,
                     $validated['cancellationReason'],
-                    $validated['explanatoryLetter']
+                    $validated['explanatoryLetter'],
                 )
                 : $this->buildRecordCancellationPackage(
                     $encounter,
                     $selectedRecords,
                     $validated['cancellationReason'],
-                    $validated['explanatoryLetter']
+                    $validated['explanatoryLetter'],
                 );
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors(
                 $exception,
                 'Error while building encounter cancellation package',
-                __('encounters.messages.cancel_package_prepare_error')
+                __('encounters.messages.cancel_package_prepare_error'),
             );
 
             return;
@@ -263,7 +274,7 @@ trait HandlesEncounterCancellation
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             // Signing fields are kept, so after a failed signature the KNEDP and key do not have to be chosen again
@@ -275,12 +286,12 @@ trait HandlesEncounterCancellation
         try {
             EHealth::encounter()->cancel($this->patient()->uuid, [
                 'signed_data' => $signedContent,
-                'signed_data_encoding' => 'base64'
-            ]);
+                'signed_data_encoding' => 'base64',
+            ])->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
                 'Error while sending encounter cancellation package',
-                __('encounters.messages.cancel_package_request_error')
+                __('encounters.messages.cancel_package_request_error'),
             );
 
             return;
@@ -297,23 +308,24 @@ trait HandlesEncounterCancellation
                             data_get(
                                 $this->dictionaries,
                                 'eHealth/cancellation_reasons.' . $validated['cancellationReason'],
-                                ''
-                            )
+                                '',
+                            ),
                         ),
-                    $validated['explanatoryLetter']
+                    $validated['explanatoryLetter'],
                 );
             } else {
                 Repository::encounter()->markRecordsAsEnteredInError(
                     $encounter->uuid,
                     $selectedRecords,
-                    $validated['explanatoryLetter']
+                    $validated['explanatoryLetter'],
+                    $this->selectedCancellationStatusReasons(),
                 );
             }
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors(
                 $exception,
                 'Error while saving encounter cancellation status',
-                __('encounters.messages.cancel_package_save_error')
+                __('encounters.messages.cancel_package_save_error'),
             );
 
             return;
@@ -358,13 +370,13 @@ trait HandlesEncounterCancellation
     private function buildCancellationPackage(
         Encounter $encounter,
         string $cancellationReason,
-        string $explanatoryLetter
+        string $explanatoryLetter,
     ): array {
         return Fhir::encounter()->toCancellationPackage(
             $this->rebuildEncounterPackage($encounter),
             $cancellationReason,
             $explanatoryLetter,
-            data_get($this->dictionaries, 'eHealth/cancellation_reasons.' . $cancellationReason)
+            data_get($this->dictionaries, 'eHealth/cancellation_reasons.' . $cancellationReason),
         );
     }
 
@@ -382,7 +394,7 @@ trait HandlesEncounterCancellation
         Encounter $encounter,
         array $recordIds,
         string $cancellationReason,
-        string $explanatoryLetter
+        string $explanatoryLetter,
     ): array {
         return Fhir::encounter()->toRecordCancellationPackage(
             $this->rebuildEncounterPackage($encounter),
@@ -390,7 +402,8 @@ trait HandlesEncounterCancellation
             $recordIds,
             $cancellationReason,
             $explanatoryLetter,
-            data_get($this->dictionaries, 'eHealth/cancellation_reasons.' . $cancellationReason)
+            data_get($this->dictionaries, 'eHealth/cancellation_reasons.' . $cancellationReason),
+            $this->selectedCancellationStatusReasons(),
         );
     }
 
@@ -410,10 +423,13 @@ trait HandlesEncounterCancellation
             'encounter' => $encounter->uuid,
             'visit' => data_get($storedEncounter, 'visit.identifier.value'),
             'employee' => data_get($storedEncounter, 'performer.identifier.value'),
-            'episode' => data_get($storedEncounter, 'episode.identifier.value')
+            'episode' => data_get($storedEncounter, 'episode.identifier.value'),
         ];
 
-        return Fhir::encounterPackage()->toFhir(Fhir::encounterPackageLoader()->load($storedEncounter), $uuids);
+        return Fhir::encounterPackage()->toFhir(
+            Fhir::encounterPackageLoader()->load($storedEncounter),
+            $uuids,
+        );
     }
 
     /**
