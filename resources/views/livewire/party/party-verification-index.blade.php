@@ -28,8 +28,8 @@
         <div class="max-w-screen-xl">
             {{-- Filter Section --}}
             <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-4">
-                    <div class="form-group group w-72">
+                <div class="w-full lg:w-96">
+                    <div class="form-group group">
                         <select
                             wire:model.live="dracsDeathStatus"
                             id="dracsDeathStatus"
@@ -57,30 +57,18 @@
                 >
                     <legend class="legend">{{ $item['party_name'] }}</legend>
 
-                    <div class="mt-2 flex flex-wrap items-center justify-between gap-4 pb-4">
-                        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
-                            <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                @icon('file-lines', 'w-5 h-5 text-gray-800 dark:text-white')
-                                <span>{{ __('forms.ehealth_id') }}: {{ $item['party_id'] }}</span>
-                            </span>
-                            <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                <span>{{ __('party_verification.status') }}:</span>
-                                <x-verification-status-badge
-                                    :status="$item['verification_status']"
-                                    :label="$dictionaries[VerificationStatus::DICTIONARY][$item['verification_status']] ?? null"
-                                />
-                            </span>
-                        </div>
-
-                        @if ($item['local_id'])
-                            <a
-                                href="{{ route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']]) }}"
-                                class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
-                            >
-                                @icon('eye', 'w-4 h-4')
-                                <span>{{ __('forms.details') }}</span>
-                            </a>
-                        @endif
+                    <div class="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 pb-4 text-sm text-gray-500">
+                        <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
+                            @icon('file-lines', 'w-5 h-5 text-gray-800 dark:text-white')
+                            <span>{{ __('forms.ehealth_id') }}: {{ $item['party_id'] }}</span>
+                        </span>
+                        <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
+                            <span>{{ __('party_verification.status') }}:</span>
+                            <x-verification-status-badge
+                                :status="$item['verification_status']"
+                                :label="$dictionaries[VerificationStatus::DICTIONARY][$item['verification_status']] ?? null"
+                            />
+                        </span>
                     </div>
 
                     <div class="mt-4 flow-root overflow-x-auto">
@@ -90,24 +78,38 @@
                                     @foreach (VerificationDirection::cases() as $direction)
                                         <th
                                             scope="col"
-                                            class="th-input w-1/5 text-left text-xs font-bold tracking-wider text-gray-500 uppercase"
+                                            class="th-input text-left text-xs font-bold tracking-wider text-gray-500 uppercase"
                                         >
                                             {{ $direction->label() }}
                                         </th>
                                     @endforeach
+                                    <th scope="col" class="th-input w-px text-center">
+                                        {{ __('forms.actions') }}
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
                                     @foreach (VerificationDirection::cases() as $direction)
                                         <td class="td-input align-middle whitespace-nowrap">
-                                            @php($directionStatus = $item['details'][$direction->value]['verification_status'] ?? '-')
+                                            @php
+                                                $directionStatus = $item['details'][$direction->value]['verification_status'] ?? '-';
+                                            @endphp
                                             <x-verification-status-badge
                                                 :status="$directionStatus"
                                                 :label="$dictionaries[VerificationStatus::DICTIONARY][$directionStatus] ?? null"
                                             />
                                         </td>
                                     @endforeach
+                                    <td class="td-input text-center align-middle">
+                                        @if ($item['local_id'])
+                                            <x-patient.record-actions
+                                                :href="route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']])"
+                                            />
+                                        @else
+                                            <span title="{{ __('forms.party_not_found_locally') }}">—</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
