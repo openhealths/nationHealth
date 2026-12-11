@@ -27,7 +27,7 @@ class Procedure extends PatientApiBase
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/procedures/create-procedure
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/POST/api/patients/%7Bpatient_id%7D/procedures
      */
     public function create(string $uuid, array $data = []): PromiseInterface|EHealthResponse
     {
@@ -45,7 +45,7 @@ class Procedure extends PatientApiBase
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/procedures/cancel-procedure
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bperson_id%7D/procedures/%7Bid%7D/actions/cancel
      */
     public function cancel(string $patientId, string $procedureId, array $data = []): PromiseInterface|EHealthResponse
     {
@@ -60,7 +60,7 @@ class Procedure extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/procedures/get-procedures-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/procedures/%7Bid%7D
      */
     public function getById(string $patientId, string $procedureId): PromiseInterface|EHealthResponse
     {
@@ -89,7 +89,7 @@ class Procedure extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/procedures/get-procedures-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/procedures
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -109,7 +109,7 @@ class Procedure extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/patient-summary/get-procedures
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/summary/procedures
      */
     public function getSummary(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -169,14 +169,14 @@ class Procedure extends PatientApiBase
     private function runProcedureValidation(array $replacedItems): array
     {
         $rules = collect($this->procedureValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Procedure validation failed: ' . implode(', ', $validator->errors()->all())
+                'Procedure validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -197,7 +197,7 @@ class Procedure extends PatientApiBase
                 'note' => ['nullable', 'string'],
                 'explanatory_letter' => ['nullable', 'string'],
                 'ehealth_inserted_at' => ['required', 'date'],
-                'ehealth_updated_at' => ['required', 'date']
+                'ehealth_updated_at' => ['required', 'date'],
             ],
             ValidationRuleBuilder::identifierRules('based_on'),
             ValidationRuleBuilder::paperReferralRules(),
@@ -217,7 +217,7 @@ class Procedure extends PatientApiBase
             ValidationRuleBuilder::identifierRules('origin_episode'),
             ValidationRuleBuilder::identifierCollectionRules('complication_details'),
             ValidationRuleBuilder::codeableConceptCollectionRules('used_codes'),
-            ValidationRuleBuilder::focalDeviceCollectionRules('focal_device')
+            ValidationRuleBuilder::focalDeviceCollectionRules('focal_device'),
         );
     }
 }

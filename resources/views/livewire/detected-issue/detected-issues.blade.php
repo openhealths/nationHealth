@@ -70,7 +70,7 @@
                     <select
                         name="filterStatus"
                         id="filterStatus"
-                        class="input-select peer w-full"
+                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
                         wire:model="filterStatus"
                     >
                         <option value="" selected>{{ __('forms.select') }}</option>
@@ -79,6 +79,10 @@
                         @endforeach
                     </select>
                     <label for="filterStatus" class="label">{{ __('forms.status.label') }}</label>
+
+                    @error('filterStatus')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -198,13 +202,21 @@
                                 type="text"
                                 name="filterIdentifiedDateTime"
                                 id="filterIdentifiedDateTime"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterIdentifiedDateTimeFrom') input-error @enderror @error('filterIdentifiedDateTimeTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
                             <label for="filterIdentifiedDateTime" class="wrapped-label">
                                 {{ __('detected-issues.identified_at_short') }}
                             </label>
+
+                            @error('filterIdentifiedDateTimeFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterIdentifiedDateTimeTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
@@ -249,13 +261,21 @@
                                 type="text"
                                 name="filterInsertedAt"
                                 id="filterInsertedAt"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterInsertedAtFrom') input-error @enderror @error('filterInsertedAtTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
                             <label for="filterInsertedAt" class="wrapped-label">
                                 {{ __('detected-issues.record_created_at') }}
                             </label>
+
+                            @error('filterInsertedAtFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterInsertedAtTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
                 </div>

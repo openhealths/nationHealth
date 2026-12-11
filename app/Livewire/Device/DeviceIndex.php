@@ -33,6 +33,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -63,30 +64,43 @@ class DeviceIndex extends BasePatientComponent
      *
      * @var string
      */
+    #[Url(as: 'name', except: '')]
     public string $filterName = '';
 
+    #[Url(as: 'type', except: '')]
     public string $filterType = '';
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'episode', except: '')]
     public string $filterEpisodeId = '';
 
+    #[Url(as: 'definition', except: '')]
     public string $filterDefinition = '';
 
+    #[Url(as: 'model_number', except: '')]
     public string $filterModelNumber = '';
 
+    #[Url(as: 'manufacturer', except: '')]
     public string $filterManufacturer = '';
 
+    #[Url(as: 'serial_number', except: '')]
     public string $filterSerialNumber = '';
 
+    #[Url(as: 'recorder', except: '')]
     public string $filterRecorder = '';
 
+    #[Url(as: 'recorder_legal_entity', except: '')]
     public string $filterRecorderLegalEntityId = '';
 
+    #[Url(as: 'inserted_at_from', except: '')]
     public string $filterInsertedAtFrom = '';
 
+    #[Url(as: 'inserted_at_to', except: '')]
     public string $filterInsertedAtTo = '';
 
     /**
@@ -153,6 +167,11 @@ class DeviceIndex extends BasePatientComponent
         $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DEVICE) ?? '';
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -179,25 +198,7 @@ class DeviceIndex extends BasePatientComponent
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'name' => $this->filterName ?: null,
-            'type' => $this->filterType ?: null,
-            'status' => $this->filterStatus ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'definition' => $this->filterDefinition ?: null,
-            'model_number' => $this->filterModelNumber ?: null,
-            'manufacturer' => $this->filterManufacturer ?: null,
-            'serial_number' => $this->filterSerialNumber ?: null,
-            'recorder' => $this->filterRecorder ?: null,
-            'inserted_at_from' => $this->filterInsertedAtFrom ?: null,
-            'inserted_at_to' => $this->filterInsertedAtTo ?: null,
-            'recorder_legal_entity_id' => $this->filterRecorderLegalEntityId ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -422,6 +423,34 @@ class DeviceIndex extends BasePatientComponent
         $this->recorderLegalEntities = LegalEntity::get()->map->only(['uuid', 'name'])->toArray();
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'name' => $this->filterName ?: null,
+            'type' => $this->filterType ?: null,
+            'status' => $this->filterStatus ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'definition' => $this->filterDefinition ?: null,
+            'model_number' => $this->filterModelNumber ?: null,
+            'manufacturer' => $this->filterManufacturer ?: null,
+            'serial_number' => $this->filterSerialNumber ?: null,
+            'recorder' => $this->filterRecorder ?: null,
+            'inserted_at_from' => $this->filterInsertedAtFrom ?: null,
+            'inserted_at_to' => $this->filterInsertedAtTo ?: null,
+            'recorder_legal_entity_id' => $this->filterRecorderLegalEntityId ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -438,6 +467,30 @@ class DeviceIndex extends BasePatientComponent
             'filterRecorderLegalEntityId' => ['nullable', 'uuid'],
             'filterInsertedAtFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterInsertedAtTo' => ['nullable', 'date_format:' . config('app.date_format')],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterName' => __('devices.name'),
+            'filterType' => __('devices.type'),
+            'filterStatus' => __('forms.status.label'),
+            'filterEncounterId' => __('encounters.plural'),
+            'filterEpisodeId' => __('episodes.plural'),
+            'filterDefinition' => __('devices.definition'),
+            'filterModelNumber' => __('devices.model_number'),
+            'filterManufacturer' => __('devices.manufacturer'),
+            'filterSerialNumber' => __('devices.serial_number'),
+            'filterRecorder' => __('devices.recorder'),
+            'filterRecorderLegalEntityId' => __('devices.recorder_legal_entity_id'),
+            'filterInsertedAtFrom' => __('devices.inserted_at'),
+            'filterInsertedAtTo' => __('devices.inserted_at'),
         ];
     }
 

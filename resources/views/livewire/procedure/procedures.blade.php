@@ -58,7 +58,7 @@
                         @change="$dispatch('procedure-category-changed')"
                         id="filterCategory"
                         name="filterCategory"
-                        class="input-select peer w-full"
+                        class="input-select peer w-full @error('filterCategory') input-error @enderror"
                     >
                         <option value="">
                             {{ __('forms.select') }} {{ mb_strtolower(__('procedures.category')) }}
@@ -72,6 +72,10 @@
                     <label for="filterCategory" class="label pointer-events-none">
                         {{ __('procedures.category') }}
                     </label>
+
+                    @error('filterCategory')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <x-forms.combobox
@@ -150,7 +154,7 @@
                             wire:model="filterStatus"
                             name="filterStatus"
                             id="filterStatus"
-                            class="input-select peer w-full"
+                            class="input-select peer w-full @error('filterStatus') input-error @enderror"
                         >
                             <option value="">
                                 {{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}
@@ -163,6 +167,10 @@
                         </select>
 
                         <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
+
+                        @error('filterStatus')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <x-forms.combobox

@@ -26,6 +26,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -38,22 +39,31 @@ class PatientSpecimens extends BasePatientComponent
 
     public EncounterCancellationForm $form;
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
+    #[Url(as: 'type', except: '')]
     public string $filterType = '';
 
+    #[Url(as: 'collected', except: '')]
     public string $filterCollectedRange = '';
 
+    #[Url(as: 'registered_by', except: '')]
     public string $filterRegisteredBy = '';
 
+    #[Url(as: 'container_identifier', except: '')]
     public string $filterContainerIdentifier = '';
 
+    #[Url(as: 'container_type', except: '')]
     public string $filterContainerType = '';
 
+    #[Url(as: 'parent', except: '')]
     public string $filterParent = '';
 
+    #[Url(as: 'request', except: '')]
     public string $filterRequest = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounter = '';
 
     /**
@@ -132,6 +142,11 @@ class PatientSpecimens extends BasePatientComponent
     {
         $this->getDictionary();
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -189,25 +204,7 @@ class PatientSpecimens extends BasePatientComponent
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        // The range picker keeps both bounds in one field
-        $collectedBounds = array_map('trim', explode('—', $this->filterCollectedRange));
-
-        $this->appliedFilters = array_filter([
-            'status' => $this->filterStatus ?: null,
-            'type' => $this->filterType ?: null,
-            'registered_by' => $this->filterRegisteredBy ?: null,
-            'collected_from' => $collectedBounds[0] ?: null,
-            'collected_to' => $collectedBounds[1] ?? null,
-            'container_identifier' => $this->filterContainerIdentifier ?: null,
-            'container_type' => $this->filterContainerType ?: null,
-            'parent' => $this->filterParent ?: null,
-            'request' => $this->filterRequest ?: null,
-            'encounter' => $this->filterEncounter ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -388,18 +385,70 @@ class PatientSpecimens extends BasePatientComponent
         ]);
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        // The range picker keeps both bounds in one field
+        $collectedBounds = array_map('trim', explode('—', $this->filterCollectedRange));
+
+        $this->appliedFilters = array_filter([
+            'status' => $this->filterStatus ?: null,
+            'type' => $this->filterType ?: null,
+            'registered_by' => $this->filterRegisteredBy ?: null,
+            'collected_from' => $collectedBounds[0] ?: null,
+            'collected_to' => $collectedBounds[1] ?? null,
+            'container_identifier' => $this->filterContainerIdentifier ?: null,
+            'container_type' => $this->filterContainerType ?: null,
+            'parent' => $this->filterParent ?: null,
+            'request' => $this->filterRequest ?: null,
+            'encounter' => $this->filterEncounter ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
             'filterStatus' => ['nullable', Rule::enum(Status::class)->except(Status::DRAFT)],
             'filterType' => ['nullable', 'string', new InDictionary('specimen_types')],
-            'filterCollectedRange' => ['nullable', 'string'],
+            'filterCollectedRange' => [
+                'nullable',
+                'string',
+                'regex:/^(0[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])\.\d{4}( — (0[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])\.\d{4})?$/u',
+            ],
             'filterRegisteredBy' => ['nullable', 'uuid'],
             'filterContainerIdentifier' => ['nullable', 'string'],
             'filterContainerType' => ['nullable', 'string', new InDictionary('specimen_container_types')],
             'filterParent' => ['nullable', 'uuid'],
             'filterRequest' => ['nullable', 'uuid'],
             'filterEncounter' => ['nullable', 'uuid'],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterStatus' => __('forms.status.label'),
+            'filterType' => __('specimens.specimen_type'),
+            'filterCollectedRange' => __('specimens.collection_date_range'),
+            'filterRegisteredBy' => __('specimens.employee_created_record'),
+            'filterContainerIdentifier' => __('specimens.container_id'),
+            'filterContainerType' => __('specimens.container_type'),
+            'filterParent' => __('specimens.parent_specimen'),
+            'filterRequest' => __('specimens.electronic_referral'),
+            'filterEncounter' => __('specimens.encounter'),
         ];
     }
 

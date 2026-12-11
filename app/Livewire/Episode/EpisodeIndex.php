@@ -36,6 +36,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -47,10 +48,13 @@ class EpisodeIndex extends BasePatientComponent
 
     public string $syncStatus = '';
 
+    #[Url(as: 'period', except: '')]
     public string $filterPeriodDateRange = '';
 
+    #[Url(as: 'code', except: '')]
     public string $filterCode = '';
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
     /**
@@ -82,6 +86,11 @@ class EpisodeIndex extends BasePatientComponent
         $this->getDictionary();
 
         $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_EPISODE) ?? '';
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -205,6 +214,17 @@ class EpisodeIndex extends BasePatientComponent
 
     public function search(): void
     {
+        $this->applySearchFilters();
+        $this->resetPage();
+    }
+
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
         $this->validate($this->filterValidationRules());
 
         // The picker keeps both bounds in one field, the API takes them as separate params
@@ -218,7 +238,6 @@ class EpisodeIndex extends BasePatientComponent
         ]);
 
         $this->isEHealthSearch = true;
-        $this->resetPage();
     }
 
     /**
@@ -238,7 +257,7 @@ class EpisodeIndex extends BasePatientComponent
             'filterPeriodDateRange' => [
                 'nullable',
                 'string',
-                'regex:/^\d{2}\.\d{2}\.\d{4}( — \d{2}\.\d{2}\.\d{4})?$/u',
+                'regex:/^(0[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])\.\d{4}( — (0[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])\.\d{4})?$/u',
             ],
         ];
     }

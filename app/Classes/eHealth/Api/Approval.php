@@ -6,14 +6,14 @@ namespace App\Classes\eHealth\Api;
 
 use App\Classes\eHealth\EHealthRequest as Request;
 use App\Classes\eHealth\EHealthResponse;
+use App\Classes\eHealth\ValidationRuleBuilder;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Classes\eHealth\ValidationRuleBuilder;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Illuminate\Http\Client\Response;
 
 class Approval extends Request
 {
@@ -44,6 +44,8 @@ class Approval extends Request
      * @param  array  $query  query params: granted_to, is_verified, is_expired, etc.
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/approvals/GET/api/patients/%7Bpatient_id%7D/approvals
      */
     public function getPatientApprovals(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -61,6 +63,8 @@ class Approval extends Request
      * @param  array  $query  query params: granted_to, is_verified, is_expired, etc.
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/approvals/GET/api/patients/%7Bpatient_id%7D/approvals/%7Bid%7D
      */
     public function getApprovalDetails(string $patientId, string $approvalUuid, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -76,6 +80,8 @@ class Approval extends Request
      * @param  array  $payload
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/approvals/POST/api/patients/%7Bpatient_id%7D/approvals
      */
     public function createApproval(string $patientId, array $payload): PromiseInterface|EHealthResponse
     {
@@ -108,6 +114,8 @@ class Approval extends Request
      * @param  array  $payload
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/approvals/PATCH/api/patients/%7Bpatient_id%7D/approvals/%7Bid%7D
      */
     public function verify(string $patientId, string $approvalId, array $payload): PromiseInterface|EHealthResponse
     {
@@ -134,6 +142,8 @@ class Approval extends Request
      * @param  string  $approvalId
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/approvals/PATCH/api/patients/%7Bpatiend_id%7D/approvals/%7Bid%7D/actions/resend
      */
     public function resendSms(string $patientId, string $approvalId): PromiseInterface|EHealthResponse
     {
@@ -149,6 +159,8 @@ class Approval extends Request
      * @param  string  $approvalId
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/approvals/PATCH/api/patients/%7Bpatiend_id%7D/approvals/%7Bid%7D/actions/cancel
     */
     public function cancelApproval(string $patientId, string $approvalId): PromiseInterface|EHealthResponse
     {
@@ -166,47 +178,47 @@ class Approval extends Request
     public function getPayloadForPersonDataApproval(array $payloadData): array
     {
         $payload = [
-           'granted_to' => [
-               'identifier' => [
-                   'type' => [
-                       'coding' => [
-                           [
-                               'system' => 'eHealth/resources',
-                               'code' => 'employee'
-                           ]
-                       ]
-                   ],
-                   'value' => $payloadData['employee_id'],
-               ]
-           ],
-           'created_by' => [
-               'identifier' => [
-                   'type' => [
-                       'coding' => [
-                           [
-                               'system' => 'eHealth/resources',
-                               'code' => 'employee'
-                           ]
-                       ]
-                   ],
-                   'value' => $payloadData['employee_id'],
-               ]
-           ],
-           'person' => [
-               'identifier' => [
-                   'type' => [
-                       'coding' => [
-                           [
-                               'system' => 'eHealth/resources',
-                               'code' => 'person'
-                           ]
-                       ]
-                   ],
-                   'value' => $payloadData['person_id'],
-               ]
-           ],
-           'access_level' => 'read',
-           'authorize_with' => $payloadData['authorize_with'] ?: null,
+            'granted_to' => [
+                'identifier' => [
+                    'type' => [
+                        'coding' => [
+                            [
+                                'system' => 'eHealth/resources',
+                                'code' => 'employee',
+                            ],
+                        ],
+                    ],
+                    'value' => $payloadData['employee_id'],
+                ],
+            ],
+            'created_by' => [
+                'identifier' => [
+                    'type' => [
+                        'coding' => [
+                            [
+                                'system' => 'eHealth/resources',
+                                'code' => 'employee',
+                            ],
+                        ],
+                    ],
+                    'value' => $payloadData['employee_id'],
+                ],
+            ],
+            'person' => [
+                'identifier' => [
+                    'type' => [
+                        'coding' => [
+                            [
+                                'system' => 'eHealth/resources',
+                                'code' => 'person',
+                            ],
+                        ],
+                    ],
+                    'value' => $payloadData['person_id'],
+                ],
+            ],
+            'access_level' => 'read',
+            'authorize_with' => $payloadData['authorize_with'] ?: null,
         ];
 
         return $payload;

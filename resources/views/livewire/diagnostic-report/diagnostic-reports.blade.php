@@ -50,7 +50,7 @@
                         wire:model.live="filterCategory"
                         id="filterCategory"
                         name="filterCategory"
-                        class="input-select peer w-full"
+                        class="input-select peer w-full @error('filterCategory') input-error @enderror"
                     >
                         <option value="">
                             {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.category')) }}
@@ -64,6 +64,10 @@
                     <label for="filterCategory" class="label pointer-events-none">
                         {{ __('diagnostic-reports.category') }}
                     </label>
+
+                    @error('filterCategory')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <x-forms.combobox
@@ -170,7 +174,7 @@
                                 "
                                 type="text"
                                 id="filterIssuedRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterIssuedFrom') input-error @enderror @error('filterIssuedTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -178,6 +182,14 @@
                             <label for="filterIssuedRange" class="wrapped-label">
                                 {{ __('forms.filter_date_range') }}
                             </label>
+
+                            @error('filterIssuedFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterIssuedTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 

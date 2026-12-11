@@ -9,10 +9,10 @@ use App\Classes\eHealth\Errors\MedicalEventsErrorTranslator;
 use App\Classes\eHealth\ValidationRuleBuilder;
 use App\Contracts\ApiErrorTranslator;
 use App\Enums\Person\DiagnosticReportStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Exceptions\EHealth\EHealthConnectionException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -27,7 +27,7 @@ class DiagnosticReport extends PatientApiBase
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/diagnostic-report-data-package/submit-diagnostic-report-package
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/POST/api/patients/%7Bid%7D/diagnostic_report_package
      */
     public function create(string $uuid, array $data = []): PromiseInterface|EHealthResponse
     {
@@ -44,7 +44,7 @@ class DiagnosticReport extends PatientApiBase
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/diagnostic-report-data-package/cancel-diagnostic-report-package
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bid%7D/diagnostic_report_package
      */
     public function cancel(string $uuid, array $data = []): PromiseInterface|EHealthResponse
     {
@@ -59,7 +59,7 @@ class DiagnosticReport extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/diagnostic-report/get-diagnostic-report-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/diagnostic_reports/%7Bdiagnostic_report_id%7D
      */
     public function getById(string $patientId, string $diagnosticReportId): PromiseInterface|EHealthResponse
     {
@@ -88,7 +88,7 @@ class DiagnosticReport extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/diagnostic-report/get-diagnostic-report-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/diagnostic_reports/
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -108,7 +108,7 @@ class DiagnosticReport extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/patient-summary/get-diagnostic-report-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/summary/diagnostic_reports/
      */
     public function getSummary(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -168,14 +168,14 @@ class DiagnosticReport extends PatientApiBase
     private function runDiagnosticReportValidation(array $replacedItems): array
     {
         $rules = collect($this->diagnosticReportValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Diagnostic report validation failed: ' . implode(', ', $validator->errors()->all())
+                'Diagnostic report validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -201,7 +201,7 @@ class DiagnosticReport extends PatientApiBase
                 'conclusion' => ['nullable', 'string'],
                 'explanatory_letter' => ['nullable', 'string', 'max:255'],
                 'ehealth_inserted_at' => ['required', 'date'],
-                'ehealth_updated_at' => ['required', 'date']
+                'ehealth_updated_at' => ['required', 'date'],
             ],
 
             // Identifier relationships
@@ -231,7 +231,7 @@ class DiagnosticReport extends PatientApiBase
 
             // Collections of identifiers
             ValidationRuleBuilder::identifierCollectionRules('specimens'),
-            ValidationRuleBuilder::identifierCollectionRules('used_references')
+            ValidationRuleBuilder::identifierCollectionRules('used_references'),
         );
     }
 }

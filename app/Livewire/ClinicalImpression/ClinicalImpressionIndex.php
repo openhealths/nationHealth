@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -49,16 +50,22 @@ class ClinicalImpressionIndex extends BasePatientComponent
 
     public array $episodes = [];
 
+    #[Url(as: 'code', except: '')]
     public string $filterCode = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'episode', except: '')]
     public string $filterEpisodeId = '';
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
+    #[Url(as: 'effective_date_from', except: '')]
     public string $filterEffectiveDateFrom = '';
 
+    #[Url(as: 'effective_date_to', except: '')]
     public string $filterEffectiveDateTo = '';
 
     /**
@@ -111,6 +118,11 @@ class ClinicalImpressionIndex extends BasePatientComponent
         $this->getDictionary();
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -141,25 +153,7 @@ class ClinicalImpressionIndex extends BasePatientComponent
 
     public function search(): void
     {
-        // eHealth searches the clinical impressions only with access to all the patient's data
-        if (!$this->hasPatientAccess) {
-            Session::flash('error', __('clinical-impressions.policy.search'));
-
-            return;
-        }
-
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'code' => $this->filterCode ?: null,
-            'status' => $this->filterStatus ?: null,
-            'effective_date_from' => $this->filterEffectiveDateFrom ?: null,
-            'effective_date_to' => $this->filterEffectiveDateTo ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -364,6 +358,34 @@ class ClinicalImpressionIndex extends BasePatientComponent
         ]);
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        // eHealth searches the clinical impressions only with access to all the patient's data
+        if (!$this->hasPatientAccess) {
+            Session::flash('error', __('clinical-impressions.policy.search'));
+
+            return;
+        }
+
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'code' => $this->filterCode ?: null,
+            'status' => $this->filterStatus ?: null,
+            'effective_date_from' => $this->filterEffectiveDateFrom ?: null,
+            'effective_date_to' => $this->filterEffectiveDateTo ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -373,6 +395,23 @@ class ClinicalImpressionIndex extends BasePatientComponent
             'filterStatus' => ['nullable', Rule::in(Status::values())],
             'filterEffectiveDateFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterEffectiveDateTo' => ['nullable', 'date_format:' . config('app.date_format')],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterCode' => __('clinical-impressions.code'),
+            'filterEncounterId' => __('encounters.plural'),
+            'filterEpisodeId' => __('episodes.plural'),
+            'filterStatus' => __('forms.status.label'),
+            'filterEffectiveDateFrom' => __('clinical-impressions.filter_effective_date_range'),
+            'filterEffectiveDateTo' => __('clinical-impressions.filter_effective_date_range'),
         ];
     }
 
