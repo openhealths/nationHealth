@@ -281,7 +281,9 @@
                                         ></span>
                                 @endif
                                 @if ($party->verification_status)
-                                    @php($partyVerification = VerificationStatus::tryFrom($party->verification_status))
+                                    @php
+                                        $partyVerification = VerificationStatus::tryFrom($party->verification_status);
+                                    @endphp
                                     <span class="flex items-center gap-1"
                                         >{{ __('party_verification.status') }}:
                                         <span class="{{ $partyVerification?->color() ?? 'badge-dark' }} !m-0 inline-block">
@@ -289,10 +291,14 @@
                                         </span>
                                     </span>
                                 @endif
-                                @php($verificationDetails = $this->partyVerificationDetails($party))
+                                @php
+                                    $verificationDetails = $this->partyVerificationDetails($party);
+                                @endphp
                                 @foreach (VerificationDirection::cases() as $direction)
                                     @if (!empty($verificationDetails[$direction->value]['verification_status']))
-                                        @php($directionStatus = $verificationDetails[$direction->value]['verification_status'])
+                                        @php
+                                            $directionStatus = $verificationDetails[$direction->value]['verification_status'];
+                                        @endphp
                                         <span
                                             >{{ $direction->label() }}:
                                             <span class="font-medium text-gray-700 dark:text-gray-200">
