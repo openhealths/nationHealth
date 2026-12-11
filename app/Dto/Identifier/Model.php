@@ -21,6 +21,14 @@ class Model
     public CodeableConceptModel $type;
 
     /**
+     * Human-readable label of the referenced resource, stored as the display value when it is known.
+     *
+     * @var string|null
+     */
+    #[Map(source: '[displayValue]')]
+    public ?string $displayValue = null;
+
+    /**
      * Form value mapped to this DTO.
      * The array is wrapped as FormIdentifier, since the mapper maps only objects.
      *
