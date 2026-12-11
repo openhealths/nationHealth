@@ -23,6 +23,16 @@ enum VerificationStatus: string
     case IN_REVIEW = 'IN_REVIEW';
 
     /**
+     * eHealth dictionary of party verification status labels.
+     */
+    public const string DICTIONARY = 'PARTY_VERIFICATION_STATUSES';
+
+    /**
+     * eHealth dictionary of party verification status reason labels.
+     */
+    public const string REASONS_DICTIONARY = 'PARTY_VERIFICATION_STATUS_REASONS';
+
+    /**
      * Statuses offered by the DRACS death status filter of the verification list.
      */
     public const array DRACS_DEATH_FILTER_OPTIONS = [

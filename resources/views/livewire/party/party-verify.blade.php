@@ -10,6 +10,16 @@
 
     {{-- Main Content Section --}}
     <x-section class="form shift-content mt-6">
+        @if (!empty($verificationDetails['verification_status']))
+            <div class="mb-4 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
+                <span>{{ __('party_verification.status') }}:</span>
+                <x-verification-status-badge
+                    :status="$verificationDetails['verification_status']"
+                    :label="$dictionaries[VerificationStatus::DICTIONARY][$verificationDetails['verification_status']] ?? null"
+                />
+            </div>
+        @endif
+
         {{-- 1. Verification Details Table --}}
         <x-tables.index
             :columns="[
@@ -21,7 +31,7 @@
             class="overflow-x-auto"
             table-class="min-w-full! table-auto!"
         >
-            {{-- Verification directions are filtered in PartyVerify::loadVerificationDetails() --}}
+            {{-- Verification directions are limited by the response validation in Party::validateDetails() --}}
             @forelse ($verificationDetails['details'] ?? [] as $key => $details)
                 @php
                     $status = data_get($details, 'verification_status');
@@ -41,14 +51,14 @@
                     <td>
                         <x-verification-status-badge
                             :status="$status"
-                            :label="$dictionaries['PARTY_VERIFICATION_STATUSES'][$status] ?? null"
+                            :label="$dictionaries[VerificationStatus::DICTIONARY][$status] ?? null"
                         />
                     </td>
 
                     {{-- Column 3: Reason --}}
                     <td class="text-gray-500 dark:text-gray-400">
                         <div>
-                            {{ $reason ? ($dictionaries['PARTY_VERIFICATION_STATUS_REASONS'][$reason] ?? __('party_verification.reasons.' . $reason)) : '-' }}
+                            {{ $reason ? ($dictionaries[VerificationStatus::REASONS_DICTIONARY][$reason] ?? __('party_verification.reasons.' . $reason)) : '-' }}
                         </div>
                         @if ($result)
                             <div class="text-xs text-gray-400">({{ __('forms.code') }}: {{ $result }})</div>

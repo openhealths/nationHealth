@@ -7,6 +7,7 @@ namespace App\Classes\eHealth\Api;
 use App\Classes\eHealth\EHealthRequest;
 use App\Classes\eHealth\EHealthResponse;
 use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -155,7 +156,7 @@ class Party extends EHealthRequest
      *
      * @param  EHealthResponse  $response  The response from the eHealth API.
      * @return array The valid items of the 'data' array from the response.
-     * @throws ValidationException
+     * @throws EHealthValidationException
      */
     protected function validateMany(EHealthResponse $response): array
     {
@@ -163,15 +164,16 @@ class Party extends EHealthRequest
 
         $validator = Validator::make(is_array($fullResponse) ? $fullResponse : [], ['data' => 'present|array']);
 
-        try {
-            $items = $validator->validated()['data'];
-        } catch (ValidationException $e) {
-            Log::error('eHealth party list validation failed.', [
-                'errors' => $e->errors(),
-                'data_received' => $fullResponse
+        if ($validator->fails()) {
+            Log::channel('e_health_errors')->error('eHealth party verification list validation failed.', [
+                'errors' => $validator->errors()->toArray(),
+                'data_received' => $fullResponse,
             ]);
-            throw $e;
+
+            throw new EHealthValidationException(['errors' => $validator->errors()->toArray()]);
         }
+
+        $items = $validator->validated()['data'];
 
         $rules = [
             'party_id' => 'required|uuid',
@@ -191,14 +193,17 @@ class Party extends EHealthRequest
         ];
 
         $validItems = [];
+        $itemErrors = [];
 
         foreach ($items as $index => $item) {
             $itemValidator = Validator::make(is_array($item) ? $item : [], $rules);
 
             if ($itemValidator->fails()) {
+                $itemErrors[$index] = $itemValidator->errors()->toArray();
+
                 Log::channel('e_health_errors')->warning('eHealth party verification list item skipped: validation failed.', [
                     'index' => $index,
-                    'errors' => $itemValidator->errors()->toArray(),
+                    'errors' => $itemErrors[$index],
                     'item_received' => $item,
                 ]);
 
@@ -206,6 +211,10 @@ class Party extends EHealthRequest
             }
 
             $validItems[] = $itemValidator->validated();
+        }
+
+        if ($items !== [] && $validItems === []) {
+            throw new EHealthValidationException(['errors' => $itemErrors]);
         }
 
         return $validItems;

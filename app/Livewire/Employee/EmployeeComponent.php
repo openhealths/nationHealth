@@ -8,6 +8,7 @@ use App\Classes\eHealth\EHealth;
 use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
+use App\Enums\Party\VerificationStatus;
 use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
@@ -31,6 +32,11 @@ use Throwable;
 abstract class EmployeeComponent extends Component
 {
     use FormTrait;
+
+    /**
+     * Dictionaries loaded with inactive values to label stored codes besides the role dictionaries.
+     */
+    public const array LABEL_DICTIONARIES = ['SCIENCE_DEGREE', VerificationStatus::DICTIONARY];
 
     public Form $form;
     #[Locked]
@@ -90,7 +96,7 @@ abstract class EmployeeComponent extends Component
         }
 
         $labelNames = array_intersect(
-            array_merge(array_keys(Form::ROLE_DICTIONARIES), ['SCIENCE_DEGREE', 'PARTY_VERIFICATION_STATUSES']),
+            array_merge(array_keys(Form::ROLE_DICTIONARIES), self::LABEL_DICTIONARIES),
             $catalogue->pluck('name')->all()
         );
         $this->dictionaries = array_replace(

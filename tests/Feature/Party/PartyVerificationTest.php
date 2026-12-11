@@ -8,6 +8,8 @@ use App\Classes\eHealth\Api\Party as PartyApi;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\JobStatus;
 use App\Enums\Party\VerificationDirection;
+use App\Enums\Party\VerificationStatus;
+use App\Exceptions\EHealth\EHealthValidationException;
 use App\Jobs\PartyVerificationDetailsUpsert;
 use App\Jobs\PartyVerificationSync;
 use App\Livewire\Party\PartyVerificationIndex;
@@ -23,7 +25,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Mockery;
 use ReflectionMethod;
@@ -352,6 +353,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
@@ -402,11 +404,12 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi = Mockery::mock(PartyApi::class);
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
-            ->times(3)
+            ->times(2)
             ->andReturn($mockResponse);
         $this->instance(PartyApi::class, $mockPartyApi);
 
@@ -445,6 +448,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
@@ -490,6 +494,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
@@ -531,6 +536,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
@@ -564,6 +570,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
         $mockPartyApi->shouldReceive('getDetails')->with($party->uuid)->andReturn($mockResponse);
 
         $updateResponse = Mockery::mock(EHealthResponse::class);
@@ -674,11 +681,13 @@ class PartyVerificationTest extends TestCase
             ],
         ];
 
-        $mockResponse = Mockery::mock(EHealthResponse::class);
-        $mockResponse->shouldReceive('json')->andReturn($detailResponse);
+        $response = new EHealthResponse(
+            new Response(200, [], json_encode(['data' => $detailResponse])),
+            (new ReflectionMethod(PartyApi::class, 'validateDetails'))->getClosure(new PartyApi())
+        );
 
         $mockPartyApi = Mockery::mock(PartyApi::class);
-        $mockPartyApi->shouldReceive('getDetails')->with($party->uuid)->andReturn($mockResponse);
+        $mockPartyApi->shouldReceive('getDetails')->with($party->uuid)->andReturn($response);
         $this->instance(PartyApi::class, $mockPartyApi);
 
         $component = Livewire::test(PartyVerify::class, ['legalEntity' => $legalEntity, 'party' => $party]);
@@ -690,7 +699,7 @@ class PartyVerificationTest extends TestCase
         }
 
         $component->assertSee(__('party_verification.recommendations.mvs_passport'));
-        $component->assertSee($component->get('dictionaries')['PARTY_VERIFICATION_STATUS_REASONS']['RULES_TRIGGERED'] ?? __('party_verification.reasons.RULES_TRIGGERED'));
+        $component->assertSee($component->get('dictionaries')[VerificationStatus::REASONS_DICTIONARY]['RULES_TRIGGERED'] ?? __('party_verification.reasons.RULES_TRIGGERED'));
         $component->assertDontSee(__('party_verification.recommendations.dracs_name_change'));
     }
 
@@ -733,8 +742,10 @@ class PartyVerificationTest extends TestCase
 
         $beforeUpdate = Mockery::mock(EHealthResponse::class);
         $beforeUpdate->shouldReceive('json')->andReturn($details('NOT_VERIFIED'));
+        $beforeUpdate->shouldReceive('validate')->andReturn($details('NOT_VERIFIED'));
         $afterUpdate = Mockery::mock(EHealthResponse::class);
         $afterUpdate->shouldReceive('json')->andReturn($details('VERIFIED'));
+        $afterUpdate->shouldReceive('validate')->andReturn($details('VERIFIED'));
 
         $mockPartyApi = Mockery::mock(PartyApi::class);
         $mockPartyApi->shouldReceive('getDetails')->with($party->uuid)->andReturn($beforeUpdate, $afterUpdate);
@@ -764,7 +775,7 @@ class PartyVerificationTest extends TestCase
         ]);
 
         $mockResponse = Mockery::mock(EHealthResponse::class);
-        $mockResponse->shouldReceive('validate')->andThrow(ValidationException::withMessages(['data' => 'The data field must be present.']));
+        $mockResponse->shouldReceive('validate')->andThrow(new EHealthValidationException(['errors' => ['data' => ['The data field must be present.']]]));
 
         $mockPartyApi = Mockery::mock(PartyApi::class);
         $mockPartyApi->shouldReceive('getMany')->once()->andReturn($mockResponse);

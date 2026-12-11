@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Party;
 
+use App\Enums\JobStatus;
 use App\Models\LegalEntity;
 use Illuminate\Support\Facades\Cache;
 
@@ -22,9 +23,6 @@ final class PartyVerificationBulkAccess
     public const string CACHE_KEY_PREFIX = 'party_verification_last_run:';
 
     public const int CACHE_TTL_SECONDS = 86400;
-
-    /** Period after a queued or failed bulk sync before the next login queues it again. */
-    public const int RETRY_AFTER_SECONDS = 3600;
 
     /**
      * @param  list<string>  $scopes
@@ -62,26 +60,35 @@ final class PartyVerificationBulkAccess
         return Cache::has(self::cacheKey($legalEntity->id));
     }
 
-    /**
-     * Blocks the login bulk sync of the legal entity for the given period.
-     *
-     * @param  LegalEntity  $legalEntity
-     * @param  int  $seconds  CACHE_TTL_SECONDS after a completed sync, RETRY_AFTER_SECONDS while queued or after a failure.
-     * @return void
-     */
-    public static function markSynced(LegalEntity $legalEntity, int $seconds = self::CACHE_TTL_SECONDS): void
+    public static function markSynced(LegalEntity $legalEntity): void
     {
-        Cache::put(self::cacheKey($legalEntity->id), true, $seconds);
+        Cache::put(self::cacheKey($legalEntity->id), true, self::CACHE_TTL_SECONDS);
+    }
+
+    public static function isBulkSyncInProgress(LegalEntity $legalEntity): bool
+    {
+        $status = $legalEntity->getEntityStatus(LegalEntity::ENTITY_PARTY_VERIFICATION);
+
+        if ($status instanceof JobStatus) {
+            return $status === JobStatus::PROCESSING;
+        }
+
+        if ($status === null || $status === '') {
+            return false;
+        }
+
+        return JobStatus::tryFrom((string) $status) === JobStatus::PROCESSING;
     }
 
     /**
      * Queue background bulk sync on login when token allows it and LE is not already covered.
-     * A PROCESSING status without a recent attempt is stale and does not block the sync.
      *
      * @param  list<string>  $scopes
      */
     public static function shouldQueueLoginSync(array $scopes, LegalEntity $legalEntity): bool
     {
-        return self::canBulkSync($scopes) && !self::wasSyncedRecently($legalEntity);
+        return self::canBulkSync($scopes)
+            && !self::wasSyncedRecently($legalEntity)
+            && !self::isBulkSyncInProgress($legalEntity);
     }
 }

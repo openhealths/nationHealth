@@ -7,6 +7,7 @@ namespace App\Livewire\Party;
 use App\Auth\EHealth\Services\TokenStorage;
 use App\Classes\eHealth\EHealth;
 use App\Enums\JobStatus;
+use App\Enums\Party\VerificationStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -48,7 +49,7 @@ class PartyVerificationIndex extends Component
     public bool $canDetailsSync = false;
 
     /**
-     * Labels of the PARTY_VERIFICATION_STATUSES and PARTY_VERIFICATION_STATUS_REASONS dictionaries keyed by dictionary name.
+     * Labels of the party verification status dictionary keyed by dictionary name.
      *
      * @var array<string, array<string, string>>
      */
@@ -63,7 +64,7 @@ class PartyVerificationIndex extends Component
     {
         $this->legalEntity = $legalEntity;
         $this->dictionaries = dictionary()->basics()
-            ->getMultipleFormatted(['PARTY_VERIFICATION_STATUSES'], onlyActive: false)
+            ->getMultipleFormatted([VerificationStatus::DICTIONARY], onlyActive: false)
             ->toArray();
         $this->refreshSyncCapabilities();
     }
@@ -127,6 +128,7 @@ class PartyVerificationIndex extends Component
         try {
             // LE comes from the OAuth token; the list schema rejects legal_entity_id as an additional property.
             $response = EHealth::party()->getMany([], 1);
+            $eHealthStatuses = $response->map($response->validate());
         } catch (EHealthConnectionException $e) {
             Log::error('Party verification bulk sync failed: no connection.', ['error' => $e->getMessage()]);
             $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_PARTY_VERIFICATION);
@@ -144,17 +146,15 @@ class PartyVerificationIndex extends Component
             return;
         }
 
-        $this->processPartyVerificationResponse($response, $this->legalEntity);
+        $this->processPartyVerificationResponse($eHealthStatuses, $this->legalEntity);
 
-        foreach ($response->map($response->validate()) as $partyUuid => $item) {
-            if (is_string($partyUuid) && is_array($item)) {
-                PartyVerificationCache::put($partyUuid, $item);
-            }
+        foreach ($eHealthStatuses as $partyUuid => $item) {
+            PartyVerificationCache::put($partyUuid, $item);
         }
 
-        if ($response->isNotLast()) {
-            PartyVerificationBulkAccess::markSynced($this->legalEntity, PartyVerificationBulkAccess::RETRY_AFTER_SECONDS);
+        PartyVerificationBulkAccess::markSynced($this->legalEntity);
 
+        if ($response->isNotLast()) {
             Bus::batch([
                 new PartyVerificationSync(
                     legalEntity: $this->legalEntity,
@@ -177,7 +177,6 @@ class PartyVerificationIndex extends Component
             return;
         }
 
-        PartyVerificationBulkAccess::markSynced($this->legalEntity);
         $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_PARTY_VERIFICATION);
         $this->notifyFlash(__('party_verification.messages.sync_success'));
     }

@@ -15,15 +15,12 @@ trait ProcessesPartyVerificationResponses
      * Processes a page of party verification statuses from GET /parties/verifications (list).
      * Used by PartyVerificationSync and PartyVerificationIndex bulk (:read) path.
      *
-     * @param  EHealthResponse  $response  The API response object.
+     * @param  array<string, array>  $eHealthStatuses  Validated and mapped page items keyed by party UUID.
      * @param  LegalEntity  $legalEntity  The legal entity context.
      * @return void
      */
-    private function processPartyVerificationResponse(EHealthResponse $response, LegalEntity $legalEntity): void
+    private function processPartyVerificationResponse(array $eHealthStatuses, LegalEntity $legalEntity): void
     {
-        $validatedData = $response->validate();
-        $eHealthStatuses = $response->map($validatedData);
-
         if (empty($eHealthStatuses)) {
             return;
         }

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Livewire\Party;
 
 use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Party\DracsDeathVerificationReason;
-use App\Enums\Party\VerificationDirection;
 use App\Enums\Party\VerificationStatus;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -17,6 +17,7 @@ use App\Traits\ProcessesPartyVerificationResponses;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -51,7 +52,7 @@ class PartyVerify extends Component
     public string $backUrl = '';
 
     /**
-     * Labels of the PARTY_VERIFICATION_STATUSES and PARTY_VERIFICATION_STATUS_REASONS dictionaries keyed by dictionary name.
+     * Labels of the party verification status and status reason dictionaries keyed by dictionary name.
      *
      * @var array<string, array<string, string>>
      */
@@ -62,7 +63,7 @@ class PartyVerify extends Component
         $this->legalEntity = $legalEntity;
         $this->party = $party;
         $this->dictionaries = dictionary()->basics()
-            ->getMultipleFormatted(['PARTY_VERIFICATION_STATUSES', 'PARTY_VERIFICATION_STATUS_REASONS'], onlyActive: false)
+            ->getMultipleFormatted([VerificationStatus::DICTIONARY, VerificationStatus::REASONS_DICTIONARY], onlyActive: false)
             ->toArray();
         $this->loadVerificationDetails();
         $this->status = VerificationStatus::VERIFIED->value;
@@ -97,46 +98,36 @@ class PartyVerify extends Component
     }
 
     /**
-     * Loads and filters verification details for the party from the eHealth API and stores them in the verification cache.
+     * Loads the validated verification details of the party from the eHealth API.
      *
      * @return void
      */
     public function loadVerificationDetails(): void
     {
         try {
-            $response = EHealth::party()->getDetails($this->party->uuid);
-            $data = is_array($response) ? $response : $response->json();
-
-            $allowedStreams = VerificationDirection::values();
-
-            if (!empty($data['data']['details']) && is_array($data['data']['details'])) {
-                $data['data']['details'] = array_filter(
-                    $data['data']['details'],
-                    static fn ($key) => in_array($key, $allowedStreams, true),
-                    ARRAY_FILTER_USE_KEY
-                );
-            } elseif (!empty($data['details']) && is_array($data['details'])) {
-                $data['details'] = array_filter(
-                    $data['details'],
-                    static fn ($key) => in_array($key, $allowedStreams, true),
-                    ARRAY_FILTER_USE_KEY
-                );
-            }
-
-            $this->verificationDetails = $data['data'] ?? $data;
-
-            if (!empty($this->verificationDetails['verification_status'])) {
-                PartyVerificationCache::put($this->party->uuid, $this->verificationDetails);
-            }
-        } catch (\Throwable $e) {
+            $this->showVerificationDetails(EHealth::party()->getDetails($this->party->uuid));
+        } catch (Throwable) {
             $this->verificationDetails = [];
         }
     }
 
     /**
+     * Validates the verification details response, shows it and stores it in the verification cache.
+     *
+     * @param  EHealthResponse  $response
+     * @return void
+     * @throws ValidationException
+     */
+    protected function showVerificationDetails(EHealthResponse $response): void
+    {
+        $this->verificationDetails = $response->validate();
+
+        PartyVerificationCache::put($this->party->uuid, $this->verificationDetails);
+    }
+
+    /**
      * Force-sync one party verification via GET /api/parties/{uuid}/verification.
-     * Same pattern as EmployeeRequestIndex::syncOne / PartyVerify::updateStatus:
-     * perform eHealth call, persist, then reload UI via loadVerificationDetails().
+     * Validates the response once, shows and caches it, then persists the overall status.
      */
     public function syncOne(): void
     {
@@ -165,9 +156,8 @@ class PartyVerify extends Component
 
             $response = EHealth::party()->getDetails($this->party->uuid);
 
+            $this->showVerificationDetails($response);
             $this->processPartyVerificationDetail($this->party->uuid, $response, $this->legalEntity);
-
-            $this->loadVerificationDetails();
             $this->party->refresh();
 
             $this->dispatch('flashMessage', [
@@ -252,7 +242,7 @@ class PartyVerify extends Component
                     'verification_status' => VerificationStatus::VERIFIED->value,
                     'verification_reason' => $this->reason,
                     'verification_comment' => filled($this->comment) ? $this->comment : null,
-                ]),
+                ], static fn (?string $value): bool => $value !== null),
             ];
 
             Log::channel('e_health_errors')->info('[PARTY UPDATE PAYLOAD]', [

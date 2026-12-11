@@ -38,7 +38,7 @@
                             <option value="">{{ __('forms.all') }}</option>
                             @foreach (VerificationStatus::DRACS_DEATH_FILTER_OPTIONS as $filterStatus)
                                 <option value="{{ $filterStatus->value }}">
-                                    {{ $dictionaries['PARTY_VERIFICATION_STATUSES'][$filterStatus->value] ?? $filterStatus->label() }}
+                                    {{ $dictionaries[VerificationStatus::DICTIONARY][$filterStatus->value] ?? $filterStatus->label() }}
                                 </option>
                             @endforeach
                         </select>
@@ -67,7 +67,7 @@
                                 <span>{{ __('party_verification.status') }}:</span>
                                 <x-verification-status-badge
                                     :status="$item['verification_status']"
-                                    :label="$dictionaries['PARTY_VERIFICATION_STATUSES'][$item['verification_status']] ?? null"
+                                    :label="$dictionaries[VerificationStatus::DICTIONARY][$item['verification_status']] ?? null"
                                 />
                             </span>
                         </div>
@@ -104,7 +104,7 @@
                                             @php($directionStatus = $item['details'][$direction->value]['verification_status'] ?? '-')
                                             <x-verification-status-badge
                                                 :status="$directionStatus"
-                                                :label="$dictionaries['PARTY_VERIFICATION_STATUSES'][$directionStatus] ?? null"
+                                                :label="$dictionaries[VerificationStatus::DICTIONARY][$directionStatus] ?? null"
                                             />
                                         </td>
                                     @endforeach
