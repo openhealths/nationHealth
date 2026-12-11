@@ -8,16 +8,16 @@ use App\Classes\eHealth\EHealth;
 use App\Core\Arr;
 use App\Enums\JobStatus;
 use App\Enums\Person\ProcedureStatus;
-use App\Exceptions\Signature\SignatureException;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Exceptions\Signature\SignatureException;
 use App\Jobs\ProcedureSync;
 use App\Livewire\Person\Records\BasePatientComponent;
 use App\Livewire\Procedure\Forms\ProcedureCancellationForm as Form;
 use App\Models\Declaration;
+use App\Models\Employee\Employee;
 use App\Models\Equipment;
 use App\Models\LegalEntity;
-use App\Models\Employee\Employee;
 use App\Models\MedicalEvents\Sql\Approval;
 use App\Models\MedicalEvents\Sql\Device;
 use App\Models\MedicalEvents\Sql\Identifier;
@@ -35,6 +35,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Throwable;
@@ -43,8 +44,8 @@ class ProcedureIndex extends BasePatientComponent
 {
     use BatchLegalEntityQueries;
     use HandlesSyncBatch;
-    use WithPagination;
     use WithFileUploads;
+    use WithPagination;
 
     public Form $form;
 
@@ -89,6 +90,14 @@ class ProcedureIndex extends BasePatientComponent
     public string $filterOriginEpisodeId = '';
 
     public string $filterDeviceId = '';
+
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
 
     public string $syncStatus = '';
 
@@ -155,7 +164,7 @@ class ProcedureIndex extends BasePatientComponent
     #[Computed]
     public function paginatedProcedures(): LengthAwarePaginator
     {
-        return $this->isSearching
+        return $this->isEHealthSearch
             ? $this->searchProceduresFromEHealth()
             : $this->paginateLocalProcedures();
     }
@@ -164,7 +173,18 @@ class ProcedureIndex extends BasePatientComponent
     {
         $this->validate($this->filterValidationRules());
 
-        $this->isSearching = true;
+        $this->appliedFilters = array_filter([
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'status' => $this->filterStatus ?: null,
+            'used_reference_id' => $this->filterUsedReferenceId ?: null,
+            'based_on' => $this->filterBasedOn ?: null,
+            'code' => $this->filterCode ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'origin_episode_id' => $this->filterOriginEpisodeId ?: null,
+            'device_id' => $this->filterDeviceId ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -180,7 +200,8 @@ class ProcedureIndex extends BasePatientComponent
             'filterEncounterId',
             'filterOriginEpisodeId',
             'filterDeviceId',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -200,7 +221,7 @@ class ProcedureIndex extends BasePatientComponent
         try {
             $response = EHealth::procedure()->getBySearchParams(
                 $this->uuid,
-                $this->hasPatientAccess ? [] : ['managing_organization_id' => legalEntity()->uuid]
+                $this->hasPatientAccess ? [] : ['managing_organization_id' => legalEntity()->uuid],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while synchronizing procedure');
@@ -226,7 +247,7 @@ class ProcedureIndex extends BasePatientComponent
 
         $this->loadFilterOptions();
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
@@ -242,7 +263,7 @@ class ProcedureIndex extends BasePatientComponent
             $this->redirectRoute(
                 'prepersons.procedure.view',
                 [legalEntity(), 'preperson' => $this->prepersonId, 'procedure' => $procedure->id],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -251,7 +272,7 @@ class ProcedureIndex extends BasePatientComponent
         $this->redirectRoute(
             'procedure.view',
             [legalEntity(), 'person' => $this->personId, 'procedure' => $procedure->id],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -354,12 +375,12 @@ class ProcedureIndex extends BasePatientComponent
             $signedPayload = $this->buildCancellationPackage(
                 $procedure,
                 $validated['statusReason'],
-                $explanatoryLetter
+                $explanatoryLetter,
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
                 'Error while building procedure cancellation package',
-                __('procedures.messages.cancel_package_prepare_error')
+                __('procedures.messages.cancel_package_prepare_error'),
             );
 
             return;
@@ -371,7 +392,7 @@ class ProcedureIndex extends BasePatientComponent
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             // Signing fields are kept, so after a failed signature the KNEDP and key do not have to be chosen again
@@ -383,7 +404,7 @@ class ProcedureIndex extends BasePatientComponent
         $statusReason = FhirResource::make()
             ->coding('eHealth/procedure_status_reasons', $validated['statusReason'])
             ->toCodeableConcept(
-                data_get($this->dictionaries, 'eHealth/procedure_status_reasons.' . $validated['statusReason'], '')
+                data_get($this->dictionaries, 'eHealth/procedure_status_reasons.' . $validated['statusReason'], ''),
             );
 
         try {
@@ -395,12 +416,12 @@ class ProcedureIndex extends BasePatientComponent
             Repository::procedure()->markAsEnteredInError(
                 $procedure,
                 $statusReason,
-                $explanatoryLetter
+                $explanatoryLetter,
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
                 'Error while sending procedure cancellation package',
-                __('procedures.messages.cancel_package_request_error')
+                __('procedures.messages.cancel_package_request_error'),
             );
 
             return;
@@ -408,7 +429,7 @@ class ProcedureIndex extends BasePatientComponent
             $this->handleDatabaseErrors(
                 $exception,
                 'Error while saving procedure cancellation status',
-                __('procedures.messages.cancel_package_save_error')
+                __('procedures.messages.cancel_package_save_error'),
             );
 
             return;
@@ -456,7 +477,7 @@ class ProcedureIndex extends BasePatientComponent
     private function buildCancellationPackage(
         Procedure $procedure,
         string $statusReason,
-        ?string $explanatoryLetter
+        ?string $explanatoryLetter,
     ): array {
         $procedureRaw = EHealth::procedure()
             ->getById($this->uuid, $procedure->uuid)
@@ -466,7 +487,7 @@ class ProcedureIndex extends BasePatientComponent
             $procedureRaw,
             $statusReason,
             $explanatoryLetter,
-            data_get($this->dictionaries, 'eHealth/procedure_status_reasons.' . $statusReason)
+            data_get($this->dictionaries, 'eHealth/procedure_status_reasons.' . $statusReason),
         );
     }
 
@@ -501,7 +522,7 @@ class ProcedureIndex extends BasePatientComponent
                     $data['createdAt'] = $procedure->created_at?->toDateTimeString();
 
                     return $data;
-                })
+                }),
         );
 
         return $paginator;
@@ -532,8 +553,8 @@ class ProcedureIndex extends BasePatientComponent
                 ->whereIn('uuid', $performerUuids)
                 ->with('party:id,last_name,first_name,second_name')
                 ->get(['uuid', 'party_id'])
-                ->mapWithKeys(static fn (Employee $employee): array => [
-                    $employee->uuid => $employee->fullName
+                ->mapWithKeys(static fn(Employee $employee): array => [
+                    $employee->uuid => $employee->fullName,
                 ])
                 ->filter();
 
@@ -561,7 +582,7 @@ class ProcedureIndex extends BasePatientComponent
         }
 
         return new LengthAwarePaginator(collect($procedures), $total, $perPage, $page, [
-            'path' => LengthAwarePaginator::resolveCurrentPath()
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
@@ -594,8 +615,8 @@ class ProcedureIndex extends BasePatientComponent
         $services = collect(dictionary()->services()->flattened()->toArray());
 
         $this->serviceCodes = $services
-            ->filter(static fn (array $service): bool => !empty($service['id']) && !empty($service['code']))
-            ->mapWithKeys(static fn (array $service): array => [$service['id'] => $service['code']])
+            ->filter(static fn(array $service): bool => !empty($service['id']) && !empty($service['code']))
+            ->mapWithKeys(static fn(array $service): array => [$service['id'] => $service['code']])
             ->toArray();
 
         $this->services = $services
@@ -614,7 +635,7 @@ class ProcedureIndex extends BasePatientComponent
                     'name' => $serviceCode
                         ? $serviceCode . ' | ' . $serviceName
                         : $serviceName,
-                    'category' => $service['category'] ?? null
+                    'category' => $service['category'] ?? null,
                 ];
             })
             ->filter()
@@ -634,7 +655,7 @@ class ProcedureIndex extends BasePatientComponent
         $usedReferences = Procedure::with('usedReferences')
             ->forPatient($this->patient())
             ->get()
-            ->flatMap(static fn (Procedure $procedure) => $procedure->usedReferences);
+            ->flatMap(static fn(Procedure $procedure) => $procedure->usedReferences);
 
         $equipmentNames = Equipment::with('names')
             ->whereIn('uuid', $usedReferences->pluck('value'))
@@ -642,11 +663,11 @@ class ProcedureIndex extends BasePatientComponent
             ->pluck('names.0.name', 'uuid');
 
         $this->usedReferences = $usedReferences
-            ->filter(static fn (?Identifier $identifier): bool => (bool) $identifier?->value)
-            ->map(static fn (Identifier $identifier): array => [
+            ->filter(static fn(?Identifier $identifier): bool => (bool) $identifier?->value)
+            ->map(static fn(Identifier $identifier): array => [
                 'uuid' => $identifier->value,
                 'name' => ($equipmentNames[$identifier->value] ?? $identifier->displayValue ?? '-')
-                    . ' | ' . $identifier->value
+                    . ' | ' . $identifier->value,
             ])
             ->unique('uuid')
             ->sortBy('name')
@@ -665,10 +686,10 @@ class ProcedureIndex extends BasePatientComponent
             ->forPatient($this->patient())
             ->get()
             ->pluck('basedOn')
-            ->filter(static fn (?Identifier $basedOn): bool => (bool) $basedOn?->value)
-            ->map(static fn (Identifier $basedOn): array => [
+            ->filter(static fn(?Identifier $basedOn): bool => (bool) $basedOn?->value)
+            ->map(static fn(Identifier $basedOn): array => [
                 'uuid' => $basedOn->value,
-                'name' => $basedOn->displayValue ?: $basedOn->value
+                'name' => $basedOn->displayValue ?: $basedOn->value,
             ])
             ->unique('uuid')
             ->sortBy('name')
@@ -687,9 +708,9 @@ class ProcedureIndex extends BasePatientComponent
             ->with('names')
             ->recentlyUpdatedFirst()
             ->get(['id', 'uuid'])
-            ->map(static fn (Device $device): array => [
+            ->map(static fn(Device $device): array => [
                 'uuid' => $device->uuid,
-                'name' => $device->names->first()?->value ?? $device->uuid
+                'name' => $device->names->first()?->value ?? $device->uuid,
             ])
             ->toArray();
     }
@@ -697,18 +718,11 @@ class ProcedureIndex extends BasePatientComponent
     private function buildSearchParams(): array
     {
         return array_filter([
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'status' => $this->filterStatus ?: null,
-            'used_reference_id' => $this->filterUsedReferenceId ?: null,
-            'based_on' => $this->filterBasedOn ?: null,
-            'code' => $this->filterCode ?: null,
+            ...$this->appliedFilters,
             'managing_organization_id' => $this->hasPatientAccess ? null : legalEntity()->uuid,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'origin_episode_id' => $this->filterOriginEpisodeId ?: null,
-            'device_id' => $this->filterDeviceId ?: null,
             'page' => $this->getPage(),
-            'page_size' => config('pagination.per_page')
-        ], static fn (mixed $value): bool => $value !== null && $value !== '');
+            'page_size' => config('pagination.per_page'),
+        ], static fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
     protected function filterValidationRules(): array
@@ -718,7 +732,7 @@ class ProcedureIndex extends BasePatientComponent
             'filterStatus' => [
                 'nullable',
                 Rule::in(ProcedureStatus::values()),
-                Rule::notIn([ProcedureStatus::DRAFT->value])
+                Rule::notIn([ProcedureStatus::DRAFT->value]),
             ],
             'filterEpisodeId' => ['nullable', 'uuid'],
             'filterUsedReferenceId' => ['nullable', 'uuid'],
@@ -737,7 +751,7 @@ class ProcedureIndex extends BasePatientComponent
 
         return view('livewire.procedure.procedures', [
             'services' => $this->services,
-            'serviceCodes' => $this->serviceCodes
+            'serviceCodes' => $this->serviceCodes,
         ]);
     }
 }

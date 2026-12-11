@@ -6,47 +6,47 @@ namespace App\Livewire\Approval;
 
 use App\Classes\eHealth\EHealth;
 use App\Core\Arr;
+use App\Enums\JobStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\EHealth\EHealthJobTimeoutException;
+use App\Jobs\ApprovalSync;
 use App\Models\CarePlan;
 use App\Models\LegalEntity;
-use App\Models\User;
 use App\Models\MedicalEvents\Sql\Approval;
 use App\Models\Person\Person;
-use App\Enums\JobStatus;
+use App\Models\User;
 use App\Notifications\SyncNotification;
 use App\Repositories\MedicalEvents\Repository;
-use App\Traits\LogsExceptions;
-use App\Traits\BatchLegalEntityQueries;
-use App\Jobs\ApprovalSync;
 use App\Services\MedicalEvents\PatientApprovalService;
+use App\Traits\BatchLegalEntityQueries;
+use App\Traits\LogsExceptions;
+use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Bus\Batch;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Carbon\Carbon;
 use Throwable;
 
 class ApprovalIndex extends Component
 {
+    use BatchLegalEntityQueries;
     use LogsExceptions;
     use WithPagination;
-    use BatchLegalEntityQueries;
 
     public array $patients = [];
     public array $employees = [];
@@ -65,7 +65,15 @@ class ApprovalIndex extends Component
     public string $filterReason = '';
     public string $filterAccessLevel = '';
 
-    public bool $isSearching = false;
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
+    public bool $isEHealthSearch = false;
     public bool $showCancelApprovalModal = false;
     public ?int $approvalToCancel = null;
 
@@ -83,13 +91,13 @@ class ApprovalIndex extends Component
     #[Computed]
     public function paginatedApprovals(): LengthAwarePaginator
     {
-        return $this->isSearching ? $this->searchApprovalsFromEHealth() : $this->paginateLocalApprovals();
+        return $this->isEHealthSearch ? $this->searchApprovalsFromEHealth() : $this->paginateLocalApprovals();
     }
 
     #[Computed]
     public function searchPatient(): ?Person
     {
-        return $this->isSearching ? Person::query()->with('names')->where('uuid', $this->filterPatientId)->firstOrFail() : null;
+        return $this->isEHealthSearch ? Person::query()->with('names')->where('uuid', $this->appliedFilters['patient_id'])->firstOrFail() : null;
     }
 
     #[Computed]
@@ -97,7 +105,7 @@ class ApprovalIndex extends Component
     {
         return Approval::query()->withAllRelations()
             ->with([
-                'approvable' => static fn (MorphTo $morphTo) => $morphTo->morphWith([
+                'approvable' => static fn(MorphTo $morphTo) => $morphTo->morphWith([
                     CarePlan::class => ['person'],
                 ]),
             ])
@@ -109,7 +117,19 @@ class ApprovalIndex extends Component
     public function search(): void
     {
         $this->validate($this->filterValidationRules());
-        $this->isSearching = true;
+
+        $this->appliedFilters = [
+            'patient_id' => $this->filterPatientId,
+            'granted_to' => $this->filterGrantedTo,
+            'granted_resources' => $this->filterGrantedResources,
+            'granted_resource_type' => $this->filterGrantedResourceType,
+            'is_verified' => $this->filterIsVerified,
+            'is_expired' => $this->filterIsExpired,
+            'reason' => $this->filterReason,
+            'access_level' => $this->filterAccessLevel,
+        ];
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -181,7 +201,7 @@ class ApprovalIndex extends Component
                 Bus::batch([new ApprovalSync(legalEntity(), page: 2)])
                     ->withOption('legal_entity_id', $legalEntityId)
                     ->withOption('token', Crypt::encryptString(
-                        Session::get(config('ehealth.api.oauth.bearer_token'))
+                        Session::get(config('ehealth.api.oauth.bearer_token')),
                     ))
                     ->withOption('user', $user)
                     ->withOption('patient_uuid', $patientUuid)
@@ -199,7 +219,7 @@ class ApprovalIndex extends Component
                         ]);
 
                         User::find($userId)?->notify(
-                            new SyncNotification('approval', 'failed')
+                            new SyncNotification('approval', 'failed'),
                         );
                     })
                     ->onQueue('sync')
@@ -208,7 +228,7 @@ class ApprovalIndex extends Component
 
                 legalEntity()->setEntityStatus(
                     JobStatus::PROCESSING,
-                    LegalEntity::ENTITY_APPROVAL
+                    LegalEntity::ENTITY_APPROVAL,
                 );
 
                 $user->notify(new SyncNotification('approval', 'started'));
@@ -217,7 +237,7 @@ class ApprovalIndex extends Component
             } catch (Throwable $exception) {
                 $this->handleDatabaseErrors(
                     $exception,
-                    'Error while dispatching ApprovalSync'
+                    'Error while dispatching ApprovalSync',
                 );
 
                 return;
@@ -225,7 +245,7 @@ class ApprovalIndex extends Component
         } else {
             legalEntity()->setEntityStatus(
                 JobStatus::COMPLETED,
-                LegalEntity::ENTITY_APPROVAL
+                LegalEntity::ENTITY_APPROVAL,
             );
 
             Session::flash('success', __('patients.sync_success'));
@@ -260,7 +280,7 @@ class ApprovalIndex extends Component
         $approval = Approval::query()
             ->with([
                 'createdBy',
-                'approvable' => static fn (MorphTo $morphTo) => $morphTo->morphWith([
+                'approvable' => static fn(MorphTo $morphTo) => $morphTo->morphWith([
                     CarePlan::class => ['person'],
                 ]),
             ])
@@ -302,7 +322,8 @@ class ApprovalIndex extends Component
             'filterIsExpired',
             'filterReason',
             'filterAccessLevel',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
         $this->resetValidation();
         $this->resetPage();
@@ -430,14 +451,14 @@ class ApprovalIndex extends Component
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
                 'Error while cancelling approval',
-                __('approval.messages.cancel_failed')
+                __('approval.messages.cancel_failed'),
             );
 
             return;
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors(
                 $exception,
-                'Error while storing cancelled approval'
+                'Error while storing cancelled approval',
             );
 
             return;
@@ -451,15 +472,15 @@ class ApprovalIndex extends Component
     protected function paginateLocalApprovals(): LengthAwarePaginator
     {
         return Approval::query()->withAllRelations()->with([
-            'approvable' => static fn (MorphTo $morphTo) => $morphTo->morphWith([
+            'approvable' => static fn(MorphTo $morphTo) => $morphTo->morphWith([
                 Person::class => ['names'],
-                CarePlan::class => ['person.names']
+                CarePlan::class => ['person.names'],
             ]),
         ])->where(static function (Builder $query): void {
             $employeeUuid = Auth::user()->activeDoctorEmployee()->uuid;
 
-            $query->whereHas('grantedTo', static fn (Builder $identifier): Builder => $identifier->where('value', $employeeUuid))
-                ->orWhereHas('createdBy', static fn (Builder $identifier): Builder => $identifier->where('value', $employeeUuid));
+            $query->whereHas('grantedTo', static fn(Builder $identifier): Builder => $identifier->where('value', $employeeUuid))
+                ->orWhereHas('createdBy', static fn(Builder $identifier): Builder => $identifier->where('value', $employeeUuid));
         })->latest()->paginate(config('pagination.per_page'));
     }
 
@@ -469,7 +490,7 @@ class ApprovalIndex extends Component
         $page = $this->getPage();
 
         try {
-            $response = EHealth::approval()->getPatientApprovals($this->filterPatientId, $this->buildSearchParams());
+            $response = EHealth::approval()->getPatientApprovals($this->appliedFilters['patient_id'], $this->buildSearchParams());
             $approvals = Arr::toCamelCase($response->validate());
             $total = $response->getPaging()['total_entries'];
         } catch (EHealthException|EHealthConnectionException $exception) {
@@ -492,11 +513,11 @@ class ApprovalIndex extends Component
             $remote = is_array($approval);
 
             return collect(data_get($approval, 'grantedResources', []))
-                ->map(static fn ($resource): array => [
+                ->map(static fn($resource): array => [
                     'uuid' => data_get($resource, $remote ? 'identifier.value' : 'grantedTo.value'),
                     'type' => data_get($resource, $remote ? 'identifier.type.coding.0.code' : 'grantedTo.identifier.type.coding.0.code'),
                 ]);
-        })->filter(static fn (array $resource): bool => filled($resource['uuid']) && filled($resource['type']))
+        })->filter(static fn(array $resource): bool => filled($resource['uuid']) && filled($resource['type']))
             ->groupBy('type');
 
         $records = [];
@@ -539,12 +560,12 @@ class ApprovalIndex extends Component
                             'diagnoses_group' => dictionary()->diagnoseGroups(),
                             'forbidden_group' => dictionary()->forbiddenGroups(),
                             'service_group' => dictionary()->services()
-                                ->flatMap(static fn (array $service): array => $service['groups'] ?? []),
+                                ->flatMap(static fn(array $service): array => $service['groups'] ?? []),
                         };
 
                         $group = $groups->firstWhere('id', $uuid);
 
-                        return $group ? trim(($group['code'] ?? '').' - '.($group['name'] ?? ''), ' -') : '-';
+                        return $group ? trim(($group['code'] ?? '') . ' - ' . ($group['name'] ?? ''), ' -') : '-';
                     }
 
                     $record = isset($records[$type]) ? $records[$type]->get($uuid) : null;
@@ -556,10 +577,10 @@ class ApprovalIndex extends Component
                     return data_get($resource, $remote ? 'displayValue' : 'grantedTo.displayValue') ?: __('approval.resource_not_synced');
                 })
                 ->merge(collect(data_get($approval, 'grantedResourceTypes', []))
-                    ->map(static fn ($resource): ?string => ($type = data_get(
+                    ->map(static fn($resource): ?string => ($type = data_get(
                         $resource,
-                        $remote ? 'coding.0.code' : 'codeableConcept.coding.0.code'
-                    )) ? __('approval.resource_types.'.$type) : null))
+                        $remote ? 'coding.0.code' : 'codeableConcept.coding.0.code',
+                    )) ? __('approval.resource_types.' . $type) : null))
                 ->filter()
                 ->values()
                 ->all();
@@ -575,19 +596,19 @@ class ApprovalIndex extends Component
         $employee = Auth::user()->activeDoctorEmployee();
         $approvals = Approval::query()->with([
             'reason', 'grantedResources.grantedTo',
-            'approvable' => static fn (MorphTo $morphTo) => $morphTo->morphWith([Person::class => ['names'], CarePlan::class => ['person.names']]),
-        ])->whereHas('grantedTo', static fn ($query) => $query->where('value', $employee->uuid))->get();
+            'approvable' => static fn(MorphTo $morphTo) => $morphTo->morphWith([Person::class => ['names'], CarePlan::class => ['person.names']]),
+        ])->whereHas('grantedTo', static fn($query) => $query->where('value', $employee->uuid))->get();
 
         $this->patients = Person::query()->with('names')->get(['id', 'uuid'])
-            ->map(static fn (Person $patient): array => ['uuid' => $patient->uuid, 'name' => $patient->fullName.' | '.$patient->uuid])
+            ->map(static fn(Person $patient): array => ['uuid' => $patient->uuid, 'name' => $patient->fullName . ' | ' . $patient->uuid])
             ->sortBy('name')->values()->all();
         $this->employees = [['uuid' => $employee->uuid, 'name' => $employee->fullName]];
-        $this->resources = $approvals->flatMap(static fn (Approval $approval) => $approval->grantedResources)->pluck('grantedTo')->filter()
-            ->map(static fn ($identifier): array => ['uuid' => $identifier->value, 'name' => ($identifier->displayValue ?: $identifier->value).' | '.$identifier->value])
+        $this->resources = $approvals->flatMap(static fn(Approval $approval) => $approval->grantedResources)->pluck('grantedTo')->filter()
+            ->map(static fn($identifier): array => ['uuid' => $identifier->value, 'name' => ($identifier->displayValue ?: $identifier->value) . ' | ' . $identifier->value])
             ->unique('uuid')->sortBy('name')->values()->all();
-        $this->reasons = $approvals->pluck('reason')->filter()->map(static fn ($reason): array => ['uuid' => $reason->value, 'name' => $reason->displayValue ?: $reason->value])
+        $this->reasons = $approvals->pluck('reason')->filter()->map(static fn($reason): array => ['uuid' => $reason->value, 'name' => $reason->displayValue ?: $reason->value])
             ->unique('uuid')->sortBy('name')->values()->all();
-        $this->resourceTypes = collect(__('approval.resource_types'))->map(static fn ($name, $code): array => ['code' => $code, 'name' => $name])->values()->all();
+        $this->resourceTypes = collect(__('approval.resource_types'))->map(static fn($name, $code): array => ['code' => $code, 'name' => $name])->values()->all();
         $this->booleanOptions = [['code' => 'true', 'name' => __('forms.yes')], ['code' => 'false', 'name' => __('forms.no')]];
         $this->accessLevels = [['code' => 'read', 'name' => __('patients.read')], ['code' => 'write', 'name' => __('patients.write')]];
     }
@@ -597,16 +618,11 @@ class ApprovalIndex extends Component
         $canViewAll = Auth::user()->can('viewAllForPatient', [Approval::class, $this->searchPatient]);
 
         return array_filter([
-            'granted_to' => $this->filterGrantedTo ?: ($canViewAll ? '' : Auth::user()->activeDoctorEmployee()->uuid),
-            'granted_resources' => $this->filterGrantedResources,
-            'granted_resource_type' => $this->filterGrantedResourceType,
-            'is_verified' => $this->filterIsVerified,
-            'is_expired' => $this->filterIsExpired,
-            'reason' => $this->filterReason,
-            'access_level' => $this->filterAccessLevel,
+            ...Arr::except($this->appliedFilters, 'patient_id'),
+            'granted_to' => $this->appliedFilters['granted_to'] ?: ($canViewAll ? '' : Auth::user()->activeDoctorEmployee()->uuid),
             'page' => $this->getPage(),
             'page_size' => config('pagination.per_page'),
-        ], static fn (mixed $value): bool => $value !== null && $value !== '');
+        ], static fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
     protected function filterValidationRules(): array

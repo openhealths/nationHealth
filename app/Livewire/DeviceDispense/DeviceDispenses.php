@@ -4,38 +4,39 @@ declare(strict_types=1);
 
 namespace App\Livewire\DeviceDispense;
 
+use App\Classes\eHealth\EHealth;
 use App\Core\Arr;
+use App\Enums\DeviceDispense\Status;
 use App\Enums\JobStatus;
 use App\Enums\MedicalProgram\Type;
-use App\Enums\DeviceDispense\Status;
-use App\Models\CarePlanActivity;
-use App\Models\Declaration;
-use App\Models\LegalEntity;
-use App\Models\CarePlan;
-use App\Models\MedicalEvents\Sql\Approval;
-use App\Models\MedicalEvents\Sql\Procedure;
-use App\Models\Employee\Employee;
-use App\Models\MedicalEvents\Sql\DeviceDispense;
-use App\Models\MedicalEvents\Sql\DeviceRequestRequest;
-use App\Models\MedicalEvents\Sql\Device;
-use App\Classes\eHealth\EHealth;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Jobs\DeviceDispenseSync;
-use App\Repositories\MedicalEvents\Repository;
 use App\Livewire\Person\Records\BasePatientComponent;
+use App\Models\CarePlan;
+use App\Models\CarePlanActivity;
+use App\Models\Declaration;
+use App\Models\Employee\Employee;
+use App\Models\LegalEntity;
+use App\Models\MedicalEvents\Sql\Approval;
+use App\Models\MedicalEvents\Sql\Device;
+use App\Models\MedicalEvents\Sql\DeviceDispense;
+use App\Models\MedicalEvents\Sql\DeviceRequestRequest;
+use App\Models\MedicalEvents\Sql\Procedure;
+use App\Repositories\MedicalEvents\Repository;
+use App\Rules\InDictionary;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\HandlesSyncBatch;
-use App\Rules\InDictionary;
+use Carbon\CarbonImmutable;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Livewire\Attributes\Computed;
-use Livewire\WithPagination;
-use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Livewire\WithPagination;
 use Throwable;
 
 class DeviceDispenses extends BasePatientComponent
@@ -61,6 +62,15 @@ class DeviceDispenses extends BasePatientComponent
     public string $filterDispenseDateTo = '';
     public string $filterCreatedAtFrom = '';
     public string $filterCreatedAtTo = '';
+
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
     public string $syncStatus = '';
 
     public array $practitioners = [];
@@ -135,14 +145,49 @@ class DeviceDispenses extends BasePatientComponent
     #[Computed]
     public function paginatedDeviceDispenses(): LengthAwarePaginator
     {
-        return $this->isSearching ? $this->searchDeviceDispensesFromEHealth() : $this->paginateLocalDeviceDispenses();
+        return $this->isEHealthSearch ? $this->searchDeviceDispensesFromEHealth() : $this->paginateLocalDeviceDispenses();
     }
 
     public function search(): void
     {
         $this->validate($this->filterValidationRules());
 
-        $this->isSearching = true;
+        $this->appliedFilters = array_filter([
+            'device' => $this->filterDeviceId ?: null,
+            'device_code' => $this->filterDeviceCode ?: null,
+            'encounter' => $this->filterEncounterId ?: null,
+            'status' => $this->filterStatus ?: null,
+            'context_episode_id' => $this->filterEpisodeId ?: null,
+            'performer_legal_entity' => $this->filterOrganization ?: null,
+            'performer' => $this->filterPractitioner ?: null,
+            'part_of' => $this->filterProcedureId ?: null,
+            'based_on' => $this->filterBasedOnId ?: null,
+            'location' => $this->filterLocationId ?: null,
+            'program' => $this->filterProgramId ?: null,
+            'origin_episode_id' => $this->filterRelatedEpisodeId ?: null,
+            'when_handed_over_from' => $this->filterDispenseDateFrom
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateFrom, config('app.timezone'))
+                    ->startOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString() : null,
+            'when_handed_over_to' => $this->filterDispenseDateTo
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateTo, config('app.timezone'))
+                    ->endOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString() : null,
+            'inserted_at_from' => $this->filterCreatedAtFrom
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterCreatedAtFrom, config('app.timezone'))
+                    ->startOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString() : null,
+            'inserted_at_to' => $this->filterCreatedAtTo
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterCreatedAtTo, config('app.timezone'))
+                    ->endOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString() : null,
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -166,7 +211,8 @@ class DeviceDispenses extends BasePatientComponent
             'filterDispenseDateTo',
             'filterCreatedAtFrom',
             'filterCreatedAtTo',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -217,9 +263,9 @@ class DeviceDispenses extends BasePatientComponent
                 [
                     legalEntity(),
                     'preperson' => $this->prepersonId,
-                    'deviceDispense' => $deviceDispense->id
+                    'deviceDispense' => $deviceDispense->id,
                 ],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -230,9 +276,9 @@ class DeviceDispenses extends BasePatientComponent
             [
                 legalEntity(),
                 'person' => $this->personId,
-                'deviceDispense' => $deviceDispense->id
+                'deviceDispense' => $deviceDispense->id,
             ],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -249,7 +295,7 @@ class DeviceDispenses extends BasePatientComponent
         try {
             $response = EHealth::deviceDispense()->getBySearchParams(
                 $this->uuid,
-                $this->hasPatientAccess ? [] : ['performer_legal_entity' => legalEntity()->uuid]
+                $this->hasPatientAccess ? [] : ['performer_legal_entity' => legalEntity()->uuid],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while synchronizing device dispense');
@@ -275,7 +321,7 @@ class DeviceDispenses extends BasePatientComponent
 
         $this->loadFilterOptions();
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
@@ -288,7 +334,7 @@ class DeviceDispenses extends BasePatientComponent
             ->paginate(config('pagination.per_page'));
 
         $performerUuids = $paginator->getCollection()
-            ->map(static fn (DeviceDispense $dispense): ?string => $dispense->performer?->value)
+            ->map(static fn(DeviceDispense $dispense): ?string => $dispense->performer?->value)
             ->filter()
             ->unique()
             ->values()
@@ -297,7 +343,7 @@ class DeviceDispenses extends BasePatientComponent
         $employeeNames = $this->getEmployeeNames($performerUuids);
 
         $legalEntityUuids = $paginator->getCollection()
-            ->map(static fn (DeviceDispense $dispense): ?string => $dispense->performerLegalEntity?->value)
+            ->map(static fn(DeviceDispense $dispense): ?string => $dispense->performerLegalEntity?->value)
             ->filter()
             ->unique()
             ->values()
@@ -346,7 +392,7 @@ class DeviceDispenses extends BasePatientComponent
         $episodeIds = Repository::deviceDispense()->getEpisodeIdsByEncounterUuids(
             $this->patient(),
             $encounterUuids,
-            $this->hasPatientAccess
+            $this->hasPatientAccess,
         );
 
         $paginator->setCollection(
@@ -377,8 +423,8 @@ class DeviceDispenses extends BasePatientComponent
                     $data['createdAt'] = $dispense->created_at?->toDateTimeString();
 
                     return $data;
-                }
-            )
+                },
+            ),
         );
 
         return $paginator;
@@ -397,14 +443,14 @@ class DeviceDispenses extends BasePatientComponent
         try {
             $response = EHealth::deviceDispense()->getBySearchParams(
                 $this->uuid,
-                $this->buildSearchParams()
+                $this->buildSearchParams(),
             );
 
             $validatedData = $response->validate();
 
             Repository::deviceDispense()->assertPatientSubjects(
                 $this->patient(),
-                $validatedData
+                $validatedData,
             );
 
             $deviceDispenses = collect(Arr::toCamelCase($this->formatDatesForDisplay($validatedData, 'd.m.Y H:i')));
@@ -438,7 +484,7 @@ class DeviceDispenses extends BasePatientComponent
             $episodeIds = Repository::deviceDispense()->getEpisodeIdsByEncounterUuids(
                 $this->patient(),
                 $encounterUuids,
-                $this->hasPatientAccess
+                $this->hasPatientAccess,
             );
 
             $deviceDispenses = $deviceDispenses->map(
@@ -462,7 +508,7 @@ class DeviceDispenses extends BasePatientComponent
                     $deviceDispense['createdAt'] = data_get($deviceDispense, 'ehealthInsertedAt');
 
                     return $deviceDispense;
-                }
+                },
             );
 
             $total = $response->getPaging()['total_entries'];
@@ -484,8 +530,8 @@ class DeviceDispenses extends BasePatientComponent
             $perPage,
             $page,
             [
-                'path' => LengthAwarePaginator::resolveCurrentPath()
-            ]
+                'path' => LengthAwarePaginator::resolveCurrentPath(),
+            ],
         );
     }
 
@@ -548,9 +594,9 @@ class DeviceDispenses extends BasePatientComponent
     private function getDevices(): void
     {
         $this->devices = dictionary()->deviceDefinitions()
-            ->map(static fn (array $deviceDefinition): array => [
+            ->map(static fn(array $deviceDefinition): array => [
                 'uuid' => $deviceDefinition['id'],
-                'name' => data_get($deviceDefinition, 'device_names.0.name') ?? $deviceDefinition['id']
+                'name' => data_get($deviceDefinition, 'device_names.0.name') ?? $deviceDefinition['id'],
             ])
             ->unique('uuid')
             ->sortBy('name')
@@ -561,11 +607,11 @@ class DeviceDispenses extends BasePatientComponent
     private function getDeviceTypes(): void
     {
         $this->deviceTypes = collect(
-            data_get($this->dictionaries, 'device_definition_classification_type', [])
+            data_get($this->dictionaries, 'device_definition_classification_type', []),
         )
-            ->map(static fn (string $name, string|int $code): array => [
+            ->map(static fn(string $name, string|int $code): array => [
                 'code' => (string) $code,
-                'name' => $name
+                'name' => $name,
             ])
             ->sortBy('name')
             ->values()
@@ -575,7 +621,7 @@ class DeviceDispenses extends BasePatientComponent
     private function getOrganizationsFromDb(): void
     {
         $this->organizations = LegalEntity::query()
-            ->when(!$this->hasPatientAccess, static fn ($query) => $query->whereUuid(legalEntity()->uuid))
+            ->when(!$this->hasPatientAccess, static fn($query) => $query->whereUuid(legalEntity()->uuid))
             ->get(['uuid', 'edr', 'beneficiary'])
             ->map->only(['uuid', 'name'])
             ->toArray();
@@ -588,9 +634,9 @@ class DeviceDispenses extends BasePatientComponent
             ->select(['uuid', 'party_id'])
             ->with('party:id,last_name,first_name,second_name')
             ->get()
-            ->map(static fn (Employee $employee): array => [
+            ->map(static fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
-                'name' => $employee->fullName
+                'name' => $employee->fullName,
             ])
             ->toArray();
     }
@@ -601,11 +647,11 @@ class DeviceDispenses extends BasePatientComponent
             ->mapWithKeys(static function (array $service): array {
                 $name = collect([
                     data_get($service, 'code'),
-                    data_get($service, 'name')
+                    data_get($service, 'name'),
                 ])->filter()->implode(' | ');
 
                 return [
-                    data_get($service, 'id') => $name
+                    data_get($service, 'id') => $name,
                 ];
             });
 
@@ -615,7 +661,7 @@ class DeviceDispenses extends BasePatientComponent
             ->map(static function (Procedure $procedure) use ($services): array {
                 return [
                     'uuid' => $procedure->uuid,
-                    'name' => $services->get($procedure->code?->value) ?: $procedure->uuid
+                    'name' => $services->get($procedure->code?->value) ?: $procedure->uuid,
                 ];
             })
             ->sortBy('name')
@@ -635,11 +681,11 @@ class DeviceDispenses extends BasePatientComponent
             ->whereNotNull('based_on_id')
             ->with('basedOn')
             ->get(['id', 'based_on_id'])
-            ->map(static fn (DeviceDispense $dispense): array => [
+            ->map(static fn(DeviceDispense $dispense): array => [
                 'uuid' => $dispense->basedOn?->value,
-                'name' => $dispense->basedOn?->displayValue ?: $dispense->basedOn?->value
+                'name' => $dispense->basedOn?->displayValue ?: $dispense->basedOn?->value,
             ])
-            ->filter(static fn (array $request): bool => !empty($request['uuid']))
+            ->filter(static fn(array $request): bool => !empty($request['uuid']))
             ->unique('uuid')
             ->sortBy('name')
             ->values()
@@ -669,9 +715,9 @@ class DeviceDispenses extends BasePatientComponent
     {
         $this->programs = dictionary()->medicalPrograms()
             ->where('type', Type::DEVICE->value)
-            ->map(static fn (array $program): array => [
+            ->map(static fn(array $program): array => [
                 'uuid' => $program['id'],
-                'name' => $program['name']
+                'name' => $program['name'],
             ])
             ->sortBy('name')
             ->values()
@@ -690,9 +736,9 @@ class DeviceDispenses extends BasePatientComponent
             ->wherePersonId($this->personId)
             ->whereNotNull('uuid')
             ->get(['uuid', 'title'])
-            ->map(static fn (CarePlan $carePlan): array => [
+            ->map(static fn(CarePlan $carePlan): array => [
                 'uuid' => $carePlan->uuid,
-                'name' => $carePlan->title ?: $carePlan->uuid
+                'name' => $carePlan->title ?: $carePlan->uuid,
             ])
             ->sortBy('name')
             ->values()
@@ -705,8 +751,8 @@ class DeviceDispenses extends BasePatientComponent
             ->whereIn('uuid', $uuids)
             ->with('party:id,last_name,first_name,second_name')
             ->get(['uuid', 'party_id'])
-            ->mapWithKeys(static fn (Employee $employee): array => [
-                $employee->uuid => $employee->fullName
+            ->mapWithKeys(static fn(Employee $employee): array => [
+                $employee->uuid => $employee->fullName,
             ])
             ->filter()
             ->toArray();
@@ -717,8 +763,8 @@ class DeviceDispenses extends BasePatientComponent
         return LegalEntity::query()
             ->whereIn('uuid', $uuids)
             ->get(['uuid', 'edr', 'beneficiary'])
-            ->mapWithKeys(static fn (LegalEntity $legalEntity): array => [
-                $legalEntity->uuid => $legalEntity->name
+            ->mapWithKeys(static fn(LegalEntity $legalEntity): array => [
+                $legalEntity->uuid => $legalEntity->name,
             ])
             ->filter()
             ->toArray();
@@ -729,41 +775,11 @@ class DeviceDispenses extends BasePatientComponent
         $performerLegalEntityId = $this->hasPatientAccess ? null : legalEntity()->uuid;
 
         return array_filter([
-            'device' => $this->filterDeviceId ?: null,
-            'device_code' => $this->filterDeviceCode ?: null,
-            'encounter' => $this->filterEncounterId ?: null,
-            'status' => $this->filterStatus ?: null,
-            'context_episode_id' => $this->filterEpisodeId ?: null,
-            'performer_legal_entity' => $performerLegalEntityId ?? ($this->filterOrganization ?: null),
-            'performer' => $this->filterPractitioner ?: null,
-            'part_of' => $this->filterProcedureId ?: null,
-            'based_on' => $this->filterBasedOnId ?: null,
-            'location' => $this->filterLocationId ?: null,
-            'program' => $this->filterProgramId ?: null,
-            'origin_episode_id' => $this->filterRelatedEpisodeId ?: null,
-            'when_handed_over_from' => $this->filterDispenseDateFrom
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateFrom, config('app.timezone'))
-                    ->startOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString() : null,
-            'when_handed_over_to' => $this->filterDispenseDateTo
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateTo, config('app.timezone'))
-                    ->endOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString() : null,
-            'inserted_at_from' => $this->filterCreatedAtFrom
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterCreatedAtFrom, config('app.timezone'))
-                    ->startOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString() : null,
-            'inserted_at_to' => $this->filterCreatedAtTo
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterCreatedAtTo, config('app.timezone'))
-                    ->endOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString() : null,
+            ...$this->appliedFilters,
+            'performer_legal_entity' => $performerLegalEntityId ?? ($this->appliedFilters['performer_legal_entity'] ?? null),
             'page' => $this->getPage(),
-            'page_size' => config('pagination.per_page')
-        ], static fn (mixed $value): bool => $value !== null && $value !== '');
+            'page_size' => config('pagination.per_page'),
+        ], static fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
     protected function filterValidationRules(): array
@@ -785,7 +801,7 @@ class DeviceDispenses extends BasePatientComponent
             'filterDispenseDateFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterDispenseDateTo' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterCreatedAtFrom' => ['nullable', 'date_format:' . config('app.date_format')],
-            'filterCreatedAtTo' => ['nullable', 'date_format:' . config('app.date_format')]
+            'filterCreatedAtTo' => ['nullable', 'date_format:' . config('app.date_format')],
         ];
     }
 

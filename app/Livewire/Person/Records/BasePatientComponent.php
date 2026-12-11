@@ -50,11 +50,11 @@ abstract class BasePatientComponent extends Component
     public string $patientFullName;
 
     /**
-     * Whether the list is showing eHealth API search results instead of local observations.
+     * Whether the list is showing eHealth API search results instead of the local records.
      *
      * @var bool
      */
-    public bool $isSearching = false;
+    public bool $isEHealthSearch = false;
 
     /**
      * Patient declaration number.

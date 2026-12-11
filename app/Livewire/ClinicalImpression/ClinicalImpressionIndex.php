@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -59,6 +60,14 @@ class ClinicalImpressionIndex extends BasePatientComponent
     public string $filterEffectiveDateFrom = '';
 
     public string $filterEffectiveDateTo = '';
+
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
 
     public string $syncStatus = '';
 
@@ -125,7 +134,7 @@ class ClinicalImpressionIndex extends BasePatientComponent
     #[Computed]
     public function paginatedClinicalImpressions(): LengthAwarePaginator
     {
-        return $this->isSearching
+        return $this->isEHealthSearch
             ? $this->searchClinicalImpressionsFromEHealth()
             : $this->paginateLocalClinicalImpressions();
     }
@@ -141,7 +150,16 @@ class ClinicalImpressionIndex extends BasePatientComponent
 
         $this->validate($this->filterValidationRules());
 
-        $this->isSearching = true;
+        $this->appliedFilters = array_filter([
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'code' => $this->filterCode ?: null,
+            'status' => $this->filterStatus ?: null,
+            'effective_date_from' => $this->filterEffectiveDateFrom ?: null,
+            'effective_date_to' => $this->filterEffectiveDateTo ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -188,7 +206,7 @@ class ClinicalImpressionIndex extends BasePatientComponent
 
         $this->loadFilterOptions();
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
@@ -219,7 +237,7 @@ class ClinicalImpressionIndex extends BasePatientComponent
             $this->redirectRoute(
                 'prepersons.clinical-impressions.view',
                 [legalEntity(), 'preperson' => $this->prepersonId, 'clinicalImpression' => $clinicalImpression->id],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -228,7 +246,7 @@ class ClinicalImpressionIndex extends BasePatientComponent
         $this->redirectRoute(
             'persons.clinical-impressions.view',
             [legalEntity(), 'person' => $this->personId, 'clinicalImpression' => $clinicalImpression->id],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -241,7 +259,8 @@ class ClinicalImpressionIndex extends BasePatientComponent
             'filterStatus',
             'filterEffectiveDateFrom',
             'filterEffectiveDateTo',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -325,14 +344,9 @@ class ClinicalImpressionIndex extends BasePatientComponent
         $page = $this->getPage();
 
         $params = array_filter([
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'code' => $this->filterCode ?: null,
-            'status' => $this->filterStatus ?: null,
-            'effective_date_from' => $this->filterEffectiveDateFrom ?: null,
-            'effective_date_to' => $this->filterEffectiveDateTo ?: null,
+            ...$this->appliedFilters,
             'page' => $page,
-            'page_size' => $perPage
+            'page_size' => $perPage,
         ]);
 
         try {
@@ -346,7 +360,7 @@ class ClinicalImpressionIndex extends BasePatientComponent
         }
 
         return new LengthAwarePaginator(collect($clinicalImpressions), $total, $perPage, $page, [
-            'path' => LengthAwarePaginator::resolveCurrentPath()
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
@@ -375,7 +389,7 @@ class ClinicalImpressionIndex extends BasePatientComponent
      */
     protected function afterEncounterCancelled(): void
     {
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 

@@ -99,7 +99,7 @@
                     @foreach ($employeeRoles as $employeeRole)
                         @php
                             // After a search the rows hold the found data: names come from the stored records, dates are UTC strings
-                            if ($this->isSearching) {
+                            if ($this->isEHealthSearch) {
                                 $localRole = $this->localEmployeeRoles->get($employeeRole->uuid);
                                 $employee = $this->employeesByUuid->get($employeeRole->employeeUuid);
                                 $healthcareService = $this->healthcareServicesByUuid->get($employeeRole->healthcareServiceUuid);

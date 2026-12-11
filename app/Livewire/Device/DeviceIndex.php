@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -88,6 +89,14 @@ class DeviceIndex extends BasePatientComponent
 
     public string $filterInsertedAtTo = '';
 
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
     public bool $showAdditionalParams = false;
 
     public string $syncStatus = '';
@@ -101,7 +110,7 @@ class DeviceIndex extends BasePatientComponent
         'device_status_reasons',
         'eHealth/report_origins',
         'eHealth/resources',
-        'external_system'
+        'external_system',
     ];
 
     protected function getSyncStatus(string $entityType): ?string
@@ -163,7 +172,7 @@ class DeviceIndex extends BasePatientComponent
     #[Computed]
     public function paginatedDevices(): LengthAwarePaginator
     {
-        return $this->isSearching
+        return $this->isEHealthSearch
             ? $this->searchDevicesFromEHealth()
             : $this->paginateLocalDevices();
     }
@@ -172,7 +181,23 @@ class DeviceIndex extends BasePatientComponent
     {
         $this->validate($this->filterValidationRules());
 
-        $this->isSearching = true;
+        $this->appliedFilters = array_filter([
+            'name' => $this->filterName ?: null,
+            'type' => $this->filterType ?: null,
+            'status' => $this->filterStatus ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'definition' => $this->filterDefinition ?: null,
+            'model_number' => $this->filterModelNumber ?: null,
+            'manufacturer' => $this->filterManufacturer ?: null,
+            'serial_number' => $this->filterSerialNumber ?: null,
+            'recorder' => $this->filterRecorder ?: null,
+            'inserted_at_from' => $this->filterInsertedAtFrom ?: null,
+            'inserted_at_to' => $this->filterInsertedAtTo ?: null,
+            'recorder_legal_entity_id' => $this->filterRecorderLegalEntityId ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -189,7 +214,7 @@ class DeviceIndex extends BasePatientComponent
         try {
             $response = EHealth::device()->getBySearchParams(
                 $this->uuid,
-                $this->hasPatientAccess ? [] : ['recorder_legal_entity_id' => legalEntity()->uuid]
+                $this->hasPatientAccess ? [] : ['recorder_legal_entity_id' => legalEntity()->uuid],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while synchronizing devices');
@@ -215,7 +240,7 @@ class DeviceIndex extends BasePatientComponent
 
         $this->loadFilterOptions();
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
@@ -246,7 +271,7 @@ class DeviceIndex extends BasePatientComponent
             $this->redirectRoute(
                 'prepersons.devices.view',
                 [legalEntity(), 'preperson' => $this->prepersonId, 'device' => $device->id],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -255,7 +280,7 @@ class DeviceIndex extends BasePatientComponent
         $this->redirectRoute(
             'persons.devices.view',
             [legalEntity(), 'person' => $this->personId, 'device' => $device->id],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -315,7 +340,8 @@ class DeviceIndex extends BasePatientComponent
             'filterRecorderLegalEntityId',
             'filterInsertedAtFrom',
             'filterInsertedAtTo',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -337,7 +363,7 @@ class DeviceIndex extends BasePatientComponent
 
         // The id is hidden on the model but the list links to the device page by it
         $paginator->setCollection(
-            collect(Arr::toCamelCase($paginator->getCollection()->makeVisible('id')->toArray()))
+            collect(Arr::toCamelCase($paginator->getCollection()->makeVisible('id')->toArray())),
         );
 
         return $paginator;
@@ -355,21 +381,10 @@ class DeviceIndex extends BasePatientComponent
         $recorderLegalEntityId = $this->hasPatientAccess ? null : legalEntity()->uuid;
 
         $params = array_filter([
-            'name' => $this->filterName ?: null,
-            'type' => $this->filterType ?: null,
-            'status' => $this->filterStatus ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'definition' => $this->filterDefinition ?: null,
-            'model_number' => $this->filterModelNumber ?: null,
-            'manufacturer' => $this->filterManufacturer ?: null,
-            'serial_number' => $this->filterSerialNumber ?: null,
-            'recorder' => $this->filterRecorder ?: null,
-            'inserted_at_from' => $this->filterInsertedAtFrom ?: null,
-            'inserted_at_to' => $this->filterInsertedAtTo ?: null,
-            'recorder_legal_entity_id' => $this->filterRecorderLegalEntityId ?: $recorderLegalEntityId,
+            ...$this->appliedFilters,
+            'recorder_legal_entity_id' => $this->appliedFilters['recorder_legal_entity_id'] ?? $recorderLegalEntityId,
             'page' => $page,
-            'page_size' => $perPage
+            'page_size' => $perPage,
         ]);
 
         try {
@@ -383,7 +398,7 @@ class DeviceIndex extends BasePatientComponent
         }
 
         return new LengthAwarePaginator(collect($devices), $total, $perPage, $page, [
-            'path' => LengthAwarePaginator::resolveCurrentPath()
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
@@ -397,10 +412,10 @@ class DeviceIndex extends BasePatientComponent
             ->select(['uuid', 'party_id', 'position'])
             ->with('party:id,last_name,first_name,second_name')
             ->get()
-            ->map(fn (Employee $employee): array => [
+            ->map(fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName . ' - '
-                    . ($this->dictionaries['POSITION'][$employee->position] ?? $employee->position)
+                    . ($this->dictionaries['POSITION'][$employee->position] ?? $employee->position),
             ])
             ->toArray();
 
@@ -422,7 +437,7 @@ class DeviceIndex extends BasePatientComponent
             'filterRecorder' => ['nullable', 'uuid'],
             'filterRecorderLegalEntityId' => ['nullable', 'uuid'],
             'filterInsertedAtFrom' => ['nullable', 'date_format:' . config('app.date_format')],
-            'filterInsertedAtTo' => ['nullable', 'date_format:' . config('app.date_format')]
+            'filterInsertedAtTo' => ['nullable', 'date_format:' . config('app.date_format')],
         ];
     }
 
@@ -439,7 +454,7 @@ class DeviceIndex extends BasePatientComponent
      */
     protected function afterEncounterCancelled(): void
     {
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 

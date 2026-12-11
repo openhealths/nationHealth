@@ -9,9 +9,9 @@ use App\Core\Arr;
 use App\Enums\JobStatus;
 use App\Enums\Person\DiagnosticReportStatus;
 use App\Enums\Person\ObservationStatus;
-use App\Exceptions\Signature\SignatureException;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Exceptions\Signature\SignatureException;
 use App\Jobs\DiagnosticReportSync;
 use App\Livewire\DiagnosticReport\Forms\DiagnosticReportCancellationForm as Form;
 use App\Livewire\Person\Records\BasePatientComponent;
@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Throwable;
@@ -83,6 +84,14 @@ class DiagnosticReportIndex extends BasePatientComponent
     public string $filterIssuedFrom = '';
 
     public string $filterIssuedTo = '';
+
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
 
     public bool $showAdditionalParams = false;
 
@@ -160,7 +169,7 @@ class DiagnosticReportIndex extends BasePatientComponent
     #[Computed]
     public function paginatedDiagnosticReports(): LengthAwarePaginator
     {
-        return $this->isSearching
+        return $this->isEHealthSearch
             ? $this->searchDiagnosticReportsFromEHealth()
             : $this->paginateLocalDiagnosticReports();
     }
@@ -169,7 +178,19 @@ class DiagnosticReportIndex extends BasePatientComponent
     {
         $this->validate($this->filterValidationRules());
 
-        $this->isSearching = true;
+        $this->appliedFilters = array_filter([
+            'code' => $this->filterCode ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'context_episode_id' => $this->filterContextEpisodeId ?: null,
+            'origin_episode_id' => $this->filterOriginEpisodeId ?: null,
+            'issued_from' => $this->filterIssuedFrom ?: null,
+            'issued_to' => $this->filterIssuedTo ?: null,
+            'based_on' => $this->filterBasedOn ?: null,
+            'managing_organization_id' => $this->filterManagingOrganizationId ?: null,
+            'specimen_id' => $this->filterSpecimenId ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -186,7 +207,8 @@ class DiagnosticReportIndex extends BasePatientComponent
             'filterBasedOn',
             'filterSpecimenId',
             'filterManagingOrganizationId',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -208,7 +230,7 @@ class DiagnosticReportIndex extends BasePatientComponent
         try {
             $response = EHealth::diagnosticReport()->getBySearchParams(
                 $this->uuid,
-                $this->hasPatientAccess ? [] : ['managing_organization_id' => legalEntity()->uuid]
+                $this->hasPatientAccess ? [] : ['managing_organization_id' => legalEntity()->uuid],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while synchronizing diagnostic report');
@@ -234,7 +256,7 @@ class DiagnosticReportIndex extends BasePatientComponent
 
         $this->loadFilterOptions();
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
@@ -254,7 +276,7 @@ class DiagnosticReportIndex extends BasePatientComponent
                     'preperson' => $this->prepersonId,
                     'diagnosticReport' => $diagnosticReport->id,
                 ],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -267,7 +289,7 @@ class DiagnosticReportIndex extends BasePatientComponent
                 'person' => $this->personId,
                 'diagnosticReport' => $diagnosticReport->id,
             ],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -370,12 +392,12 @@ class DiagnosticReportIndex extends BasePatientComponent
             $signedPayload = $this->buildCancellationPackage(
                 $diagnosticReport,
                 $validated['cancellationReason'],
-                $explanatoryLetter
+                $explanatoryLetter,
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
                 'Error while building diagnostic report cancellation package',
-                __('diagnostic-reports.messages.cancel_package_prepare_error')
+                __('diagnostic-reports.messages.cancel_package_prepare_error'),
             );
 
             return;
@@ -387,7 +409,7 @@ class DiagnosticReportIndex extends BasePatientComponent
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             // Signing fields are kept, so after a failed signature the KNEDP and key do not have to be chosen again
@@ -399,7 +421,7 @@ class DiagnosticReportIndex extends BasePatientComponent
         $cancellationReason = FhirResource::make()
             ->coding('eHealth/cancellation_reasons', $validated['cancellationReason'])
             ->toCodeableConcept(
-                data_get($this->dictionaries, 'eHealth/cancellation_reasons.' . $validated['cancellationReason'], '')
+                data_get($this->dictionaries, 'eHealth/cancellation_reasons.' . $validated['cancellationReason'], ''),
             );
 
         try {
@@ -411,12 +433,12 @@ class DiagnosticReportIndex extends BasePatientComponent
             Repository::diagnosticReport()->markAsEnteredInError(
                 $diagnosticReport,
                 $cancellationReason,
-                $explanatoryLetter
+                $explanatoryLetter,
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
                 'Error while sending diagnostic report cancellation package',
-                __('diagnostic-reports.messages.cancel_package_request_error')
+                __('diagnostic-reports.messages.cancel_package_request_error'),
             );
 
             return;
@@ -424,7 +446,7 @@ class DiagnosticReportIndex extends BasePatientComponent
             $this->handleDatabaseErrors(
                 $exception,
                 'Error while saving diagnostic report cancellation status',
-                __('diagnostic-reports.messages.cancel_package_save_error')
+                __('diagnostic-reports.messages.cancel_package_save_error'),
             );
 
             return;
@@ -482,7 +504,7 @@ class DiagnosticReportIndex extends BasePatientComponent
     private function buildCancellationPackage(
         DiagnosticReport $diagnosticReport,
         string $cancellationReason,
-        ?string $explanatoryLetter
+        ?string $explanatoryLetter,
     ): array {
         $reportRaw = EHealth::diagnosticReport()
             ->getById($this->uuid, $diagnosticReport->uuid)
@@ -494,7 +516,7 @@ class DiagnosticReportIndex extends BasePatientComponent
             report($exception);
 
             $observationsRaw = collect(Repository::observation()->getByDiagnosticReportId($diagnosticReport->id))
-                ->filter(static fn (array $observation): bool => data_get($observation, 'status') !== ObservationStatus::ENTERED_IN_ERROR->value)
+                ->filter(static fn(array $observation): bool => data_get($observation, 'status') !== ObservationStatus::ENTERED_IN_ERROR->value)
                 ->values()
                 ->toArray();
         }
@@ -504,7 +526,7 @@ class DiagnosticReportIndex extends BasePatientComponent
             $observationsRaw,
             $cancellationReason,
             $explanatoryLetter,
-            data_get($this->dictionaries, 'eHealth/cancellation_reasons.' . $cancellationReason)
+            data_get($this->dictionaries, 'eHealth/cancellation_reasons.' . $cancellationReason),
         );
     }
 
@@ -523,7 +545,7 @@ class DiagnosticReportIndex extends BasePatientComponent
 
             if ($onlyActive) {
                 $pageData = $pageData->filter(
-                    static fn (array $observation): bool => data_get($observation, 'status') !== ObservationStatus::ENTERED_IN_ERROR->value
+                    static fn(array $observation): bool => data_get($observation, 'status') !== ObservationStatus::ENTERED_IN_ERROR->value,
                 );
             }
 
@@ -567,7 +589,7 @@ class DiagnosticReportIndex extends BasePatientComponent
             ->paginate(config('pagination.per_page'));
 
         $paginator->setCollection(
-            collect($this->formatDatesForDisplay(Arr::toCamelCase($paginator->getCollection()->toArray())))
+            collect($this->formatDatesForDisplay(Arr::toCamelCase($paginator->getCollection()->toArray()))),
         );
 
         return $paginator;
@@ -594,7 +616,7 @@ class DiagnosticReportIndex extends BasePatientComponent
         }
 
         return new LengthAwarePaginator(collect($diagnosticReports), $total, $perPage, $page, [
-            'path' => LengthAwarePaginator::resolveCurrentPath()
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
@@ -627,10 +649,10 @@ class DiagnosticReportIndex extends BasePatientComponent
             ->with('basedOn')
             ->get()
             ->pluck('basedOn')
-            ->filter(static fn (?Identifier $basedOn): bool => (bool) $basedOn?->value)
-            ->map(static fn (Identifier $basedOn): array => [
+            ->filter(static fn(?Identifier $basedOn): bool => (bool) $basedOn?->value)
+            ->map(static fn(Identifier $basedOn): array => [
                 'uuid' => $basedOn->value,
-                'name' => $basedOn->displayValue ?: $basedOn->value
+                'name' => $basedOn->displayValue ?: $basedOn->value,
             ])
             ->unique('uuid')
             ->values()
@@ -647,7 +669,7 @@ class DiagnosticReportIndex extends BasePatientComponent
         $this->services = collect(dictionary()->services()->flattened()->toArray())
             ->when(
                 $this->filterCategory !== '',
-                fn (Collection $services): Collection => $services->where('category', $this->filterCategory)
+                fn(Collection $services): Collection => $services->where('category', $this->filterCategory),
             )
             ->map(static function (array $service): ?array {
                 $serviceId = data_get($service, 'id');
@@ -663,7 +685,7 @@ class DiagnosticReportIndex extends BasePatientComponent
                     'id' => $serviceId,
                     'name' => $serviceCode
                         ? $serviceCode . ' | ' . $serviceName
-                        : $serviceName
+                        : $serviceName,
                 ];
             })
             ->filter()
@@ -678,18 +700,11 @@ class DiagnosticReportIndex extends BasePatientComponent
         $managingOrganizationId = $this->hasPatientAccess ? null : legalEntity()->uuid;
 
         return array_filter([
-            'code' => $this->filterCode ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'context_episode_id' => $this->filterContextEpisodeId ?: null,
-            'origin_episode_id' => $this->filterOriginEpisodeId ?: null,
-            'issued_from' => $this->filterIssuedFrom ?: null,
-            'issued_to' => $this->filterIssuedTo ?: null,
-            'based_on' => $this->filterBasedOn ?: null,
-            'managing_organization_id' => $this->filterManagingOrganizationId ?: $managingOrganizationId,
-            'specimen_id' => $this->filterSpecimenId ?: null,
+            ...$this->appliedFilters,
+            'managing_organization_id' => $this->appliedFilters['managing_organization_id'] ?? $managingOrganizationId,
             'page' => $this->getPage(),
-            'page_size' => config('pagination.per_page')
-        ], static fn (mixed $value): bool => $value !== null && $value !== '');
+            'page_size' => config('pagination.per_page'),
+        ], static fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
     protected function filterValidationRules(): array

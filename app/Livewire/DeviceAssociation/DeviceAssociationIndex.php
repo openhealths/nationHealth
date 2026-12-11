@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -77,6 +78,14 @@ class DeviceAssociationIndex extends BasePatientComponent
 
     public string $filterRecordedTo = '';
 
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
     public bool $showAdditionalParams = false;
 
     public string $syncStatus = '';
@@ -85,7 +94,7 @@ class DeviceAssociationIndex extends BasePatientComponent
         'POSITION',
         'eHealth/cancellation_reasons',
         'device_association_statuses',
-        'eHealth/body_structures'
+        'eHealth/body_structures',
     ];
 
     /**
@@ -148,7 +157,7 @@ class DeviceAssociationIndex extends BasePatientComponent
     #[Computed]
     public function paginatedAssociations(): LengthAwarePaginator
     {
-        return $this->isSearching
+        return $this->isEHealthSearch
             ? $this->searchAssociationsFromEHealth()
             : $this->paginateLocalAssociations();
     }
@@ -168,7 +177,20 @@ class DeviceAssociationIndex extends BasePatientComponent
 
         $this->validate($this->filterValidationRules());
 
-        $this->isSearching = true;
+        $this->appliedFilters = array_filter([
+            'device_id' => $this->filterDeviceId ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'status' => $this->filterStatus ?: null,
+            'recorder' => $this->filterRecorder ?: null,
+            'body_site' => $this->filterBodySite ?: null,
+            'association_date_from' => $this->filterAssociationDateFrom ?: null,
+            'association_date_to' => $this->filterAssociationDateTo ?: null,
+            'recorded_from' => $this->filterRecordedFrom ?: null,
+            'recorded_to' => $this->filterRecordedTo ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -196,7 +218,7 @@ class DeviceAssociationIndex extends BasePatientComponent
         try {
             $response = EHealth::deviceAssociation()->getBySearchParams(
                 $this->uuid,
-                ['recorder_legal_entity_id' => legalEntity()->uuid]
+                ['recorder_legal_entity_id' => legalEntity()->uuid],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while synchronizing device associations');
@@ -221,7 +243,7 @@ class DeviceAssociationIndex extends BasePatientComponent
 
         $this->loadFilterOptions();
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
@@ -250,7 +272,7 @@ class DeviceAssociationIndex extends BasePatientComponent
             $this->redirectRoute(
                 'prepersons.device-associations.view',
                 [legalEntity(), 'preperson' => $this->prepersonId, 'deviceAssociation' => $deviceAssociation->id],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -259,7 +281,7 @@ class DeviceAssociationIndex extends BasePatientComponent
         $this->redirectRoute(
             'persons.device-associations.view',
             [legalEntity(), 'person' => $this->personId, 'deviceAssociation' => $deviceAssociation->id],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -281,7 +303,8 @@ class DeviceAssociationIndex extends BasePatientComponent
             'filterAssociationDateTo',
             'filterRecordedFrom',
             'filterRecordedTo',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -330,7 +353,7 @@ class DeviceAssociationIndex extends BasePatientComponent
 
         // The id is hidden on the model but the list links to the device association page by it
         $paginator->setCollection(
-            collect(Arr::toCamelCase($paginator->getCollection()->makeVisible('id')->toArray()))
+            collect(Arr::toCamelCase($paginator->getCollection()->makeVisible('id')->toArray())),
         );
 
         return $paginator;
@@ -348,30 +371,21 @@ class DeviceAssociationIndex extends BasePatientComponent
 
         // Device associations are only readable within the legal entity that recorded them, so the search is scoped to it
         $params = array_filter([
-            'device_id' => $this->filterDeviceId ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'status' => $this->filterStatus ?: null,
-            'recorder' => $this->filterRecorder ?: null,
+            ...$this->appliedFilters,
             'recorder_legal_entity_id' => legalEntity()->uuid,
-            'body_site' => $this->filterBodySite ?: null,
-            'association_date_from' => $this->filterAssociationDateFrom ?: null,
-            'association_date_to' => $this->filterAssociationDateTo ?: null,
-            'recorded_from' => $this->filterRecordedFrom ?: null,
-            'recorded_to' => $this->filterRecordedTo ?: null,
             'page' => $page,
-            'page_size' => $perPage
+            'page_size' => $perPage,
         ]);
 
         try {
             $response = EHealth::deviceAssociation()->getBySearchParams($this->uuid, $params);
             $associations = array_map(
-                static fn (array $association): array => array_merge($association, [
+                static fn(array $association): array => array_merge($association, [
                     'associationDate' => isset($association['associationDate'])
                         ? CarbonImmutable::parse($association['associationDate'])->format(config('app.date_format'))
-                        : null
+                        : null,
                 ]),
-                Arr::toCamelCase($this->formatDatesForDisplay($response->validate(), 'd.m.Y H:i'))
+                Arr::toCamelCase($this->formatDatesForDisplay($response->validate(), 'd.m.Y H:i')),
             );
             $total = $response->getPaging()['total_entries'];
         } catch (EHealthException|EHealthConnectionException $exception) {
@@ -381,7 +395,7 @@ class DeviceAssociationIndex extends BasePatientComponent
         }
 
         return new LengthAwarePaginator(collect($associations), $total, $perPage, $page, [
-            'path' => LengthAwarePaginator::resolveCurrentPath()
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
@@ -398,9 +412,9 @@ class DeviceAssociationIndex extends BasePatientComponent
         $this->devices = Device::forPatient($this->patient())
             ->with('names')
             ->get()
-            ->map(static fn (Device $device): array => [
+            ->map(static fn(Device $device): array => [
                 'uuid' => $device->uuid,
-                'name' => $device->names->first()?->value ?? $device->uuid
+                'name' => $device->names->first()?->value ?? $device->uuid,
             ])
             ->toArray();
 
@@ -409,10 +423,10 @@ class DeviceAssociationIndex extends BasePatientComponent
             ->select(['uuid', 'party_id', 'position'])
             ->with('party:id,last_name,first_name,second_name')
             ->get()
-            ->map(fn (Employee $employee): array => [
+            ->map(fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName . ' - '
-                    . ($this->dictionaries['POSITION'][$employee->position] ?? $employee->position)
+                    . ($this->dictionaries['POSITION'][$employee->position] ?? $employee->position),
             ])
             ->toArray();
     }
@@ -434,7 +448,7 @@ class DeviceAssociationIndex extends BasePatientComponent
             'filterAssociationDateFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterAssociationDateTo' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterRecordedFrom' => ['nullable', 'date_format:' . config('app.date_format')],
-            'filterRecordedTo' => ['nullable', 'date_format:' . config('app.date_format')]
+            'filterRecordedTo' => ['nullable', 'date_format:' . config('app.date_format')],
         ];
     }
 
@@ -451,7 +465,7 @@ class DeviceAssociationIndex extends BasePatientComponent
      */
     protected function afterEncounterCancelled(): void
     {
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 

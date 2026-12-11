@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -75,6 +76,14 @@ class DetectedIssueIndex extends BasePatientComponent
 
     public string $filterInsertedAtTo = '';
 
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
     public bool $showAdditionalParams = false;
 
     public string $syncStatus = '';
@@ -84,7 +93,7 @@ class DetectedIssueIndex extends BasePatientComponent
         'eHealth/cancellation_reasons',
         'detected_issue_statuses',
         'detected_issue_codes',
-        'eHealth/report_origins'
+        'eHealth/report_origins',
     ];
 
     /**
@@ -147,7 +156,7 @@ class DetectedIssueIndex extends BasePatientComponent
     #[Computed]
     public function paginatedIssues(): LengthAwarePaginator
     {
-        return $this->isSearching
+        return $this->isEHealthSearch
             ? $this->searchIssuesFromEHealth()
             : $this->paginateLocalIssues();
     }
@@ -167,7 +176,29 @@ class DetectedIssueIndex extends BasePatientComponent
 
         $this->validate($this->filterValidationRules());
 
-        $this->isSearching = true;
+        $this->appliedFilters = array_filter([
+            'device_id' => $this->filterDeviceId ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'status' => $this->filterStatus ?: null,
+            'recorder' => $this->filterRecorder ?: null,
+            'inserted_at_from' => $this->filterInsertedAtFrom ?: null,
+            'inserted_at_to' => $this->filterInsertedAtTo ?: null,
+            'identified_date_time_from' => $this->filterIdentifiedDateTimeFrom
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterIdentifiedDateTimeFrom)
+                    ->startOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString()
+                : null,
+            'identified_date_time_to' => $this->filterIdentifiedDateTimeTo
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterIdentifiedDateTimeTo)
+                    ->endOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString()
+                : null,
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -195,7 +226,7 @@ class DetectedIssueIndex extends BasePatientComponent
         try {
             $response = EHealth::detectedIssue()->getBySearchParams(
                 $this->uuid,
-                ['recorder_legal_entity_id' => legalEntity()->uuid]
+                ['recorder_legal_entity_id' => legalEntity()->uuid],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while synchronizing detected issues');
@@ -220,7 +251,7 @@ class DetectedIssueIndex extends BasePatientComponent
 
         $this->loadFilterOptions();
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
@@ -249,7 +280,7 @@ class DetectedIssueIndex extends BasePatientComponent
             $this->redirectRoute(
                 'prepersons.device-issues.view',
                 [legalEntity(), 'preperson' => $this->prepersonId, 'detectedIssue' => $detectedIssue->id],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -258,7 +289,7 @@ class DetectedIssueIndex extends BasePatientComponent
         $this->redirectRoute(
             'persons.device-issues.view',
             [legalEntity(), 'person' => $this->personId, 'detectedIssue' => $detectedIssue->id],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -279,7 +310,8 @@ class DetectedIssueIndex extends BasePatientComponent
             'filterIdentifiedDateTimeTo',
             'filterInsertedAtFrom',
             'filterInsertedAtTo',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -328,7 +360,7 @@ class DetectedIssueIndex extends BasePatientComponent
 
         // The id is hidden on the model but the list links to the detected issue page by it
         $paginator->setCollection(
-            collect(Arr::toCamelCase($paginator->getCollection()->makeVisible('id')->toArray()))
+            collect(Arr::toCamelCase($paginator->getCollection()->makeVisible('id')->toArray())),
         );
 
         return $paginator;
@@ -346,28 +378,10 @@ class DetectedIssueIndex extends BasePatientComponent
 
         // Detected issues are only readable within the legal entity that recorded them, so the search is scoped to it
         $params = array_filter([
-            'device_id' => $this->filterDeviceId ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'status' => $this->filterStatus ?: null,
-            'recorder' => $this->filterRecorder ?: null,
+            ...$this->appliedFilters,
             'recorder_legal_entity_id' => legalEntity()->uuid,
-            'inserted_at_from' => $this->filterInsertedAtFrom ?: null,
-            'inserted_at_to' => $this->filterInsertedAtTo ?: null,
-            'identified_date_time_from' => $this->filterIdentifiedDateTimeFrom
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterIdentifiedDateTimeFrom)
-                    ->startOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString()
-                : null,
-            'identified_date_time_to' => $this->filterIdentifiedDateTimeTo
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterIdentifiedDateTimeTo)
-                    ->endOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString()
-                : null,
             'page' => $page,
-            'page_size' => $perPage
+            'page_size' => $perPage,
         ]);
 
         try {
@@ -381,7 +395,7 @@ class DetectedIssueIndex extends BasePatientComponent
         }
 
         return new LengthAwarePaginator(collect($issues), $total, $perPage, $page, [
-            'path' => LengthAwarePaginator::resolveCurrentPath()
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
@@ -398,9 +412,9 @@ class DetectedIssueIndex extends BasePatientComponent
         $this->devices = Device::forPatient($this->patient())
             ->with('names')
             ->get()
-            ->map(static fn (Device $device): array => [
+            ->map(static fn(Device $device): array => [
                 'uuid' => $device->uuid,
-                'name' => $device->names->first()?->value ?? $device->uuid
+                'name' => $device->names->first()?->value ?? $device->uuid,
             ])
             ->toArray();
 
@@ -409,10 +423,10 @@ class DetectedIssueIndex extends BasePatientComponent
             ->select(['uuid', 'party_id', 'position'])
             ->with('party:id,last_name,first_name,second_name')
             ->get()
-            ->map(fn (Employee $employee): array => [
+            ->map(fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
                 'name' => $employee->fullName . ' - '
-                    . ($this->dictionaries['POSITION'][$employee->position] ?? $employee->position)
+                    . ($this->dictionaries['POSITION'][$employee->position] ?? $employee->position),
             ])
             ->toArray();
     }
@@ -433,7 +447,7 @@ class DetectedIssueIndex extends BasePatientComponent
             'filterIdentifiedDateTimeFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterIdentifiedDateTimeTo' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterInsertedAtFrom' => ['nullable', 'date_format:' . config('app.date_format')],
-            'filterInsertedAtTo' => ['nullable', 'date_format:' . config('app.date_format')]
+            'filterInsertedAtTo' => ['nullable', 'date_format:' . config('app.date_format')],
         ];
     }
 
@@ -450,7 +464,7 @@ class DetectedIssueIndex extends BasePatientComponent
      */
     protected function afterEncounterCancelled(): void
     {
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 

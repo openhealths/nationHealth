@@ -167,10 +167,10 @@ class EquipmentSyncTest extends TestCase
 
         $this->listPage()->call('sync');
 
-        $this->assertSame(
-            Equipment::whereUuid($parentUuid)->value('id'),
-            Equipment::whereUuid($childUuid)->value('parent_id'),
-        );
+        $parent = Equipment::whereUuid($parentUuid)->sole();
+        $child = Equipment::whereUuid($childUuid)->sole();
+
+        $this->assertSame($parent->id, $child->parentId);
     }
 
     /**

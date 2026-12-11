@@ -336,12 +336,12 @@
                 >
                     @foreach ($equipments as $equipment)
                         @php
-                            $localEquipment = $this->isSearching ? $this->localEquipments->get($equipment->uuid) : $equipment;
-                            $division = $this->isSearching ? $this->divisionsByUuid->get($equipment->divisionUuid) : $equipment->division;
-                            $status = $this->isSearching ? Status::from($equipment->status) : $equipment->status;
-                            $availability = $this->isSearching ? (filled($equipment->availabilityStatus) ? AvailabilityStatus::tryFrom($equipment->availabilityStatus) : null) : $equipment->availabilityStatus;
-                            $names = $this->isSearching ? array_column($equipment->names, 'name') : $equipment->names->pluck('name')->all();
-                            $insertedAt = $this->isSearching ? ($equipment->ehealthInsertedAt ? Carbon::parse($equipment->ehealthInsertedAt) : null) : ($equipment->ehealthInsertedAt ?? $equipment->createdAt);
+                            $localEquipment = $this->isEHealthSearch ? $this->localEquipments->get($equipment->uuid) : $equipment;
+                            $division = $this->isEHealthSearch ? $this->divisionsByUuid->get($equipment->divisionUuid) : $equipment->division;
+                            $status = $this->isEHealthSearch ? Status::from($equipment->status) : $equipment->status;
+                            $availability = $this->isEHealthSearch ? (filled($equipment->availabilityStatus) ? AvailabilityStatus::tryFrom($equipment->availabilityStatus) : null) : $equipment->availabilityStatus;
+                            $names = $this->isEHealthSearch ? array_column($equipment->names, 'name') : $equipment->names->pluck('name')->all();
+                            $insertedAt = $this->isEHealthSearch ? ($equipment->ehealthInsertedAt ? Carbon::parse($equipment->ehealthInsertedAt) : null) : ($equipment->ehealthInsertedAt ?? $equipment->createdAt);
                             $showActions = $localEquipment ? auth()->user()->canAny(['view', 'edit', 'updateStatus', 'updateAvailabilityStatus'], $localEquipment) : (filled($equipment->uuid) && auth()->user()->can('sync', Equipment::class));
                         @endphp
 
