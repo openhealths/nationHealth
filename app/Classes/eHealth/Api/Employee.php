@@ -59,15 +59,22 @@ class Employee extends EHealthRequest
     }
 
     /**
-     * Deactivate an employee with 'DISMISSED' status.
+     * Deactivate an employee with the STOPPED or ENTERED_IN_ERROR status.
+     * The response contains the deactivated employee and is validated as employee details.
      *
      * @param  string  $id  The UUID of the employee.
-     * @param  string  $endDate  The end date in 'Y-m-d' format.
+     * @param  string|null  $endDate  The end date in 'Y-m-d' format, required for STOPPED.
+     * @param  string  $status  STOPPED or ENTERED_IN_ERROR.
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/employees/{id}/actions/deactivate
      */
     public function deactivate(string $id, ?string $endDate = null, string $status = 'STOPPED'): PromiseInterface|EHealthResponse
     {
+        $this->groupByEntities = false;
+        $this->setValidator($this->validateDetails(...));
+
         $payload = [
             'status' => $status,
         ];

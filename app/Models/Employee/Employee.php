@@ -188,6 +188,21 @@ class Employee extends BaseEmployee
             ->where('end_date', $employee->getRawOriginal('end_date'));
     }
 
+    /**
+     * Scope to the APPROVED positions eHealth allows to deactivate, excluding OWNER and PHARMACY_OWNER.
+     *
+     * @param  Builder  $query
+     * @return Builder
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/employees/{id}/actions/deactivate
+     */
+    #[Scope]
+    protected function deactivatable(Builder $query): Builder
+    {
+        return $query->where('status', Status::APPROVED)
+            ->whereNotIn('employee_type', [Role::OWNER->value, Role::PHARMACY_OWNER->value]);
+    }
+
     #[Scope]
     protected function forParty(Builder $query, int $partyId): Builder
     {

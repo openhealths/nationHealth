@@ -458,20 +458,16 @@ abstract class EmployeeComponent extends Component
     }
 
     /**
-     * Open the deactivation dialog for an APPROVED employee the user may deactivate.
+     * Open the deactivation dialog for a deactivatable employee of the current legal entity.
      *
      * @param  int  $id
      * @return void
      */
     public function showModalDeactivate(int $id): void
     {
-        $employee = Employee::find($id);
+        $employee = legalEntity()->employees()->deactivatable()->find($id);
 
         if (!$employee) {
-            return;
-        }
-
-        if (Auth::user()->cannot('deactivate', $employee)) {
             Session::flash('error', __('employees.policy.deactivate_denied'));
 
             return;
@@ -491,9 +487,8 @@ abstract class EmployeeComponent extends Component
     }
 
     /**
-     * Deactivate the selected employee in eHealth, then revoke its local roles and scopes.
-     * Logs out when the employee belongs to the party of the session user or the eHealth token is no longer valid,
-     * because eHealth revokes the role and the token of that user.
+     * Deactivate the selected employee in eHealth, validate the response, then revoke its local roles and scopes.
+     * Logs out when eHealth no longer accepts the session token after the session user's own position is deactivated.
      *
      * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/employees/{id}/actions/deactivate
      *
@@ -501,15 +496,10 @@ abstract class EmployeeComponent extends Component
      */
     public function deactivate(): mixed
     {
-        $employee = Employee::find($this->deactivation->employeeId);
+        $employee = legalEntity()->employees()->deactivatable()->find($this->deactivation->employeeId);
 
         if (!$employee) {
             $this->closeDeactivation();
-
-            return null;
-        }
-
-        if (Auth::user()->cannot('deactivate', $employee)) {
             Session::flash('error', __('employees.policy.deactivate_denied'));
 
             return null;
@@ -520,7 +510,7 @@ abstract class EmployeeComponent extends Component
         $endDate = $status === Status::STOPPED->value ? toIsoDate($validated['endDate']) : null;
 
         try {
-            EHealth::employee()->deactivate($employee->uuid, $endDate, $status);
+            EHealth::employee()->deactivate($employee->uuid, $endDate, $status)->validate();
         } catch (Exception $exception) {
             Log::error('Employee deactivation failed', [
                 'employee_id' => $employee->id,
@@ -549,13 +539,43 @@ abstract class EmployeeComponent extends Component
 
         $sessionUser = Auth::guard('ehealth')->user() ?? Auth::guard('web')->user();
 
-        if ($sessionUser instanceof User && (int) $employee->partyId === (int) $sessionUser->partyId) {
+        if ($sessionUser instanceof User && $this->sessionEndedByDeactivation($employee, $sessionUser)) {
             return app(Logout::class)(message: __('employees.dismissalSuccess'));
         }
 
         $this->completeDeactivation();
 
         return null;
+    }
+
+    /**
+     * Determine whether deactivating the position ended the eHealth session of the user.
+     * A position of another party keeps the session. Without another active position in the legal entity
+     * the user has no role left there. Otherwise the session token is checked by reading the position in eHealth.
+     *
+     * @param  Employee  $employee  Deactivated position.
+     * @param  User  $user  Session user.
+     * @return bool
+     */
+    protected function sessionEndedByDeactivation(Employee $employee, User $user): bool
+    {
+        if ((int) $employee->partyId !== (int) $user->partyId) {
+            return false;
+        }
+
+        if (!Employee::forUserInLegalEntity($user, legalEntity())->exists()) {
+            return true;
+        }
+
+        try {
+            EHealth::employee()->getDetails($employee->uuid);
+        } catch (EHealthResponseException $exception) {
+            return $exception->getCode() === 401;
+        } catch (Exception) {
+            return false;
+        }
+
+        return false;
     }
 
     /**

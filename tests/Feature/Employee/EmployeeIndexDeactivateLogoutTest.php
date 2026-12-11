@@ -161,6 +161,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
     private function mockSuccessfulDeactivate(): void
     {
         $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn([]);
 
         $employeeApi = Mockery::mock(EmployeeApi::class);
         $employeeApi->shouldReceive('deactivate')->once()->andReturn($response);

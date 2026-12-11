@@ -300,7 +300,9 @@ class EmployeeDeactivationFlowTest extends TestCase
     private function mockDeactivateSuccess(): void
     {
         $api = Mockery::mock(EmployeeApi::class);
-        $api->shouldReceive('deactivate')->once()->andReturn(Mockery::mock(EHealthResponse::class));
+        $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn([]);
+        $api->shouldReceive('deactivate')->once()->andReturn($response);
         $this->instance(EmployeeApi::class, $api);
     }
 
