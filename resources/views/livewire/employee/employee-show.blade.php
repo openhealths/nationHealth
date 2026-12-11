@@ -2,9 +2,7 @@
     @use('App\Models\Employee\Employee')
     @use('App\Models\Employee\EmployeeRequest')
     @use('Illuminate\Support\Carbon')
-    @use('App\Enums\Party\VerificationDirection')
     @use('App\Enums\Party\VerificationStatus')
-    @use('App\Services\Party\PartyVerificationCache')
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
     {{-- Header Navigation with shift-content class for alignment --}}
     <x-header-navigation class="breadcrumb-form shift-content">
@@ -50,10 +48,8 @@
             <div>
                 <dt class="text-gray-500">{{ __('forms.status.label') }}</dt>
                 <dd>
-                    @if ($employee instanceof EmployeeRequest && $employee->isLocalDraft())
-                        {{ __('forms.status.draft') }}
-                    @elseif ($employee instanceof EmployeeRequest && $employee->isPendingEhealth())
-                        {{ __('employees.signed_in_ehealth') }}
+                    @if ($employee instanceof EmployeeRequest && $employee->isPendingEhealth())
+                        Підписано в ЄСОЗ
                     @elseif ($employee instanceof Employee)
                         {{ $employee->status?->employmentLabel() }}
                     @else
@@ -76,9 +72,7 @@
 
         @if ($employee instanceof Employee && $employee->party)
             @php
-                $verification = PartyVerificationCache::get($employee->party->uuid ?? '') ?? [];
-                $verificationDetails = $verification['details'] ?? [];
-                $verificationStatus = $employee->party->verification_status ?? ($verification['verification_status'] ?? null);
+                $verificationDetails = \App\Services\Party\PartyVerificationCache::get($employee->party->uuid ?? '')['details'] ?? [];
                 $unverifiedStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
                     ->filter(fn (string $stream) => ($verificationDetails[$stream]['verification_status'] ?? null) === VerificationStatus::NOT_VERIFIED->value);
             @endphp
@@ -93,28 +87,13 @@
                             {{ __('employees.open_verification') }}
                         </a>
                     </div>
-                    @if (filled($verificationStatus))
-                        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500 dark:text-gray-400">
-                            <span class="flex items-center gap-1.5">
-                                <span>{{ __('party_verification.status') }}:</span>
-                                <x-verification-status-badge
-                                    :status="$verificationStatus"
-                                    :label="$this->dictionaries[VerificationStatus::DICTIONARY][$verificationStatus] ?? null"
-                                />
-                            </span>
-                            @foreach (VerificationDirection::cases() as $direction)
-                                @if (filled($verificationDetails[$direction->value]['verification_status'] ?? null))
-                                    @php
-                                        $directionStatus = $verificationDetails[$direction->value]['verification_status'];
-                                    @endphp
-                                    <span>
-                                        {{ $direction->label() }}:
-                                        <span class="font-medium text-gray-700 dark:text-gray-200">
-                                            {{ $this->dictionaries[VerificationStatus::DICTIONARY][$directionStatus] ?? (VerificationStatus::tryFrom($directionStatus)?->label() ?? $directionStatus) }}
-                                        </span>
-                                    </span>
-                                @endif
-                            @endforeach
+                    @if ($employee->party->verification_status)
+                        <div class="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+                            <span>{{ __('party_verification.status') }}:</span>
+                            <x-verification-status-badge
+                                :status="$employee->party->verification_status"
+                                :label="$this->dictionaries[VerificationStatus::DICTIONARY][$employee->party->verification_status] ?? null"
+                            />
                         </div>
                     @endif
                     @if ($unverifiedStreams->isNotEmpty())
@@ -135,7 +114,7 @@
             @endcan
         @endif
         {{-- Fieldset is always disabled in a "show" view --}}
-        <fieldset disabled class="space-y-8 [&_.item-add]:hidden! [&_.item-remove]:hidden! [&_[data-edit-hint]]:hidden">
+        <fieldset disabled class="space-y-8">
             @include('livewire.employee.parts.party')
             @include('livewire.employee.parts.documents')
             @include('livewire.employee.parts.position')

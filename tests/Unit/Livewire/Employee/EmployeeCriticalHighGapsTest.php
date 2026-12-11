@@ -20,7 +20,7 @@ class EmployeeCriticalHighGapsTest extends TestCase
     {
         $message = __('employees.sign_success');
 
-        $this->assertStringContainsString('ЕСОЗ', $message);
+        $this->assertStringContainsString('eHealth', $message);
         $this->assertStringContainsString('запрошення', $message);
         $this->assertStringContainsString('електронну пошту', $message);
     }

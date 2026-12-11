@@ -1,4 +1,3 @@
-@use('App\Models\Employee\EmployeeRequest')
 <fieldset class="fieldset">
     <legend class="legend">
         <h2>{{ __('forms.position') }}</h2>
@@ -34,7 +33,7 @@
                     <option value="{{ $employeeTypes }}">{{ $employeeTypeOption }}</option>
                 @endforeach
             </select>
-            <label for="employeeType" class="label">{{ __('forms.employee_type') }}</label>
+            <label for="employeeType" class="label">{{ __('forms.role') }}</label>
             @error('form.employeeType')
                 <p class="text-error">{{ $message }}</p>
             @enderror
@@ -151,7 +150,7 @@
         {{-- 5. Email: additional logins are available only in the local environment. --}}
         @if ($partyUsers !== null)
             <div class="form-group" x-transition wire:key="party-user-email">
-                @can('createAdditionalLogin', EmployeeRequest::class)
+                @can('createAdditionalLogin', \App\Models\Employee\EmployeeRequest::class)
                     <input
                         type="email"
                         name="formEmail"

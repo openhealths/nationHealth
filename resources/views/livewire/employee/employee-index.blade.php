@@ -442,7 +442,7 @@
                                     <thead class="thead-input">
                                         <tr>
                                             <th scope="col" class="th-input w-[25%]">{{ __('forms.position') }}</th>
-                                            <th scope="col" class="th-input w-[29%]">{{ __('forms.employee_type') }}</th>
+                                            <th scope="col" class="th-input w-[29%]">{{ __('forms.role') }}</th>
                                             <th scope="col" class="th-input w-[15%]">{{ __('forms.division') }}</th>
                                             <th scope="col" class="th-input w-[24%]">{{ __('forms.email') }}</th>
                                             <th scope="col" class="th-input w-[10%]">{{ __('forms.status.label') }}</th>
