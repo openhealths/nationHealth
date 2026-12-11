@@ -45,12 +45,12 @@ class PartyVerificationSync extends EHealthJob
             return;
         }
 
-        $this->processPartyVerificationResponse($response, $this->legalEntity);
+        $eHealthStatuses = $response->map($response->validate());
 
-        foreach ($response->map($response->validate()) as $partyUuid => $item) {
-            if (is_string($partyUuid) && is_array($item)) {
-                PartyVerificationCache::put($partyUuid, $item);
-            }
+        $this->processPartyVerificationResponse($eHealthStatuses, $this->legalEntity);
+
+        foreach ($eHealthStatuses as $partyUuid => $item) {
+            PartyVerificationCache::put($partyUuid, $item);
         }
     }
 

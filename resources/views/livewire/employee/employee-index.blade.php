@@ -1,6 +1,8 @@
 @use('App\Enums\Status')
 @use('App\Enums\User\Role')
 @use('App\Enums\JobStatus')
+@use('App\Enums\Party\VerificationDirection')
+@use('App\Enums\Party\VerificationStatus')
 @use('App\Models\Employee\Employee')
 @use('App\Models\Employee\EmployeeRequest')
 
@@ -215,9 +217,9 @@
                                             class="input peer text-gray-500 dark:bg-gray-800 dark:text-gray-400"
                                         >
                                             <option value="">{{ __('forms.all_verification_statuses') }}</option>
-                                            @foreach (\App\Enums\Party\VerificationStatus::cases() as $verificationStatus)
+                                            @foreach (VerificationStatus::cases() as $verificationStatus)
                                                 <option value="{{ $verificationStatus->value }}">
-                                                    {{ $verificationStatus->label() }}
+                                                    {{ $dictionaries[VerificationStatus::DICTIONARY][$verificationStatus->value] ?? $verificationStatus->label() }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -280,26 +282,31 @@
                                 @endif
                                 @if ($party->verification_status)
                                     @php
-                                        $partyVerification = \App\Enums\Party\VerificationStatus::tryFrom($party->verification_status);
-                                        $verificationDetails = $this->partyVerificationDetails($party);
+                                        $partyVerification = VerificationStatus::tryFrom($party->verification_status);
                                     @endphp
                                     <span class="flex items-center gap-1"
                                         >{{ __('party_verification.status') }}:
-                                        <span class="{{ $partyVerification?->color() ?? 'badge-gray' }} !m-0 inline-block">
-                                            {{ $partyVerification?->label() ?? $party->verification_status }}
+                                        <span class="{{ $partyVerification?->color() ?? 'badge-dark' }} !m-0 inline-block">
+                                            {{ $dictionaries[VerificationStatus::DICTIONARY][$party->verification_status] ?? ($partyVerification?->label() ?? $party->verification_status) }}
                                         </span>
                                     </span>
-                                    @foreach (['drfo', 'dracs_death', 'dms_passport'] as $stream)
-                                        @if (!empty($verificationDetails[$stream]['verification_status']))
-                                            <span
-                                                >{{ __('party_verification.types.' . $stream) }}:
-                                                <span class="font-medium text-gray-700 dark:text-gray-200">
-                                                    {{ __('dictionaries.party_verification_statuses.' . $verificationDetails[$stream]['verification_status']) }}
-                                                </span>
-                                            </span>
-                                        @endif
-                                    @endforeach
                                 @endif
+                                @php
+                                    $verificationDetails = $this->partyVerificationDetails($party);
+                                @endphp
+                                @foreach (VerificationDirection::cases() as $direction)
+                                    @if (!empty($verificationDetails[$direction->value]['verification_status']))
+                                        @php
+                                            $directionStatus = $verificationDetails[$direction->value]['verification_status'];
+                                        @endphp
+                                        <span
+                                            >{{ $direction->label() }}:
+                                            <span class="font-medium text-gray-700 dark:text-gray-200">
+                                                {{ $dictionaries[VerificationStatus::DICTIONARY][$directionStatus] ?? (VerificationStatus::tryFrom($directionStatus)?->label() ?? $directionStatus) }}
+                                            </span>
+                                        </span>
+                                    @endif
+                                @endforeach
                             </div>
                         @endif
 

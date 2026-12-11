@@ -7,6 +7,7 @@ namespace App\Livewire\Party;
 use App\Auth\EHealth\Services\TokenStorage;
 use App\Classes\eHealth\EHealth;
 use App\Enums\JobStatus;
+use App\Enums\Party\VerificationStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -47,6 +48,13 @@ class PartyVerificationIndex extends Component
 
     public bool $canDetailsSync = false;
 
+    /**
+     * Labels of the party verification status dictionary keyed by dictionary name.
+     *
+     * @var array<string, array<string, string>>
+     */
+    public array $dictionaries = [];
+
     public function updatedDracsDeathStatus(): void
     {
         $this->resetPage();
@@ -55,6 +63,9 @@ class PartyVerificationIndex extends Component
     public function mount(LegalEntity $legalEntity): void
     {
         $this->legalEntity = $legalEntity;
+        $this->dictionaries = dictionary()->basics()
+            ->getMultipleFormatted([VerificationStatus::DICTIONARY], onlyActive: false)
+            ->toArray();
         $this->refreshSyncCapabilities();
     }
 
@@ -94,6 +105,14 @@ class PartyVerificationIndex extends Component
             }
 
             $this->syncViaDetails($user, $token);
+        } catch (Throwable $e) {
+            Log::error('Party verification sync failed while processing the eHealth response.', [
+                'error' => $e->getMessage(),
+                'exception' => $e::class,
+                'legal_entity_id' => $this->legalEntity->id,
+            ]);
+            $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_PARTY_VERIFICATION);
+            $this->notifyFlash(__('party_verification.messages.sync_failed'), 'error');
         } finally {
             $this->isSyncing = false;
         }
@@ -109,6 +128,7 @@ class PartyVerificationIndex extends Component
         try {
             // LE comes from the OAuth token; the list schema rejects legal_entity_id as an additional property.
             $response = EHealth::party()->getMany([], 1);
+            $eHealthStatuses = $response->map($response->validate());
         } catch (EHealthConnectionException $e) {
             Log::error('Party verification bulk sync failed: no connection.', ['error' => $e->getMessage()]);
             $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_PARTY_VERIFICATION);
@@ -126,12 +146,10 @@ class PartyVerificationIndex extends Component
             return;
         }
 
-        $this->processPartyVerificationResponse($response, $this->legalEntity);
+        $this->processPartyVerificationResponse($eHealthStatuses, $this->legalEntity);
 
-        foreach ($response->map($response->validate()) as $partyUuid => $item) {
-            if (is_string($partyUuid) && is_array($item)) {
-                PartyVerificationCache::put($partyUuid, $item);
-            }
+        foreach ($eHealthStatuses as $partyUuid => $item) {
+            PartyVerificationCache::put($partyUuid, $item);
         }
 
         PartyVerificationBulkAccess::markSynced($this->legalEntity);
@@ -250,7 +268,7 @@ class PartyVerificationIndex extends Component
 
     /**
      * Local parties for the current legal entity (list source).
-     * Stream statuses come from cache after manual sync, otherwise from local verification_status.
+     * Direction statuses come from the cache filled by synchronization; without it only the overall local verification_status is known.
      */
     private function localVerificationItems(): Collection
     {
@@ -268,18 +286,12 @@ class PartyVerificationIndex extends Component
                     ];
                 }
 
-                $status = $party->verification_status ?: '-';
-
                 return [
                     'party_id' => $party->uuid,
                     'party_name' => $party->fullName,
                     'local_id' => $party->id,
-                    'verification_status' => $status,
-                    'details' => [
-                        'drfo' => ['verification_status' => $status],
-                        'dracs_death' => ['verification_status' => $status],
-                        'dms_passport' => ['verification_status' => $status],
-                    ],
+                    'verification_status' => $party->verification_status ?: '-',
+                    'details' => [],
                 ];
             })
             ->values();

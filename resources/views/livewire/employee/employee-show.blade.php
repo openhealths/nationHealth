@@ -2,6 +2,7 @@
     @use('App\Models\Employee\Employee')
     @use('App\Models\Employee\EmployeeRequest')
     @use('Illuminate\Support\Carbon')
+    @use('App\Enums\Party\VerificationStatus')
     {{-- Header Navigation with shift-content class for alignment --}}
     <x-header-navigation class="breadcrumb-form shift-content">
         <x-slot name="title">
@@ -72,7 +73,7 @@
             @php
                 $verificationDetails = \App\Services\Party\PartyVerificationCache::get($employee->party->uuid ?? '')['details'] ?? [];
                 $unverifiedStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
-                    ->filter(fn (string $stream) => ($verificationDetails[$stream]['verification_status'] ?? null) === 'NOT_VERIFIED');
+                    ->filter(fn (string $stream) => ($verificationDetails[$stream]['verification_status'] ?? null) === VerificationStatus::NOT_VERIFIED->value);
             @endphp
             @can('viewVerification', $employee->party)
                 <div class="space-y-2 rounded-lg border border-gray-200 p-4">
@@ -85,6 +86,15 @@
                             {{ __('employees.open_verification') }}
                         </a>
                     </div>
+                    @if ($employee->party->verification_status)
+                        <div class="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+                            <span>{{ __('party_verification.status') }}:</span>
+                            <x-verification-status-badge
+                                :status="$employee->party->verification_status"
+                                :label="$this->dictionaries[VerificationStatus::DICTIONARY][$employee->party->verification_status] ?? null"
+                            />
+                        </div>
+                    @endif
                     @if ($unverifiedStreams->isNotEmpty())
                         <div
                             class="rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-gray-800 dark:text-red-400"

@@ -6,6 +6,10 @@ namespace Tests\Feature\Party;
 
 use App\Classes\eHealth\Api\Party as PartyApi;
 use App\Classes\eHealth\EHealthResponse;
+use App\Enums\JobStatus;
+use App\Enums\Party\VerificationDirection;
+use App\Enums\Party\VerificationStatus;
+use App\Exceptions\EHealth\EHealthValidationException;
 use App\Jobs\PartyVerificationDetailsUpsert;
 use App\Jobs\PartyVerificationSync;
 use App\Livewire\Party\PartyVerificationIndex;
@@ -14,13 +18,16 @@ use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Models\User;
+use App\Services\Party\PartyVerificationBulkAccess;
 use App\Services\Party\PartyVerificationCache;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Mockery;
+use ReflectionMethod;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -346,6 +353,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
@@ -396,11 +404,12 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi = Mockery::mock(PartyApi::class);
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
-            ->times(3)
+            ->times(2)
             ->andReturn($mockResponse);
         $this->instance(PartyApi::class, $mockPartyApi);
 
@@ -439,6 +448,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
@@ -484,6 +494,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
@@ -525,6 +536,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
 
         $mockPartyApi->shouldReceive('getDetails')
             ->with($party->uuid)
@@ -558,6 +570,7 @@ class PartyVerificationTest extends TestCase
         $mockResponse = Mockery::mock(EHealthResponse::class);
         $mockResponse->shouldReceive('json')->andReturn($detailResponse);
         $mockResponse->shouldReceive('getData')->andReturn($detailResponse);
+        $mockResponse->shouldReceive('validate')->andReturn($detailResponse);
         $mockPartyApi->shouldReceive('getDetails')->with($party->uuid)->andReturn($mockResponse);
 
         $updateResponse = Mockery::mock(EHealthResponse::class);
@@ -600,5 +613,201 @@ class PartyVerificationTest extends TestCase
         $this->assertSame('VERIFIED', $cached['details']['drfo']['verification_status']);
         $this->assertSame('NOT_VERIFIED', $cached['details']['dracs_death']['verification_status']);
         $this->assertSame('VERIFIED', $cached['details']['dms_passport']['verification_status']);
+    }
+
+    public function test_party_verification_cache_stores_every_verification_direction(): void
+    {
+        $partyUuid = (string) Str::uuid();
+
+        PartyVerificationCache::put($partyUuid, [
+            'verification_status' => 'NOT_VERIFIED',
+            'details' => [
+                'drfo' => ['verification_status' => 'VERIFIED'],
+                'dracs_death' => ['verification_status' => 'VERIFIED'],
+                'mvs_passport' => ['verification_status' => 'NOT_VERIFIED'],
+                'dms_passport' => ['verification_status' => 'VERIFIED'],
+                'dracs_name_change' => ['verification_status' => 'VERIFICATION_NEEDED'],
+            ],
+        ]);
+
+        $details = PartyVerificationCache::get($partyUuid)['details'];
+
+        $this->assertSame(VerificationDirection::values(), array_keys($details));
+        $this->assertSame('NOT_VERIFIED', $details['mvs_passport']['verification_status']);
+        $this->assertSame('VERIFICATION_NEEDED', $details['dracs_name_change']['verification_status']);
+    }
+
+    public function test_verification_index_shows_a_column_for_every_verification_direction(): void
+    {
+        ['legalEntity' => $legalEntity, 'party' => $party] = $this->createVerificationFixture('VERIFIED');
+
+        PartyVerificationCache::put($party->uuid, [
+            'verification_status' => 'NOT_VERIFIED',
+            'details' => [
+                'drfo' => ['verification_status' => 'VERIFIED'],
+                'dracs_death' => ['verification_status' => 'VERIFIED'],
+                'mvs_passport' => ['verification_status' => 'VERIFIED'],
+                'dms_passport' => ['verification_status' => 'VERIFIED'],
+                'dracs_name_change' => ['verification_status' => 'VERIFICATION_NEEDED'],
+            ],
+        ]);
+
+        $mockPartyApi = Mockery::mock(PartyApi::class);
+        $mockPartyApi->shouldNotReceive('getDetails');
+        $this->instance(PartyApi::class, $mockPartyApi);
+
+        $component = Livewire::test(PartyVerificationIndex::class, ['legalEntity' => $legalEntity])
+            ->assertSee($party->fullName)
+            ->assertSeeHtml('VERIFICATION_NEEDED');
+
+        foreach (VerificationDirection::cases() as $direction) {
+            $component->assertSee($direction->label());
+        }
+    }
+
+    public function test_party_verify_keeps_every_verification_direction_and_recommends_only_for_not_verified(): void
+    {
+        ['legalEntity' => $legalEntity, 'party' => $party] = $this->createVerificationFixture('NOT_VERIFIED');
+
+        $detailResponse = [
+            'verification_status' => 'NOT_VERIFIED',
+            'details' => [
+                'drfo' => ['verification_status' => 'VERIFIED'],
+                'dracs_death' => ['verification_status' => 'VERIFIED'],
+                'mvs_passport' => ['verification_status' => 'NOT_VERIFIED', 'verification_reason' => 'RULES_TRIGGERED'],
+                'dms_passport' => ['verification_status' => 'VERIFIED'],
+                'dracs_name_change' => ['verification_status' => 'VERIFICATION_NEEDED'],
+                'unknown_direction' => ['verification_status' => 'VERIFIED'],
+            ],
+        ];
+
+        $response = new EHealthResponse(
+            new Response(200, [], json_encode(['data' => $detailResponse])),
+            (new ReflectionMethod(PartyApi::class, 'validateDetails'))->getClosure(new PartyApi())
+        );
+
+        $mockPartyApi = Mockery::mock(PartyApi::class);
+        $mockPartyApi->shouldReceive('getDetails')->with($party->uuid)->andReturn($response);
+        $this->instance(PartyApi::class, $mockPartyApi);
+
+        $component = Livewire::test(PartyVerify::class, ['legalEntity' => $legalEntity, 'party' => $party]);
+
+        $this->assertSame(VerificationDirection::values(), array_keys($component->get('verificationDetails')['details']));
+
+        foreach (VerificationDirection::cases() as $direction) {
+            $component->assertSee($direction->label());
+        }
+
+        $component->assertSee(__('party_verification.recommendations.mvs_passport'));
+        $component->assertSee($component->get('dictionaries')[VerificationStatus::REASONS_DICTIONARY]['RULES_TRIGGERED'] ?? __('party_verification.reasons.RULES_TRIGGERED'));
+        $component->assertDontSee(__('party_verification.recommendations.dracs_name_change'));
+    }
+
+    public function test_verification_index_without_synchronized_directions_does_not_copy_the_overall_status(): void
+    {
+        ['legalEntity' => $legalEntity, 'party' => $party] = $this->createVerificationFixture('NOT_VERIFIED');
+
+        $mockPartyApi = Mockery::mock(PartyApi::class);
+        $mockPartyApi->shouldNotReceive('getDetails');
+        $this->instance(PartyApi::class, $mockPartyApi);
+
+        $component = Livewire::test(PartyVerificationIndex::class, ['legalEntity' => $legalEntity]);
+        $notVerifiedLabel = $component->get('dictionaries')['PARTY_VERIFICATION_STATUSES']['NOT_VERIFIED']
+            ?? __('party_verification.statuses.NOT_VERIFIED');
+
+        $component
+            ->assertSee($party->fullName)
+            ->assertSee(__('party_verification.messages.directions_not_synced'))
+            ->assertSeeTextInOrder([
+                __('party_verification.status'),
+                $notVerifiedLabel,
+                VerificationDirection::DRACS_NAME_CHANGE->label(),
+                '-',
+            ])
+            ->set('dracsDeathStatus', 'NOT_VERIFIED')
+            ->assertDontSee($party->fullName);
+    }
+
+    public function test_party_verify_refreshes_cached_directions_after_updating_the_death_status(): void
+    {
+        ['legalEntity' => $legalEntity, 'party' => $party] = $this->createVerificationFixture('NOT_VERIFIED');
+
+        $details = static fn (string $deathStatus): array => [
+            'verification_status' => $deathStatus,
+            'details' => [
+                'drfo' => ['verification_status' => 'VERIFIED', 'verification_reason' => 'AUTO'],
+                'dracs_death' => ['verification_status' => $deathStatus, 'verification_reason' => 'ONLINE_TRIGGERED'],
+            ],
+        ];
+
+        $beforeUpdate = Mockery::mock(EHealthResponse::class);
+        $beforeUpdate->shouldReceive('json')->andReturn($details('NOT_VERIFIED'));
+        $beforeUpdate->shouldReceive('validate')->andReturn($details('NOT_VERIFIED'));
+        $afterUpdate = Mockery::mock(EHealthResponse::class);
+        $afterUpdate->shouldReceive('json')->andReturn($details('VERIFIED'));
+        $afterUpdate->shouldReceive('validate')->andReturn($details('VERIFIED'));
+
+        $mockPartyApi = Mockery::mock(PartyApi::class);
+        $mockPartyApi->shouldReceive('getDetails')->with($party->uuid)->andReturn($beforeUpdate, $afterUpdate);
+        $mockPartyApi->shouldReceive('update')->once()->andReturn(Mockery::mock(EHealthResponse::class));
+        $this->instance(PartyApi::class, $mockPartyApi);
+
+        $component = Livewire::test(PartyVerify::class, ['legalEntity' => $legalEntity, 'party' => $party]);
+
+        $this->assertSame('NOT_VERIFIED', PartyVerificationCache::get($party->uuid)['details']['dracs_death']['verification_status']);
+
+        $component->call('checkAndOpenModal')
+            ->set('reason', 'MANUAL_NO_DEATH_RECORD')
+            ->call('updateStatus')
+            ->assertHasNoErrors();
+
+        $this->assertSame('VERIFIED', PartyVerificationCache::get($party->uuid)['details']['dracs_death']['verification_status']);
+        $this->assertSame('VERIFIED', $party->fresh()->verification_status);
+    }
+
+    public function test_verification_index_marks_the_sync_failed_when_the_list_response_is_invalid(): void
+    {
+        ['legalEntity' => $legalEntity] = $this->createVerificationFixture('VERIFICATION_NEEDED');
+
+        $this->withSession([
+            config('ehealth.api.oauth.bearer_token') => 'test-token',
+            config('ehealth.api.oauth.token_scopes') => [PartyVerificationSync::SCOPE_REQUIRED],
+        ]);
+
+        $mockResponse = Mockery::mock(EHealthResponse::class);
+        $mockResponse->shouldReceive('validate')->andThrow(new EHealthValidationException(['errors' => ['data' => ['The data field must be present.']]]));
+
+        $mockPartyApi = Mockery::mock(PartyApi::class);
+        $mockPartyApi->shouldReceive('getMany')->once()->andReturn($mockResponse);
+        $this->instance(PartyApi::class, $mockPartyApi);
+
+        Livewire::test(PartyVerificationIndex::class, ['legalEntity' => $legalEntity])
+            ->call('sync')
+            ->assertHasNoErrors()
+            ->assertDispatched('flashMessage', function (string $eventName, array $params): bool {
+                $payload = isset($params['message']) ? $params : ($params[0] ?? []);
+
+                return ($payload['message'] ?? null) === __('party_verification.messages.sync_failed')
+                    && ($payload['type'] ?? null) === 'error';
+            });
+
+        $this->assertSame(JobStatus::FAILED->value, $legalEntity->fresh()->getEntityStatus(LegalEntity::ENTITY_PARTY_VERIFICATION));
+        $this->assertFalse(PartyVerificationBulkAccess::wasSyncedRecently($legalEntity));
+    }
+
+    public function test_party_verification_list_validation_skips_invalid_items(): void
+    {
+        $validItem = ['party_id' => (string) Str::uuid(), 'verification_status' => 'VERIFIED'];
+        $response = new EHealthResponse(new Response(200, [], json_encode([
+            'data' => [
+                $validItem,
+                ['employee_id' => (string) Str::uuid(), 'verification_status' => 'VERIFIED'],
+                ['party_id' => 'not-a-uuid', 'verification_status' => 'VERIFIED'],
+            ],
+        ])));
+
+        $items = (new ReflectionMethod(PartyApi::class, 'validateMany'))->invoke(new PartyApi(), $response);
+
+        $this->assertSame([$validItem], $items);
     }
 }

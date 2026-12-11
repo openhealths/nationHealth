@@ -1,4 +1,5 @@
 @use(App\Enums\Party\DracsDeathVerificationReason)
+@use(App\Enums\Party\VerificationStatus)
 @use(App\Models\Relations\Party)
 
 <div x-data="{ showUpdateModal: false }" x-effect="showUpdateModal = $wire.showUpdateModal">
@@ -9,6 +10,16 @@
 
     {{-- Main Content Section --}}
     <x-section class="form shift-content mt-6">
+        @if (!empty($verificationDetails['verification_status']))
+            <div class="mb-4 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
+                <span>{{ __('party_verification.status') }}:</span>
+                <x-verification-status-badge
+                    :status="$verificationDetails['verification_status']"
+                    :label="$dictionaries[VerificationStatus::DICTIONARY][$verificationDetails['verification_status']] ?? null"
+                />
+            </div>
+        @endif
+
         {{-- 1. Verification Details Table --}}
         <x-tables.index
             :columns="[
@@ -20,7 +31,7 @@
             class="overflow-x-auto"
             table-class="min-w-full! table-auto!"
         >
-            {{-- String filtering occurs at the PHP level (drfo/dracs_death), so here we simply output --}}
+            {{-- Verification directions are limited by the response validation in Party::validateDetails() --}}
             @forelse ($verificationDetails['details'] ?? [] as $key => $details)
                 @php
                     $status = data_get($details, 'verification_status');
@@ -38,25 +49,16 @@
 
                     {{-- Column 2: Status --}}
                     <td>
-                        @if ($status === 'VERIFIED')
-                            <span class="badge-green">{{ __('party_verification.statuses.VERIFIED') }}</span>
-                        @elseif ($status === 'NOT_VERIFIED')
-                            <span class="badge-red">{{ __('party_verification.statuses.NOT_VERIFIED') }}</span>
-                        @elseif ($status === 'VERIFICATION_NEEDED')
-                            <span class="badge-yellow">{{ __('party_verification.statuses.VERIFICATION_NEEDED') }}</span>
-                        @elseif ($status === 'VERIFICATION_NOT_NEEDED')
-                            <span class="badge-gray">{{ __('party_verification.statuses.VERIFICATION_NOT_NEEDED') }}</span>
-                        @elseif ($status)
-                            <span class="badge-red">{{ $status }}</span>
-                        @else
-                            <span>-</span>
-                        @endif
+                        <x-verification-status-badge
+                            :status="$status"
+                            :label="$dictionaries[VerificationStatus::DICTIONARY][$status] ?? null"
+                        />
                     </td>
 
                     {{-- Column 3: Reason --}}
                     <td class="text-gray-500 dark:text-gray-400">
                         <div>
-                            {{ $reason ? (__('party_verification.reasons.' . $reason) ?? $reason) : '-' }}
+                            {{ $reason ? ($dictionaries[VerificationStatus::REASONS_DICTIONARY][$reason] ?? __('party_verification.reasons.' . $reason)) : '-' }}
                         </div>
                         @if ($result)
                             <div class="text-xs text-gray-400">({{ __('forms.code') }}: {{ $result }})</div>
@@ -67,7 +69,7 @@
                     <td class="text-gray-500 dark:text-gray-400">
                         @if (!empty($comment))
                             <span class="font-semibold text-gray-700 dark:text-gray-300">{{ $comment }}</span>
-                        @elseif ($status !== 'VERIFIED')
+                        @elseif ($status === VerificationStatus::NOT_VERIFIED->value)
                             {{ __('party_verification.recommendations.' . $key, ['result' => $result]) }}
                         @else
                             <span>-</span>
@@ -86,7 +88,7 @@
         {{-- 2. Warning Block (3.23 п.3.2.2: drfo / dracs_death / dms_passport) --}}
         @php
             $warningStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
-                ->filter(fn (string $stream) => data_get($verificationDetails, "details.{$stream}.verification_status") === 'NOT_VERIFIED')
+                ->filter(fn (string $stream) => data_get($verificationDetails, "details.{$stream}.verification_status") === VerificationStatus::NOT_VERIFIED->value)
                 ->values();
         @endphp
         @if ($warningStreams->isNotEmpty())

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Livewire\Party;
 
 use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Party\DracsDeathVerificationReason;
+use App\Enums\Party\VerificationStatus;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\LegalEntity;
@@ -15,6 +17,7 @@ use App\Traits\ProcessesPartyVerificationResponses;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -41,19 +44,29 @@ class PartyVerify extends Component
     /**
      * Always VERIFIED for DRACS death updates (API allows only this status).
      */
-    public string $status = 'VERIFIED';
+    public string $status = VerificationStatus::VERIFIED->value;
 
     public string $reason = '';
 
     public string $comment = '';
     public string $backUrl = '';
 
+    /**
+     * Labels of the party verification status and status reason dictionaries keyed by dictionary name.
+     *
+     * @var array<string, array<string, string>>
+     */
+    public array $dictionaries = [];
+
     public function mount(LegalEntity $legalEntity, Party $party): void
     {
         $this->legalEntity = $legalEntity;
         $this->party = $party;
+        $this->dictionaries = dictionary()->basics()
+            ->getMultipleFormatted([VerificationStatus::DICTIONARY, VerificationStatus::REASONS_DICTIONARY], onlyActive: false)
+            ->toArray();
         $this->loadVerificationDetails();
-        $this->status = 'VERIFIED';
+        $this->status = VerificationStatus::VERIFIED->value;
 
         $previous = url()->previous();
         $current = request()->url();
@@ -81,47 +94,40 @@ class PartyVerify extends Component
     {
         $deathStatus = data_get($this->verificationDetails, 'details.dracs_death.verification_status');
 
-        return $deathStatus === 'NOT_VERIFIED';
+        return $deathStatus === VerificationStatus::NOT_VERIFIED->value;
     }
 
     /**
-     * Loads and filters verification details for the party from the eHealth API.
+     * Loads the validated verification details of the party from the eHealth API.
      *
      * @return void
      */
     public function loadVerificationDetails(): void
     {
         try {
-            $response = EHealth::party()->getDetails($this->party->uuid);
-            $data = is_array($response) ? $response : $response->json();
-
-            $allowedStreams = ['drfo', 'dracs_death', 'dms_passport'];
-
-            if (!empty($data['data']['details']) && is_array($data['data']['details'])) {
-                $data['data']['details'] = array_filter(
-                    $data['data']['details'],
-                    static fn ($key) => in_array($key, $allowedStreams, true),
-                    ARRAY_FILTER_USE_KEY
-                );
-            } elseif (!empty($data['details']) && is_array($data['details'])) {
-                $data['details'] = array_filter(
-                    $data['details'],
-                    static fn ($key) => in_array($key, $allowedStreams, true),
-                    ARRAY_FILTER_USE_KEY
-                );
-            }
-
-            $this->verificationDetails = $data['data'] ?? $data;
-
-        } catch (\Throwable $e) {
+            $this->showVerificationDetails(EHealth::party()->getDetails($this->party->uuid));
+        } catch (Throwable) {
             $this->verificationDetails = [];
         }
     }
 
     /**
+     * Validates the verification details response, shows it and stores it in the verification cache.
+     *
+     * @param  EHealthResponse  $response
+     * @return void
+     * @throws ValidationException
+     */
+    protected function showVerificationDetails(EHealthResponse $response): void
+    {
+        $this->verificationDetails = $response->validate();
+
+        PartyVerificationCache::put($this->party->uuid, $this->verificationDetails);
+    }
+
+    /**
      * Force-sync one party verification via GET /api/parties/{uuid}/verification.
-     * Same pattern as EmployeeRequestIndex::syncOne / PartyVerify::updateStatus:
-     * perform eHealth call, persist, then reload UI via loadVerificationDetails().
+     * Validates the response once, shows and caches it, then persists the overall status.
      */
     public function syncOne(): void
     {
@@ -150,16 +156,8 @@ class PartyVerify extends Component
 
             $response = EHealth::party()->getDetails($this->party->uuid);
 
+            $this->showVerificationDetails($response);
             $this->processPartyVerificationDetail($this->party->uuid, $response, $this->legalEntity);
-
-            $payload = $response->json();
-            $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
-
-            if (is_array($data)) {
-                PartyVerificationCache::put($this->party->uuid, $data);
-            }
-
-            $this->loadVerificationDetails();
             $this->party->refresh();
 
             $this->dispatch('flashMessage', [
@@ -194,7 +192,7 @@ class PartyVerify extends Component
             return;
         }
 
-        $this->status = 'VERIFIED';
+        $this->status = VerificationStatus::VERIFIED->value;
         $this->verificationStream = 'dracs_death';
         $this->reason = '';
         $this->comment = '';
@@ -206,7 +204,7 @@ class PartyVerify extends Component
     {
         $this->showUpdateModal = false;
         $this->reset(['reason', 'comment']);
-        $this->status = 'VERIFIED';
+        $this->status = VerificationStatus::VERIFIED->value;
         $this->resetErrorBag();
     }
 
@@ -214,7 +212,7 @@ class PartyVerify extends Component
     {
         $this->authorize('updateVerification', $this->party);
 
-        $this->status = 'VERIFIED';
+        $this->status = VerificationStatus::VERIFIED->value;
         $this->verificationStream = 'dracs_death';
 
         $normalizedReason = DracsDeathVerificationReason::tryFromLegacy($this->reason);
@@ -224,7 +222,7 @@ class PartyVerify extends Component
 
         $this->validate([
             'verificationStream' => 'required|string|in:dracs_death',
-            'status' => 'required|string|in:VERIFIED',
+            'status' => ['required', 'string', Rule::in([VerificationStatus::VERIFIED->value])],
             'reason' => ['required', 'string', Rule::enum(DracsDeathVerificationReason::class)],
             'comment' => 'nullable|string|max:3000',
         ]);
@@ -241,10 +239,10 @@ class PartyVerify extends Component
         try {
             $payload = [
                 'dracs_death' => array_filter([
-                    'verification_status' => 'VERIFIED',
+                    'verification_status' => VerificationStatus::VERIFIED->value,
                     'verification_reason' => $this->reason,
                     'verification_comment' => filled($this->comment) ? $this->comment : null,
-                ]),
+                ], static fn (?string $value): bool => $value !== null),
             ];
 
             Log::channel('e_health_errors')->info('[PARTY UPDATE PAYLOAD]', [

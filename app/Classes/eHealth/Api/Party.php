@@ -7,6 +7,7 @@ namespace App\Classes\eHealth\Api;
 use App\Classes\eHealth\EHealthRequest;
 use App\Classes\eHealth\EHealthResponse;
 use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -151,47 +152,71 @@ class Party extends EHealthRequest
 
     /**
      * Validates the response for a list of party verification statuses.
-     * UPDATED: Added rules for 'details'
+     * Each item is validated separately; an invalid item is logged and skipped.
      *
      * @param  EHealthResponse  $response  The response from the eHealth API.
-     * @return array The extracted 'data' array from the response.
-     * @throws ValidationException
+     * @return array The valid items of the 'data' array from the response.
+     * @throws EHealthValidationException
      */
     protected function validateMany(EHealthResponse $response): array
     {
         $fullResponse = $response->json();
 
-        $rules = [
-            'data' => 'present|array',
-            'data.*.party_id' => 'required|uuid',
-            'data.*.verification_status' => 'required|string',
+        $validator = Validator::make(is_array($fullResponse) ? $fullResponse : [], ['data' => 'present|array']);
 
-            'data.*.details' => 'nullable|array',
-            'data.*.details.drfo' => 'nullable|array',
-            'data.*.details.drfo.verification_status' => 'nullable|string',
-            'data.*.details.dracs_death' => 'nullable|array',
-            'data.*.details.dracs_death.verification_status' => 'nullable|string',
-            'data.*.details.mvs_passport' => 'nullable|array',
-            'data.*.details.mvs_passport.verification_status' => 'nullable|string',
-            'data.*.details.dms_passport' => 'nullable|array',
-            'data.*.details.dms_passport.verification_status' => 'nullable|string',
-            'data.*.details.dracs_name_change' => 'nullable|array',
-            'data.*.details.dracs_name_change.verification_status' => 'nullable|string',
+        if ($validator->fails()) {
+            Log::channel('e_health_errors')->error('eHealth party verification list validation failed.', [
+                'errors' => $validator->errors()->toArray(),
+                'data_received' => $fullResponse,
+            ]);
+
+            throw new EHealthValidationException(['errors' => $validator->errors()->toArray()]);
+        }
+
+        $items = $validator->validated()['data'];
+
+        $rules = [
+            'party_id' => 'required|uuid',
+            'verification_status' => 'required|string',
+
+            'details' => 'nullable|array',
+            'details.drfo' => 'nullable|array',
+            'details.drfo.verification_status' => 'nullable|string',
+            'details.dracs_death' => 'nullable|array',
+            'details.dracs_death.verification_status' => 'nullable|string',
+            'details.mvs_passport' => 'nullable|array',
+            'details.mvs_passport.verification_status' => 'nullable|string',
+            'details.dms_passport' => 'nullable|array',
+            'details.dms_passport.verification_status' => 'nullable|string',
+            'details.dracs_name_change' => 'nullable|array',
+            'details.dracs_name_change.verification_status' => 'nullable|string',
         ];
 
-        $validator = Validator::make($fullResponse, $rules);
+        $validItems = [];
+        $itemErrors = [];
 
-        try {
-            $validatedData = $validator->validated();
+        foreach ($items as $index => $item) {
+            $itemValidator = Validator::make(is_array($item) ? $item : [], $rules);
 
-            return $validatedData['data'];
+            if ($itemValidator->fails()) {
+                $itemErrors[$index] = $itemValidator->errors()->toArray();
 
-        } catch (ValidationException $e) {
-            Log::error('eHealth party list validation failed.', [
-                'errors' => $e->errors(),
-                'data_received' => $fullResponse
-            ]);
-            throw $e;
+                Log::channel('e_health_errors')->warning('eHealth party verification list item skipped: validation failed.', [
+                    'index' => $index,
+                    'errors' => $itemErrors[$index],
+                    'item_received' => $item,
+                ]);
+
+                continue;
+            }
+
+            $validItems[] = $itemValidator->validated();
         }
+
+        if ($items !== [] && $validItems === []) {
+            throw new EHealthValidationException(['errors' => $itemErrors]);
+        }
+
+        return $validItems;
     }
 }
