@@ -360,7 +360,9 @@
                                         $status = Status::tryFrom(data_get($dispense, 'status'));
                                     @endphp
 
-                                    <span class="badge-green">{{ $status?->label() ?? '-' }}</span>
+                                    <span class="{{ $status?->color() ?? 'badge-dark' }}">
+                                        {{ $status?->label() ?? '-' }}
+                                    </span>
                                 </div>
                             </div>
 
@@ -418,14 +420,21 @@
                                             {{ __('forms.view_details') }}
                                         </button>
 
-                                        <button
-                                            type="button"
-                                            @click="close($refs.button)"
-                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                        >
-                                            @icon('alert-circle', 'w-5 h-5 text-gray-500')
-                                            {{ __('medical-events.mark_as_error') }}
-                                        </button>
+                                        @can('encounter:cancel')
+                                            @if (data_get($dispense, 'status') !== Status::ENTERED_IN_ERROR->value)
+                                                <button
+                                                    type="button"
+                                                    @click="close($refs.button)"
+                                                    wire:click="openDeviceDispenseCancellation('{{ data_get($dispense, 'uuid') }}')"
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="openDeviceDispenseCancellation"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('alert-circle', 'w-5 h-5 text-gray-500')
+                                                    {{ __('medical-events.mark_as_error') }}
+                                                </button>
+                                            @endif
+                                        @endcan
                                     </div>
                                 </div>
                             </div>
@@ -533,4 +542,9 @@
             <div class="mt-8">{{ $this->paginatedDeviceDispenses->links() }}</div>
         </div>
     </div>
+
+    @include('livewire.encounter-package.encounter-cancellation', [
+        'description' => __('device-dispenses.cancel_modal_description'),
+        'statusReasonOptions' => $this->dictionaries['device_dispense_mark_in_error_reasons'] ?? []
+    ])
 </x-layouts.patient>

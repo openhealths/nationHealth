@@ -49,6 +49,17 @@
                             :placeholder="__('medical-events.cancel_modal.reason_placeholder')"
                         />
 
+                        @isset($statusReasonOptions)
+                            <x-forms.listbox
+                                :options="$statusReasonOptions"
+                                :bind="$formPath . '.statusReason'"
+                                :label="__('device-dispenses.status_reason')"
+                                :is-required="true"
+                                :is-clearable="true"
+                                :placeholder="__('forms.select')"
+                            />
+                        @endisset
+
                         <div>
                             <label for="encounterExplanatoryLetter" class="label-modal">
                                 {{ __('medical-events.cancel_modal.explanation_label') }} *

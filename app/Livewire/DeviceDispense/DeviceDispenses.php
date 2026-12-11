@@ -12,6 +12,8 @@ use App\Enums\MedicalProgram\Type;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Jobs\DeviceDispenseSync;
+use App\Livewire\DeviceDispense\Forms\DeviceDispenseCancellationForm;
+use App\Livewire\EncounterPackage\Forms\EncounterCancellationForm;
 use App\Livewire\Person\Records\BasePatientComponent;
 use App\Models\CarePlan;
 use App\Models\CarePlanActivity;
@@ -25,7 +27,9 @@ use App\Models\MedicalEvents\Sql\DeviceRequestRequest;
 use App\Models\MedicalEvents\Sql\Procedure;
 use App\Repositories\MedicalEvents\Repository;
 use App\Rules\InDictionary;
+use App\Services\MedicalEvents\FhirResource;
 use App\Traits\BatchLegalEntityQueries;
+use App\Traits\HandlesEncounterCancellation;
 use App\Traits\HandlesSyncBatch;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -42,8 +46,11 @@ use Throwable;
 class DeviceDispenses extends BasePatientComponent
 {
     use BatchLegalEntityQueries;
+    use HandlesEncounterCancellation;
     use HandlesSyncBatch;
     use WithPagination;
+
+    public DeviceDispenseCancellationForm $form;
 
     public string $filterDeviceId = '';
     public string $filterDeviceCode = '';
@@ -88,7 +95,11 @@ class DeviceDispenses extends BasePatientComponent
 
     public bool $showAdditionalParams = false;
 
-    protected array $dictionaryNames = ['device_definition_classification_type'];
+    protected array $dictionaryNames = [
+        'device_definition_classification_type',
+        'eHealth/cancellation_reasons',
+        'device_dispense_mark_in_error_reasons',
+    ];
 
     protected function getSyncStatus(string $entityType): ?string
     {
@@ -228,6 +239,7 @@ class DeviceDispenses extends BasePatientComponent
         }
 
         validator(['uuid' => $deviceDispenseUuid], ['uuid' => ['required', 'uuid']])->validate();
+
         $repository = Repository::deviceDispense();
         $deviceDispense = $repository->findForPatientByUuid($this->patient(), $deviceDispenseUuid);
 
@@ -251,6 +263,7 @@ class DeviceDispenses extends BasePatientComponent
         }
 
         abort_if($deviceDispense === null, 404);
+
         if (Auth::user()->cannot('view', [$deviceDispense, $this->patient()])) {
             Session::flash('error', __('device-dispenses.policy.view'));
 
@@ -321,6 +334,69 @@ class DeviceDispenses extends BasePatientComponent
 
         $this->loadFilterOptions();
 
+        $this->isEHealthSearch = false;
+        $this->resetPage();
+    }
+
+    /**
+     * Open cancellation of one device dispense from the patient's record list.
+     *
+     * @param  string  $deviceDispenseUuid
+     * @return void
+     */
+    public function openDeviceDispenseCancellation(string $deviceDispenseUuid): void
+    {
+        if (!Auth::user()->can('viewAny', DeviceDispense::class)) {
+            Session::flash('error', __('device-dispenses.policy.view'));
+
+            return;
+        }
+
+        validator(['uuid' => $deviceDispenseUuid], ['uuid' => ['required', 'uuid']])->validate();
+
+        $deviceDispense = Repository::deviceDispense()
+            ->findForPatientByUuid($this->patient(), $deviceDispenseUuid);
+
+        abort_if($deviceDispense === null, 404);
+
+        if (Auth::user()->cannot('view', [$deviceDispense, $this->patient()])) {
+            Session::flash('error', __('device-dispenses.policy.view'));
+
+            return;
+        }
+
+        if ($deviceDispense->status === Status::ENTERED_IN_ERROR) {
+            return;
+        }
+
+        $this->openRecordCancellation('deviceDispenses', $deviceDispenseUuid);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    protected function encounterCancellationForm(): EncounterCancellationForm
+    {
+        return $this->form;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    protected function selectedCancellationStatusReasons(): array
+    {
+        return [
+            'deviceDispenses' => FhirResource::make()
+                ->coding('device_dispense_mark_in_error_reasons', $this->form->statusReason)
+                ->toCodeableConcept(data_get($this->dictionaries, 'device_dispense_mark_in_error_reasons.' . $this->form->statusReason, '')),
+        ];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    protected function afterEncounterCancelled(): void
+    {
         $this->isEHealthSearch = false;
         $this->resetPage();
     }
