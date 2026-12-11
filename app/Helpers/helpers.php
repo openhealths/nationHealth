@@ -10,6 +10,13 @@ use Carbon\CarbonImmutable;
 use Symfony\Component\ObjectMapper\ObjectMapperInterface;
 
 if (!function_exists('removeEmptyKeys')) {
+    /**
+     * Remove null, empty strings, numeric zeros and empty arrays, recursively. False and the string "0" are values
+     * the user gave, such as a serial number "0", so they stay.
+     *
+     * @param  array  $array
+     * @return array
+     */
     function removeEmptyKeys(array $array): array
     {
         foreach ($array as $key => $value) {
@@ -18,7 +25,7 @@ if (!function_exists('removeEmptyKeys')) {
                 if (empty($array[$key])) {
                     unset($array[$key]);
                 }
-            } elseif ((empty($value) && $value !== false) || $value === '') {
+            } elseif ((empty($value) && $value !== false && $value !== '0') || $value === '') {
                 unset($array[$key]);
             }
         }
@@ -57,7 +64,7 @@ if (!function_exists('convertToISO8601')) {
         }
 
         return CarbonImmutable::parse($dateString)->avoidMutation()
-            ->rawFormat('Y-m-d\T'. CarbonImmutable::getTimeFormatByPrecision('second').'\Z');
+            ->rawFormat('Y-m-d\T' . CarbonImmutable::getTimeFormatByPrecision('second') . '\Z');
     }
 }
 
@@ -221,7 +228,7 @@ if (!function_exists('activeGuards')) {
     {
         return array_values(array_diff(
             array_keys((array) config('auth.guards', [])),
-            (array) config('auth.scope_sync_excluded_guards', [])
+            (array) config('auth.scope_sync_excluded_guards', []),
         ));
     }
 }

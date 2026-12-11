@@ -426,8 +426,7 @@
                                                                 @click.prevent="$dispatch('open-update-status-modal', {
                                                                     uuid: @js($localEquipment->uuid),
                                                                     name: @js($names[0] ?? ''),
-                                                                    status: @js($status->value),
-                                                                    availabilityStatus: @js($availability?->value)
+                                                                    status: @js($status->value)
                                                                 })"
                                                                 class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50"
                                                             >

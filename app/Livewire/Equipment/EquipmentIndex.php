@@ -271,6 +271,8 @@ class EquipmentIndex extends Component
     public function search(): void
     {
         if (Auth::user()->cannot('viewAny', Equipment::class)) {
+            Session::flash('error', __('equipments.policy.view_any'));
+
             return;
         }
 
@@ -471,7 +473,11 @@ class EquipmentIndex extends Component
     {
         return $this->isSearching
             ? $this->searchEquipmentsFromEHealth()
-            : Equipment::filterByLegalEntity(legalEntity()->id)
+            : legalEntity()->equipments()
+                ->with(['names', 'division'])
+                ->orderByDesc('ehealth_inserted_at')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
                 ->paginate(config('pagination.per_page'));
     }
 
@@ -484,25 +490,6 @@ class EquipmentIndex extends Component
     {
         $perPage = config('pagination.per_page');
         $page = $this->getPage();
-
-        if (Auth::user()->cannot('viewAny', Equipment::class)) {
-            abort(403);
-        }
-
-        try {
-            $this->validateSearchFilters();
-        } catch (ValidationException $exception) {
-            $this->setErrorBag($exception->validator->errors());
-
-            return new LengthAwarePaginator(
-                collect(),
-                0,
-                $perPage,
-                $page,
-                ['path' => LengthAwarePaginator::resolveCurrentPath()],
-            );
-        }
-
         $equipments = [];
         $total = 0;
 
@@ -542,15 +529,9 @@ class EquipmentIndex extends Component
             Session::flash('error', __('equipments.errors.search_failed'));
         }
 
-        return new LengthAwarePaginator(
-            collect($equipments),
-            $total,
-            $perPage,
-            $page,
-            [
-                'path' => LengthAwarePaginator::resolveCurrentPath(),
-            ],
-        );
+        return new LengthAwarePaginator(collect($equipments), $total, $perPage, $page, [
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
+        ]);
     }
 
     /**
@@ -561,7 +542,7 @@ class EquipmentIndex extends Component
     #[Computed]
     public function localEquipments(): Collection
     {
-        return Equipment::filterByLegalEntity(legalEntity()->id)
+        return legalEntity()->equipments()
             ->whereIn('uuid', $this->equipments->pluck('uuid'))
             ->get()
             ->keyBy('uuid');
@@ -578,9 +559,7 @@ class EquipmentIndex extends Component
         return legalEntity()->divisions()
             ->whereIn(
                 'uuid',
-                $this->equipments->pluck('divisionUuid')
-                    ->filter()
-                    ->unique(),
+                $this->equipments->pluck('divisionUuid')->filter()->unique(),
             )
             ->get()
             ->keyBy('uuid');
@@ -615,11 +594,13 @@ class EquipmentIndex extends Component
                 resolveParents: true,
             );
 
-            $equipment = Equipment::filterByLegalEntity(legalEntity()->id)
-                ->whereUuid($uuid)
-                ->firstOrFail();
+            $equipment = legalEntity()->equipments()->whereUuid($uuid)->firstOrFail();
         } catch (Throwable $exception) {
-            $this->handleDatabaseErrors($exception, "Failed to store equipment $uuid found in eHealth", __('equipments.errors.sync_failed'));
+            $this->handleDatabaseErrors(
+                $exception,
+                "Failed to store equipment $uuid found in eHealth",
+                __('equipments.errors.sync_failed'),
+            );
 
             return;
         }

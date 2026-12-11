@@ -80,7 +80,8 @@ trait StatusTrait
     }
 
     /**
-     * Load child equipment registered with the given parent equipment for display to the user.
+     * Load child equipment registered with the given parent equipment for display to the user. Local drafts are left
+     * out, as they are not registered yet.
      *
      * @param  string  $uuid
      * @return void
@@ -89,6 +90,7 @@ trait StatusTrait
     {
         $this->childEquipments = Equipment::whereUuid($uuid)->firstOrFail()
             ->children()
+            ->whereNotNull('uuid')
             ->with('names')
             ->get()
             ->toArray();
@@ -154,9 +156,9 @@ trait StatusTrait
                     if ($value === Status::INACTIVE->value && $equipment->availabilityStatus === AvailabilityStatus::AVAILABLE) {
                         $fail(__('validation.attributes.statusIncorrect'));
                     }
-                }
+                },
             ],
-            'errorReason' => ['nullable', 'required_if:status,' . Status::ENTERED_IN_ERROR->value, 'string']
+            'errorReason' => ['nullable', 'required_if:status,' . Status::ENTERED_IN_ERROR->value, 'string'],
         ];
     }
 
@@ -171,8 +173,8 @@ trait StatusTrait
                     if ($value === $equipment->availabilityStatus->value) {
                         $fail(__('equipments.validation.availability_status_unchanged'));
                     }
-                }
-            ]
+                },
+            ],
         ];
     }
 }

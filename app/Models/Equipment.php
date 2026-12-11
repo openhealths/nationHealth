@@ -9,9 +9,11 @@ use App\Casts\UtcDateTimeCast;
 use App\Enums\Equipment\AvailabilityStatus;
 use App\Enums\Equipment\Status;
 use App\Models\Employee\Employee;
+use Database\Factories\EquipmentFactory;
 use Eloquence\Behaviours\HasCamelCasing;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Equipment extends Model
 {
     use HasCamelCasing;
+    /** @use HasFactory<EquipmentFactory> */
+    use HasFactory;
 
     protected $table = 'equipments';
 
@@ -94,34 +98,5 @@ class Equipment extends Model
     public function active(Builder $query): Builder
     {
         return $query->whereStatus(Status::ACTIVE);
-    }
-
-    /**
-     * List of equipments for the current legal entity.
-     *
-     * @param  Builder  $query
-     * @param  int  $legalEntityId
-     * @return Builder
-     */
-    #[Scope]
-    protected function filterByLegalEntity(Builder $query, int $legalEntityId): Builder
-    {
-        return $query->where('legal_entity_id', $legalEntityId)
-            ->select([
-                'id',
-                'uuid',
-                'legal_entity_id',
-                'division_id',
-                'inventory_number',
-                'type',
-                'status',
-                'availability_status',
-                'ehealth_inserted_at',
-                'created_at',
-            ])
-            ->with(['names', 'division:id,name'])
-            ->orderByDesc('ehealth_inserted_at')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id');
     }
 }

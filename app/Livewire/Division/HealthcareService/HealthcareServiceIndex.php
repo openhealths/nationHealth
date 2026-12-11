@@ -171,7 +171,8 @@ class HealthcareServiceIndex extends Component
     #[Computed]
     public function localHealthcareServices(): Collection
     {
-        return HealthcareService::filterByLegalEntity(legalEntity()->id)
+        return legalEntity()->healthcareServices()
+            ->with('division')
             ->whereIn('uuid', $this->healthcareServices->pluck('uuid'))
             ->get()
             ->keyBy('uuid');
@@ -309,7 +310,7 @@ class HealthcareServiceIndex extends Component
             return null;
         }
 
-        $healthcareService = HealthcareService::filterByLegalEntity(legalEntity()->id)->whereUuid($uuid)->firstOrFail();
+        $healthcareService = legalEntity()->healthcareServices()->whereUuid($uuid)->firstOrFail();
 
         if (in_array($page, ['show', 'update'], true)) {
             $this->redirectRoute(
@@ -437,7 +438,10 @@ class HealthcareServiceIndex extends Component
      */
     protected function paginateLocalHealthcareServices(): LengthAwarePaginator
     {
-        $query = HealthcareService::filterByLegalEntity(legalEntity()->id);
+        $query = legalEntity()->healthcareServices()
+            ->with(['division', 'category.coding', 'type.coding'])
+            ->orderByRaw('COALESCE(ehealth_inserted_at, created_at) DESC')
+            ->orderByDesc('created_at');
 
         if ($this->filterDivision) {
             $query->whereDivisionId($this->filterDivision);
