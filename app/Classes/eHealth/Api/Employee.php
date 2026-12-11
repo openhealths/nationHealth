@@ -8,11 +8,13 @@ use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthRequest;
 use App\Classes\eHealth\EHealthResponse;
 use App\Core\Arr;
+use App\Enums\Party\VerificationStatus;
 use GuzzleHttp\Promise\PromiseInterface;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class Employee extends EHealthRequest
 {
@@ -187,7 +189,7 @@ class Employee extends EHealthRequest
             'party.working_experience' => 'nullable|integer',
             'party.gender' => 'nullable|string',
             'party.birth_date' => 'required|date',
-            'party.verification_status' => 'required|string|in:VERIFIED,VERIFICATION_NEEDED,NOT_VERIFIED',
+            'party.verification_status' => ['required', Rule::enum(VerificationStatus::class)->only(VerificationStatus::OVERALL_STATUSES)],
             'party.declaration_count' => 'nullable|integer',
             'party.declaration_limit' => 'nullable|integer',
 
