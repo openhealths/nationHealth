@@ -3,6 +3,7 @@
     @use('App\Models\Employee\EmployeeRequest')
     @use('Illuminate\Support\Carbon')
     @use('App\Enums\Party\VerificationStatus')
+    <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
     {{-- Header Navigation with shift-content class for alignment --}}
     <x-header-navigation class="breadcrumb-form shift-content">
         <x-slot name="title">

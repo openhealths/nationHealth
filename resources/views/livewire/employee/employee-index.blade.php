@@ -7,7 +7,7 @@
 @use('App\Models\Employee\EmployeeRequest')
 
 <div>
-    <livewire:components.x-message :key="(string) str()->uuid()" />
+    <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
     @php
         $currentUser = auth()->user();
         // We cache the hospital ID so as not to call the legalEntity() function 100 times in a loop

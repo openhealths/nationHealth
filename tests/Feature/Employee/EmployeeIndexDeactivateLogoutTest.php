@@ -60,8 +60,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationEndDate', \Illuminate\Support\Carbon::now('Europe/Kyiv')->format('Y-m-d'))
+            ->call('showModalDeactivate', $employee->id)
             ->call('deactivate');
     }
 
@@ -77,11 +76,10 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationEndDate', \Illuminate\Support\Carbon::now('Europe/Kyiv')->format('Y-m-d'))
+            ->call('showModalDeactivate', $employee->id)
             ->call('deactivate')
             ->assertNoRedirect()
-            ->assertDispatched('flashMessage');
+            ->assertSee(__('employees.dismissalSuccess'));
 
         $this->assertAuthenticatedAs($user, 'ehealth');
     }
@@ -163,6 +161,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
     private function mockSuccessfulDeactivate(): void
     {
         $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn([]);
 
         $employeeApi = Mockery::mock(EmployeeApi::class);
         $employeeApi->shouldReceive('deactivate')->once()->andReturn($response);
