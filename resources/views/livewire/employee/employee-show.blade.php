@@ -1,8 +1,8 @@
 <div>
+    @use('App\Enums\Party\VerificationStatus')
     @use('App\Models\Employee\Employee')
     @use('App\Models\Employee\EmployeeRequest')
     @use('Illuminate\Support\Carbon')
-    @use('App\Enums\Party\VerificationStatus')
     {{-- Header Navigation with shift-content class for alignment --}}
     <x-header-navigation class="breadcrumb-form shift-content">
         <x-slot name="title">
@@ -71,9 +71,12 @@
 
         @if ($employee instanceof Employee && $employee->party)
             @php
-                $verificationDetails = \App\Services\Party\PartyVerificationCache::get($employee->party->uuid ?? '')['details'] ?? [];
-                $unverifiedStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
-                    ->filter(fn (string $stream) => ($verificationDetails[$stream]['verification_status'] ?? null) === VerificationStatus::NOT_VERIFIED->value);
+                $unverifiedStreams = $employee->party->verificationDetails
+                    ->toBase()
+                    ->filter(fn ($detail) => $detail->verificationStatus === VerificationStatus::NOT_VERIFIED)
+                    ->map(fn ($detail) => $detail->source->value)
+                    ->intersect(['drfo', 'dracs_death', 'dms_passport'])
+                    ->values();
             @endphp
             @can('viewVerification', $employee->party)
                 <div class="space-y-2 rounded-lg border border-gray-200 p-4">

@@ -4,119 +4,126 @@ declare(strict_types=1);
 
 namespace App\Traits;
 
+use App\Classes\eHealth\Api\Responses\Collections\PartyVerificationDetails;
+use App\Classes\eHealth\Api\Responses\Collections\PartyVerificationGetMany;
 use App\Classes\eHealth\EHealthResponse;
+use App\Dto\Party\Verification as VerificationData;
+use App\Enums\Party\VerificationStatus;
+use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Notifications\PartyVerificationStatusChanged;
+use App\Repositories\Repository;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 trait ProcessesPartyVerificationResponses
 {
     /**
-     * Processes a page of party verification statuses from GET /parties/verifications (list).
-     * Used by PartyVerificationSync and PartyVerificationIndex bulk (:read) path.
+     * Stores a page of party verifications from GET /api/parties/verifications (party_verification:read).
+     * An item is matched to the party of its employee within the legal entity, or by its party id.
+     * An item whose party id differs from the party of its local employee is skipped.
      *
-     * @param  array<string, array>  $eHealthStatuses  Validated and mapped page items keyed by party UUID.
+     * @param  PartyVerificationGetMany  $verifications  Validated page of the list response.
      * @param  LegalEntity  $legalEntity  The legal entity context.
      * @return void
      */
-    private function processPartyVerificationResponse(array $eHealthStatuses, LegalEntity $legalEntity): void
+    private function processPartyVerificationResponse(PartyVerificationGetMany $verifications, LegalEntity $legalEntity): void
     {
-        if (empty($eHealthStatuses)) {
-            return;
-        }
+        $verifications = $verifications->toBase()->map(
+            static fn (PartyVerificationDetails $details): VerificationData => objectMapper()->map($details, VerificationData::class)
+        );
 
-        $partyUuids = array_keys($eHealthStatuses);
-
-        // Fetch local parties to ensure we only update existing records
-        $localParties = Party::whereIn('uuid', $partyUuids)
-            ->with('users')
+        $employeePartyUuids = Employee::where('legal_entity_id', $legalEntity->id)
+            ->whereIn('uuid', $verifications->pluck('employeeUuid')->filter())
+            ->with('party:id,uuid')
             ->get()
-            ->keyBy('uuid');
+            ->mapWithKeys(static fn (Employee $employee): array => [$employee->uuid => $employee->party?->uuid])
+            ->filter();
 
-        if ($localParties->isEmpty()) {
-            return;
-        }
+        $verifications = $verifications
+            ->reject(static function (VerificationData $data) use ($employeePartyUuids): bool {
+                $employeePartyUuid = $employeePartyUuids->get($data->employeeUuid);
 
-        $upsertData = [];
-
-        foreach ($eHealthStatuses as $uuid => $newStatusItem) {
-            $party = $localParties->get($uuid);
-
-            if ($party) {
-                $upsertData[] = [
-                    'uuid' => $uuid,
-                    // Required for upsert syntax validity, but not updated
-                    'last_name' => $party->lastName,
-                    'first_name' => $party->firstName,
-
-                    // The actual field to update
-                    'verification_status' => data_get($newStatusItem, 'verification_status'),
-                ];
-            }
-        }
-
-        // Perform the UPSERT operation unconditionally if data exists
-        if (!empty($upsertData)) {
-            Party::upsert(
-                values: $upsertData,
-                uniqueBy: ['uuid'],
-                update: [
-                            'verification_status'
-                        ]
-            );
-        }
-
-        // Handle notifications based on status changes
-        foreach ($localParties as $uuid => $party) {
-            $newOverallStatus = $eHealthStatuses[$uuid]['verification_status'] ?? null;
-            $oldStatus = $party->verification_status;
-
-            if ($newOverallStatus && $oldStatus && $oldStatus !== $newOverallStatus) {
-                // Notify users if status changed from VERIFIED to something else
-                if ($oldStatus === 'VERIFIED' && $newOverallStatus !== 'VERIFIED') {
-                    foreach ($party->users as $userToNotify) {
-                        $userToNotify->notify(new PartyVerificationStatusChanged($party, $newOverallStatus, $legalEntity));
-                    }
+                if ($employeePartyUuid === null || $data->partyUuid === null || $employeePartyUuid === $data->partyUuid) {
+                    return false;
                 }
-            }
-        }
+
+                Log::warning('Party verification item skipped: party_id differs from the local employee party.', [
+                    'employee_id' => $data->employeeUuid,
+                    'party_id' => $data->partyUuid,
+                    'local_party_id' => $employeePartyUuid,
+                ]);
+
+                return true;
+            })
+            ->each(static function (VerificationData $data) use ($employeePartyUuids): void {
+                $data->partyUuid = $employeePartyUuids->get($data->employeeUuid, $data->partyUuid);
+            })
+            ->filter(static fn (VerificationData $data): bool => $data->partyUuid !== null)
+            ->values();
+
+        $this->storePartyVerifications($verifications, $legalEntity);
     }
 
     /**
-     * Processes GET /api/parties/{id}/verification (party_verification:details).
+     * Stores the verification of one party from GET or PATCH /api/parties/{id}/verification.
+     *
+     * @param  string  $partyUuid  The UUID of the party.
+     * @param  EHealthResponse  $response  The API response object.
+     * @param  LegalEntity  $legalEntity  The legal entity context.
+     * @return void
      */
     private function processPartyVerificationDetail(
         string $partyUuid,
         EHealthResponse $response,
         LegalEntity $legalEntity
     ): void {
-        $payload = $response->json();
-        $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
+        /** @var PartyVerificationDetails $details */
+        $details = $response->validate();
 
-        $verificationStatus = data_get($data, 'verification_status');
+        $data = objectMapper()->map($details, VerificationData::class);
+        $data->partyUuid = $partyUuid;
 
-        if (!is_string($verificationStatus) || $verificationStatus === '') {
+        $this->storePartyVerifications(collect([$data]), $legalEntity, true);
+    }
+
+    /**
+     * Stores party verifications and notifies the users of a party that is no longer verified.
+     *
+     * @param  Collection<int, VerificationData>  $verifications
+     * @param  LegalEntity  $legalEntity
+     * @param  bool  $isComplete  Whether each verification contains the result of every registry
+     * @return void
+     */
+    private function storePartyVerifications(Collection $verifications, LegalEntity $legalEntity, bool $isComplete = false): void
+    {
+        if ($verifications->isEmpty()) {
             return;
         }
 
-        $party = Party::query()
-            ->where('uuid', $partyUuid)
+        $parties = Party::whereIn('uuid', $verifications->pluck('partyUuid'))
             ->with('users')
-            ->first();
+            ->get()
+            ->keyBy('uuid');
 
-        if (!$party) {
+        if ($parties->isEmpty()) {
             return;
         }
 
-        $oldStatus = $party->verification_status;
+        Repository::party()->syncVerifications($verifications, $isComplete);
 
-        if ($oldStatus !== $verificationStatus) {
-            $party->update(['verification_status' => $verificationStatus]);
-        }
+        foreach ($verifications->keyBy('partyUuid') as $partyUuid => $data) {
+            $party = $parties->get($partyUuid);
 
-        if ($oldStatus === 'VERIFIED' && $verificationStatus !== 'VERIFIED') {
+            if ($party?->verification_status !== VerificationStatus::VERIFIED->value
+                || $data->verificationStatus === VerificationStatus::VERIFIED->value
+            ) {
+                continue;
+            }
+
             foreach ($party->users as $userToNotify) {
-                $userToNotify->notify(new PartyVerificationStatusChanged($party, $verificationStatus, $legalEntity));
+                $userToNotify->notify(new PartyVerificationStatusChanged($party, $data->verificationStatus, $legalEntity));
             }
         }
     }

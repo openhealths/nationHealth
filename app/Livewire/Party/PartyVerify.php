@@ -5,19 +5,18 @@ declare(strict_types=1);
 namespace App\Livewire\Party;
 
 use App\Classes\eHealth\EHealth;
-use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Party\DracsDeathVerificationReason;
+use App\Enums\Party\VerificationDirection;
 use App\Enums\Party\VerificationStatus;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
-use App\Services\Party\PartyVerificationCache;
+use App\Models\Relations\PartyVerificationDetail;
 use App\Traits\ProcessesPartyVerificationResponses;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -98,36 +97,55 @@ class PartyVerify extends Component
     }
 
     /**
-     * Loads the validated verification details of the party from the eHealth API.
+     * Loads the stored verification of the party; the first opening requests it from eHealth when none is stored yet.
      *
      * @return void
      */
     public function loadVerificationDetails(): void
     {
-        try {
-            $this->showVerificationDetails(EHealth::party()->getDetails($this->party->uuid));
-        } catch (Throwable) {
-            $this->verificationDetails = [];
+        $this->party->load('verificationDetails');
+
+        if ($this->party->verificationDetails->isEmpty() && $this->party->uuid) {
+            try {
+                $this->processPartyVerificationDetail(
+                    $this->party->uuid,
+                    EHealth::party()->getDetails($this->party->uuid),
+                    $this->legalEntity
+                );
+                $this->party->refresh()->load('verificationDetails');
+            } catch (Throwable $e) {
+                Log::warning('Failed to load party verification details', [
+                    'party_uuid' => $this->party->uuid,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
-    }
 
-    /**
-     * Validates the verification details response, shows it and stores it in the verification cache.
-     *
-     * @param  EHealthResponse  $response
-     * @return void
-     * @throws ValidationException
-     */
-    protected function showVerificationDetails(EHealthResponse $response): void
-    {
-        $this->verificationDetails = $response->validate();
+        $stored = $this->party->verificationDetails->keyBy(
+            static fn (PartyVerificationDetail $detail): string => $detail->source->value
+        );
 
-        PartyVerificationCache::put($this->party->uuid, $this->verificationDetails);
+        $this->verificationDetails = [
+            'verification_status' => $this->party->verification_status,
+            'synced_at' => $stored->max('updated_at')?->format(config('app.date_format') . ' H:i'),
+            'details' => collect(VerificationDirection::values())
+                ->filter(static fn (string $source): bool => $stored->has($source))
+                ->mapWithKeys(static fn (string $source): array => [
+                    $source => [
+                        'verification_status' => $stored[$source]->verificationStatus->value,
+                        'verification_reason' => $stored[$source]->verificationReason,
+                        'verification_comment' => $stored[$source]->verificationComment,
+                        'result' => $stored[$source]->result,
+                        'status' => $stored[$source]->status,
+                    ],
+                ])
+                ->all(),
+        ];
     }
 
     /**
      * Force-sync one party verification via GET /api/parties/{uuid}/verification.
-     * Validates the response once, shows and caches it, then persists the overall status.
+     * Stores the validated response and shows the stored verification.
      */
     public function syncOne(): void
     {
@@ -156,9 +174,10 @@ class PartyVerify extends Component
 
             $response = EHealth::party()->getDetails($this->party->uuid);
 
-            $this->showVerificationDetails($response);
             $this->processPartyVerificationDetail($this->party->uuid, $response, $this->legalEntity);
+
             $this->party->refresh();
+            $this->loadVerificationDetails();
 
             $this->dispatch('flashMessage', [
                 'message' => __('party_verification.messages.sync_one_success'),
@@ -250,14 +269,12 @@ class PartyVerify extends Component
                 'payload' => $payload,
             ]);
 
-            EHealth::party()->update($this->party->uuid, $payload);
+            $response = EHealth::party()->update($this->party->uuid, $payload);
 
+            $this->processPartyVerificationDetail($this->party->uuid, $response, $this->legalEntity);
+
+            $this->party->refresh();
             $this->loadVerificationDetails();
-
-            $overallStatus = data_get($this->verificationDetails, 'verification_status');
-            if ($overallStatus) {
-                $this->party->update(['verification_status' => $overallStatus]);
-            }
 
             $this->closeUpdateModal();
 

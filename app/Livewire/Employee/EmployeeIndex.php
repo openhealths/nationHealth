@@ -20,7 +20,7 @@ use App\Models\User;
 use App\Notifications\EmployeeSyncCompleted;
 use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
-use App\Services\Party\PartyVerificationCache;
+use App\Models\Relations\PartyVerificationDetail;
 use App\Models\Relations\Party;
 use App\Traits\BatchLegalEntityQueries;
 use App\Livewire\Employee\Concerns\DeletesEmployeeRequestDraft;
@@ -159,15 +159,18 @@ class EmployeeIndex extends EmployeeComponent
     }
 
     /**
-     * @return array<string, array{verification_status: mixed}>
+     * Stored verification status of each registry of the party.
+     *
+     * @param  Party  $party
+     * @return array<string, array{verification_status: string}>
      */
     public function partyVerificationDetails(Party $party): array
     {
-        if (empty($party->uuid)) {
-            return [];
-        }
-
-        return PartyVerificationCache::get($party->uuid)['details'] ?? [];
+        return $party->verificationDetails->mapWithKeys(
+            static fn (PartyVerificationDetail $detail): array => [
+                $detail->source->value => ['verification_status' => $detail->verificationStatus->value]
+            ]
+        )->all();
     }
 
     /**
@@ -184,7 +187,7 @@ class EmployeeIndex extends EmployeeComponent
         $this->applyDatabaseFilters($query);
 
         // 3. Return the paginated result
-        return $query->paginate(10);
+        return $query->with('verificationDetails')->paginate(10);
     }
 
     /**
