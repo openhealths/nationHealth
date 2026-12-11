@@ -50,7 +50,7 @@
     <x-forms.multiselect
         bind="statusFilter"
         :options="$dictionaries['DECLARATION_STATUSES']"
-        label="{{ __('declarations.show') }}"
+        label="{{ __('forms.status.label') }}"
         placeholder="{{ __('Оберіть статус декларацій') }}"
     />
 

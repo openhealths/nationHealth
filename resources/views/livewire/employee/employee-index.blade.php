@@ -361,7 +361,12 @@
                         </div>
 
                         <div class="mt-4 flow-root">
-                            <div class="max-w-screen-xl">
+                            <div
+                                class="show-fieldset-table-wrapper"
+                                role="region"
+                                aria-label="{{ __('forms.position') }}: {{ $party->fullName }}"
+                                tabindex="0"
+                            >
                                 <table class="table-input w-full min-w-[600px] table-auto text-sm">
                                     <thead class="thead-input">
                                         <tr>
@@ -392,7 +397,7 @@
                                                 $positionEmails = $position->loadMissing('users')->users->pluck('email')
                                                     ->prepend($primaryEmail)->filter()->unique()->values();
                                             @endphp
-                                            <tr wire:key="employee-position-{{ $position->id }}">
+                                            <tr wire:key="employee-position-{{ class_basename($position) }}-{{ $position->id }}">
                                                 <td class="td-input align-top break-words whitespace-normal">
                                                     {{ $dictionaries['POSITION'][$position->position] ?? $position->position }}
                                                     <div class="mt-1">

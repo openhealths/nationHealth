@@ -44,7 +44,7 @@
         <div class="text-left w-full lg:w-1/2">
             <h2
                 class="font-bold uppercase text-[#104475]"
-                style="color: #104475; font-family: 'e-Ukraine', 'Noto Sans', sans-serif; font-size: 48px; font-weight: 700; line-height: 120%; letter-spacing: 0; max-width: 625px; margin-bottom: 32px;"
+                style="color: #104475; font-family: 'e-Ukraine', 'Noto Sans', sans-serif; font-size: clamp(2rem, 8vw, 3rem); font-weight: 700; line-height: 120%; letter-spacing: 0; max-width: 625px; margin-bottom: 32px;"
             >
                 {{ trans('forms.own_medical') }}<br>
                 {{ trans('forms.informational') }}<br>
@@ -139,7 +139,7 @@
     style="background-image: linear-gradient(rgba(240, 247, 249, 0.8), rgba(240, 247, 249, 0.8)), url('{{ Vite::asset('resources/images/BG-4.jpg') }}'); background-position: center top;"
 >
     <div class="container mx-auto flex flex-row flex-wrap items-start justify-between gap-8">
-        <div style="flex: 1 1 559px; max-width: 559px; display: flex; flex-direction: column; justify-content: flex-start;">
+        <div class="min-w-0 flex flex-col" style="flex: 1 1 559px; max-width: 559px;">
             <h2
                 class="uppercase mb-4 text-left font-bold text-[#104475]"
                 style="color: #104475; font-family: 'e-Ukraine', 'Noto Sans', sans-serif; font-size: clamp(32px, 4vw, 48px); font-weight: 700; line-height: 120%; letter-spacing: 0;"
@@ -159,59 +159,65 @@
                 {{ trans('forms.other_mis') }}
             </h2>
 
-            <div
-                class="bg-white rounded-xl shadow-sm border-none mb-10 overflow-hidden"
-                style="width: 559px; max-width: 100%; min-height: 272px;"
-            >
-                <table
-                    class="text-left border-none w-full"
-                    style="width: 559px; table-layout: fixed;"
-                >
-                    <thead>
-                        <tr
-                            class="border-none bg-gray-2"
-                            style="height: 50px; background-color: #f9fafb;"
-                        >
-                            <th
-                                class="px-4 text-[12px] font-semibold uppercase tracking-wider align-middle border-none whitespace-nowrap bg-gray-2 text-[#1e1e1e]"
-                                style="width: 225px; background-color: #f9fafb; color: #1e1e1e; font-size: 12px; font-weight: 600; line-height: 150%; letter-spacing: 0; white-space: nowrap;"
-                            >
+            <div class="w-full bg-white rounded-xl shadow-sm mb-10 overflow-hidden" style="min-height: 272px;">
+                <table class="pricing-table w-full text-left">
+                    <thead class="uppercase">
+                        <tr>
+                            <th scope="col">
                                 {{ trans('forms.number_of_medical_workers') }}
                             </th>
-                            <th
-                                class="px-4 text-[12px] font-semibold uppercase tracking-wider align-middle border-none whitespace-nowrap bg-gray-2 text-[#1e1e1e]"
-                                style="width: 179px; background-color: #f9fafb; color: #1e1e1e; font-size: 12px; font-weight: 600; line-height: 150%; letter-spacing: 0; white-space: nowrap;"
-                            >
+                            <th scope="col">
                                 {{ trans('forms.cost_per_month') }}
                             </th>
-                            <th
-                                class="px-4 text-[12px] font-semibold uppercase tracking-wider align-middle border-none whitespace-nowrap bg-gray-2 text-[#1e1e1e]"
-                                style="width: 155px; background-color: #f9fafb; color: #1e1e1e; font-size: 12px; font-weight: 600; line-height: 150%; letter-spacing: 0; white-space: nowrap;"
-                            >
+                            <th scope="col">
                                 {{ trans('forms.cost_per_year') }}
                             </th>
                         </tr>
                     </thead>
-                    <tbody class="text-[14px] font-medium bg-white text-[#1e1e1e]">
-                        <tr style="height: 54px;">
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 225px; color: #1e1e1e;">30</td>
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 179px; color: #1e1e1e;">18000</td>
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 155px; color: #1e1e1e;">216000</td>
+                    <tbody class="text-[14px] font-medium">
+                        <tr>
+                            <td>
+                                30
+                            </td>
+                            <td>
+                                18000
+                            </td>
+                            <td>
+                                216000
+                            </td>
                         </tr>
-                        <tr style="height: 54px;">
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 225px; color: #1e1e1e;">50</td>
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 179px; color: #1e1e1e;">30000</td>
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 155px; color: #1e1e1e;">360000</td>
+                        <tr>
+                            <td>
+                                50
+                            </td>
+                            <td>
+                                30000
+                            </td>
+                            <td>
+                                360000
+                            </td>
                         </tr>
-                        <tr style="height: 54px;">
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 225px; color: #1e1e1e;">100</td>
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 179px; color: #1e1e1e;">60000</td>
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 155px; color: #1e1e1e;">720000</td>
+                        <tr>
+                            <td>
+                                100
+                            </td>
+                            <td>
+                                60000
+                            </td>
+                            <td>
+                                720000
+                            </td>
                         </tr>
-                        <tr style="height: 54px;">
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 225px; color: #1e1e1e;">200</td>
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 179px; color: #1e1e1e;">120000</td>
-                            <td class="px-4 align-middle border-none text-[#1e1e1e]" style="width: 155px; color: #1e1e1e;">1440000</td>
+                        <tr>
+                            <td>
+                                200
+                            </td>
+                            <td>
+                                120000
+                            </td>
+                            <td>
+                                1440000
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -459,7 +465,7 @@
     <div class="container mx-auto">
         <h2
             class="text-white font-bold uppercase text-left"
-            style="color: #ffffff; font-family: 'e-Ukraine', 'Noto Sans', sans-serif; font-size: 48px; font-weight: 700; line-height: 120%; letter-spacing: 0; margin-bottom: 64px;"
+            style="color: #ffffff; font-family: 'e-Ukraine', 'Noto Sans', sans-serif; font-size: clamp(2rem, 8vw, 3rem); font-weight: 700; line-height: 120%; letter-spacing: 0; margin-bottom: 64px;"
         >
             {{ trans('forms.custom_development') }}
         </h2>
