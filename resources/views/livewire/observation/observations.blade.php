@@ -39,7 +39,7 @@
             <div
                 class="form-row-3 mb-6"
                 x-data="{
-                    dictionary: '',
+                    dictionary: $wire.entangle('filterCodeSystem'),
                     filterCode: $wire.entangle('filterCode'),
                 }"
             >
@@ -93,6 +93,10 @@
                         ]"
                         class="label"
                     >{{ __('observations.code') }}</label>
+
+                    @error('filterCode')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -189,7 +193,7 @@
                                 "
                                 type="text"
                                 id="filterIssuedRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterIssuedFrom') input-error @enderror @error('filterIssuedTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -197,6 +201,14 @@
                             <label for="filterIssuedRange" class="wrapped-label">
                                 {{ __('forms.filter_date_range') }}
                             </label>
+
+                            @error('filterIssuedFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterIssuedTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 

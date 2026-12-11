@@ -7,6 +7,8 @@ namespace App\Livewire\Condition;
 use App\Classes\eHealth\EHealth;
 use App\Core\Arr;
 use App\Enums\JobStatus;
+use App\Enums\Person\ConditionClinicalStatus;
+use App\Enums\Person\ConditionVerificationStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Jobs\ConditionSync;
@@ -26,8 +28,10 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -41,15 +45,34 @@ class ConditionIndex extends BasePatientComponent
 
     public array $episodes = [];
 
+    /**
+     * Dictionary the code filter is picked from on the page. Only the code itself is sent to eHealth.
+     *
+     * @var string
+     */
+    #[Url(as: 'code_system', except: '')]
+    public string $filterCodeSystem = '';
+
+    #[Url(as: 'code', except: '')]
     public string $filterCode = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'episode', except: '')]
     public string $filterEpisodeId = '';
 
+    #[Url(as: 'onset_date_from', except: '')]
     public string $filterOnsetDateFrom = '';
 
+    #[Url(as: 'onset_date_to', except: '')]
     public string $filterOnsetDateTo = '';
+
+    #[Url(as: 'clinical_status', except: '')]
+    public string $filterClinicalStatus = '';
+
+    #[Url(as: 'verification_status', except: '')]
+    public string $filterVerificationStatus = '';
 
     /**
      * Validated filters of the active eHealth search, used for every page of its results.
@@ -106,6 +129,11 @@ class ConditionIndex extends BasePatientComponent
         $this->getDictionary();
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -134,17 +162,7 @@ class ConditionIndex extends BasePatientComponent
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'code' => $this->filterCode ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'onset_date_from' => $this->filterOnsetDateFrom ?: null,
-            'onset_date_to' => $this->filterOnsetDateTo ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -233,11 +251,14 @@ class ConditionIndex extends BasePatientComponent
     public function resetFilters(): void
     {
         $this->reset([
+            'filterCodeSystem',
             'filterCode',
             'filterEncounterId',
             'filterEpisodeId',
             'filterOnsetDateFrom',
             'filterOnsetDateTo',
+            'filterClinicalStatus',
+            'filterVerificationStatus',
             'isEHealthSearch',
             'appliedFilters',
         ]);
@@ -368,6 +389,28 @@ class ConditionIndex extends BasePatientComponent
             ->toArray();
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'code' => $this->filterCode ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'onset_date_from' => $this->filterOnsetDateFrom ?: null,
+            'onset_date_to' => $this->filterOnsetDateTo ?: null,
+            'clinical_status' => $this->filterClinicalStatus ?: null,
+            'verification_status' => $this->filterVerificationStatus ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -380,6 +423,26 @@ class ConditionIndex extends BasePatientComponent
             'filterEpisodeId' => ['nullable', 'uuid'],
             'filterOnsetDateFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterOnsetDateTo' => ['nullable', 'date_format:' . config('app.date_format')],
+            'filterClinicalStatus' => ['nullable', 'string', Rule::in(ConditionClinicalStatus::values())],
+            'filterVerificationStatus' => ['nullable', 'string', Rule::in(ConditionVerificationStatus::values())],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterCode' => __('conditions.code'),
+            'filterEncounterId' => __('encounters.plural'),
+            'filterEpisodeId' => __('episodes.plural'),
+            'filterOnsetDateFrom' => __('conditions.filter_onset_date_range'),
+            'filterOnsetDateTo' => __('conditions.filter_onset_date_range'),
+            'filterClinicalStatus' => __('conditions.clinical_status'),
+            'filterVerificationStatus' => __('conditions.verification_status'),
         ];
     }
 

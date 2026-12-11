@@ -7,10 +7,10 @@ namespace App\Classes\eHealth\Api\Patient;
 use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\ValidationRuleBuilder;
 use App\Enums\Person\ImmunizationStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Exceptions\EHealth\EHealthConnectionException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -31,7 +31,7 @@ class Immunization extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/patient-summary/get-immunizations
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/summary/immunizations
      */
     public function getSummary(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -50,7 +50,7 @@ class Immunization extends PatientApiBase
      * @param array{
      *     vaccine_code?: string,
      *     encounter_id?: string,
-     *     episode_id: string,
+     *     episode_id?: string,
      *     date_from?: string,
      *     date_to?: string,
      *     page?: int,
@@ -59,7 +59,7 @@ class Immunization extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/immunization/get-immunizations-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/immunizations
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -68,7 +68,7 @@ class Immunization extends PatientApiBase
 
         $mergedQuery = array_merge(
             $this->options['query'],
-            $this->format($query, ['date_from', 'date_to'])
+            $this->format($query, ['date_from', 'date_to']),
         );
 
         return $this->get(self::URL . "/$patientId/immunizations", $mergedQuery);
@@ -82,7 +82,7 @@ class Immunization extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/immunization/get-immunization-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/immunizations/%7Bimmunization_id%7D
      */
     public function getById(string $patientId, string $immunizationId): PromiseInterface|EHealthResponse
     {
@@ -118,14 +118,14 @@ class Immunization extends PatientApiBase
         }
 
         $rules = collect($this->immunizationValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replaced, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Immunization validation failed: ' . implode(', ', $validator->errors()->all())
+                'Immunization validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -188,10 +188,10 @@ class Immunization extends PatientApiBase
                 'vaccination_protocols.*.dose_sequence' => ['nullable', 'integer'],
                 'vaccination_protocols.*.description' => ['nullable', 'string', 'max:255'],
                 'vaccination_protocols.*.series' => ['nullable', 'string', 'max:255'],
-                'vaccination_protocols.*.series_doses' => ['nullable', 'integer']
+                'vaccination_protocols.*.series_doses' => ['nullable', 'integer'],
             ],
             ValidationRuleBuilder::codeableConceptRules('vaccination_protocols.*.authority'),
-            ValidationRuleBuilder::codeableConceptCollectionRules('vaccination_protocols.*.target_diseases', true)
+            ValidationRuleBuilder::codeableConceptCollectionRules('vaccination_protocols.*.target_diseases', true),
         );
     }
 }

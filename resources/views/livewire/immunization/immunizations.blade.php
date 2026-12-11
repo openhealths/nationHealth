@@ -37,12 +37,18 @@
             </div>
 
             <div class="form-row-3 mb-6" x-data="{ filterCode: $wire.entangle('filterCode') }">
-                <x-select2
-                    modelPath="filterCode"
-                    dictionaryName="eHealth/vaccine_codes"
-                    id="filterCode"
-                    class="input-select peer w-full"
-                />
+                <div class="form-group group">
+                    <x-select2
+                        modelPath="filterCode"
+                        dictionaryName="eHealth/vaccine_codes"
+                        id="filterCode"
+                        class="input-select peer w-full"
+                    />
+
+                    @error('filterCode')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
 
             <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -140,7 +146,7 @@
                                 "
                                 type="text"
                                 id="filterDateRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterDateFrom') input-error @enderror @error('filterDateTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -148,6 +154,14 @@
                             <label for="filterDateRange" class="wrapped-label">
                                 {{ __('forms.filter_date_range') }}
                             </label>
+
+                            @error('filterDateFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterDateTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 

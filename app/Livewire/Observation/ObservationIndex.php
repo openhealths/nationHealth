@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -62,24 +63,40 @@ class ObservationIndex extends BasePatientComponent
     public array $specimens = [];
 
     /**
+     * Dictionary the code filter is picked from on the page. Only the code itself is sent to eHealth.
+     *
+     * @var string
+     */
+    #[Url(as: 'code_system', except: '')]
+    public string $filterCodeSystem = '';
+
+    /**
      * Bound search filter values applied when querying observations.
      *
      * @var string
      */
+    #[Url(as: 'code', except: '')]
     public string $filterCode = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'diagnostic_report', except: '')]
     public string $filterDiagnosticReportId = '';
 
+    #[Url(as: 'episode', except: '')]
     public string $filterEpisodeId = '';
 
+    #[Url(as: 'issued_from', except: '')]
     public string $filterIssuedFrom = '';
 
+    #[Url(as: 'issued_to', except: '')]
     public string $filterIssuedTo = '';
 
+    #[Url(as: 'device', except: '')]
     public string $filterDeviceId = '';
 
+    #[Url(as: 'specimen', except: '')]
     public string $filterSpecimenId = '';
 
     /**
@@ -151,6 +168,11 @@ class ObservationIndex extends BasePatientComponent
             ->toArray();
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -175,20 +197,7 @@ class ObservationIndex extends BasePatientComponent
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'code' => $this->filterCode ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'diagnostic_report_id' => $this->filterDiagnosticReportId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'issued_from' => $this->filterIssuedFrom ?: null,
-            'issued_to' => $this->filterIssuedTo ?: null,
-            'device_id' => $this->filterDeviceId ?: null,
-            'specimen_id' => $this->filterSpecimenId ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -277,6 +286,7 @@ class ObservationIndex extends BasePatientComponent
     public function resetFilters(): void
     {
         $this->reset([
+            'filterCodeSystem',
             'filterCode',
             'filterEncounterId',
             'filterDiagnosticReportId',
@@ -546,6 +556,29 @@ class ObservationIndex extends BasePatientComponent
         }
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'code' => $this->filterCode ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'diagnostic_report_id' => $this->filterDiagnosticReportId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'issued_from' => $this->filterIssuedFrom ?: null,
+            'issued_to' => $this->filterIssuedTo ?: null,
+            'device_id' => $this->filterDeviceId ?: null,
+            'specimen_id' => $this->filterSpecimenId ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -563,6 +596,25 @@ class ObservationIndex extends BasePatientComponent
             'filterIssuedTo' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterDeviceId' => ['nullable', 'uuid'],
             'filterSpecimenId' => ['nullable', 'uuid'],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterCode' => __('observations.code'),
+            'filterEncounterId' => __('encounters.label'),
+            'filterDiagnosticReportId' => __('diagnostic-reports.label'),
+            'filterEpisodeId' => __('episodes.plural'),
+            'filterDeviceId' => __('devices.plural'),
+            'filterSpecimenId' => __('observations.specimen'),
+            'filterIssuedFrom' => __('forms.filter_date_range'),
+            'filterIssuedTo' => __('forms.filter_date_range'),
         ];
     }
 

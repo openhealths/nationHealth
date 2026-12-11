@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -58,24 +59,34 @@ class DeviceAssociationIndex extends BasePatientComponent
      *
      * @var string
      */
+    #[Url(as: 'device', except: '')]
     public string $filterDeviceId = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
+    #[Url(as: 'episode', except: '')]
     public string $filterEpisodeId = '';
 
+    #[Url(as: 'recorder', except: '')]
     public string $filterRecorder = '';
 
+    #[Url(as: 'body_site', except: '')]
     public string $filterBodySite = '';
 
+    #[Url(as: 'association_date_from', except: '')]
     public string $filterAssociationDateFrom = '';
 
+    #[Url(as: 'association_date_to', except: '')]
     public string $filterAssociationDateTo = '';
 
+    #[Url(as: 'recorded_from', except: '')]
     public string $filterRecordedFrom = '';
 
+    #[Url(as: 'recorded_to', except: '')]
     public string $filterRecordedTo = '';
 
     /**
@@ -147,6 +158,11 @@ class DeviceAssociationIndex extends BasePatientComponent
         $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DEVICE_ASSOCIATION) ?? '';
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -169,28 +185,7 @@ class DeviceAssociationIndex extends BasePatientComponent
      */
     public function search(): void
     {
-        if (Auth::user()->cannot('viewAny', DeviceAssociation::class)) {
-            Session::flash('error', __('device-associations.policy.view_any'));
-
-            return;
-        }
-
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'device_id' => $this->filterDeviceId ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'status' => $this->filterStatus ?: null,
-            'recorder' => $this->filterRecorder ?: null,
-            'body_site' => $this->filterBodySite ?: null,
-            'association_date_from' => $this->filterAssociationDateFrom ?: null,
-            'association_date_to' => $this->filterAssociationDateTo ?: null,
-            'recorded_from' => $this->filterRecordedFrom ?: null,
-            'recorded_to' => $this->filterRecordedTo ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -432,6 +427,37 @@ class DeviceAssociationIndex extends BasePatientComponent
     }
 
     /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        if (Auth::user()->cannot('viewAny', DeviceAssociation::class)) {
+            Session::flash('error', __('device-associations.policy.view_any'));
+
+            return;
+        }
+
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'device_id' => $this->filterDeviceId ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'status' => $this->filterStatus ?: null,
+            'recorder' => $this->filterRecorder ?: null,
+            'body_site' => $this->filterBodySite ?: null,
+            'association_date_from' => $this->filterAssociationDateFrom ?: null,
+            'association_date_to' => $this->filterAssociationDateTo ?: null,
+            'recorded_from' => $this->filterRecordedFrom ?: null,
+            'recorded_to' => $this->filterRecordedTo ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
+    /**
      * Validation rules for the search filters.
      *
      * @return array
@@ -449,6 +475,27 @@ class DeviceAssociationIndex extends BasePatientComponent
             'filterAssociationDateTo' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterRecordedFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterRecordedTo' => ['nullable', 'date_format:' . config('app.date_format')],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterDeviceId' => __('device-associations.device'),
+            'filterEncounterId' => __('encounters.plural'),
+            'filterEpisodeId' => __('episodes.plural'),
+            'filterStatus' => __('device-associations.association_status'),
+            'filterRecorder' => __('forms.employee'),
+            'filterBodySite' => __('device-associations.body_site'),
+            'filterAssociationDateFrom' => __('device-associations.association_date_short'),
+            'filterAssociationDateTo' => __('device-associations.association_date_short'),
+            'filterRecordedFrom' => __('device-associations.recorded'),
+            'filterRecordedTo' => __('device-associations.recorded'),
         ];
     }
 

@@ -36,6 +36,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Throwable;
@@ -73,22 +74,31 @@ class ProcedureIndex extends BasePatientComponent
 
     public array $devices = [];
 
+    #[Url(as: 'category', except: '')]
     public string $filterCategory = '';
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
+    #[Url(as: 'episode', except: '')]
     public string $filterEpisodeId = '';
 
+    #[Url(as: 'used_reference', except: '')]
     public string $filterUsedReferenceId = '';
 
+    #[Url(as: 'based_on', except: '')]
     public string $filterBasedOn = '';
 
+    #[Url(as: 'code', except: '')]
     public string $filterCode = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'origin_episode', except: '')]
     public string $filterOriginEpisodeId = '';
 
+    #[Url(as: 'device', except: '')]
     public string $filterDeviceId = '';
 
     /**
@@ -141,6 +151,11 @@ class ProcedureIndex extends BasePatientComponent
         $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_PROCEDURE) ?? '';
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -171,20 +186,7 @@ class ProcedureIndex extends BasePatientComponent
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'status' => $this->filterStatus ?: null,
-            'used_reference_id' => $this->filterUsedReferenceId ?: null,
-            'based_on' => $this->filterBasedOn ?: null,
-            'code' => $this->filterCode ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'origin_episode_id' => $this->filterOriginEpisodeId ?: null,
-            'device_id' => $this->filterDeviceId ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -725,6 +727,29 @@ class ProcedureIndex extends BasePatientComponent
         ], static fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'status' => $this->filterStatus ?: null,
+            'used_reference_id' => $this->filterUsedReferenceId ?: null,
+            'based_on' => $this->filterBasedOn ?: null,
+            'code' => $this->filterCode ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'origin_episode_id' => $this->filterOriginEpisodeId ?: null,
+            'device_id' => $this->filterDeviceId ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -741,6 +766,26 @@ class ProcedureIndex extends BasePatientComponent
             'filterEncounterId' => ['nullable', 'uuid'],
             'filterOriginEpisodeId' => ['nullable', 'uuid'],
             'filterDeviceId' => ['nullable', 'uuid'],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterCategory' => __('procedures.category'),
+            'filterCode' => __('procedures.code'),
+            'filterStatus' => __('forms.status.label'),
+            'filterEpisodeId' => __('procedures.episode_id'),
+            'filterEncounterId' => __('procedures.encounter_id'),
+            'filterOriginEpisodeId' => __('procedures.origin_episode_id'),
+            'filterBasedOn' => __('procedures.based_on'),
+            'filterUsedReferenceId' => __('procedures.used_reference_id'),
+            'filterDeviceId' => __('procedures.device_id'),
         ];
     }
 

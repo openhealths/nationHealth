@@ -150,7 +150,7 @@ class Person extends Request
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/persons/get-person-verification-details
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/GET/api/persons/%7Bid%7D/verification
      */
     public function getPersonVerificationDetails(string $id): PromiseInterface|EHealthResponse
     {
@@ -170,10 +170,8 @@ class Person extends Request
      *
      * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/persons/get-persons-verification-statuses-list
      */
-    public function getPersonsVerificationStatuses(
-        string $employeeId,
-        array $query = [],
-    ): PromiseInterface|EHealthResponse {
+    public function getPersonsVerificationStatuses(string $employeeId, array $query = []): PromiseInterface|EHealthResponse
+    {
         $this->setValidator($this->validatePersonsVerificationStatuses(...));
         $this->setDefaultPageSize();
 
@@ -190,7 +188,7 @@ class Person extends Request
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/persons/update-person-verification-status
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/persons/%7Bid%7D/verification
      */
     public function updateVerificationStatus(string $id, array $data): PromiseInterface|EHealthResponse
     {

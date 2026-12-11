@@ -34,6 +34,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Throwable;
@@ -65,24 +66,34 @@ class DiagnosticReportIndex extends BasePatientComponent
 
     public array $managingOrganizations = [];
 
+    #[Url(as: 'category', except: '')]
     public string $filterCategory = '';
 
+    #[Url(as: 'code', except: '')]
     public string $filterCode = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'context_episode', except: '')]
     public string $filterContextEpisodeId = '';
 
+    #[Url(as: 'origin_episode', except: '')]
     public string $filterOriginEpisodeId = '';
 
+    #[Url(as: 'based_on', except: '')]
     public string $filterBasedOn = '';
 
+    #[Url(as: 'specimen', except: '')]
     public string $filterSpecimenId = '';
 
+    #[Url(as: 'managing_organization', except: '')]
     public string $filterManagingOrganizationId = '';
 
+    #[Url(as: 'issued_from', except: '')]
     public string $filterIssuedFrom = '';
 
+    #[Url(as: 'issued_to', except: '')]
     public string $filterIssuedTo = '';
 
     /**
@@ -134,6 +145,11 @@ class DiagnosticReportIndex extends BasePatientComponent
         $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DIAGNOSTIC_REPORT) ?? '';
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -176,21 +192,7 @@ class DiagnosticReportIndex extends BasePatientComponent
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'code' => $this->filterCode ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'context_episode_id' => $this->filterContextEpisodeId ?: null,
-            'origin_episode_id' => $this->filterOriginEpisodeId ?: null,
-            'issued_from' => $this->filterIssuedFrom ?: null,
-            'issued_to' => $this->filterIssuedTo ?: null,
-            'based_on' => $this->filterBasedOn ?: null,
-            'managing_organization_id' => $this->filterManagingOrganizationId ?: null,
-            'specimen_id' => $this->filterSpecimenId ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -707,6 +709,30 @@ class DiagnosticReportIndex extends BasePatientComponent
         ], static fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'code' => $this->filterCode ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'context_episode_id' => $this->filterContextEpisodeId ?: null,
+            'origin_episode_id' => $this->filterOriginEpisodeId ?: null,
+            'issued_from' => $this->filterIssuedFrom ?: null,
+            'issued_to' => $this->filterIssuedTo ?: null,
+            'based_on' => $this->filterBasedOn ?: null,
+            'managing_organization_id' => $this->filterManagingOrganizationId ?: null,
+            'specimen_id' => $this->filterSpecimenId ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -720,6 +746,27 @@ class DiagnosticReportIndex extends BasePatientComponent
             'filterBasedOn' => ['nullable', 'uuid'],
             'filterSpecimenId' => ['nullable', 'uuid'],
             'filterManagingOrganizationId' => ['nullable', 'uuid'],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterCategory' => __('diagnostic-reports.category'),
+            'filterCode' => __('diagnostic-reports.code'),
+            'filterEncounterId' => __('diagnostic-reports.encounter_id'),
+            'filterContextEpisodeId' => __('diagnostic-reports.context_episode_id'),
+            'filterOriginEpisodeId' => __('diagnostic-reports.origin_episode_id'),
+            'filterBasedOn' => __('diagnostic-reports.based_on'),
+            'filterSpecimenId' => __('diagnostic-reports.specimen_id'),
+            'filterManagingOrganizationId' => __('diagnostic-reports.managing_organization_id'),
+            'filterIssuedFrom' => __('forms.filter_date_range'),
+            'filterIssuedTo' => __('forms.filter_date_range'),
         ];
     }
 

@@ -67,14 +67,22 @@
                 />
 
                 <div class="form-group group">
-                    <select class="input-select peer w-full" wire:model="filterStatus">
+                    <select
+                        id="filterStatus"
+                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
+                        wire:model="filterStatus"
+                    >
                         <option value="">{{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}</option>
 
                         @foreach (Status::cases() as $status)
                             <option value="{{ $status->value }}">{{ $status->label() }}</option>
                         @endforeach
                     </select>
-                    <label class="label">{{ __('forms.status.label') }}</label>
+                    <label for="filterStatus" class="label">{{ __('forms.status.label') }}</label>
+
+                    @error('filterStatus')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -175,14 +183,6 @@
                     />
 
                     <x-forms.combobox
-                        :options="$carePlans"
-                        bind="filterCarePlanId"
-                        bindValue="uuid"
-                        bindParam="name"
-                        :label="__('device-dispenses.care_plan_id')"
-                    />
-
-                    <x-forms.combobox
                         :options="$relatedEpisodes"
                         bind="filterRelatedEpisodeId"
                         bindValue="uuid"
@@ -262,13 +262,21 @@
                                 "
                                 type="text"
                                 id="filterDispenseDateRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterDispenseDateFrom') input-error @enderror @error('filterDispenseDateTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
                             <label for="filterDispenseDateRange" class="wrapped-label">
                                 {{ __('device-dispenses.filter_date_range') }}
                             </label>
+
+                            @error('filterDispenseDateFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterDispenseDateTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
                     <div class="form-group group">
@@ -311,7 +319,7 @@
                                 "
                                 type="text"
                                 id="filterCreatedAtRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterCreatedAtFrom') input-error @enderror @error('filterCreatedAtTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -319,6 +327,14 @@
                                 for="filterCreatedAtRange"
                                 class="wrapped-label"
                             >{{ __('forms.filter_created_at_range') }}</label>
+
+                            @error('filterCreatedAtFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterCreatedAtTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
@@ -545,6 +561,6 @@
 
     @include('livewire.encounter-package.encounter-cancellation', [
         'description' => __('device-dispenses.cancel_modal_description'),
-        'statusReasonOptions' => $this->dictionaries['device_dispense_mark_in_error_reasons'] ?? []
+        'statusReasonOptions' => $this->dictionaries['device_dispense_mark_in_error_reasons'] ?? [],
     ])
 </x-layouts.patient>

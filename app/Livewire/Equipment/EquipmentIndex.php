@@ -54,7 +54,8 @@ class EquipmentIndex extends Component
      *
      * @var bool
      */
-    #[Url(as: 'search')]
+    #[Locked]
+    #[Url(as: 'search', except: false)]
     public bool $isEHealthSearch = false;
 
     /**
@@ -62,24 +63,24 @@ class EquipmentIndex extends Component
      *
      * @var string
      */
-    #[Url(as: 'name')]
+    #[Url(as: 'name', except: '')]
     public string $searchByName = '';
 
     /**
      * Search by inventory number.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'inventory_number')]
-    public ?string $inventoryNumberFilter = null;
+    #[Url(as: 'inventory_number', except: '')]
+    public string $inventoryNumberFilter = '';
 
     /**
      * Search by equipment type.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'type')]
-    public ?string $typeFilter = null;
+    #[Url(as: 'type', except: '')]
+    public string $typeFilter = '';
 
     /**
      * List of divisions in the current legal entity.
@@ -91,82 +92,82 @@ class EquipmentIndex extends Component
     /**
      * Search by eHealth division UUID.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'division')]
-    public ?string $divisionFilter = null;
+    #[Url(as: 'division', except: '')]
+    public string $divisionFilter = '';
 
     /**
      * Search by equipment status.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'status')]
-    public ?string $statusFilter = null;
+    #[Url(as: 'status', except: '')]
+    public string $statusFilter = '';
 
     /**
      * Search by equipment availability status.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'availability_status')]
-    public ?string $availabilityStatusFilter = null;
+    #[Url(as: 'availability_status', except: '')]
+    public string $availabilityStatusFilter = '';
 
     /**
      * Search by device definition UUID.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'device_definition')]
-    public ?string $deviceDefinitionFilter = null;
+    #[Url(as: 'device_definition', except: '')]
+    public string $deviceDefinitionFilter = '';
 
     /**
      * Search by equipment model number.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'model_number')]
-    public ?string $modelNumberFilter = null;
+    #[Url(as: 'model_number', except: '')]
+    public string $modelNumberFilter = '';
 
     /**
      * Search by manufacturer.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'manufacturer')]
-    public ?string $manufacturerFilter = null;
+    #[Url(as: 'manufacturer', except: '')]
+    public string $manufacturerFilter = '';
 
     /**
      * Search by recorder UUID.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'recorder')]
-    public ?string $recorderFilter = null;
+    #[Url(as: 'recorder', except: '')]
+    public string $recorderFilter = '';
 
     /**
      * Search by equipment serial number.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'serial_number')]
-    public ?string $serialNumberFilter = null;
+    #[Url(as: 'serial_number', except: '')]
+    public string $serialNumberFilter = '';
 
     /**
      * Search by creation date from.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'created_from')]
-    public ?string $createdFromFilter = null;
+    #[Url(as: 'created_from', except: '')]
+    public string $createdFromFilter = '';
 
     /**
      * Search by creation date to.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'created_to')]
-    public ?string $createdToFilter = null;
+    #[Url(as: 'created_to', except: '')]
+    public string $createdToFilter = '';
 
     /**
      * Validated filters of the active eHealth search, used for every page of its results.
@@ -443,6 +444,30 @@ class EquipmentIndex extends Component
                 ),
             ],
         ]);
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'searchByName' => __('forms.name'),
+            'inventoryNumberFilter' => __('equipments.inventory_number'),
+            'typeFilter' => __('equipments.type_medical_device'),
+            'divisionFilter' => __('forms.division_name'),
+            'statusFilter' => __('forms.status.label'),
+            'availabilityStatusFilter' => __('equipments.availability_status.label'),
+            'deviceDefinitionFilter' => __('equipments.device_definition'),
+            'modelNumberFilter' => __('equipments.model_number'),
+            'manufacturerFilter' => __('equipments.manufacturer'),
+            'recorderFilter' => __('equipments.recorded_by'),
+            'serialNumberFilter' => __('equipments.serial_number'),
+            'createdFromFilter' => __('forms.created_at'),
+            'createdToFilter' => __('forms.created_at'),
+        ];
     }
 
     /**

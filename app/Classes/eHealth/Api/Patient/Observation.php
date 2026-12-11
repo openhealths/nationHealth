@@ -8,15 +8,15 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\Errors\MedicalEventsErrorTranslator;
 use App\Classes\eHealth\ValidationRuleBuilder;
 use App\Contracts\ApiErrorTranslator;
+use App\Core\Arr;
 use App\Enums\Person\ObservationStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Exceptions\EHealth\EHealthConnectionException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use App\Core\Arr;
 
 class Observation extends PatientApiBase
 {
@@ -32,7 +32,7 @@ class Observation extends PatientApiBase
     public function getInEpisodeContext(
         string $patientUuid,
         string $episodeUuid,
-        array $data = []
+        array $data = [],
     ): PromiseInterface|EHealthResponse {
         return $this->get(self::URL . "/$patientUuid/episodes/$episodeUuid/observations", $data);
     }
@@ -45,7 +45,7 @@ class Observation extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/observation/get-observation-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/observations/%7Bobservation_id%7D
      */
     public function getById(string $patientId, string $observationId): PromiseInterface|EHealthResponse
     {
@@ -62,7 +62,7 @@ class Observation extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/patient-summary/get-observations
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/summary/observations
      */
     public function getSummary(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -94,7 +94,7 @@ class Observation extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/observation/get-observations-by-searh-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/observations
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -169,14 +169,14 @@ class Observation extends PatientApiBase
     private function runObservationValidation(array $replacedItems): array
     {
         $rules = collect($this->observationValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Observation validation failed: ' . implode(', ', $validator->errors()->all())
+                'Observation validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -238,7 +238,7 @@ class Observation extends PatientApiBase
             ],
             ValidationRuleBuilder::codeableConceptRules('components.*.code'),
             ValidationRuleBuilder::codeableConceptRules('components.*.interpretation'),
-            $this->valueValidationRules('components.*.')
+            $this->valueValidationRules('components.*.'),
         );
     }
 
@@ -268,7 +268,7 @@ class Observation extends PatientApiBase
                 $prefix . 'value_ratio' => ['nullable', 'array'],
                 $prefix . 'value_sampled_data' => ['nullable', 'array'],
             ],
-            ValidationRuleBuilder::codeableConceptRules($prefix . 'value_codeable_concept')
+            ValidationRuleBuilder::codeableConceptRules($prefix . 'value_codeable_concept'),
         );
     }
 

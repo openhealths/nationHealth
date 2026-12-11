@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -53,14 +54,19 @@ class ImmunizationIndex extends BasePatientComponent
      *
      * @var string
      */
+    #[Url(as: 'vaccine_code', except: '')]
     public string $filterCode = '';
 
+    #[Url(as: 'episode', except: '')]
     public string $filterEpisodeId = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'date_from', except: '')]
     public string $filterDateFrom = '';
 
+    #[Url(as: 'date_to', except: '')]
     public string $filterDateTo = '';
 
     /**
@@ -118,6 +124,11 @@ class ImmunizationIndex extends BasePatientComponent
     {
         $this->getDictionary();
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     #[Computed]
@@ -130,17 +141,7 @@ class ImmunizationIndex extends BasePatientComponent
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'vaccine_code' => $this->filterCode ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'date_from' => $this->filterDateFrom ?: null,
-            'date_to' => $this->filterDateTo ?: null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -321,6 +322,26 @@ class ImmunizationIndex extends BasePatientComponent
         $this->encounters = Repository::encounter()->getByPersonId($this->patient());
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'vaccine_code' => $this->filterCode ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'date_from' => $this->filterDateFrom ?: null,
+            'date_to' => $this->filterDateTo ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -329,6 +350,22 @@ class ImmunizationIndex extends BasePatientComponent
             'filterEpisodeId' => ['nullable', 'uuid'],
             'filterDateFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterDateTo' => ['nullable', 'date_format:' . config('app.date_format')],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterCode' => __('immunizations.vaccine_code'),
+            'filterEncounterId' => __('encounters.plural'),
+            'filterEpisodeId' => __('episodes.plural'),
+            'filterDateFrom' => __('forms.filter_date_range'),
+            'filterDateTo' => __('forms.filter_date_range'),
         ];
     }
 

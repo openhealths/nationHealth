@@ -65,26 +65,27 @@ class HealthcareServiceIndex extends Component
      *
      * @var bool
      */
-    #[Url(as: 'search')]
+    #[Locked]
+    #[Url(as: 'search', except: false)]
     public bool $isEHealthSearch = false;
 
-    #[Url(as: 'speciality_type')]
-    public ?string $filterSpecialityType = null;
+    #[Url(as: 'speciality_type', except: '')]
+    public string $filterSpecialityType = '';
 
-    #[Url(as: 'category')]
-    public ?string $filterCategory = null;
+    #[Url(as: 'category', except: '')]
+    public string $filterCategory = '';
 
-    #[Url(as: 'type')]
-    public ?string $filterType = null;
+    #[Url(as: 'type', except: '')]
+    public string $filterType = '';
 
-    #[Url(as: 'providing_condition')]
-    public ?string $filterProvidingCondition = null;
+    #[Url(as: 'providing_condition', except: '')]
+    public string $filterProvidingCondition = '';
 
     #[Url(as: 'division')]
     public ?int $filterDivision = null;
 
-    #[Url(as: 'status')]
-    public ?string $filterStatus = null;
+    #[Url(as: 'status', except: '')]
+    public string $filterStatus = '';
 
     /**
      * Validated filters of the active eHealth search, used for every page of its results.

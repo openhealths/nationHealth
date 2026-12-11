@@ -15,7 +15,6 @@ use App\Jobs\DeviceDispenseSync;
 use App\Livewire\DeviceDispense\Forms\DeviceDispenseCancellationForm;
 use App\Livewire\EncounterPackage\Forms\EncounterCancellationForm;
 use App\Livewire\Person\Records\BasePatientComponent;
-use App\Models\CarePlan;
 use App\Models\CarePlanActivity;
 use App\Models\Declaration;
 use App\Models\Employee\Employee;
@@ -40,6 +39,7 @@ use Illuminate\View\View;
 use InvalidArgumentException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -52,22 +52,52 @@ class DeviceDispenses extends BasePatientComponent
 
     public DeviceDispenseCancellationForm $form;
 
+    #[Url(as: 'device', except: '')]
     public string $filterDeviceId = '';
+
+    #[Url(as: 'device_code', except: '')]
     public string $filterDeviceCode = '';
+
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
+
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
+
+    #[Url(as: 'context_episode', except: '')]
     public string $filterEpisodeId = '';
+
+    #[Url(as: 'performer_legal_entity', except: '')]
     public string $filterOrganization = '';
+
+    #[Url(as: 'performer', except: '')]
     public string $filterPractitioner = '';
+
+    #[Url(as: 'part_of', except: '')]
     public string $filterProcedureId = '';
+
+    #[Url(as: 'based_on', except: '')]
     public string $filterBasedOnId = '';
+
+    #[Url(as: 'location', except: '')]
     public string $filterLocationId = '';
+
+    #[Url(as: 'program', except: '')]
     public string $filterProgramId = '';
-    public string $filterCarePlanId = '';
+
+    #[Url(as: 'origin_episode', except: '')]
     public string $filterRelatedEpisodeId = '';
+
+    #[Url(as: 'when_handed_over_from', except: '')]
     public string $filterDispenseDateFrom = '';
+
+    #[Url(as: 'when_handed_over_to', except: '')]
     public string $filterDispenseDateTo = '';
+
+    #[Url(as: 'inserted_at_from', except: '')]
     public string $filterCreatedAtFrom = '';
+
+    #[Url(as: 'inserted_at_to', except: '')]
     public string $filterCreatedAtTo = '';
 
     /**
@@ -90,7 +120,6 @@ class DeviceDispenses extends BasePatientComponent
     public array $deviceRequests = [];
     public array $divisions = [];
     public array $programs = [];
-    public array $carePlans = [];
     public array $relatedEpisodes = [];
 
     public bool $showAdditionalParams = false;
@@ -133,6 +162,11 @@ class DeviceDispenses extends BasePatientComponent
         $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DEVICE_DISPENSE) ?? '';
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -161,44 +195,7 @@ class DeviceDispenses extends BasePatientComponent
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'device' => $this->filterDeviceId ?: null,
-            'device_code' => $this->filterDeviceCode ?: null,
-            'encounter' => $this->filterEncounterId ?: null,
-            'status' => $this->filterStatus ?: null,
-            'context_episode_id' => $this->filterEpisodeId ?: null,
-            'performer_legal_entity' => $this->filterOrganization ?: null,
-            'performer' => $this->filterPractitioner ?: null,
-            'part_of' => $this->filterProcedureId ?: null,
-            'based_on' => $this->filterBasedOnId ?: null,
-            'location' => $this->filterLocationId ?: null,
-            'program' => $this->filterProgramId ?: null,
-            'origin_episode_id' => $this->filterRelatedEpisodeId ?: null,
-            'when_handed_over_from' => $this->filterDispenseDateFrom
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateFrom, config('app.timezone'))
-                    ->startOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString() : null,
-            'when_handed_over_to' => $this->filterDispenseDateTo
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateTo, config('app.timezone'))
-                    ->endOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString() : null,
-            'inserted_at_from' => $this->filterCreatedAtFrom
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterCreatedAtFrom, config('app.timezone'))
-                    ->startOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString() : null,
-            'inserted_at_to' => $this->filterCreatedAtTo
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterCreatedAtTo, config('app.timezone'))
-                    ->endOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString() : null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -216,7 +213,6 @@ class DeviceDispenses extends BasePatientComponent
             'filterBasedOnId',
             'filterLocationId',
             'filterProgramId',
-            'filterCarePlanId',
             'filterRelatedEpisodeId',
             'filterDispenseDateFrom',
             'filterDispenseDateTo',
@@ -664,7 +660,6 @@ class DeviceDispenses extends BasePatientComponent
         $this->getDeviceRequestsFromDb();
         $this->getDivisionsFromDb();
         $this->getPrograms();
-        $this->getCarePlansFromDb();
     }
 
     private function getDevices(): void
@@ -800,27 +795,6 @@ class DeviceDispenses extends BasePatientComponent
             ->toArray();
     }
 
-    private function getCarePlansFromDb(): void
-    {
-        if ($this->personId === null) {
-            $this->carePlans = [];
-
-            return;
-        }
-
-        $this->carePlans = CarePlan::query()
-            ->wherePersonId($this->personId)
-            ->whereNotNull('uuid')
-            ->get(['uuid', 'title'])
-            ->map(static fn(CarePlan $carePlan): array => [
-                'uuid' => $carePlan->uuid,
-                'name' => $carePlan->title ?: $carePlan->uuid,
-            ])
-            ->sortBy('name')
-            ->values()
-            ->toArray();
-    }
-
     private function getEmployeeNames(array $uuids): array
     {
         return Employee::query()
@@ -858,6 +832,53 @@ class DeviceDispenses extends BasePatientComponent
         ], static fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'device' => $this->filterDeviceId ?: null,
+            'device_code' => $this->filterDeviceCode ?: null,
+            'encounter' => $this->filterEncounterId ?: null,
+            'status' => $this->filterStatus ?: null,
+            'context_episode_id' => $this->filterEpisodeId ?: null,
+            'performer_legal_entity' => $this->filterOrganization ?: null,
+            'performer' => $this->filterPractitioner ?: null,
+            'part_of' => $this->filterProcedureId ?: null,
+            'based_on' => $this->filterBasedOnId ?: null,
+            'location' => $this->filterLocationId ?: null,
+            'program' => $this->filterProgramId ?: null,
+            'origin_episode_id' => $this->filterRelatedEpisodeId ?: null,
+            'when_handed_over_from' => $this->filterDispenseDateFrom
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateFrom, config('app.timezone'))
+                    ->startOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString() : null,
+            'when_handed_over_to' => $this->filterDispenseDateTo
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterDispenseDateTo, config('app.timezone'))
+                    ->endOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString() : null,
+            'inserted_at_from' => $this->filterCreatedAtFrom
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterCreatedAtFrom, config('app.timezone'))
+                    ->startOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString() : null,
+            'inserted_at_to' => $this->filterCreatedAtTo
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterCreatedAtTo, config('app.timezone'))
+                    ->endOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString() : null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -872,12 +893,38 @@ class DeviceDispenses extends BasePatientComponent
             'filterBasedOnId' => ['nullable', 'uuid'],
             'filterLocationId' => ['nullable', 'uuid'],
             'filterProgramId' => ['nullable', 'uuid'],
-            'filterCarePlanId' => ['nullable', 'uuid'],
             'filterRelatedEpisodeId' => ['nullable', 'uuid'],
             'filterDispenseDateFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterDispenseDateTo' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterCreatedAtFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterCreatedAtTo' => ['nullable', 'date_format:' . config('app.date_format')],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterDeviceId' => __('devices.device_id'),
+            'filterDeviceCode' => __('device-dispenses.type'),
+            'filterEncounterId' => __('patients.encounter_id'),
+            'filterStatus' => __('forms.status.label'),
+            'filterEpisodeId' => __('episodes.id'),
+            'filterOrganization' => __('devices.legal_entity'),
+            'filterPractitioner' => __('forms.employee'),
+            'filterProcedureId' => __('device-dispenses.procedure_id'),
+            'filterBasedOnId' => __('device-dispenses.prescription_erequest'),
+            'filterLocationId' => __('device-dispenses.division'),
+            'filterProgramId' => __('device-dispenses.program'),
+            'filterRelatedEpisodeId' => __('device-dispenses.related_prescription_episode_id'),
+            'filterDispenseDateFrom' => __('device-dispenses.filter_date_range'),
+            'filterDispenseDateTo' => __('device-dispenses.filter_date_range'),
+            'filterCreatedAtFrom' => __('forms.filter_created_at_range'),
+            'filterCreatedAtTo' => __('forms.filter_created_at_range'),
         ];
     }
 

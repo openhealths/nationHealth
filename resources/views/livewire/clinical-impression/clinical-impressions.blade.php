@@ -37,12 +37,18 @@
             </div>
 
             <div class="form-row-3 mb-6" x-data="{ filterCode: $wire.entangle('filterCode') }">
-                <x-select2
-                    modelPath="filterCode"
-                    dictionaryName="eHealth/clinical_impression_patient_categories"
-                    id="filterCode"
-                    class="input-select peer w-full"
-                />
+                <div class="form-group group">
+                    <x-select2
+                        modelPath="filterCode"
+                        dictionaryName="eHealth/clinical_impression_patient_categories"
+                        id="filterCode"
+                        class="input-select peer w-full"
+                    />
+
+                    @error('filterCode')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
 
             <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
@@ -121,7 +127,7 @@
                             wire:model="filterStatus"
                             name="filterStatus"
                             id="filterStatus"
-                            class="input-select peer w-full"
+                            class="input-select peer w-full @error('filterStatus') input-error @enderror"
                         >
                             <option value="" selected>{{ __('forms.select') }}</option>
                             @foreach (Status::options() as $value => $label)
@@ -129,6 +135,10 @@
                             @endforeach
                         </select>
                         <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
+
+                        @error('filterStatus')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 
@@ -173,7 +183,7 @@
                                 "
                                 type="text"
                                 id="filterEffectiveDateRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterEffectiveDateFrom') input-error @enderror @error('filterEffectiveDateTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -181,6 +191,14 @@
                             <label for="filterEffectiveDateRange" class="wrapped-label">
                                 {{ __('clinical-impressions.filter_effective_date_range') }}
                             </label>
+
+                            @error('filterEffectiveDateFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterEffectiveDateTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
                 </div>

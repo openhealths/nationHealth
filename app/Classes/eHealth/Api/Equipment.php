@@ -48,7 +48,7 @@ class Equipment extends Request implements EHealthApi
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/equipment/get-equipment-list
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/GET/api/equipment
      */
     public function getMany(array $query = []): PromiseInterface|EHealthResponse
     {
@@ -64,6 +64,8 @@ class Equipment extends Request implements EHealthApi
      * @param  string  $id
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/GET/api/equipment/%7Bid%7D
      */
     public function getById(string $id): PromiseInterface|EHealthResponse
     {
@@ -79,7 +81,7 @@ class Equipment extends Request implements EHealthApi
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/equipment/create-equipment
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/POST/api/equipment
      */
     public function create(array $data = []): PromiseInterface|EHealthResponse
     {
@@ -96,7 +98,7 @@ class Equipment extends Request implements EHealthApi
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/equipment/change-equipment-status
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/equipment/%7Bid%7D/actions/change_status
      */
     public function changeStatus(string $uuid, array $data): PromiseInterface|EHealthResponse
     {
@@ -113,7 +115,7 @@ class Equipment extends Request implements EHealthApi
      * @return EHealthResponse|PromiseInterface
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/equipment/change-equipment-availability-status
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/equipment/%7Bid%7D/actions/change_availability_status
      */
     public function changeAvailabilityStatus(string $uuid, array $data): PromiseInterface|EHealthResponse
     {

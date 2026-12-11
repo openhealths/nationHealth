@@ -30,6 +30,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Throwable;
@@ -84,10 +85,13 @@ class PatientCompositions extends BasePatientComponent
     /** @var bool Whether to show the print form modal */
     public bool $showPrintModal = false;
 
+    #[Url(as: 'type', except: '')]
     public string $filterType = '';
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
     public string $filterEpisodeOfCareId = '';
@@ -614,6 +618,8 @@ class PatientCompositions extends BasePatientComponent
             'filterType' => __('compositions.filter.type'),
             'filterStatus' => __('compositions.filter.status'),
             'filterEncounterId' => __('compositions.filter.encounter'),
+            'filterEpisodeOfCareId' => __('compositions.detail.episodeOfCare'),
+            'filterSectionFocusUuid' => __('compositions.detail.focus'),
         ];
     }
 

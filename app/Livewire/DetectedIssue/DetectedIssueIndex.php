@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -58,22 +59,31 @@ class DetectedIssueIndex extends BasePatientComponent
      *
      * @var string
      */
+    #[Url(as: 'device', except: '')]
     public string $filterDeviceId = '';
 
+    #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
+    #[Url(as: 'episode', except: '')]
     public string $filterEpisodeId = '';
 
+    #[Url(as: 'recorder', except: '')]
     public string $filterRecorder = '';
 
+    #[Url(as: 'identified_date_time_from', except: '')]
     public string $filterIdentifiedDateTimeFrom = '';
 
+    #[Url(as: 'identified_date_time_to', except: '')]
     public string $filterIdentifiedDateTimeTo = '';
 
+    #[Url(as: 'inserted_at_from', except: '')]
     public string $filterInsertedAtFrom = '';
 
+    #[Url(as: 'inserted_at_to', except: '')]
     public string $filterInsertedAtTo = '';
 
     /**
@@ -146,6 +156,11 @@ class DetectedIssueIndex extends BasePatientComponent
         $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DETECTED_ISSUE) ?? '';
 
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -168,37 +183,7 @@ class DetectedIssueIndex extends BasePatientComponent
      */
     public function search(): void
     {
-        if (Auth::user()->cannot('viewAny', DetectedIssue::class)) {
-            Session::flash('error', __('detected-issues.policy.view_any'));
-
-            return;
-        }
-
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = array_filter([
-            'device_id' => $this->filterDeviceId ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'status' => $this->filterStatus ?: null,
-            'recorder' => $this->filterRecorder ?: null,
-            'inserted_at_from' => $this->filterInsertedAtFrom ?: null,
-            'inserted_at_to' => $this->filterInsertedAtTo ?: null,
-            'identified_date_time_from' => $this->filterIdentifiedDateTimeFrom
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterIdentifiedDateTimeFrom)
-                    ->startOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString()
-                : null,
-            'identified_date_time_to' => $this->filterIdentifiedDateTimeTo
-                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterIdentifiedDateTimeTo)
-                    ->endOfDay()
-                    ->utc()
-                    ->toIso8601ZuluString()
-                : null,
-        ]);
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -432,6 +417,46 @@ class DetectedIssueIndex extends BasePatientComponent
     }
 
     /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        if (Auth::user()->cannot('viewAny', DetectedIssue::class)) {
+            Session::flash('error', __('detected-issues.policy.view_any'));
+
+            return;
+        }
+
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'device_id' => $this->filterDeviceId ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'status' => $this->filterStatus ?: null,
+            'recorder' => $this->filterRecorder ?: null,
+            'inserted_at_from' => $this->filterInsertedAtFrom ?: null,
+            'inserted_at_to' => $this->filterInsertedAtTo ?: null,
+            'identified_date_time_from' => $this->filterIdentifiedDateTimeFrom
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterIdentifiedDateTimeFrom)
+                    ->startOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString()
+                : null,
+            'identified_date_time_to' => $this->filterIdentifiedDateTimeTo
+                ? CarbonImmutable::createFromFormat(config('app.date_format'), $this->filterIdentifiedDateTimeTo)
+                    ->endOfDay()
+                    ->utc()
+                    ->toIso8601ZuluString()
+                : null,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
+    /**
      * Validation rules for the search filters.
      *
      * @return array
@@ -448,6 +473,26 @@ class DetectedIssueIndex extends BasePatientComponent
             'filterIdentifiedDateTimeTo' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterInsertedAtFrom' => ['nullable', 'date_format:' . config('app.date_format')],
             'filterInsertedAtTo' => ['nullable', 'date_format:' . config('app.date_format')],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterDeviceId' => __('detected-issues.device'),
+            'filterEncounterId' => __('encounters.plural'),
+            'filterEpisodeId' => __('episodes.plural'),
+            'filterStatus' => __('forms.status.label'),
+            'filterRecorder' => __('forms.employee'),
+            'filterIdentifiedDateTimeFrom' => __('detected-issues.identified_at_short'),
+            'filterIdentifiedDateTimeTo' => __('detected-issues.identified_at_short'),
+            'filterInsertedAtFrom' => __('detected-issues.record_created_at'),
+            'filterInsertedAtTo' => __('detected-issues.record_created_at'),
         ];
     }
 

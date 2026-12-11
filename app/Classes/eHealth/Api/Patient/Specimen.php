@@ -40,7 +40,7 @@ class Specimen extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/specimen/get-specimen-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/specimens
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -49,7 +49,7 @@ class Specimen extends PatientApiBase
 
         $mergedQuery = array_merge(
             $this->options['query'],
-            $this->format($query, ['collected_from', 'collected_to'])
+            $this->format($query, ['collected_from', 'collected_to']),
         );
 
         return $this->get(self::URL . "/$patientId/specimens", $mergedQuery);
@@ -63,7 +63,7 @@ class Specimen extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/specimen/get-specimen-details
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/specimens/%7Bid%7D
      */
     public function getDetails(string $patientId, string $specimenId): PromiseInterface|EHealthResponse
     {
@@ -79,7 +79,7 @@ class Specimen extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/specimen/get-specimen-by-accession-identifier
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/specimens/%7Baccession_identifier%7D
      */
     public function getByAccessionIdentifier(string $accessionIdentifier): PromiseInterface|EHealthResponse
     {
@@ -96,7 +96,7 @@ class Specimen extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/specimen/create-specimen
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/POST/api/patients/%7Bpatient_id%7D/specimens
      */
     public function create(string $patientId, array $payload): PromiseInterface|EHealthResponse
     {
@@ -112,7 +112,7 @@ class Specimen extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/specimen/process-specimen
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bpatient_id%7D/specimens/%7Bid%7D/actions/process
      */
     public function process(string $patientId, string $specimenId, array $payload): PromiseInterface|EHealthResponse
     {
@@ -128,7 +128,7 @@ class Specimen extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/specimen/reject-specimen
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bpatient_id%7D/specimens/%7Bid%7D/actions/reject
      */
     public function reject(string $patientId, string $specimenId, array $payload): PromiseInterface|EHealthResponse
     {
@@ -144,7 +144,7 @@ class Specimen extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/specimen/invalidate-specimen
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bpatient_id%7D/specimens/%7Bid%7D/actions/invalidate
      */
     public function invalidate(string $patientId, string $specimenId, array $payload): PromiseInterface|EHealthResponse
     {
@@ -160,7 +160,7 @@ class Specimen extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/specimen/cancel-specimen
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bpatient_id%7D/specimens/%7Bid%7D/actions/cancel
      */
     public function cancel(string $patientId, string $specimenId, array $payload): PromiseInterface|EHealthResponse
     {
@@ -200,7 +200,7 @@ class Specimen extends PatientApiBase
             ...$this->specimenValidationRules(),
             'identity' => ['required', 'array'],
             'identity.gender' => ['required', 'string'],
-            'identity.age' => ['required', 'integer']
+            'identity.age' => ['required', 'integer'],
         ]);
     }
 
@@ -217,7 +217,7 @@ class Specimen extends PatientApiBase
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Specimen validation failed: ' . implode(', ', $validator->errors()->all())
+                'Specimen validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -245,14 +245,14 @@ class Specimen extends PatientApiBase
         }
 
         $rules = collect($this->specimenValidationRules())
-            ->mapWithKeys(static fn (array $rule, string $key): array => ["*.$key" => $rule])
+            ->mapWithKeys(static fn(array $rule, string $key): array => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replaced, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Specimen validation failed: ' . implode(', ', $validator->errors()->all())
+                'Specimen validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -278,7 +278,7 @@ class Specimen extends PatientApiBase
                 'ehealth_inserted_at' => ['required', 'date'],
                 'ehealth_inserted_by' => ['required', 'uuid'],
                 'ehealth_updated_at' => ['required', 'date'],
-                'ehealth_updated_by' => ['required', 'uuid']
+                'ehealth_updated_by' => ['required', 'uuid'],
             ],
 
             // Identifier relationships
@@ -298,7 +298,7 @@ class Specimen extends PatientApiBase
             [
                 'container' => ['required', 'array'],
                 'container.*.identifier' => ['required', 'string', 'max:255'],
-                'container.*.description' => ['nullable', 'string', 'max:255']
+                'container.*.description' => ['nullable', 'string', 'max:255'],
             ],
             ValidationRuleBuilder::codeableConceptRules('container.*.type'),
             ValidationRuleBuilder::codeableConceptRules('container.*.additive_codeable_concept'),
@@ -308,7 +308,7 @@ class Specimen extends PatientApiBase
             // Collection details, carrying either a moment or a period
             [
                 'collection' => ['required', 'array'],
-                'collection.collected_date_time' => ['nullable', 'date']
+                'collection.collected_date_time' => ['nullable', 'date'],
             ],
             ValidationRuleBuilder::periodRules('collection.collected_period'),
             ValidationRuleBuilder::identifierRules('collection.collector', true),
@@ -317,7 +317,7 @@ class Specimen extends PatientApiBase
             ValidationRuleBuilder::codeableConceptRules('collection.body_site'),
             ValidationRuleBuilder::codeableConceptRules('collection.fasting_status_codeable_concept'),
             $this->quantityRules('collection.duration'),
-            $this->quantityRules('collection.quantity')
+            $this->quantityRules('collection.quantity'),
         );
     }
 
@@ -335,7 +335,7 @@ class Specimen extends PatientApiBase
             "$field.comparator" => ['nullable', 'string', 'max:255'],
             "$field.unit" => ["required_with:$field", 'string', 'max:255'],
             "$field.system" => ['nullable', 'string', 'max:255'],
-            "$field.code" => ['nullable', 'string', 'max:255']
+            "$field.code" => ['nullable', 'string', 'max:255'],
         ];
     }
 }

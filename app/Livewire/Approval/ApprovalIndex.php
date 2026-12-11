@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Throwable;
@@ -56,13 +57,26 @@ class ApprovalIndex extends Component
     public array $booleanOptions = [];
     public array $accessLevels = [];
 
+    #[Url(as: 'patient', except: '')]
     public string $filterPatientId = '';
+
+    #[Url(as: 'granted_to', except: '')]
     public string $filterGrantedTo = '';
+
+    #[Url(as: 'granted_resources', except: '')]
     public string $filterGrantedResources = '';
+
+    #[Url(as: 'granted_resource_type', except: '')]
     public string $filterGrantedResourceType = '';
+
     public string $filterIsVerified = '';
+
     public string $filterIsExpired = '';
+
+    #[Url(as: 'reason', except: '')]
     public string $filterReason = '';
+
+    #[Url(as: 'access_level', except: '')]
     public string $filterAccessLevel = '';
 
     /**
@@ -73,8 +87,12 @@ class ApprovalIndex extends Component
     #[Locked]
     public array $appliedFilters = [];
 
+    #[Locked]
+    #[Url(as: 'search', except: false)]
     public bool $isEHealthSearch = false;
+
     public bool $showCancelApprovalModal = false;
+
     public ?int $approvalToCancel = null;
 
     #[Locked]
@@ -86,6 +104,11 @@ class ApprovalIndex extends Component
     public function mount(): void
     {
         $this->loadFilterOptions();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     #[Computed]
@@ -116,20 +139,7 @@ class ApprovalIndex extends Component
 
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = [
-            'patient_id' => $this->filterPatientId,
-            'granted_to' => $this->filterGrantedTo,
-            'granted_resources' => $this->filterGrantedResources,
-            'granted_resource_type' => $this->filterGrantedResourceType,
-            'is_verified' => $this->filterIsVerified,
-            'is_expired' => $this->filterIsExpired,
-            'reason' => $this->filterReason,
-            'access_level' => $this->filterAccessLevel,
-        ];
-
-        $this->isEHealthSearch = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -625,6 +635,29 @@ class ApprovalIndex extends Component
         ], static fn(mixed $value): bool => $value !== null && $value !== '');
     }
 
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = [
+            'patient_id' => $this->filterPatientId,
+            'granted_to' => $this->filterGrantedTo,
+            'granted_resources' => $this->filterGrantedResources,
+            'granted_resource_type' => $this->filterGrantedResourceType,
+            'is_verified' => $this->filterIsVerified,
+            'is_expired' => $this->filterIsExpired,
+            'reason' => $this->filterReason,
+            'access_level' => $this->filterAccessLevel,
+        ];
+
+        $this->isEHealthSearch = true;
+    }
+
     protected function filterValidationRules(): array
     {
         return [
@@ -636,6 +669,25 @@ class ApprovalIndex extends Component
             'filterIsExpired' => ['nullable', Rule::in(['true', 'false'])],
             'filterReason' => ['nullable', 'uuid', Rule::in(array_column($this->reasons, 'uuid'))],
             'filterAccessLevel' => ['nullable', Rule::in(['read', 'write'])],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterPatientId' => __('forms.patient'),
+            'filterGrantedTo' => __('approval.granted_to'),
+            'filterGrantedResources' => __('approval.data_id'),
+            'filterGrantedResourceType' => __('approval.data_type'),
+            'filterIsVerified' => __('approval.is_verified'),
+            'filterIsExpired' => __('approval.is_expired'),
+            'filterReason' => __('approval.based_on'),
+            'filterAccessLevel' => __('approval.access_level'),
         ];
     }
 

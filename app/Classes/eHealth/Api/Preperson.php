@@ -32,7 +32,7 @@ class Preperson extends Request
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://ehealthmisapi1.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/preperson/create-preperson
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/POST/api/prepersons
      */
     public function create(array $data): PromiseInterface|EHealthResponse
     {
@@ -49,7 +49,7 @@ class Preperson extends Request
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://ehealthmisapi1.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/preperson/update-preperson
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/prepersons/%7Bid%7D
      */
     public function update(string $id, array $data): PromiseInterface|EHealthResponse
     {
@@ -65,7 +65,7 @@ class Preperson extends Request
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://ehealthmisapi1.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/preperson/get-preperson-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/general-mis/tag/public-medical-service-provider-integration-layer/GET/api/prepersons/%7Bid%7D
      */
     public function getById(string $id): PromiseInterface|EHealthResponse
     {
@@ -94,7 +94,7 @@ class Preperson extends Request
     {
         $validator = Validator::make(
             self::replaceEHealthPropNames($response->getData()),
-            $this->validationRules()
+            $this->validationRules(),
         );
 
         if ($validator->fails()) {
@@ -132,7 +132,7 @@ class Preperson extends Request
             'ehealth_inserted_at' => ['required', 'date'],
             'ehealth_inserted_by' => ['required', 'uuid'],
             'ehealth_updated_at' => ['required', 'date'],
-            'ehealth_updated_by' => ['required', 'uuid']
+            'ehealth_updated_by' => ['required', 'uuid'],
         ];
     }
 
@@ -153,7 +153,7 @@ class Preperson extends Request
                 'inserted_by' => 'ehealth_inserted_by',
                 'updated_at' => 'ehealth_updated_at',
                 'updated_by' => 'ehealth_updated_by',
-                default => $name
+                default => $name,
             };
 
             $replaced[$newName] = $value;
