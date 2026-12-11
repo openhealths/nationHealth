@@ -97,9 +97,11 @@ class EmployeeEsozComplianceTest extends TestCase
     {
         [$legalEntity, $employee] = $this->fixture();
         $this->assertTrue(Gate::allows('deactivate', $employee));
+        $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn([]);
         $api = Mockery::mock(EmployeeApi::class);
         $api->shouldReceive('deactivate')->once()->with($employee->uuid, $endDate, $status->value)
-            ->andReturn(Mockery::mock(EHealthResponse::class));
+            ->andReturn($response);
         $this->instance(EmployeeApi::class, $api);
 
         Livewire::test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
