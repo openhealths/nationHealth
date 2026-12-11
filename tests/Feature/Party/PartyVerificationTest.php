@@ -816,18 +816,33 @@ class PartyVerificationTest extends TestCase
         $this->assertFalse(PartyVerificationBulkAccess::wasSyncedRecently($legalEntity));
     }
 
-    public function test_party_verification_list_validation_skips_invalid_items(): void
+    public function test_party_verification_list_validation_rejects_the_page_with_an_invalid_item(): void
     {
-        $validItem = ['party_id' => (string) Str::uuid(), 'employee_id' => (string) Str::uuid(), ...$this->verification('VERIFIED')];
-
-        $verifications = $this->verificationResponse([
-            $validItem,
-            ['party_id' => (string) Str::uuid(), ...$this->verification('VERIFIED')],
+        $response = $this->verificationResponse([
+            ['party_id' => (string) Str::uuid(), 'employee_id' => (string) Str::uuid(), ...$this->verification('VERIFIED')],
             ['employee_id' => (string) Str::uuid(), ...$this->verification('UNKNOWN_STATUS')],
-        ], 'validateMany')->validate();
+        ], 'validateMany');
 
-        $this->assertCount(1, $verifications);
-        $this->assertSame($validItem['party_id'], $verifications->first()['party_id']);
+        $this->expectException(EHealthValidationException::class);
+
+        $response->validate();
+    }
+
+    public function test_party_verification_list_validation_rejects_a_response_without_data(): void
+    {
+        $response = new EHealthResponse(
+            new Response(200, [], json_encode(['meta' => ['code' => 200]])),
+            (new ReflectionMethod(PartyApi::class, 'validateMany'))->getClosure(new PartyApi())
+        );
+
+        $this->expectException(EHealthValidationException::class);
+
+        $response->validate();
+    }
+
+    public function test_party_verification_list_validation_accepts_an_empty_page(): void
+    {
+        $this->assertTrue($this->verificationResponse([], 'validateMany')->validate()->isEmpty());
     }
 
     public function test_party_verification_list_item_without_party_id_is_stored_for_the_party_of_its_employee(): void
