@@ -242,7 +242,7 @@
                                             class="input-select peer"
                                         >
                                             <option value="">{{ __('forms.all_verification_statuses') }}</option>
-                                            @foreach (VerificationStatus::cases() as $verificationStatus)
+                                            @foreach (VerificationStatus::OVERALL_STATUSES as $verificationStatus)
                                                 <option value="{{ $verificationStatus->value }}">
                                                     {{ $dictionaries[VerificationStatus::DICTIONARY][$verificationStatus->value] ?? $verificationStatus->label() }}
                                                 </option>
