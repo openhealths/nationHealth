@@ -479,9 +479,6 @@
                                         />
                                         <label class="label">{{ __('forms.settlement_type') }}</label>
                                     </div>
-                                </div>
-
-                                <div class="form-row-3">
                                     <div class="form-group group">
                                         <input
                                             type="text"
@@ -491,6 +488,17 @@
                                             value="{{ $address['settlement'] ?? '-' }}"
                                         />
                                         <label class="label">{{ __('forms.settlement') }}</label>
+                                    </div>
+                                    <div class="form-group group">
+                                        <input
+                                            id="patient-address-settlement-id"
+                                            type="text"
+                                            class="input peer"
+                                            placeholder=" "
+                                            readonly
+                                            value="{{ $address['settlementId'] ?? '-' }}"
+                                        />
+                                        <label class="label" for="patient-address-settlement-id">{{ __('forms.settlement_id') }}</label>
                                     </div>
                                     <div class="form-group group">
                                         <input
@@ -512,9 +520,6 @@
                                         />
                                         <label class="label">{{ __('forms.street') }}</label>
                                     </div>
-                                </div>
-
-                                <div class="form-row-3">
                                     <div class="form-group group">
                                         <input
                                             type="text"

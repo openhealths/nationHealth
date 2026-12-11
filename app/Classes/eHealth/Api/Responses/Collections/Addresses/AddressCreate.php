@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Classes\eHealth\Api\Responses\Collections;
+namespace App\Classes\eHealth\Api\Responses\Collections\Addresses;
 
 use Illuminate\Support\Collection;
 

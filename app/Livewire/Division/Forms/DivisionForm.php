@@ -104,9 +104,6 @@ class DivisionForm extends Form
 
         $errors = [];
 
-        $this->prepareAddresses();
-        $this->checkDefaultAddress();
-
         try {
             $errors = $this->component->addressValidation();
 
@@ -115,6 +112,7 @@ class DivisionForm extends Form
                 $errors = \array_merge($errors, $receptionErrors);
             }
 
+            $this->prepareAddresses();
             $this->validate();
 
             if (!empty($errors)) {
@@ -220,20 +218,5 @@ class DivisionForm extends Form
         }
 
         return '';
-    }
-
-    /**
-     * Checks and validates the default address for the division.
-     * For Division addresses where the area is 'М.КИЇВ' and the street type must be set as mandatory.
-     *
-     * @return void
-     */
-    protected function checkDefaultAddress(): void
-    {
-        foreach ($this->division['addresses'] as &$address) {
-            if (isset($address['area']) && $address['area'] === 'М.КИЇВ' && empty($address['streetType'])) {
-                $address['streetType'] = 'STREET';
-            }
-        }
     }
 }

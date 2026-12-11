@@ -117,6 +117,7 @@
         <div>
             {{-- Button to trigger the modal --}}
             <button
+                type="button"
                 @click.prevent="
                         openModal = true; {{-- Open the Modal --}}
                         newDocument = true; {{-- We are adding a new document --}}

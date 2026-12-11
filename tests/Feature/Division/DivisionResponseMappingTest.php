@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Division;
 
-use App\Classes\eHealth\Api\Responses\Collections\DivisionCreate;
-use App\Classes\eHealth\Api\Responses\Collections\AddressCreate;
+use App\Classes\eHealth\Api\Responses\Collections\Addresses\DivisionCreate;
+use App\Classes\eHealth\Api\Responses\Collections\Addresses\AddressCreate;
 use App\Classes\eHealth\Api\Responses\Collections\PhoneCreate;
 use App\Contracts\Dto\Model as ModelContract;
 use App\Dto\Address\Model as AddressData;

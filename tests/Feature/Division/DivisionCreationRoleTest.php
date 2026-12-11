@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Division;
 
 use App\Classes\eHealth\Api\Division as DivisionApi;
-use App\Classes\eHealth\Api\Responses\Collections\DivisionCreate as DivisionResponse;
+use App\Classes\eHealth\Api\Responses\Collections\Addresses\DivisionCreate as DivisionResponse;
 use App\Classes\eHealth\EHealthResponse;
 use App\Auth\EHealth\Services\TokenStorage;
 use App\Classes\eHealth\Middleware\CheckSessionToken;
