@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Classes\eHealth\Api;
 
-use App\Classes\eHealth\EHealthRequest;
-use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\Api\Responses\Collections\PartyVerificationDetails;
 use App\Classes\eHealth\Api\Responses\Collections\PartyVerificationGetMany;
+use App\Classes\eHealth\EHealthRequest;
+use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Party\VerificationDirection;
 use App\Enums\Party\VerificationStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
