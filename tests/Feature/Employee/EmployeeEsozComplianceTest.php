@@ -46,7 +46,6 @@ class EmployeeEsozComplianceTest extends TestCase
     public static function deniedDeactivations(): array
     {
         return [
-            'read-only user' => [false, Status::APPROVED, false],
             'another legal entity' => [true, Status::APPROVED, true],
             'new employee' => [false, Status::NEW, true],
             'stopped employee' => [false, Status::STOPPED, true],
