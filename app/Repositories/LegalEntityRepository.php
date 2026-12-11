@@ -249,7 +249,7 @@ class LegalEntityRepository
         // Switch guards to remove both sets of roles, then restore the original guard even on failure.
         $savedGuard = Auth::getDefaultDriver();
         try {
-            foreach (['web', 'ehealth'] as $guard) {
+            foreach (activeGuards() as $guard) {
                 Auth::shouldUse($guard);
                 // Remove only OWNER and its derived access role; preserve all other roles.
                 $oldUsers->each->removeRole([Role::OWNER, Role::REORGANIZATION_OWNER]);

@@ -62,7 +62,8 @@ class EmployeeCreate
                         fn (EloquentBuilder $query) =>
                         $query->where('status', RequestStatus::APPROVED)
                             ->whereNull('user_id')
-                            ->whereNotNull(['start_date', 'employee_id'])
+                            // An accepted invitation can arrive before its local employee is linked.
+                            ->whereNotNull('start_date')
                             ->latest('applied_at')
                     )
             )
@@ -367,10 +368,11 @@ class EmployeeCreate
 
         foreach ($taxIds as $taxId) {
             try {
-                $page = EHealth::employee()->getMany(
+                $employeeList = EHealth::employee()->getMany(
                     [
                         'legal_entity_id' => $legalEntityUuid,
                         'tax_id' => $taxId,
+                        'page_size' => config('ehealth.api.page_size_max'),
                     ],
                     withIdentity: true
                 )->validate();
@@ -384,7 +386,7 @@ class EmployeeCreate
                 continue;
             }
 
-            foreach ($page as $employee) {
+            foreach ($employeeList as $employee) {
                 if (!in_array($employee['status'] ?? null, [Status::APPROVED->value, Status::REORGANIZED->value], true)) {
                     continue;
                 }
@@ -507,6 +509,10 @@ class EmployeeCreate
         $linked = $matches->first(fn (EmployeeRequest $request): bool => filled($request->employeeId)
             || filled(data_get($request->revision?->data, 'employee_uuid')));
 
-        return $linked ?? ($matches->count() === 1 ? $matches->first() : null);
+        // Several approved invitations can match this confirmed remote position; use the newest matching request.
+        // Unlinked pending invitations still require a single match.
+        return $linked
+            ?? $matches->first(fn (EmployeeRequest $request): bool => $request->status === RequestStatus::APPROVED)
+            ?? ($matches->count() === 1 ? $matches->first() : null);
     }
 }

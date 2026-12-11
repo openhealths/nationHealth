@@ -47,7 +47,7 @@ class PartyRepository
         $employeesCandidatesToSync = [];
         $usersToSync = $partyUsers->pluck('id')->all();
 
-        $guards = collect(array_keys((array) config('auth.guards')))->values();
+        $guards = activeGuards();
         $savedGuard = Auth::getDefaultDriver();
         $loginedRole = Session::get('single_role_login');
 
@@ -56,8 +56,10 @@ class PartyRepository
             ? Role::OWNER->value
             : $loginedRole;
 
+        // Prefer the position linked during this login over another employee with the same role.
         $loginedEmployee = $loginedEmployeeType
-            ? $partyEmployees->first(fn (Employee $employee) => $employee->employeeType === $loginedEmployeeType
+            ? $partyEmployees->sortByDesc(fn (Employee $employee) => $employee->userId === Auth::id())
+                ->first(fn (Employee $employee) => $employee->employeeType === $loginedEmployeeType
                 && ($loginedEmployeeType !== Role::OWNER->value || $employee->userId === Auth::id()))
             : null;
 
