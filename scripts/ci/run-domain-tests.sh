@@ -17,7 +17,6 @@ DOMAIN_PATHS=(
   tests/Feature/Auth/DashboardRoleRedirectTest.php
   tests/Feature/Console/FirstRunScopesTest.php
   tests/Feature/Console/ScopeCacheInvalidationTest.php
-  tests/Feature/Equipment/EquipmentSyncPolicyContextTest.php
   tests/Feature/LegalEntity/LegalEntityDetailsReloadTest.php
   tests/Unit/Models/CodingSerializationTest.php
   tests/Unit/Models/EmployeeDisplayLabelsTest.php
@@ -87,6 +86,7 @@ DOMAIN_PATHS=(
   tests/Feature/Services/MedicalEvents/MedicationRequestFhirStorageTest.php
   tests/Feature/HealthcareService
   tests/Feature/EmployeeRole
+  tests/Feature/Equipment
 )
 
 # Composition is a later module in the review stack; run its regressions once that slice is present.

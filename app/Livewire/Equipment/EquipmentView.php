@@ -15,15 +15,12 @@ use App\Repositories\Repository;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
-use Livewire\Attributes\Locked;
+use Livewire\Attributes\Computed;
 use Throwable;
 
 class EquipmentView extends EquipmentComponent
 {
     use StatusTrait;
-
-    #[Locked]
-    public Equipment $equipment;
 
     /**
      * Full name recorder.
@@ -34,11 +31,33 @@ class EquipmentView extends EquipmentComponent
 
     public function mount(LegalEntity $legalEntity, Equipment $equipment): void
     {
-        $this->equipment = $equipment;
+        $this->equipmentId = $equipment->id;
 
         $this->baseMount($legalEntity);
         $this->loadEquipmentToForm($equipment);
         $this->recorderFullName = $equipment->recorder()->with('party')->first()?->fullName ?? '';
+    }
+
+    /**
+     * The equipment opened on the page.
+     *
+     * @return Equipment
+     */
+    #[Computed]
+    public function equipment(): Equipment
+    {
+        return Equipment::with(['division', 'parent.names'])->findOrFail($this->equipmentId);
+    }
+
+    /**
+     * Dictionary labels for the page, including values deactivated after the equipment was registered.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function dictionaryLabels(): array
+    {
+        return dictionary()->basics()->getMultipleFormatted($this->dictionaryNames, onlyActive: false)->toArray();
     }
 
     /**

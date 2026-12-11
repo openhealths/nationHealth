@@ -8,6 +8,7 @@ use App\Classes\eHealth\Api\Responses\Collections\HealthcareServiceDetails;
 use App\Classes\eHealth\Api\Responses\Collections\HealthcareServiceGetMany;
 use App\Classes\eHealth\EHealth;
 use App\Dto\HealthcareService\Model as HealthcareServiceData;
+use App\Enums\HealthcareService\Status;
 use App\Enums\JobStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
@@ -19,6 +20,7 @@ use App\Models\LegalEntity;
 use App\Models\User;
 use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
+use App\Rules\InDictionary;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\LogsExceptions;
 use Illuminate\Bus\Batch;
@@ -29,6 +31,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -63,7 +66,7 @@ class HealthcareServiceIndex extends Component
      * @var bool
      */
     #[Url(as: 'search')]
-    public bool $isSearching = false;
+    public bool $isEHealthSearch = false;
 
     #[Url(as: 'speciality_type')]
     public ?string $filterSpecialityType = null;
@@ -84,6 +87,14 @@ class HealthcareServiceIndex extends Component
     public ?string $filterStatus = null;
 
     /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
+    /**
      * Dictionaries of the filters and the table columns.
      *
      * @var array
@@ -101,6 +112,11 @@ class HealthcareServiceIndex extends Component
 
         // Get the sync status only for Healthcare Service
         $this->syncStatus = $this->getSyncStatus();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -116,7 +132,7 @@ class HealthcareServiceIndex extends Component
             ? legalEntity()->divisions()->findOrFail($this->filterDivision)->uuid
             : null;
 
-        return $this->isSearching ? $this->searchHealthcareServicesFromEHealth() : $this->paginateLocalHealthcareServices();
+        return $this->isEHealthSearch ? $this->searchHealthcareServicesFromEHealth() : $this->paginateLocalHealthcareServices();
     }
 
     /**
@@ -171,7 +187,8 @@ class HealthcareServiceIndex extends Component
     #[Computed]
     public function localHealthcareServices(): Collection
     {
-        return HealthcareService::filterByLegalEntity(legalEntity()->id)
+        return legalEntity()->healthcareServices()
+            ->with('division')
             ->whereIn('uuid', $this->healthcareServices->pluck('uuid'))
             ->get()
             ->keyBy('uuid');
@@ -220,7 +237,7 @@ class HealthcareServiceIndex extends Component
      */
     public function search(): void
     {
-        $this->isSearching = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -238,8 +255,10 @@ class HealthcareServiceIndex extends Component
             'filterProvidingCondition',
             'filterDivision',
             'filterStatus',
-            'isSearching',
+            'isEHealthSearch',
+            'appliedFilters',
         );
+        $this->resetValidation();
         $this->resetPage();
     }
 
@@ -309,7 +328,7 @@ class HealthcareServiceIndex extends Component
             return null;
         }
 
-        $healthcareService = HealthcareService::filterByLegalEntity(legalEntity()->id)->whereUuid($uuid)->firstOrFail();
+        $healthcareService = legalEntity()->healthcareServices()->whereUuid($uuid)->firstOrFail();
 
         if (in_array($page, ['show', 'update'], true)) {
             $this->redirectRoute(
@@ -431,13 +450,77 @@ class HealthcareServiceIndex extends Component
     }
 
     /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'division_id' => $this->filterDivision
+                ? legalEntity()->divisions()->findOrFail($this->filterDivision)->uuid
+                : null,
+            'speciality_type' => $this->filterSpecialityType,
+            'providing_condition' => $this->filterProvidingCondition,
+            'category' => $this->filterCategory,
+            'type' => $this->filterType,
+            'status' => $this->filterStatus,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
+    /**
+     * Rules of the healthcare service search filters.
+     *
+     * @return array
+     */
+    protected function filterValidationRules(): array
+    {
+        return [
+            'filterSpecialityType' => ['nullable', 'string', new InDictionary('SPECIALITY_TYPE')],
+            'filterCategory' => ['nullable', 'string', new InDictionary('HEALTHCARE_SERVICE_CATEGORIES')],
+            'filterType' => ['nullable', 'string', new InDictionary('HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES')],
+            'filterProvidingCondition' => ['nullable', 'string', new InDictionary('PROVIDING_CONDITION')],
+            'filterDivision' => [
+                'nullable',
+                'integer',
+                Rule::exists('divisions', 'id')->where('legal_entity_id', legalEntity()->id),
+            ],
+            'filterStatus' => ['nullable', 'string', Rule::in(array_keys(Status::searchableOptions()))],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterSpecialityType' => __('healthcare-services.speciality_type'),
+            'filterCategory' => __('forms.category'),
+            'filterType' => __('forms.type'),
+            'filterProvidingCondition' => __('healthcare-services.providing_condition'),
+            'filterDivision' => __('forms.division_name'),
+            'filterStatus' => __('forms.status.label'),
+        ];
+    }
+
+    /**
      * Stored healthcare services of the current legal entity, drafts included, that match the filters.
      *
      * @return LengthAwarePaginator
      */
     protected function paginateLocalHealthcareServices(): LengthAwarePaginator
     {
-        $query = HealthcareService::filterByLegalEntity(legalEntity()->id);
+        $query = legalEntity()->healthcareServices()
+            ->with(['division', 'category.coding', 'type.coding'])
+            ->orderByRaw('COALESCE(ehealth_inserted_at, created_at) DESC')
+            ->orderByDesc('created_at');
 
         if ($this->filterDivision) {
             $query->whereDivisionId($this->filterDivision);
@@ -480,16 +563,11 @@ class HealthcareServiceIndex extends Component
         $total = 0;
 
         try {
-            $response = EHealth::healthcareService()->getMany(array_filter([
-                'division_id' => $this->divisionUuid,
-                'speciality_type' => $this->filterSpecialityType,
-                'providing_condition' => $this->filterProvidingCondition,
-                'category' => $this->filterCategory,
-                'type' => $this->filterType,
-                'status' => $this->filterStatus,
+            $response = EHealth::healthcareService()->getMany([
+                ...$this->appliedFilters,
                 'page' => $page,
                 'page_size' => $perPage,
-            ]));
+            ]);
 
             $healthcareServices = array_map(
                 static fn(HealthcareServiceDetails $details): HealthcareServiceData => objectMapper()->map($details, HealthcareServiceData::class),

@@ -3,10 +3,10 @@
 
 <section class="section-form">
     <x-header-navigation x-data="{ showFilter: false }">
-        <x-slot name="title">{{ $equipment->names()->first()->name }}</x-slot>
+        <x-slot name="title">{{ $this->equipment->names()->first()->name }}</x-slot>
 
         @can('sync', Equipment::class)
-            @if ($equipment->uuid)
+            @if ($this->equipment->uuid)
                 <button
                     type="button"
                     wire:click="sync"
@@ -25,7 +25,7 @@
         <fieldset class="fieldset form">
             <legend class="legend">{{ __('forms.main_information') }}</legend>
 
-            @foreach ($equipment->names as $key => $name)
+            @foreach ($this->equipment->names as $key => $name)
                 <div class="form-row-2">
                     <div class="form-group group">
                         <input
@@ -64,19 +64,16 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <select
-                        wire:model="form.type"
+                    <input
+                        value="{{ $this->dictionaryLabels['device_definition_classification_type'][$form->type] ?? $form->type }}"
+                        type="text"
                         name="typeMedicalDevice"
                         id="typeMedicalDevice"
-                        required
-                        class="peer input-select"
+                        placeholder=" "
+                        class="peer input"
                         disabled
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($this->dictionaries['device_definition_classification_type'] as $key => $type)
-                            <option value="{{ $key }}">{{ $type }}</option>
-                        @endforeach
-                    </select>
+                        readonly
+                    />
                     <label for="typeMedicalDevice" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
                         {{ __('equipments.type_medical_device') }}
                     </label>
@@ -99,7 +96,7 @@
             <div class="form-row-2">
                 <div class="form-group group">
                     <input
-                        value="{{ Status::from($form->status)->label() }}"
+                        value="{{ $this->equipment->status->label() }}"
                         type="text"
                         name="status"
                         id="status"
@@ -114,7 +111,7 @@
                 <div class="form-group group">
                     <input
                         type="text"
-                        value="{{ $form->errorReason ? ($this->dictionaries['equipment_status_reasons'][$form->errorReason] ?? $form->errorReason) : '' }}"
+                        value="{{ $this->equipment->errorReason ? ($this->dictionaries['equipment_status_reasons'][$this->equipment->errorReason] ?? $this->equipment->errorReason) : '' }}"
                         name="errorReason"
                         id="errorReason"
                         placeholder=" "
@@ -144,7 +141,7 @@
                 <div class="form-group datepicker-wrapper relative w-full">
                     <input
                         type="text"
-                        value="{{ $equipment->ehealthInsertedAt?->format(config('app.date_format')) ?? $equipment->createdAt->format(config('app.date_format')) }}"
+                        value="{{ $this->equipment->ehealthInsertedAt?->format(config('app.date_format')) ?? $this->equipment->createdAt->format(config('app.date_format')) }}"
                         name="insertedAt"
                         id="insertedAt"
                         placeholder=" "
@@ -178,16 +175,15 @@
             <div class="flex items-center space-x-3">
                 <a href="{{ url()->previous() }}" class="button-minor"> {{ __('forms.back') }} </a>
 
-                @can('updateStatus', $equipment)
-                    @if ($equipment->status !== Status::ENTERED_IN_ERROR)
+                @can('updateStatus', $this->equipment)
+                    @if ($this->equipment->status !== Status::ENTERED_IN_ERROR)
                         <button
                             type="button"
                             @click.prevent="$dispatch('open-update-status-modal', {
-                                    uuid: '{{ $equipment->uuid }}',
-                                    name: '{{ $equipment->names->first()->name }}',
-                                    status: '{{ $equipment->status }}',
-                                    availabilityStatus: '{{ $equipment->availabilityStatus }}'
-                                })"
+                                uuid: '{{ $this->equipment->uuid }}',
+                                name: '{{ $this->equipment->names->first()->name }}',
+                                status: '{{ $this->equipment->status }}'
+                            })"
                             class="button-primary"
                         >
                             {{ __('equipments.update_status') }}
@@ -195,15 +191,15 @@
                     @endif
                 @endcan
 
-                @can('updateAvailabilityStatus', $equipment)
-                    @if ($equipment->status === Status::ACTIVE)
+                @can('updateAvailabilityStatus', $this->equipment)
+                    @if ($this->equipment->status === Status::ACTIVE)
                         <button
                             type="button"
                             @click.prevent="$dispatch('open-update-availability-status-modal', {
-                                    uuid: '{{ $equipment->uuid }}',
-                                    name: '{{ $equipment->names->first()->name }}',
-                                    status: '{{ $equipment->availabilityStatus }}'
-                                })"
+                                uuid: '{{ $this->equipment->uuid }}',
+                                name: '{{ $this->equipment->names->first()->name }}',
+                                status: '{{ $this->equipment->availabilityStatus }}'
+                            })"
                             class="button-primary"
                         >
                             {{ __('equipments.update_availability_status') }}

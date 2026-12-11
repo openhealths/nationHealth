@@ -5,26 +5,27 @@ declare(strict_types=1);
 namespace App\Livewire\Person\Records;
 
 use App\Classes\eHealth\EHealth;
-use App\Enums\MergeRequest\Status as MergeRequestStatus;
 use App\Enums\Composition\CompositionAsyncOperation;
 use App\Enums\Composition\CompositionCategory;
 use App\Enums\Composition\CompositionStatus;
 use App\Enums\Composition\CompositionType;
+use App\Enums\MergeRequest\Status as MergeRequestStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\Signature\SignatureException;
 use App\Livewire\Composition\Forms\CompositionCancellationForm;
 use App\Models\MedicalEvents\Sql\Composition;
 use App\Models\MedicalEvents\Sql\CompositionOperation;
-use App\Repositories\MedicalEvents\CompositionOperationRepository;
 use App\Models\MergeRequest;
 use App\Models\Preperson;
+use App\Repositories\MedicalEvents\CompositionOperationRepository;
 use App\Repositories\MedicalEvents\Repository;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -129,7 +130,7 @@ class PatientCompositions extends BasePatientComponent
     #[Computed]
     public function statuses(): Collection
     {
-        return collect(CompositionStatus::cases())->map(fn (CompositionStatus $s) => [
+        return collect(CompositionStatus::cases())->map(fn(CompositionStatus $s) => [
             'value' => $s->value,
             'label' => $s->label(),
         ]);
@@ -144,7 +145,7 @@ class PatientCompositions extends BasePatientComponent
     #[Computed]
     public function types(): Collection
     {
-        return collect(CompositionType::cases())->map(fn (CompositionType $t) => [
+        return collect(CompositionType::cases())->map(fn(CompositionType $t) => [
             'value' => $t->value,
             'label' => $t->label(),
         ]);
@@ -154,6 +155,8 @@ class PatientCompositions extends BasePatientComponent
 
     public function search(): void
     {
+        $this->validate($this->filterValidationRules());
+
         $this->resetPage();
         $this->refreshFromEHealth();
         unset($this->paginatedCompositions);
@@ -178,9 +181,10 @@ class PatientCompositions extends BasePatientComponent
             'filterEncounterId',
             'filterEpisodeOfCareId',
             'filterSectionFocusUuid',
-            'isSearching',
+            'isEHealthSearch',
         ]);
 
+        $this->resetValidation();
         $this->resetPage();
     }
 
@@ -245,13 +249,13 @@ class PatientCompositions extends BasePatientComponent
                 $composition->uuid,
                 $composition->episodeOfCareUuid,
                 $composition->encounterUuid,
-                $templateId
+                $templateId,
             );
 
             $this->showDetailModal = false;
             $this->printFormHtml = $response->body();
             $this->showPrintModal = true;
-        } catch (EHealthConnectionException | EHealthException $exception) {
+        } catch (EHealthConnectionException|EHealthException $exception) {
             Session::flash('error', __('compositions.errors.print_form_failed'));
 
             Log::error('Failed to load composition print form', [
@@ -400,7 +404,7 @@ class PatientCompositions extends BasePatientComponent
             // (component-level validate() looks for $this->reason, which does not exist).
             $validated = $this->form->validate(array_merge(
                 $this->form->cancellationRules($this->cancellationReasons),
-                $this->form->signingRules()
+                $this->form->signingRules(),
             ));
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->getMessageBag());
@@ -432,7 +436,7 @@ class PatientCompositions extends BasePatientComponent
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
 
             $job = EHealth::composition()->cancel($composition->uuid, ['data' => $signedContent])->validate();
@@ -578,9 +582,39 @@ class PatientCompositions extends BasePatientComponent
         try {
             $this->syncIntegration($composition);
             Session::flash('success', __('compositions.messages.integration_refreshed'));
-        } catch (EHealthConnectionException | EHealthException $exception) {
+        } catch (EHealthConnectionException|EHealthException $exception) {
             $exception->handle('Error refreshing composition integration data');
         }
+    }
+
+    /**
+     * Rules of the composition search filters.
+     *
+     * @return array
+     */
+    protected function filterValidationRules(): array
+    {
+        return [
+            'filterType' => ['nullable', 'string', Rule::in(CompositionType::values())],
+            'filterStatus' => ['nullable', 'string', Rule::in(CompositionStatus::values())],
+            'filterEncounterId' => ['nullable', 'uuid'],
+            'filterEpisodeOfCareId' => ['nullable', 'uuid'],
+            'filterSectionFocusUuid' => ['nullable', 'uuid'],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterType' => __('compositions.filter.type'),
+            'filterStatus' => __('compositions.filter.status'),
+            'filterEncounterId' => __('compositions.filter.encounter'),
+        ];
     }
 
     /**
@@ -630,8 +664,8 @@ class PatientCompositions extends BasePatientComponent
                 $items = EHealth::composition()->search($query)->validate();
                 $newItems = array_filter(
                     $items,
-                    static fn (array $item): bool =>
-                    !isset($seen[data_get($item, 'identifier.value')])
+                    static fn(array $item): bool
+                    => !isset($seen[data_get($item, 'identifier.value')]),
                 );
                 if ($newItems === []) {
                     break;
@@ -644,7 +678,7 @@ class PatientCompositions extends BasePatientComponent
             } while (count($items) === $limit);
 
             return true;
-        } catch (EHealthConnectionException | EHealthException $exception) {
+        } catch (EHealthConnectionException|EHealthException $exception) {
             $exception->handle('Error searching compositions');
 
             return false;
@@ -679,7 +713,7 @@ class PatientCompositions extends BasePatientComponent
             ->ofType(CompositionType::TEMP_DISABILITY)
             ->whereHas(
                 'categoryConcept.coding',
-                static fn ($query) => $query->where('code', CompositionCategory::SICKNESS->value)
+                static fn($query) => $query->where('code', CompositionCategory::SICKNESS->value),
             )
             ->signed()
             // Only the newest one per merged record is offered: clarifying an already
@@ -728,7 +762,7 @@ class PatientCompositions extends BasePatientComponent
             $composition = $repository->store(
                 $item,
                 $patient,
-                data_get($item, 'episodeOfCare.value')
+                data_get($item, 'episodeOfCare.value'),
             );
 
             // Synchronization loads the full record; opening its detail modal stays local.

@@ -17,6 +17,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -51,6 +52,14 @@ class PatientVerifications extends Component
     public string $filterDracsDeathStatus = '';
 
     /**
+     * Validated filters of the active search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
+    /**
      * Employees of the current legal entity the verifications can be filtered by.
      *
      * @var array
@@ -64,7 +73,7 @@ class PatientVerifications extends Component
         'PERSON_VERIFICATION_STATUSES',
     ];
 
-    public bool $isSearching = false;
+    public bool $isEHealthSearch = false;
 
     /**
      * @return void
@@ -95,8 +104,14 @@ class PatientVerifications extends Component
     {
         $this->validate($this->filterValidationRules());
 
+        $this->appliedFilters = [
+            'employee_id' => $this->filterEmployeeId,
+            'status' => $this->filterStatus,
+            'dracs_death_status' => $this->filterDracsDeathStatus,
+        ];
+
         $this->resetPage();
-        $this->isSearching = true;
+        $this->isEHealthSearch = true;
     }
 
     /**
@@ -108,7 +123,8 @@ class PatientVerifications extends Component
             'filterEmployeeId',
             'filterStatus',
             'filterDracsDeathStatus',
-            'isSearching',
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -172,7 +188,7 @@ class PatientVerifications extends Component
         $page = (int) $this->getPage();
 
         try {
-            [$verifications, $total] = $this->filterDracsDeathStatus === ''
+            [$verifications, $total] = $this->appliedFilters['dracs_death_status'] === ''
                 ? $this->fetchPage($page, $perPage)
                 : $this->fetchNarrowedByDracsDeath($page, $perPage);
         } catch (EHealthException|EHealthConnectionException $exception) {
@@ -197,7 +213,7 @@ class PatientVerifications extends Component
     private function fetchPage(int $page, int $perPage): array
     {
         $response = EHealth::person()->getPersonsVerificationStatuses(
-            $this->filterEmployeeId,
+            $this->appliedFilters['employee_id'],
             $this->searchQuery(['page' => $page, 'page_size' => $perPage]),
         );
 
@@ -222,7 +238,7 @@ class PatientVerifications extends Component
 
         do {
             $response = EHealth::person()->getPersonsVerificationStatuses(
-                $this->filterEmployeeId,
+                $this->appliedFilters['employee_id'],
                 $this->searchQuery([
                     'page' => $eHealthPage,
                     'page_size' => config('ehealth.api.page_size'),
@@ -230,7 +246,7 @@ class PatientVerifications extends Component
             );
 
             foreach (Arr::toCamelCase($response->validate()) as $verification) {
-                if ($verification['details']['dracsDeath']['verificationStatus'] === $this->filterDracsDeathStatus) {
+                if ($verification['details']['dracsDeath']['verificationStatus'] === $this->appliedFilters['dracs_death_status']) {
                     $matching[] = $verification;
                 }
             }
@@ -250,7 +266,7 @@ class PatientVerifications extends Component
     private function searchQuery(array $paging): array
     {
         return array_filter([
-            'status' => $this->filterStatus ?: null,
+            'status' => $this->appliedFilters['status'] ?: null,
             ...$paging,
         ]);
     }

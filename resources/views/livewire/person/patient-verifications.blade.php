@@ -96,7 +96,7 @@
         </x-header-navigation>
 
         <div class="mb-16 space-y-6 pl-3.5">
-            @if ($isSearching)
+            @if ($isEHealthSearch)
                 @forelse ($this->paginatedVerifications as $verification)
                     @php($person = $this->personsByUuid->get($verification['personId']))
                     <fieldset

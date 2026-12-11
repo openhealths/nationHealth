@@ -15,8 +15,9 @@ trait MocksBasicDictionaries
 {
     /**
      * @param  array<string, array<string, string>>  $extra  Extra name => [code => description]
+     * @param  array<string, array<string, string>>  $inactive  Deactivated values, name => [code => description]
      */
-    protected function mockBasicDictionaries(array $extra = []): void
+    protected function mockBasicDictionaries(array $extra = [], array $inactive = []): void
     {
         $maps = array_replace([
             'PHONE_TYPE' => ['MOBILE' => 'Мобільний', 'LAND_LINE' => 'Стаціонарний'],
@@ -54,22 +55,24 @@ trait MocksBasicDictionaries
             'EDUCATION_DEGREE' => ['MASTER' => 'Магістр'],
         ], $extra);
 
+        $toValues = static fn(array $codes, bool $isActive): array => collect($codes)
+            ->map(static fn(string $description, string $code): array => [
+                'code' => $code,
+                'description' => $description,
+                'is_active' => $isActive,
+            ])
+            ->values()
+            ->all();
+
         $payload = [];
-        foreach ($maps as $name => $codes) {
+        foreach (array_keys($maps + $inactive) as $name) {
             $payload[] = [
                 'name' => $name,
-                'values' => collect($codes)
-                    ->map(static fn (string $description, string $code): array => [
-                        'code' => $code,
-                        'description' => $description,
-                        'is_active' => true,
-                    ])
-                    ->values()
-                    ->all(),
+                'values' => [...$toValues($maps[$name] ?? [], true), ...$toValues($inactive[$name] ?? [], false)],
             ];
         }
 
         Cache::put(BasicDictionary::KEY, $payload, now()->addDay());
-        Cache::put(BasicDictionary::KEY.':fresh', true, now()->addDay());
+        Cache::put(BasicDictionary::KEY . ':fresh', true, now()->addDay());
     }
 }

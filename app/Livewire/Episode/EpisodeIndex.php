@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -51,6 +52,14 @@ class EpisodeIndex extends BasePatientComponent
     public string $filterCode = '';
 
     public string $filterStatus = '';
+
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
 
     public bool $showAdditionalParams = false;
 
@@ -90,7 +99,7 @@ class EpisodeIndex extends BasePatientComponent
     #[Computed]
     public function paginatedEpisodes(): LengthAwarePaginator
     {
-        return $this->isSearching
+        return $this->isEHealthSearch
             ? $this->searchEpisodesFromEHealth()
             : $this->paginateLocalEpisodes();
     }
@@ -184,20 +193,31 @@ class EpisodeIndex extends BasePatientComponent
             Session::flash('success', __('episodes.messages.synced_successfully'));
         }
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
     public function resetFilters(): void
     {
-        $this->reset(['filterPeriodDateRange', 'filterCode', 'filterStatus', 'isSearching']);
+        $this->reset(['filterPeriodDateRange', 'filterCode', 'filterStatus', 'isEHealthSearch', 'appliedFilters']);
         $this->resetPage();
     }
 
     public function search(): void
     {
         $this->validate($this->filterValidationRules());
-        $this->isSearching = true;
+
+        // The picker keeps both bounds in one field, the API takes them as separate params
+        $period = array_map('trim', explode('—', $this->filterPeriodDateRange));
+
+        $this->appliedFilters = array_filter([
+            'code' => $this->filterCode ?: null,
+            'status' => $this->filterStatus ?: null,
+            'period_from' => convertToYmd($period[0] ?? ''),
+            'period_to' => convertToYmd($period[1] ?? ''),
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -273,14 +293,8 @@ class EpisodeIndex extends BasePatientComponent
         $perPage = config('pagination.per_page');
         $page = $this->getPage();
 
-        // The picker keeps both bounds in one field, the API takes them as separate params
-        $period = array_map('trim', explode('—', $this->filterPeriodDateRange));
-
         $params = array_filter([
-            'code' => $this->filterCode ?: null,
-            'status' => $this->filterStatus ?: null,
-            'period_from' => convertToYmd($period[0] ?? ''),
-            'period_to' => convertToYmd($period[1] ?? ''),
+            ...$this->appliedFilters,
             'managing_organization_id' => $this->hasPatientAccess ? null : legalEntity()->uuid,
             'page' => $page,
             'page_size' => $perPage,

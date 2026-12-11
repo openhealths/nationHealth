@@ -36,6 +36,14 @@ class PrepersonIndex extends Component
 
     public ?string $searchBirthDate = null;
 
+    /**
+     * Validated search filters, used whenever the list is loaded.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
     #[Locked]
     public ?int $certificatePrepersonId = null;
 
@@ -52,7 +60,7 @@ class PrepersonIndex extends Component
      *
      * @var bool
      */
-    public bool $isSearching = false;
+    public bool $isEHealthSearch = false;
 
     /**
      * The preperson whose information certificate is currently open, if any.
@@ -227,7 +235,7 @@ class PrepersonIndex extends Component
     #[Computed]
     public function prepersons(): LengthAwarePaginator
     {
-        return $this->isSearching
+        return $this->isEHealthSearch
             ? $this->searchPrepersonFromEHealth()
             : $this->paginateLocalPrepersons();
     }
@@ -243,21 +251,28 @@ class PrepersonIndex extends Component
         $this->resetPage();
 
         $this->searchId = trim($this->searchId ?? '');
-        $this->isSearching = false;
-
-        if (empty($this->searchId)) {
-            return;
-        }
+        $this->isEHealthSearch = false;
 
         try {
-            $this->validate(['searchId' => ['uuid']]);
+            $this->validate(
+                [
+                    'searchId' => ['uuid'],
+                    'searchBirthDate' => ['nullable', 'date_format:' . config('app.date_format')],
+                ],
+                attributes: ['searchBirthDate' => __('forms.birth_date')],
+            );
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
 
             throw $exception;
         }
 
-        $this->isSearching = true;
+        $this->appliedFilters = [
+            'id' => $this->searchId,
+            'name' => trim($this->searchName ?? ''),
+            'birth_date' => convertToYmd($this->searchBirthDate ?? ''),
+        ];
+        $this->isEHealthSearch = filled($this->searchId);
     }
 
     /**
@@ -267,7 +282,7 @@ class PrepersonIndex extends Component
      */
     public function resetFilters(): void
     {
-        $this->reset(['searchId', 'searchName', 'searchBirthDate', 'isSearching']);
+        $this->reset(['searchId', 'searchName', 'searchBirthDate', 'isEHealthSearch', 'appliedFilters']);
         $this->resetPage();
     }
 
@@ -280,8 +295,8 @@ class PrepersonIndex extends Component
     {
         $query = Preperson::with('createdByEmployee')->forLegalEntity(legalEntity()->id);
 
-        if (!empty($this->searchName)) {
-            $term = '%' . trim($this->searchName) . '%';
+        if (!empty($this->appliedFilters['name'])) {
+            $term = '%' . $this->appliedFilters['name'] . '%';
 
             $query->where(static function (Builder $subQuery) use ($term): void {
                 $subQuery->whereLike('first_name', $term)
@@ -290,8 +305,8 @@ class PrepersonIndex extends Component
             });
         }
 
-        if (!empty($this->searchBirthDate)) {
-            $query->whereDate('birth_date', convertToYmd($this->searchBirthDate));
+        if (!empty($this->appliedFilters['birth_date'])) {
+            $query->whereDate('birth_date', $this->appliedFilters['birth_date']);
         }
 
         return $query->latest()->paginate(config('pagination.per_page'));
@@ -308,7 +323,7 @@ class PrepersonIndex extends Component
         $prepersons = [];
 
         try {
-            $validated = EHealth::preperson()->getById($this->searchId)->validate();
+            $validated = EHealth::preperson()->getById($this->appliedFilters['id'])->validate();
             $prepersons[] = Preperson::updateOrCreate(['uuid' => $validated['uuid']], $validated);
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when getting a preperson by ID');

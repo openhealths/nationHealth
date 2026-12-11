@@ -1,7 +1,5 @@
 <fieldset class="fieldset form">
-    <legend class="legend">
-        {{ __('equipments.properties') }}
-    </legend>
+    <legend class="legend">{{ __('equipments.properties') }}</legend>
 
     @if ($context === 'view')
         @forelse ($form->properties ?? [] as $property)
@@ -14,54 +12,49 @@
                     <input
                         type="text"
                         value="{{ $dictionaries['device_properties'][$property['type']] ?? $property['type'] }}"
+                        name="propertyType{{ $loop->index }}"
+                        id="propertyType{{ $loop->index }}"
                         class="peer input"
                         disabled
                         readonly
                     />
 
-                    <label class="label">
-                        {{ __('equipments.property') }}
-                    </label>
+                    <label for="propertyType{{ $loop->index }}" class="label"> {{ __('equipments.property') }} </label>
                 </div>
 
                 <div class="form-group group">
                     <input
                         type="text"
                         value="{{ is_bool($value) ? __($value ? 'forms.yes' : 'forms.no') : ($value ?? '—') }}"
+                        name="propertyValue{{ $loop->index }}"
+                        id="propertyValue{{ $loop->index }}"
                         class="peer input"
                         disabled
                         readonly
                     />
 
-                    <label class="label">
+                    <label for="propertyValue{{ $loop->index }}" class="label">
                         {{ __('equipments.property_value') }}
                     </label>
                 </div>
             </div>
         @empty
-            <p class="text-sm text-gray-500">
-                {{ __('equipments.no_properties') }}
-            </p>
+            <p class="text-sm text-gray-500">{{ __('equipments.no_properties') }}</p>
         @endforelse
     @else
         <div
             x-data="{
                 properties: $wire.entangle('form.properties'),
 
-                valueKeys: [
-                    'valueInteger',
-                    'valueDecimal',
-                    'valueBoolean',
-                    'valueString'
-                ],
+                valueKeys: ['valueInteger', 'valueDecimal', 'valueBoolean', 'valueString'],
 
                 addProperty() {
                     this.properties = [
                         ...(this.properties ?? []),
                         {
                             type: '',
-                            valueString: null
-                        }
+                            valueString: null,
+                        },
                     ];
                 },
 
@@ -74,26 +67,25 @@
                 },
 
                 valueType(property) {
-                    return this.valueKeys.find(
-                        key => property[key] !== null && property[key] !== undefined && property[key] !== ''
-                    ) ?? this.valueKeys.find(
-                        key => Object.hasOwn(property, key)
-                    ) ?? 'valueString';
+                    return (
+                        this.valueKeys.find(
+                            (key) => property[key] !== null && property[key] !== undefined && property[key] !== '',
+                        ) ??
+                        this.valueKeys.find((key) => Object.hasOwn(property, key)) ??
+                        'valueString'
+                    );
                 },
 
                 setValueType(index, valueType) {
                     this.properties[index] = {
                         type: this.properties[index].type,
-                        [valueType]: null
+                        [valueType]: null,
                     };
-                }
+                },
             }"
         >
-            <template
-                x-for="(property, index) in (properties ?? [])"
-                :key="index"
-            >
-                <div class="relative mb-4 border-b border-gray-200 pb-4 pr-10 dark:border-gray-700">
+            <template x-for="(property, index) in (properties ?? [])" :key="index">
+                <div class="relative mb-4 border-b border-gray-200 pr-10 pb-4 dark:border-gray-700">
                     <div class="form-row-2">
                         <div class="form-group group">
                             <select
@@ -101,21 +93,14 @@
                                 :id="`equipment-property-${index}`"
                                 class="peer input-select"
                             >
-                                <option value="">
-                                    {{ __('forms.select') }}
-                                </option>
+                                <option value="">{{ __('forms.select') }}</option>
 
                                 @foreach ($dictionaries['device_properties'] ?? [] as $code => $name)
-                                    <option value="{{ $code }}">
-                                        {{ $name }}
-                                    </option>
+                                    <option value="{{ $code }}">{{ $name }}</option>
                                 @endforeach
                             </select>
 
-                            <label
-                                :for="`equipment-property-${index}`"
-                                class="label"
-                            >
+                            <label :for="`equipment-property-${index}`" class="label">
                                 {{ __('equipments.property') }}
                             </label>
                         </div>
@@ -128,16 +113,11 @@
                                 class="peer input-select"
                             >
                                 @foreach (__('equipments.property_value_types') as $key => $label)
-                                    <option value="{{ $key }}">
-                                        {{ $label }}
-                                    </option>
+                                    <option value="{{ $key }}">{{ $label }}</option>
                                 @endforeach
                             </select>
 
-                            <label
-                                :for="`equipment-property-type-${index}`"
-                                class="label"
-                            >
+                            <label :for="`equipment-property-type-${index}`" class="label">
                                 {{ __('equipments.property_value_type') }}
                             </label>
                         </div>
@@ -173,17 +153,11 @@
                                     :id="`equipment-property-value-${index}`"
                                     class="peer input-select"
                                 >
-                                    <option value="">
-                                        {{ __('forms.select') }}
-                                    </option>
+                                    <option value="">{{ __('forms.select') }}</option>
 
-                                    <option value="true">
-                                        {{ __('forms.yes') }}
-                                    </option>
+                                    <option value="true">{{ __('forms.yes') }}</option>
 
-                                    <option value="false">
-                                        {{ __('forms.no') }}
-                                    </option>
+                                    <option value="false">{{ __('forms.no') }}</option>
                                 </select>
                             </template>
 
@@ -198,10 +172,7 @@
                                 />
                             </template>
 
-                            <label
-                                :for="`equipment-property-value-${index}`"
-                                class="label"
-                            >
+                            <label :for="`equipment-property-value-${index}`" class="label">
                                 {{ __('equipments.property_value') }}
                             </label>
                         </div>
@@ -211,18 +182,14 @@
                         type="button"
                         @click.prevent="removeProperty(index)"
                         title="{{ __('equipments.remove_property') }}"
-                        class="absolute right-0 top-3 text-gray-400 transition-colors hover:text-red-500"
+                        class="absolute top-3 right-0 text-gray-400 transition-colors hover:text-red-500"
                     >
                         @icon('delete', 'w-6 h-6')
                     </button>
                 </div>
             </template>
 
-            <button
-                type="button"
-                @click.prevent="addProperty()"
-                class="item-add"
-            >
+            <button type="button" @click.prevent="addProperty()" class="item-add">
                 {{ __('equipments.add_property') }}
             </button>
 

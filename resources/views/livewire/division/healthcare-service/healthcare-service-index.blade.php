@@ -121,9 +121,9 @@
                     @foreach ($healthcareServices as $service)
                         @php
                             // A search shows the data eHealth returned, while the actions work on the stored record and its division
-                            $localService = $this->isSearching ? $this->localHealthcareServices->get($service->uuid) : $service;
-                            $division = $this->isSearching ? $this->divisionsByUuid->get($service->divisionUuid) : $service->division;
-                            $status = $this->isSearching ? HealthcareServiceStatus::from($service->status) : $service->status;
+                            $localService = $this->isEHealthSearch ? $this->localHealthcareServices->get($service->uuid) : $service;
+                            $division = $this->isEHealthSearch ? $this->divisionsByUuid->get($service->divisionUuid) : $service->division;
+                            $status = $this->isEHealthSearch ? HealthcareServiceStatus::from($service->status) : $service->status;
                             // An action on a service that isn't stored yet stores it first, which is a synchronization of it
                             $showActions = $localService
                                 ? auth()->user()->canAny(['view', 'update', 'activate', 'deactivate', 'edit', 'delete'], $localService)

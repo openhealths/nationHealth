@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 use Throwable;
 
@@ -49,6 +50,14 @@ class ConditionIndex extends BasePatientComponent
     public string $filterOnsetDateFrom = '';
 
     public string $filterOnsetDateTo = '';
+
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
 
     public bool $showAdditionalParams = false;
 
@@ -114,7 +123,7 @@ class ConditionIndex extends BasePatientComponent
     #[Computed]
     public function paginatedConditions(): LengthAwarePaginator
     {
-        $paginator = $this->isSearching
+        $paginator = $this->isEHealthSearch
             ? $this->searchConditionsFromEHealth()
             : $this->paginateLocalConditions();
 
@@ -127,7 +136,15 @@ class ConditionIndex extends BasePatientComponent
     {
         $this->validate($this->filterValidationRules());
 
-        $this->isSearching = true;
+        $this->appliedFilters = array_filter([
+            'code' => $this->filterCode ?: null,
+            'encounter_id' => $this->filterEncounterId ?: null,
+            'episode_id' => $this->filterEpisodeId ?: null,
+            'onset_date_from' => $this->filterOnsetDateFrom ?: null,
+            'onset_date_to' => $this->filterOnsetDateTo ?: null,
+        ]);
+
+        $this->isEHealthSearch = true;
         $this->resetPage();
     }
 
@@ -144,7 +161,7 @@ class ConditionIndex extends BasePatientComponent
         try {
             $response = EHealth::condition()->getBySearchParams(
                 $this->uuid,
-                $this->hasPatientAccess ? [] : ['managing_organization_id' => legalEntity()->uuid]
+                $this->hasPatientAccess ? [] : ['managing_organization_id' => legalEntity()->uuid],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while synchronizing condition');
@@ -170,7 +187,7 @@ class ConditionIndex extends BasePatientComponent
 
         $this->loadFilterOptions();
 
-        $this->isSearching = false;
+        $this->isEHealthSearch = false;
         $this->resetPage();
     }
 
@@ -200,7 +217,7 @@ class ConditionIndex extends BasePatientComponent
             $this->redirectRoute(
                 'prepersons.conditions.view',
                 [legalEntity(), 'preperson' => $this->prepersonId, 'condition' => $condition->id],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -209,7 +226,7 @@ class ConditionIndex extends BasePatientComponent
         $this->redirectRoute(
             'persons.conditions.view',
             [legalEntity(), 'person' => $this->personId, 'condition' => $condition->id],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -221,7 +238,8 @@ class ConditionIndex extends BasePatientComponent
             'filterEpisodeId',
             'filterOnsetDateFrom',
             'filterOnsetDateTo',
-            'isSearching'
+            'isEHealthSearch',
+            'appliedFilters',
         ]);
 
         $this->resetValidation();
@@ -303,14 +321,10 @@ class ConditionIndex extends BasePatientComponent
         $page = $this->getPage();
 
         $params = array_filter([
-            'code' => $this->filterCode ?: null,
-            'encounter_id' => $this->filterEncounterId ?: null,
-            'episode_id' => $this->filterEpisodeId ?: null,
-            'onset_date_from' => $this->filterOnsetDateFrom ?: null,
-            'onset_date_to' => $this->filterOnsetDateTo ?: null,
+            ...$this->appliedFilters,
             'managing_organization_id' => $this->hasPatientAccess ? null : legalEntity()->uuid,
             'page' => $page,
-            'page_size' => $perPage
+            'page_size' => $perPage,
         ]);
 
         try {
@@ -324,7 +338,7 @@ class ConditionIndex extends BasePatientComponent
         }
 
         return new LengthAwarePaginator(collect($conditions), $total, $perPage, $page, [
-            'path' => LengthAwarePaginator::resolveCurrentPath()
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
@@ -338,8 +352,8 @@ class ConditionIndex extends BasePatientComponent
     private function populateIcd10Descriptions(array $conditions): void
     {
         $icd10Codes = collect($conditions)
-            ->filter(static fn (array $condition) => data_get($condition, 'code.coding.0.system') === 'eHealth/ICD10_AM/condition_codes')
-            ->map(static fn (array $condition) => data_get($condition, 'code.coding.0.code'))
+            ->filter(static fn(array $condition) => data_get($condition, 'code.coding.0.system') === 'eHealth/ICD10_AM/condition_codes')
+            ->map(static fn(array $condition) => data_get($condition, 'code.coding.0.code'))
             ->filter()
             ->unique()
             ->values()
@@ -360,12 +374,12 @@ class ConditionIndex extends BasePatientComponent
             'filterCode' => [
                 'nullable',
                 'string',
-                new InDictionary(['eHealth/ICPC2/condition_codes', 'eHealth/ICD10_AM/condition_codes'])
+                new InDictionary(['eHealth/ICPC2/condition_codes', 'eHealth/ICD10_AM/condition_codes']),
             ],
             'filterEncounterId' => ['nullable', 'uuid'],
             'filterEpisodeId' => ['nullable', 'uuid'],
             'filterOnsetDateFrom' => ['nullable', 'date_format:' . config('app.date_format')],
-            'filterOnsetDateTo' => ['nullable', 'date_format:' . config('app.date_format')]
+            'filterOnsetDateTo' => ['nullable', 'date_format:' . config('app.date_format')],
         ];
     }
 

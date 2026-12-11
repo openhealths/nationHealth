@@ -31,9 +31,11 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -53,7 +55,7 @@ class EmployeeRoleIndex extends Component
      * @var bool
      */
     #[Url(as: 'search')]
-    public bool $isSearching = false;
+    public bool $isEHealthSearch = false;
 
     /**
      * Selected employee, sent as employee_id.
@@ -78,6 +80,14 @@ class EmployeeRoleIndex extends Component
      */
     #[Url(as: 'status')]
     public ?string $filterStatus = Status::ACTIVE->value;
+
+    /**
+     * Validated filters of the active eHealth search, used for every page of its results.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
 
     protected array $dictionaryNames = ['SPECIALITY_TYPE', 'PROVIDING_CONDITION'];
 
@@ -143,6 +153,11 @@ class EmployeeRoleIndex extends Component
             ->toArray();
 
         $this->syncStatus = $this->getSyncStatus();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -251,7 +266,7 @@ class EmployeeRoleIndex extends Component
      */
     public function search(): void
     {
-        $this->isSearching = true;
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -262,7 +277,8 @@ class EmployeeRoleIndex extends Component
      */
     public function resetFilters(): void
     {
-        $this->reset(['filterEmployeeId', 'filterHealthcareServiceId', 'filterStatus', 'isSearching']);
+        $this->reset(['filterEmployeeId', 'filterHealthcareServiceId', 'filterStatus', 'isEHealthSearch', 'appliedFilters']);
+        $this->resetValidation();
         $this->resetPage();
     }
 
@@ -423,7 +439,53 @@ class EmployeeRoleIndex extends Component
     #[Computed]
     public function employeeRoles(): LengthAwarePaginator
     {
-        return $this->isSearching ? $this->searchEmployeeRolesFromEHealth() : $this->paginateLocalEmployeeRoles();
+        return $this->isEHealthSearch ? $this->searchEmployeeRolesFromEHealth() : $this->paginateLocalEmployeeRoles();
+    }
+
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = array_filter([
+            'employee_id' => $this->filterEmployeeId,
+            'healthcare_service_id' => $this->filterHealthcareServiceId,
+            'status' => $this->filterStatus,
+        ]);
+
+        $this->isEHealthSearch = true;
+    }
+
+    /**
+     * Rules of the employee role search filters.
+     *
+     * @return array
+     */
+    protected function filterValidationRules(): array
+    {
+        return [
+            'filterEmployeeId' => ['nullable', 'uuid'],
+            'filterHealthcareServiceId' => ['nullable', 'uuid'],
+            'filterStatus' => ['nullable', 'string', Rule::in(Status::values())],
+        ];
+    }
+
+    /**
+     * Name the filter fields the way they are labeled for the user.
+     *
+     * @return array
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterEmployeeId' => __('forms.employee'),
+            'filterHealthcareServiceId' => __('employee-roles.healthcareServiceId'),
+            'filterStatus' => __('forms.status.label'),
+        ];
     }
 
     /**
@@ -453,13 +515,11 @@ class EmployeeRoleIndex extends Component
         $total = 0;
 
         try {
-            $response = EHealth::employeeRole()->getMany(array_filter([
-                'employee_id' => $this->filterEmployeeId,
-                'healthcare_service_id' => $this->filterHealthcareServiceId,
-                'status' => $this->filterStatus,
+            $response = EHealth::employeeRole()->getMany([
+                ...$this->appliedFilters,
                 'page' => $page,
                 'page_size' => $perPage,
-            ]));
+            ]);
 
             $employeeRoles = array_map(
                 static fn(EmployeeRoleDetails $details): EmployeeRoleData => objectMapper()->map($details, EmployeeRoleData::class),

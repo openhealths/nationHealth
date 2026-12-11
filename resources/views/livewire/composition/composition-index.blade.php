@@ -54,13 +54,22 @@
 
             <div class="form-row-3 mb-6">
                 <div class="form-group group">
-                    <select wire:model="filterType" name="filterType" id="filterType" class="input-select peer w-full">
+                    <select
+                        wire:model="filterType"
+                        name="filterType"
+                        id="filterType"
+                        class="input-select peer w-full @error('filterType') input-error @enderror"
+                    >
                         <option value="">{{ __('forms.select') }} ...</option>
                         @foreach ($this->types as $type)
                             <option value="{{ $type['value'] }}">{{ $type['label'] }}</option>
                         @endforeach
                     </select>
                     <label for="filterType" class="label"> {{ __('compositions.filter.type') }} </label>
+
+                    @error('filterType')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="form-group group">
@@ -68,7 +77,7 @@
                         wire:model="filterStatus"
                         name="filterStatus"
                         id="filterStatus"
-                        class="input-select peer w-full"
+                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
                     >
                         <option value="">{{ __('forms.select') }} ...</option>
                         @foreach ($this->statuses as $status)
@@ -76,6 +85,10 @@
                         @endforeach
                     </select>
                     <label for="filterStatus" class="label"> {{ __('compositions.filter.status') }} </label>
+
+                    @error('filterStatus')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="form-group group">
@@ -85,7 +98,7 @@
                             type="text"
                             name="filterEncounterId"
                             id="filterEncounterId"
-                            class="input peer w-full"
+                            class="input peer w-full @error('filterEncounterId') input-error @enderror"
                             placeholder=" "
                             autocomplete="off"
                         />
@@ -99,6 +112,10 @@
                             @icon('close', 'w-4 h-4')
                         </button>
                     </div>
+
+                    @error('filterEncounterId')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
