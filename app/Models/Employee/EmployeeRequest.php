@@ -8,6 +8,9 @@ use App\Models\User;
 use App\Models\Revision;
 use App\Casts\EHealthDateCast;
 use App\Enums\Employee\RequestStatus;
+use App\Enums\Employee\RevisionStatus;
+use App\Enums\JobStatus;
+use App\Enums\User\Role;
 use App\Models\Relations\ScienceDegree;
 use App\Models\Relations\Education;
 use App\Models\Relations\Qualification;
@@ -128,6 +131,54 @@ class EmployeeRequest extends BaseEmployee
         }
 
         return $this->status === RequestStatus::NEW && filled($this->uuid);
+    }
+
+    /**
+     * Identify requests that can supply the position's creation date.
+     * An edit can carry the existing position's start date too.
+     *
+     * @return bool
+     */
+    public function isCreationRequest(): bool
+    {
+        return $this->startDate !== null
+            && blank(data_get($this->revision?->data, 'employee_uuid'))
+            && blank(data_get($this->revision?->ehealthResponse, 'data.employee_id'));
+    }
+
+    /**
+     * Select synchronized approvals that could provide the employee's creation date.
+     *
+     * @param  Builder<EmployeeRequest>  $query
+     * @param  Employee  $employee
+     * @return Builder<EmployeeRequest>
+     */
+    public function scopeForCreationDate(Builder $query, Employee $employee): Builder
+    {
+        return $query
+            ->whereLegalEntityId($employee->legalEntityId)
+            ->whereEmployeeId($employee->id)
+            ->whereStatus(RequestStatus::APPROVED)
+            ->whereSyncStatus(JobStatus::COMPLETED->value)
+            ->whereNotNull(['uuid', 'start_date', 'applied_at'])
+            ->whereDoesntHave('revision', fn(Builder $query) => $query->whereStatus(RevisionStatus::OUTDATED));
+    }
+
+    /**
+     * OWNER requests submitted to eHealth for the given email and legal entity.
+     *
+     * @param  Builder<EmployeeRequest>  $query
+     * @param  int  $legalEntityId
+     * @param  string  $email
+     * @return Builder<EmployeeRequest>
+     */
+    public function scopeSubmittedOwnerByEmail(Builder $query, int $legalEntityId, string $email): Builder
+    {
+        return $query
+            ->whereLegalEntityId($legalEntityId)
+            ->whereEmail($email)
+            ->whereEmployeeType(Role::OWNER->value)
+            ->whereNotNull('uuid');
     }
 
     /**

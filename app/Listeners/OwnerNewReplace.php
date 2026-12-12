@@ -3,7 +3,6 @@
 namespace App\Listeners;
 
 use App\Core\Arr;
-use Carbon\Carbon;
 use App\Models\User;
 use RuntimeException;
 use App\Enums\Status;
@@ -115,8 +114,6 @@ class OwnerNewReplace
         // Create missed OWNER
         // ===================================================================================
 
-        $timeNow = Carbon::parse(now())->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
-
         $partyData = $newOwnerDetails['party'] ?? null;
         $phonesData = $partyData ['phones'] ?? null;
         $documentsData = $partyData ['documents'] ?? null;
@@ -127,13 +124,12 @@ class OwnerNewReplace
         data_forget($partyData, 'phones');
         data_forget($partyData, 'documents');
 
-        DB::transaction(function () use ($user, $newOwnerDetails, $event, $timeNow, $partyData, $phonesData, $documentsData, $legalEntityId, $oldOwners) {
+        DB::transaction(function () use ($user, $newOwnerDetails, $event, $partyData, $phonesData, $documentsData, $legalEntityId, $oldOwners) {
             $newEmployee = Employee::updateOrCreate(
                         ['uuid' => $newOwnerDetails['uuid']],
                         array_merge($newOwnerDetails, [
                             'legal_entity_id' => $legalEntityId,
                             'legal_entity_uuid' => $event->legalEntity->uuid,
-                            'inserted_at' => $timeNow,
                             'user_id' => $user->id
                         ])
                     );

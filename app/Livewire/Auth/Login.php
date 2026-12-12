@@ -258,6 +258,7 @@ class Login extends Component
             ->where('model_type', $user->getMorphClass())
             ->where('model_id', $user->id)
             ->where('legal_entity_id', $legalEntityId)
+            ->whereIn('role_id', DB::table('roles')->select('id')->whereIn('guard_name', activeGuards()))
             ->exists();
     }
 

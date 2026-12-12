@@ -69,9 +69,17 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
         }
     }
 
+    /**
+     * Save the draft with the user matching its email, preserving the account of a position with locked personal data.
+     *
+     * @return EmployeeRequest
+     * @throws ValidationException
+     */
     protected function handleDraftPersistence(): EmployeeRequest
     {
-        if ($this->employeeRequest->employeeId && !Repository::employee()->employeeForRequest($this->employeeRequest)) {
+        $employee = Repository::employee()->employeeForRequest($this->employeeRequest);
+
+        if ($this->employeeRequest->employeeId && !$employee) {
             throw ValidationException::withMessages(['employeeRequestId' => __('employees.request_employee_mismatch')]);
         }
 
@@ -79,29 +87,35 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
             && $this->employeeRequest->partyId
             && Repository::employee()->hasPartyInLegalEntity($this->employeeRequest->partyId, legalEntity()->id);
 
-        if ($isAdditionalPosition) {
-            $selectedUser = $this->resolvePositionEmailUser($this->employeeRequest->party);
+        $selectedUser = $isAdditionalPosition ? $this->resolvePositionEmailUser($this->employeeRequest->party) : null;
+        $preparedData = $this->form->getPreparedData();
+
+        if ($this->isPersonalDataLocked && $employee?->user) {
+            $preparedData['email'] = $employee->user->email;
+
+            $selectedUser = $employee->user;
+        } elseif (!$isAdditionalPosition && filled($preparedData['email'] ?? null)) {
+            $selectedUser = Repository::user()->findByEmail($preparedData['email']);
         }
 
-        $preparedData = $this->form->getPreparedData();
         $nestedDataForRevision = $this->mapRevisionData($preparedData);
 
         // ---Ensure employee_uuid is present if linked to an employee ---
-        if ($this->employeeRequest->employeeId && $this->employeeRequest->employee) {
-            $nestedDataForRevision['employee_uuid'] = $this->employeeRequest->employee->uuid;
+        if ($employee) {
+            $nestedDataForRevision['employee_uuid'] = $employee->uuid;
         }
 
         // If it's a SIGNED request being corrected -> Create NEW Draft (Standard logic)
         if (!is_null($this->employeeRequest->uuid)) {
             $employeeRequestData = Arr::only($preparedData, ['position', 'start_date', 'end_date', 'employee_type', 'division_id', 'email']);
-            $employeeRequestData['user_id'] = $this->employeeRequest->party?->users()->first()?->id;
+            $employeeRequestData['user_id'] = $selectedUser?->id;
             $employeeRequestData['party_id'] = $this->employeeRequest->party_id;
             $employeeRequestData['employee_id'] = $this->employeeRequest->employee_id;
 
             $newRequest = Repository::employee()->createEmployeeRequestDraft(
                 $employeeRequestData,
                 legalEntity(),
-                $this->employeeRequest->employee
+                $employee
             );
 
             $this->saveRevisionForRequest($newRequest, $nestedDataForRevision);
@@ -112,7 +126,7 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
 
         // If it's a DRAFT -> Update existing
         $requestAttributes = Arr::only($preparedData, ['position', 'employee_type', 'start_date', 'end_date', 'division_id', 'email']);
-        if ($isAdditionalPosition) {
+        if ($isAdditionalPosition || $employee) {
             $requestAttributes['user_id'] = $selectedUser?->id;
         }
 

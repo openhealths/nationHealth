@@ -47,6 +47,7 @@ class CombinedRolesLoginTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['cache.default' => 'array', 'permission.cache.store' => 'array']);
         Http::preventStrayRequests();
     }
 
@@ -159,6 +160,42 @@ class CombinedRolesLoginTest extends TestCase
         return [['standard'], ['dev']];
     }
 
+    #[DataProvider('excludedRolePermissionGuards')]
+    public function test_combined_login_excludes_scopes_granted_only_by_an_excluded_guard_role(string $permissionGuard): void
+    {
+        [$entity, , $user] = $this->fixture(['ehealth' => ['ASSISTANT']]);
+        $excludedRole = Role::create(['name' => 'LEGACY_API_'.Str::random(12), 'guard_name' => 'api']);
+        $permission = Permission::findOrCreate(self::ROLE_SCOPES['OWNER'], $permissionGuard);
+        $permission->legalEntityTypes()->syncWithoutDetaching([$entity->legalEntityTypeId]);
+
+        // Historical migrations wrote these links directly without validating matching guards.
+        DB::table('role_has_permissions')->insert([
+            'role_id' => $excludedRole->id, 'permission_id' => $permission->id,
+        ]);
+        DB::table('model_has_roles')->insert([
+            'role_id' => $excludedRole->id, 'model_id' => $user->id,
+            'model_type' => $user->getMorphClass(), 'legal_entity_id' => $entity->id,
+        ]);
+
+        $this->assertSame(self::ROLE_SCOPES['ASSISTANT'], $user->fresh()->getScopes());
+        $component = new Login();
+        $component->legalEntityUuid = $entity->uuid;
+        $this->assertTrue(new ReflectionMethod(Login::class, 'userHasRolesForLegalEntity')->invoke($component, $user));
+        $url = new ReflectionMethod(Login::class, 'buildEHealthLoginUrl')->invoke($component, $user);
+        parse_str(parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->assertSame(self::ROLE_SCOPES['ASSISTANT'], $query['scope']);
+    }
+
+    public static function excludedRolePermissionGuards(): array
+    {
+        return [
+            'API role with a web permission' => ['web'],
+            'API role with an eHealth permission' => ['ehealth'],
+            'API role with an API permission' => ['api'],
+        ];
+    }
+
     public function test_single_owner_login_does_not_grant_the_alias_to_an_ineligible_party_user(): void
     {
         [$entity, $party, $user] = $this->fixture([]);
@@ -243,7 +280,7 @@ class CombinedRolesLoginTest extends TestCase
             foreach (self::ROLE_SCOPES as $roleName => $scope) {
                 $permission = Permission::findOrCreate($scope, $guard);
                 $permission->legalEntityTypes()->syncWithoutDetaching([$typeId]);
-                Role::findOrCreate($roleName, $guard)->givePermissionTo($permission);
+                Role::findOrCreate($roleName, $guard)->syncPermissions([$permission]);
             }
             if (!empty($initial[$guard])) {
                 $user->assignRole($initial[$guard]);

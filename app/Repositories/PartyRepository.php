@@ -1,53 +1,54 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
-use App\Models\User;
-use App\Enums\Status;
 use App\Enums\User\Role;
+use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
-use App\Models\Employee\Employee;
-use Illuminate\Support\Facades\DB;
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 
 class PartyRepository
 {
+    /**
+     * Synchronize employee links and roles from the party's active positions in the legal entity.
+     * Revoke stale OWNER access even when an account is linked only to ended positions.
+     * Preserve OWNER access supported by an active position anywhere in the legal entity.
+     *
+     * @param  Party  $party
+     * @param  LegalEntity  $legalEntity
+     * @return void
+     */
     public function syncUserEmployeesAndRoles(Party $party, LegalEntity $legalEntity): void
     {
-        $isLegalEntityCanBeReorganized = $legalEntity->type->name  === LegalEntity::TYPE_PRIMARY_CARE || $legalEntity->type->name === LegalEntity::TYPE_OUTPATIENT;
+        $isLegalEntityCanBeReorganized = $legalEntity->type->name === LegalEntity::TYPE_PRIMARY_CARE || $legalEntity->type->name === LegalEntity::TYPE_OUTPATIENT;
 
-        $partyEmployees = Employee::getEmployeesForParty(legalEntityId: $legalEntity->id, partyId: $party->id)->get();
-
-        if ($legalEntity->status === Status::REORGANIZED->value) {
-            $reorganizedEmployees = Employee::getEmployeesForParty(legalEntityId: $legalEntity->id, partyId: $party->id, status: Status::REORGANIZED)->get();
-
-            $partyEmployees = $partyEmployees->merge($reorganizedEmployees)->unique('id')->values();
-        }
-
-        // Get all employee-user relations from pivot table for the legal entity to compare with the new candidates we want to sync later
-        $pivotEmployeeUsers = $this->getPivotEmployeeUsers($legalEntity->id);
-
-        if ($partyEmployees->isEmpty()) {
-            return;
-        }
+        $partyEmployees = Employee::forParty($party->id)->whereLegalEntityId($legalEntity->id)->active($legalEntity)->get();
 
         $employeesWithUser = $partyEmployees->filter(fn(Employee $employee) => $employee->user_id !== null);
 
-        // Get all users that are linked to the party through employees with user_id or through employee_users pivot
+        // Accounts with approved or reorganized positions can receive roles and links from active positions.
         $partyUsers = User::allRelated($party->id, $legalEntity->id)->get();
 
-        if ($partyUsers->isEmpty()) {
+        // Include historical links through both user_id and employee_users for revocation and link removal.
+        $formerUsers = $party->usersWithEmployeeInLegalEntity($legalEntity->id)->diff($partyUsers);
+
+        if ($partyUsers->isEmpty() && $formerUsers->isEmpty()) {
             return;
         }
 
         $employeesToSync = [];
         $employeesToDelete = [];
         $employeesCandidatesToSync = [];
-        $usersToSync = $partyUsers->pluck('id')->all();
+        $usersToSync = $partyUsers->modelKeys();
 
-        $guards = collect(array_keys((array) config('auth.guards')))->values();
+        $guards = activeGuards();
         $savedGuard = Auth::getDefaultDriver();
         $loginedRole = Session::get('single_role_login');
 
@@ -56,12 +57,31 @@ class PartyRepository
             ? Role::OWNER->value
             : $loginedRole;
 
+        // Prefer the position linked during this login over another employee with the same role.
         $loginedEmployee = $loginedEmployeeType
-            ? $partyEmployees->first(fn (Employee $employee) => $employee->employeeType === $loginedEmployeeType
+            ? $partyEmployees->sortByDesc(fn(Employee $employee) => $employee->userId === Auth::id())
+                ->first(fn(Employee $employee) => $employee->employeeType === $loginedEmployeeType
                 && ($loginedEmployeeType !== Role::OWNER->value || $employee->userId === Auth::id()))
             : null;
 
         setPermissionsTeamId($legalEntity->id);
+
+        foreach ($formerUsers as $user) {
+            // Keep the historical link so a later sync can revisit this account after the invitation is resolved.
+            if ($this->isPendingOwnerAccess($user, $legalEntity->id)) {
+                continue;
+            }
+
+            // Does nothing if the user has neither OWNER nor REORGANIZATION_OWNER roles.
+            if (!Employee::activeOwnerForUser($user->id, $legalEntity)->exists()) {
+                $user->revokeOwnerAccess();
+            }
+
+            $usersToSync[] = $user->id;
+        }
+
+        // Get the relevant employee-user relations in this legal entity to compare with the new candidates later.
+        $pivotEmployeeUsers = $this->getPivotEmployeeUsers($legalEntity->id, $party->id, $usersToSync);
 
         // Get the right data structure to perform sync
         foreach ($partyUsers as $user) {
@@ -69,14 +89,13 @@ class PartyRepository
                 continue;
             }
 
-            // Only pair this user with employees inserted on/after their own registration:
-            // older users pick up newer party employees automatically, but a newly created
-            // user must not retroactively gain access to employees that predate them.
+            // Always pair this user with employees directly attached through user_id.
+            // Older users also pick up newer party employees automatically, but a newly created
+            // user must not retroactively inherit other employees that predate them.
             // OWNER employees are exempt from this sharing entirely: they must only ever be
             // paired with the user_id actually attached to that OWNER employee record.
-            $employeesFiltered = $employeesWithUser->filter(fn(Employee $employee) => $employee->employeeType === Role::OWNER->value
-                ? $employee->user_id === $user->id
-                : $employee->isCreatedAtOrAfter($user->insertedAt));
+            $employeesFiltered = $employeesWithUser->filter(fn(Employee $employee) => $employee->userId === $user->id
+                || ($employee->employeeType !== Role::OWNER->value && $employee->isCreatedAtOrAfter($user->insertedAt)));
 
             $employeesCandidatesToSync = array_merge($employeesCandidatesToSync, $employeesFiltered->map(fn(Employee $employee) => ['employee_id' => $employee->id, 'user_id' => $user->id])->all());
 
@@ -84,11 +103,10 @@ class PartyRepository
             $oldRoles = $user->loadMissing('roles')->roles;
 
             // Get all suitable roles based on the employee types of the user's party employees,
-            // limited the same way (older users inherit newer employees' roles, not vice versa).
+            // including direct positions and limiting inherited roles by the user's registration date.
             // OWNER access belongs only to its employee's user, without sharing across party users.
-            $availRoles = $partyEmployees->filter(fn(Employee $employee) => $employee->employeeType === Role::OWNER->value
-                ? $employee->userId === $user->id
-                : $employee->isCreatedAtOrAfter($user->insertedAt))
+            $availRoles = $partyEmployees->filter(fn(Employee $employee) => $employee->userId === $user->id
+                || ($employee->employeeType !== Role::OWNER->value && $employee->isCreatedAtOrAfter($user->insertedAt)))
                 ->map(fn(Employee $employee) => $employee->employeeType)
                 ->unique()
                 ->values()
@@ -114,10 +132,10 @@ class PartyRepository
                     $employeesCandidatesToSync,
                     [['employee_id' => $loginedEmployee->id, 'user_id' => $user->id]],
                     array_map(
-                        fn (int $userId): array => ['employee_id' => $loginedEmployee->id, 'user_id' => $userId],
-                        array_column(array_filter($pivotEmployeeUsers, fn (array $puser): bool => $puser['employee_id'] === $loginedEmployee->id
-                            && ($loginedEmployeeType !== Role::OWNER->value || $puser['user_id'] === $user->id)), 'user_id')
-                    )
+                        fn(int $userId): array => ['employee_id' => $loginedEmployee->id, 'user_id' => $userId],
+                        array_column(array_filter($pivotEmployeeUsers, fn(array $puser): bool => $puser['employee_id'] === $loginedEmployee->id
+                            && ($loginedEmployeeType !== Role::OWNER->value || $puser['user_id'] === $user->id)), 'user_id'),
+                    ),
                 );
 
                 $newRoles = array_unique(array_merge($newRoles, [$loginedRole]));
@@ -128,16 +146,10 @@ class PartyRepository
                 }
             }
 
-            if (empty($newRoles)) {
-                continue;
-            }
-
-            $user->unsetRelation('roles')->unsetRelation('permissions');
-
             foreach ($guards as $guard) {
                 $rolesToAssign = array_values(array_diff(
                     $newRoles,
-                    $oldRoles->where('guard_name', $guard)->pluck('name')->all()
+                    $oldRoles->where('guard_name', $guard)->pluck('name')->all(),
                 ));
 
                 if (empty($rolesToAssign)) {
@@ -148,6 +160,13 @@ class PartyRepository
 
                 // Set all roles for the all guards that have the same name as the new roles we want to assign (depends on guard)
                 $user->assignRole($rolesToAssign);
+            }
+
+            // Remove OWNER access after the active position ends or moves to another account.
+            if (!\in_array(Role::OWNER->value, $newRoles, true)
+                && !Employee::activeOwnerForUser($user->id, $legalEntity)->exists()
+                && !$this->isPendingOwnerAccess($user, $legalEntity->id)) {
+                $user->revokeOwnerAccess();
             }
         }
 
@@ -161,7 +180,7 @@ class PartyRepository
         if (!empty($employeesToDelete)) {
             DB::table('employee_users')->where(function ($query) use ($employeesToDelete) {
                 foreach ($employeesToDelete as $pair) {
-                    $query->orWhere(fn ($q) => $q->where('employee_id', $pair['employee_id'])->where('user_id', $pair['user_id']));
+                    $query->orWhere(fn($q) => $q->where('employee_id', $pair['employee_id'])->where('user_id', $pair['user_id']));
                 }
             })->delete();
         }
@@ -175,31 +194,45 @@ class PartyRepository
     }
 
     /**
-     * Get all existing employee-user relations from the pivot table for a given legal entity.
+     * Determine whether a submitted OWNER invitation still supports the account's login roles.
      *
-     * Fetches employees that already have at least one associated user, then flattens
-     * the result into a list of `employee_id` / `user_id` pairs for later comparison
-     * during sync operations.
+     * @param  User  $user
+     * @param  int  $legalEntityId
+     * @return bool
+     */
+    protected function isPendingOwnerAccess(User $user, int $legalEntityId): bool
+    {
+        return $user->loadMissing('roles')->roles->whereIn('name', [Role::OWNER->value, Role::REORGANIZATION_OWNER->value])->isNotEmpty()
+            && Repository::employee()->isPendingOwnerRequest($user, $legalEntityId);
+    }
+
+    /**
+     * Get existing employee-user relations for this party and its users in the given legal entity.
      *
-     * @param  int   $legalEntityId
+     * Fetches the pivot pairs together for later comparison during sync operations.
+     * Include this party's employees to preserve links during single-role login, and all
+     * links of its users in the legal entity so obsolete links to other parties can be removed.
      *
+     * @param  int  $legalEntityId
+     * @param  int  $partyId
+     * @param  list<int>  $userIds
      * @return array<int, array{employee_id: int, user_id: int}>
      */
-    protected function getPivotEmployeeUsers(int $legalEntityId): array
+    protected function getPivotEmployeeUsers(int $legalEntityId, int $partyId, array $userIds): array
     {
-        // First iteration: get all employees with user_id and their users from pivot table
-         $pivotEmployeeUsers = Employee::getEmployeesViaPivot($legalEntityId)->get()->map(fn(Employee $employee) => [
-            'id' => $employee->id,
-            'users' => $employee->users()->allRelatedIds()->all(),
-        ])->toArray();
+        // Fetch employees and their user links together from the pivot table.
+        $pivotEmployeeUsers = DB::table('employee_users')
+            ->join('employees', 'employees.id', '=', 'employee_users.employee_id')
+            ->where('employees.legal_entity_id', $legalEntityId)
+            ->where(fn(Builder $query) => $query->where('employees.party_id', $partyId)
+                ->orWhereIn('employee_users.user_id', $userIds))
+            ->get(['employee_users.employee_id', 'employee_users.user_id']);
 
-        // Second iteration: flatten the pivot data to have a list of employee_id and user_id pairs for easier syncing later
-        return collect($pivotEmployeeUsers)->flatMap(fn($item) =>
-                collect($item['users'])->map(fn($userId) => [
-                    'employee_id'   => $item['id'],
-                    'user_id' => $userId,
-                ])
-            )->values()->all();
+        // Return employee_id / user_id pairs for easier comparison during synchronization.
+        return $pivotEmployeeUsers->map(fn(object $pair): array => [
+            'employee_id' => (int) $pair->employee_id,
+            'user_id' => (int) $pair->user_id,
+        ])->all();
     }
 
     /**
@@ -209,10 +242,9 @@ class PartyRepository
      * stored pivot pairs ($pivotEmployeeUsers) and the desired pairs ($employeesCandidatesToSync),
      * returning two lists: relations that should be inserted and relations that should be deleted.
      *
-     * @param  array<int, array{employee_id: int, user_id: int}> $employeesCandidatesToSync  Desired employee-user pairs.
-     * @param  array<int, array{employee_id: int, user_id: int}> $pivotEmployeeUsers         Existing employee-user pairs from the pivot table.
-     * @param  array<int, int>                                   $usersToSync                IDs of users to process.
-     *
+     * @param  array<int, array{employee_id: int, user_id: int}>  $employeesCandidatesToSync  Desired employee-user pairs.
+     * @param  array<int, array{employee_id: int, user_id: int}>  $pivotEmployeeUsers  Existing employee-user pairs from the pivot table.
+     * @param  array<int, int>  $usersToSync  IDs of users to process.
      * @return array{employeesToDelete: array<int, array{employee_id: int, user_id: int}>, employeesToSync: array<int, array{employee_id: int, user_id: int}>}
      */
     protected function filterEmployeesSyncData(array $employeesCandidatesToSync, array $pivotEmployeeUsers, array $usersToSync): array

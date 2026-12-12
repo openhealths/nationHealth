@@ -27,6 +27,7 @@ use App\Models\LegalEntity;
 use App\Models\Relations\AuthenticationMethod;
 use App\Models\Relations\ConfidantPerson;
 use App\Models\User;
+use App\Repositories\Repository;
 use Closure;
 use Exception;
 use Illuminate\Bus\BatchRepository;
@@ -35,6 +36,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use stdClass;
+use Throwable;
 
 /**
  * Trait for querying batches by legal_entity_id
@@ -304,12 +306,13 @@ trait BatchLegalEntityQueries
      * A position created from an applied employee request has no sync status until Get Employee details is stored.
      *
      * Jobs are created in reverse order, each next job receives the previous one as nextEntity.
-     * Returns the first job in the chain (or null if there are no employees).
+     * Returns the first job in the chain, or the supplied nextEntity when no matching employees exist.
+     * Returns null only when no matching employees exist and nextEntity is null.
      * So the jobs will be executed in the original order one by one.
      *
      * @param  LegalEntity  $legalEntity
      * @param  EHealthJob|null  $nextEntity  The job to be executed after the chain completes (or null)
-     * @return EHealthJob|null The first job in the EmployeeDetailsUpsert chain, or null if there are no employees
+     * @return EHealthJob|null The first detail job, or the supplied $nextEntity when no matching employees exist.
      */
     protected function getEmployeeDetailsStartJob(LegalEntity $legalEntity, ?EHealthJob $nextEntity): ?EHealthJob
     {
@@ -338,15 +341,36 @@ trait BatchLegalEntityQueries
     }
 
     /**
+     * After the final request list page, start the detail jobs or reconcile completed approvals immediately.
+     * When detail jobs are pending, the last one reconciles account links and roles.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  EHealthJob|null  $nextEntity
+     * @return EHealthJob|null
+     * @throws Throwable
+     */
+    protected function finishEmployeeRequestListSync(LegalEntity $legalEntity, ?EHealthJob $nextEntity): ?EHealthJob
+    {
+        $nextJob = $this->getEmployeeRequestDetailsStartJob($legalEntity, $nextEntity);
+
+        if (!$nextJob instanceof EmployeeRequestDetailsUpsert) {
+            Repository::employee()->syncEmployeeAccounts([], $legalEntity);
+        }
+
+        return $nextJob;
+    }
+
+    /**
      * Creates a chain of EmployeeRequestDetailsUpsert jobs for all employee_requests with PARTIAL sync status.
      *
      * Jobs are created in reverse order, each next job receives the previous one as nextEntity.
-     * Returns the first job in the chain (or null if there are no employee_requests).
+     * Returns the first job in the chain, or the supplied nextEntity when no matching employee requests exist.
+     * Returns null only when no matching employee requests exist and nextEntity is null.
      * So the jobs will be executed in the original order one by one.
      *
      * @param  LegalEntity  $legalEntity
      * @param  EHealthJob|null  $nextEntity  The job to be executed after the chain completes (or null)
-     * @return EHealthJob|null The first job in the EmployeeRequestDetailsUpsert chain, or null if there are no employee_requests
+     * @return EHealthJob|null The first detail job, or the supplied $nextEntity when no matching employee requests exist.
      */
     protected function getEmployeeRequestDetailsStartJob(LegalEntity $legalEntity, ?EHealthJob $nextEntity): ?EHealthJob
     {
