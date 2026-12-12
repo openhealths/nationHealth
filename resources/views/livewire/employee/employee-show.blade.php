@@ -113,6 +113,10 @@
                     </dd>
                 </div>
                 <div>
+                    <dt class="text-gray-500">{{ __('forms.inserted_at') }}</dt>
+                    <dd>{{ $employee->inserted_at ? Carbon::parse($employee->inserted_at)->format('d.m.Y H:i') : '—' }}</dd>
+                </div>
+                <div>
                     <dt class="text-gray-500" title="{{ __('ehealth-marking.label') }}">
                         {{ __('forms.end_date') }}
                     </dt>

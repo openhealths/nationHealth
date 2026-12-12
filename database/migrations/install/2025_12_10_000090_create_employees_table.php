@@ -31,6 +31,7 @@ return new class extends Migration
             $table->foreignId('division_id')->nullable()->constrained('divisions')->onDelete('cascade');
             $table->foreignId('user_id')->nullable()->comment("Determine user created for")->constrained('users')->onDelete('cascade');
             $table->foreignId('party_id')->nullable()->constrained('parties')->onDelete('cascade');
+            $table->index(['legal_entity_id', 'party_id']);
             $table->timestamps();
         });
     }

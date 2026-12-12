@@ -10,22 +10,21 @@ use App\Enums\Employee\RequestStatus as LocalStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\JobStatus;
 use App\Enums\Status;
+use App\Exceptions\UnresolvedEmployeeException;
 use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
-use App\Models\Role;
 use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
-use Spatie\Permission\Guard;
+use Throwable;
 
 class EmployeeRequestProcessor
 {
@@ -42,14 +41,16 @@ class EmployeeRequestProcessor
      */
     protected ?string $token = null;
 
-    public function __construct(protected EmployeeRequestMatcher $matcher)
-    {
-    }
+    public function __construct(protected EmployeeRequestMatcher $matcher) {}
 
     /**
      * Sync one pending local employee request against eHealth (same outcome as login EmployeeCreate).
+     * Rejected and expired requests without a decision date or revision remain eligible for details sync.
      *
+     * @param  EmployeeRequest  $request
+     * @param  LegalEntity  $legalEntity
      * @return array{outcome: string, message: string}
+     * @throws Throwable
      */
     public function syncSinglePendingRequest(EmployeeRequest $request, LegalEntity $legalEntity): array
     {
@@ -82,26 +83,13 @@ class EmployeeRequestProcessor
         // and never reach getDetails here).
         switch ($remoteStatus) {
             case 'REJECTED':
-                $request->update([
-                    'status' => LocalStatus::REJECTED,
-                    'applied_at' => $this->remoteAppliedAt($remoteData),
-                ]);
-                $request->revision?->update(['status' => RevisionStatus::OUTDATED]);
-
-                return [
-                    'outcome' => self::OUTCOME_REJECTED,
-                    'message' => __('employees.sync.employee_request_status_updated', ['status' => $remoteStatus]),
-                ];
-
             case 'EXPIRED':
-                $request->update([
-                    'status' => LocalStatus::EXPIRED,
-                    'applied_at' => $this->remoteAppliedAt($remoteData),
-                ]);
-                $request->revision?->update(['status' => RevisionStatus::OUTDATED]);
+                $status = LocalStatus::from($remoteStatus);
+
+                DB::transaction(fn() => $this->saveOutdatedDecision($request, $status, $remoteData));
 
                 return [
-                    'outcome' => self::OUTCOME_EXPIRED,
+                    'outcome' => $status === LocalStatus::REJECTED ? self::OUTCOME_REJECTED : self::OUTCOME_EXPIRED,
                     'message' => __('employees.sync.employee_request_status_updated', ['status' => $remoteStatus]),
                 ];
 
@@ -136,7 +124,7 @@ class EmployeeRequestProcessor
             $remoteEmployee = $this->matcher->findApprovedForRequest(
                 $request,
                 $taxId,
-                $legalEntity->uuid
+                $legalEntity->uuid,
             );
             $employeeUuid = is_string($remoteEmployee['uuid'] ?? null) ? $remoteEmployee['uuid'] : null;
         }
@@ -148,13 +136,14 @@ class EmployeeRequestProcessor
             ];
         }
 
-        $applyPayload = array_merge($remoteData, $remoteEmployee ?? []);
+        $applyPayload = array_merge($remoteData, Arr::except($remoteEmployee ?? [], ['inserted_at', 'updated_at']));
         $applyPayload['employee_id'] = $employeeUuid;
         $applyPayload['status'] = $remoteEmployee['status'] ?? Status::APPROVED->value;
         $applyPayload['legal_entity_id'] = $applyPayload['legal_entity_id'] ?? $legalEntity->uuid;
         $applyPayload['party_uuid'] = data_get($remoteEmployee, 'party.uuid');
 
-        $this->applyApprovedRequest($request, $applyPayload);
+        // A single request has no final account sync after the last page.
+        $this->applyApprovedRequest($request, $applyPayload, syncAccount: true);
 
         return [
             'outcome' => self::OUTCOME_APPROVED,
@@ -164,42 +153,48 @@ class EmployeeRequestProcessor
 
     /**
      * Applies data from an APPROVED eHealth request to the local Employee entity.
-     * The revision science degree replaces the stored one; an absent degree removes it.
+     * The revision science degree replaces the stored one. An absent degree removes it.
      * Since the User Token response does not contain the created 'employee_id',
      * this method resolves the UUID by searching eHealth via Tax ID.
      * party_id of the request is filled from the employee.
      * legal_entity_uuid of the employee is filled from the request legal entity.
-     * The request gets applied_at in the application timezone and the COMPLETED sync status;
-     * its inserted_at keeps the creation time.
+     * The request keeps its creation time and gets applied_at from eHealth updated_at.
+     * If that date is absent, the request remains PARTIAL for the queued details sync.
      * A party without UUID in the revision gets the party UUID of the matched eHealth employee.
-     * A request superseded by a newer applied one only gets its status, its content is not applied.
-     * The employee row is locked and the revision is reloaded before this check.
+     * New positions use is_active from the employee list, falling back to employee details only if missing.
+     * Applying a request to an existing position preserves its activity.
+     * Lock the position and reload its revision before checking for a newer applied edit.
+     * For an outdated revision, record only the decision without changing the position or its access.
+     * Synchronize access only after the position date and approval are saved.
      *
      * @param  EmployeeRequest  $request  The local request entity.
      * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation);
      *                              party_uuid is the party UUID of the validated eHealth employee.
-     * @throws \Throwable
+     * @param  bool  $syncAccount  Transfer the account immediately only for a single request.
+     * @return void
+     * @throws UnresolvedEmployeeException
+     * @throws Throwable
      */
-    public function applyApprovedRequest(EmployeeRequest $request, array $eHealthData): void
+    public function applyApprovedRequest(EmployeeRequest $request, array $eHealthData, bool $syncAccount = false): void
     {
         Log::info('[EmployeeRequestProcessor] Start Apply.', [
             'request_uuid' => $request->uuid,
             'eHealth_status' => $eHealthData['status'] ?? 'N/A',
         ]);
 
-        DB::transaction(function () use ($request, $eHealthData) {
-            Employee::whereKey($request->employeeId)->lockForUpdate()->first();
-            $request->load('revision');
+        DB::transaction(function () use ($request, $eHealthData, $syncAccount) {
+            if ($request->employeeId !== null) {
+                Employee::whereKey($request->employeeId)->lockForUpdate()->first();
+            }
 
+            $request->load('revision');
             if ($request->revision?->status === RevisionStatus::OUTDATED) {
-                $request->update([
-                    'status' => LocalStatus::APPROVED,
-                    'applied_at' => $this->remoteAppliedAt($eHealthData),
-                    'sync_status' => JobStatus::COMPLETED->value,
-                ]);
+                $this->saveOutdatedDecision($request, LocalStatus::APPROVED, $eHealthData);
 
                 return;
             }
+
+            $isCreationRequest = $request->employeeId === null && $request->isCreationRequest();
 
             // 1. Prepare Local Data (Source of Truth for content)
             $revisionData = $request->revision->data;
@@ -210,7 +205,7 @@ class EmployeeRequestProcessor
             if (!$taxId) {
                 Log::error(
                     '[EmployeeRequestProcessor] Critical: Tax ID is missing in revision data for approved request.',
-                    ['request_id' => $request->id]
+                    ['request_id' => $request->id],
                 );
                 // [EN: Throw an exception to halt the transaction if Tax ID is missing]
                 throw new RuntimeException('Cannot apply approved request: Tax ID is missing.');
@@ -219,16 +214,18 @@ class EmployeeRequestProcessor
             // 2. Resolve Employee and Party UUIDs (from eHealth request details or Tax ID search)
             $employeeUuid = $eHealthData['employee_id'] ?? $eHealthData['employee_uuid'] ?? null;
             $partyUuid = $eHealthData['party_uuid'] ?? null;
+            $isActive = $eHealthData['is_active'] ?? null;
 
             if (!$employeeUuid) {
                 $remoteEmployee = $this->resolveRemoteEmployee($request, $taxId);
                 $employeeUuid = $remoteEmployee['uuid'] ?? null;
                 $partyUuid = data_get($remoteEmployee, 'party.uuid') ?? $partyUuid;
+                $isActive = $remoteEmployee['is_active'] ?? $isActive;
             }
 
             if (!$employeeUuid) {
-                throw new RuntimeException(
-                    "Critical: Could not resolve Employee UUID from eHealth by searching Tax ID for Request {$request->id}"
+                throw new UnresolvedEmployeeException(
+                    "No unique approved employee for request {$request->id}.",
                 );
             }
 
@@ -257,7 +254,7 @@ class EmployeeRequestProcessor
             // We prioritize eHealth status and dates, but use local ID for Division
             $systemOverrides = Arr::only(
                 $eHealthData,
-                ['status', 'start_date', 'end_date', 'position', 'employee_type']
+                ['status', 'start_date', 'end_date', 'position', 'employee_type'],
             );
 
             // Handle Division: API returns UUID, we need local ID
@@ -276,8 +273,8 @@ class EmployeeRequestProcessor
 
             // 5. Merge Data: Revision (Base) + System Overrides
             $finalEmployeeData = array_merge(
-                $mappedLocalData['employee'],
-                $systemOverrides
+                Arr::except($mappedLocalData['employee'], ['is_active']),
+                $systemOverrides,
             );
 
             // 6. Fill Model
@@ -288,6 +285,7 @@ class EmployeeRequestProcessor
                 $employee->legalEntityId = $request->legalEntityId;
                 $employee->userId = $request->userId;
                 $employee->status = $systemOverrides['status'] ?? Status::APPROVED->value;
+                $employee->isActive = $isActive ?? $this->isEmployeeActiveFromDetails($employeeUuid, $request);
 
                 if ($request->partyId) {
                     $employee->partyId = $request->partyId;
@@ -304,9 +302,9 @@ class EmployeeRequestProcessor
             // 8. Link Request to Employee
             if ($request->employeeId !== $employee->id) {
                 $request->update([
-                                     'employee_id' => $employee->id,
-                                     'party_id' => $employee->partyId ?? $request->partyId,
-                                 ]);
+                    'employee_id' => $employee->id,
+                    'party_id' => $employee->partyId ?? $request->partyId,
+                ]);
             }
 
             // 9. Update Details (Party, Documents, Phones...)
@@ -326,15 +324,12 @@ class EmployeeRequestProcessor
                 $mappedLocalData['educations'] ?? null,
                 $mappedLocalData['specialities'] ?? null,
                 $mappedLocalData['qualifications'] ?? null,
-                $mappedLocalData['science_degree'] ?? []
+                $mappedLocalData['science_degree'] ?? [],
             );
 
-            // 10. Assign Roles to User
-            $this->assignUserRoles($employee, $request->legalEntityId, $request->userId);
-
-            // 11. Finalize Request Status (applied_at = remote updated_at; inserted_at keeps the creation time)
-            $appliedAt = $this->remoteAppliedAt($eHealthData);
-            if (blank($employee->insertedAt)) {
+            // 10. Finalize Request Status (applied_at = remote updated_at; inserted_at keeps the creation time)
+            $appliedAt = $this->remoteRequestDate($eHealthData, 'updated_at');
+            if ($isCreationRequest && $employee->insertedAt === null && $appliedAt !== null) {
                 $employee->insertedAt = $appliedAt;
                 $employee->save();
             }
@@ -343,8 +338,8 @@ class EmployeeRequestProcessor
                 'status' => LocalStatus::APPROVED,
                 'party_id' => $employee->partyId ?? $request->partyId,
                 'applied_at' => $appliedAt,
-                'inserted_at' => $request->insertedAt ?? $appliedAt,
-                'sync_status' => JobStatus::COMPLETED->value,
+                'inserted_at' => $request->insertedAt ?? $this->remoteRequestDate($eHealthData, 'inserted_at'),
+                'sync_status' => $appliedAt === null ? JobStatus::PARTIAL->value : JobStatus::COMPLETED->value,
             ]);
 
             if ($request->revision) {
@@ -352,6 +347,9 @@ class EmployeeRequestProcessor
             }
 
             $this->markOlderPendingEditsSuperseded($request);
+
+            // 11. Assign roles and employee links using the same rules as login and bulk synchronization.
+            $this->syncApprovedEmployeeAccess($employee, $request, $syncAccount);
         });
     }
 
@@ -391,13 +389,47 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * eHealth request updated_at in the application timezone is the authoritative applied_at for terminal statuses.
+     * Read a date from the eHealth request in the application timezone.
+     *
+     * @param  array  $remoteData
+     * @param  string  $field
+     * @return Carbon|null
      */
-    protected function remoteAppliedAt(array $remoteData): Carbon
+    protected function remoteRequestDate(array $remoteData, string $field): ?Carbon
     {
-        return filled($remoteData['updated_at'] ?? null)
-            ? Carbon::parse($remoteData['updated_at'])->setTimezone(config('app.timezone'))
-            : now();
+        return filled($remoteData[$field] ?? null)
+            ? Carbon::parse($remoteData[$field])->setTimezone(config('app.timezone'))
+            : null;
+    }
+
+    /**
+     * Save the eHealth decision and mark any existing revision as outdated.
+     * Keep the request eligible for details sync until both the decision date and revision are available.
+     *
+     * @param  EmployeeRequest  $request
+     * @param  LocalStatus  $status
+     * @param  array  $remoteData
+     * @return void
+     * @throws Throwable
+     */
+    protected function saveOutdatedDecision(EmployeeRequest $request, LocalStatus $status, array $remoteData): void
+    {
+        $appliedAt = $this->remoteRequestDate($remoteData, 'updated_at');
+
+        $request->update([
+            'status' => $status,
+            'applied_at' => $appliedAt,
+            'inserted_at' => $request->insertedAt ?? $this->remoteRequestDate($remoteData, 'inserted_at'),
+            'sync_status' => match (true) {
+                $appliedAt === null || $request->revision === null => JobStatus::PARTIAL->value,
+                $status === LocalStatus::APPROVED,
+                $request->syncStatus === JobStatus::FAILED->value,
+                $request->syncStatus === JobStatus::PARTIAL->value => JobStatus::COMPLETED->value,
+                default => $request->syncStatus,
+            },
+        ]);
+
+        $request->revision?->update(['status' => RevisionStatus::OUTDATED]);
     }
 
     /**
@@ -417,6 +449,32 @@ class EmployeeRequestProcessor
     }
 
     /**
+     * Confirm activity before saving a new position when the list omitted is_active.
+     * Use the batch token when provided, otherwise keep the client's session token.
+     * A failed lookup leaves the approval pending for the next synchronization.
+     *
+     * @param  string  $employeeUuid
+     * @param  EmployeeRequest  $request
+     * @return bool
+     * @throws Throwable
+     */
+    protected function isEmployeeActiveFromDetails(string $employeeUuid, EmployeeRequest $request): bool
+    {
+        $details = EHealth::employee()
+            ->when($this->token !== null, fn ($api) => $api->withToken($this->token))
+            ->getDetails($employeeUuid)
+            ->validate();
+
+        if ($details['uuid'] !== $employeeUuid
+            || (isset($details['legal_entity_uuid']) && $details['legal_entity_uuid'] !== $request->loadMissing('legalEntity')->legalEntity->uuid)
+        ) {
+            throw new RuntimeException(__('employees.request_employee_mismatch'));
+        }
+
+        return $details['status'] === Status::APPROVED->value && (bool) $details['is_active'];
+    }
+
+    /**
      * Among approved local requests, keep only the newest per employee_id.
      * Creates (no employee_id) are kept individually. Older superseded edits are returned separately.
      *
@@ -426,7 +484,7 @@ class EmployeeRequestProcessor
     public function partitionLatestApprovedPerEmployee(Collection $approvedRequests): array
     {
         $sorted = $approvedRequests
-            ->sortBy(fn (EmployeeRequest $request): array => [
+            ->sortBy(fn(EmployeeRequest $request): array => [
                 $request->createdAt?->timestamp ?? 0,
                 $request->id,
             ])
@@ -436,15 +494,15 @@ class EmployeeRequestProcessor
         $superseded = collect();
 
         foreach ($sorted->groupBy(
-            fn (EmployeeRequest $request): string => filled($request->employeeId)
-                ? 'employee-'.$request->employeeId
-                : 'create-'.$request->id
+            fn(EmployeeRequest $request): string => filled($request->employeeId)
+                ? 'employee-' . $request->employeeId
+                : 'create-' . $request->id,
         ) as $group) {
             /** @var Collection<int, EmployeeRequest> $group */
             $latest = $group->last();
             $apply->push($latest);
             $superseded = $superseded->merge($group->filter(
-                fn (EmployeeRequest $request): bool => $request->id !== $latest->id
+                fn(EmployeeRequest $request): bool => $request->id !== $latest->id,
             ));
         }
 
@@ -462,6 +520,7 @@ class EmployeeRequestProcessor
      * @param  LegalEntity  $legalEntity
      * @param  string|null  $token  Batch access token; null uses the session token.
      * @return void
+     * @throws Throwable
      */
     public function processBatch(array $eHealthData, LegalEntity $legalEntity, ?string $token = null): void
     {
@@ -477,10 +536,13 @@ class EmployeeRequestProcessor
 
     /**
      * Processes a batch of remote Employee Request data from eHealth with the current access token.
+     * Leave interrupted imports without revisions for the request details job.
+     * Retry unresolved identities on the next list sync. Report other failures after processing the page.
      *
      * @param  array  $eHealthData
      * @param  LegalEntity  $legalEntity
      * @return void
+     * @throws Throwable
      */
     protected function processBatchData(array $eHealthData, LegalEntity $legalEntity): void
     {
@@ -496,18 +558,22 @@ class EmployeeRequestProcessor
             return;
         }
 
-        $localPendingRequests = EmployeeRequest::query()
+        $localRequests = EmployeeRequest::query()
             ->filterByLegalEntityId($legalEntity->id)
-            ->pendingEhealth()
             ->whereIn('uuid', $eHealthRequests->keys())
+            ->where(fn(Builder $query) => $query->pendingEhealth()
+                ->orWhere(fn(Builder $expired) => $expired->whereStatus(LocalStatus::EXPIRED)
+                    ->whereNull('applied_at')
+                    ->whereHas('revision', fn(Builder $revision) => $revision->whereStatus(RevisionStatus::OUTDATED))))
             ->with(['revision', 'employee', 'party', 'division'])
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();
 
         $approvedLocals = collect();
+        $firstFailure = null;
 
-        foreach ($localPendingRequests as $localRequest) {
+        foreach ($localRequests as $localRequest) {
             $remoteRequestData = $eHealthRequests->get($localRequest->uuid);
 
             if (!$remoteRequestData) {
@@ -518,39 +584,35 @@ class EmployeeRequestProcessor
 
             if (!$remoteStatus) {
                 Log::warning(
-                    "[EmployeeRequestProcessor] Remote status missing for Request UUID: {$localRequest->uuid}"
+                    "[EmployeeRequestProcessor] Remote status missing for Request UUID: {$localRequest->uuid}",
                 );
                 continue;
             }
 
             try {
-                if ($remoteStatus === 'APPROVED') {
+                if ($remoteStatus === 'APPROVED' && $localRequest->isPendingEhealth()) {
+                    // An interrupted list import has no local revision to apply. Keep it PARTIAL for the details job.
+                    if ($localRequest->syncStatus === JobStatus::PARTIAL->value && $localRequest->revision === null) {
+                        continue;
+                    }
+
                     // Keep payload only in the batch map ($eHealthRequests). Do not setAttribute a
                     // pseudo-column — Eloquent update() would try to persist it and abort PG.
                     $approvedLocals->push($localRequest);
-                } elseif (in_array($remoteStatus, ['REJECTED', 'EXPIRED'], true)) {
-                    $newStatus = match ($remoteStatus) {
-                        'REJECTED' => LocalStatus::REJECTED,
-                        'EXPIRED' => LocalStatus::EXPIRED,
-                        default => null,
-                    };
+                } elseif (in_array($remoteStatus, ['APPROVED', 'REJECTED', 'EXPIRED'], true)) {
+                    // A later page can report the eHealth decision of a locally superseded edit.
+                    $newStatus = LocalStatus::from($remoteStatus);
+                    DB::transaction(fn() => $this->saveOutdatedDecision($localRequest, $newStatus, $remoteRequestData));
 
-                    if ($newStatus) {
-                        $localRequest->update([
-                            'status' => $newStatus,
-                            'applied_at' => now(),
-                        ]);
-                        $localRequest->revision?->update(['status' => RevisionStatus::OUTDATED]);
-
-                        Log::info(
-                            "[EmployeeRequestProcessor] Request status updated to {$newStatus->value}. Request ID: {$localRequest->id}"
-                        );
-                    }
+                    Log::info(
+                        "[EmployeeRequestProcessor] Request status updated to {$newStatus->value}. Request ID: {$localRequest->id}",
+                    );
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
+                $firstFailure ??= $e;
                 Log::error(
-                    "[EmployeeRequestProcessor] Failed to process request ID {$localRequest->id}: ".$e->getMessage(),
-                    ['exception' => $e]
+                    "[EmployeeRequestProcessor] Failed to process request ID {$localRequest->id}: " . $e->getMessage(),
+                    ['exception' => $e],
                 );
             }
         }
@@ -564,30 +626,44 @@ class EmployeeRequestProcessor
                 // Capture the group before applying: a create request can acquire employeeId during apply.
                 $supersededRequests = $supersededByEmployee->get($localRequest->employeeId, collect());
 
-                DB::transaction(function () use ($localRequest, $remoteRequestData, $supersededRequests): void {
+                DB::transaction(function () use ($localRequest, $remoteRequestData, $supersededRequests, $eHealthRequests): void {
                     $this->applyApprovedRequest($localRequest, $remoteRequestData);
 
                     // Close remote APPROVED edits only after their replacement has applied successfully.
                     // A failure here must also roll back the employee content and latest request status.
                     foreach ($supersededRequests as $supersededRequest) {
-                        $supersededRequest->update([
-                            'status' => LocalStatus::APPROVED,
-                            'applied_at' => now(),
-                        ]);
-                        $supersededRequest->revision?->update(['status' => RevisionStatus::OUTDATED]);
+                        $this->saveOutdatedDecision(
+                            $supersededRequest,
+                            LocalStatus::APPROVED,
+                            $eHealthRequests->get($supersededRequest->uuid),
+                        );
                     }
                 });
-            } catch (\Throwable $e) {
+            } catch (UnresolvedEmployeeException $e) {
+                // Keep the whole group pending. PARTIAL would let the details job replace local revisions.
+                EmployeeRequest::whereKey($supersededRequests->pluck('id')
+                    ->push($localRequest->id)
+                    ->all())
+                    ->pendingEhealth()
+                    ->update(['sync_status' => JobStatus::FAILED->value]);
+
+                Log::warning('[EmployeeRequestProcessor] ' . $e->getMessage(), [
+                    'legal_entity_id' => $legalEntity->id,
+                    'employee_request_id' => $localRequest->id,
+                ]);
+            } catch (Throwable $e) {
+                $firstFailure ??= $e;
                 Log::error(
-                    "[EmployeeRequestProcessor] Failed to process request ID {$localRequest->id}: ".$e->getMessage(),
-                    ['exception' => $e]
+                    "[EmployeeRequestProcessor] Failed to process request ID {$localRequest->id}: " . $e->getMessage(),
+                    ['exception' => $e],
                 );
             }
         }
 
-        // Logic to insert missing requests from eHealth that don't exist locally
+        // Insert missing requests from this eHealth page that don't exist locally.
         $localEmployeeRequestUuids = EmployeeRequest::query()
             ->filterByLegalEntityId($legalEntity->id)
+            ->whereIn('uuid', $eHealthRequests->keys())
             ->pluck('uuid')
             ->toArray();
 
@@ -608,84 +684,50 @@ class EmployeeRequestProcessor
                 'inserted_at' => $insertedAt,
                 'status' => $ehealthEmployeeRequest['status'],
                 'legal_entity_id' => $legalEntity->id,
-                'sync_status' => JobStatus::PARTIAL->value
+                'sync_status' => JobStatus::PARTIAL->value,
             ];
         }
 
         if (!empty($employeeRequestsUpsertData)) {
             EmployeeRequest::insert($employeeRequestsUpsertData);
         }
+
+        if ($firstFailure !== null) {
+            throw $firstFailure;
+        }
     }
 
     /**
-     * Assigns the employee type role to the users of the employee party for every guard of the user model that has
-     * this role globally or in the legal entity of the request
-     * and restores the default guard and the permissions team afterwards.
+     * Link the request account to its party and recalculate access in this legal entity.
+     * During bulk sync the final page determines which approved edit can transfer the account.
+     *
+     * @param  Employee  $employee
+     * @param  EmployeeRequest  $request
+     * @param  bool  $syncAccount
+     * @return void
+     * @throws Throwable
      */
-    protected function assignUserRoles(Employee $employee, int $legalEntityId, ?int $requestUserId = null): void
+    protected function syncApprovedEmployeeAccess(Employee $employee, EmployeeRequest $request, bool $syncAccount): void
     {
         // Link User to Party if missing (critical for the User->Employee relation)
-        if ($requestUserId && $employee->partyId) {
-            $user = User::find($requestUserId);
-            if ($user && !$user->partyId) {
+        if ($request->userId && $employee->partyId) {
+            $user = User::whereKey($request->userId)
+                ->whereNull('party_id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($user) {
                 $user->partyId = $employee->partyId;
                 $user->save();
             }
         }
 
-        $users = $employee->party->users()->get();
-
-        if ($users->isEmpty() && $requestUserId) {
-            $requestUser = User::find($requestUserId);
-
-            if ($requestUser) {
-                $users = collect([$requestUser]);
-            }
+        if ($syncAccount) {
+            Repository::employee()->linkEmployeeRequest($employee);
         }
 
-        if ($users->isEmpty()) {
-            return;
-        }
+        $employee->loadMissing(['party', 'legalEntity.type']);
 
-        $roleName = $employee->employeeType;
-        $guards = $roleName
-            ? Role::whereName($roleName)
-                ->whereIn('guard_name', activeGuards())
-                ->where(static fn (Builder $query) => $query->whereNull('legal_entity_id')->orWhere('legal_entity_id', $legalEntityId))
-                ->pluck('guard_name')
-                ->unique()
-                ->all()
-            : [];
-        $savedGuard = Auth::getDefaultDriver();
-        $savedTeamId = getPermissionsTeamId();
-
-        try {
-            foreach ($users as $user) {
-                $employee->users()->syncWithoutDetaching([$user->id]);
-
-                if (!$user->partyId && $employee->partyId) {
-                    $user->partyId = $employee->partyId;
-                    $user->save();
-                }
-
-                if (!$roleName) {
-                    continue;
-                }
-
-                setPermissionsTeamId($legalEntityId);
-
-                foreach (array_intersect($guards, Guard::getNames($user)->all()) as $guard) {
-                    if ($user->unsetRelation('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
-                        continue;
-                    }
-
-                    Auth::shouldUse($guard);
-                    $user->assignRole($roleName);
-                }
-            }
-        } finally {
-            Auth::shouldUse($savedGuard);
-            setPermissionsTeamId($savedTeamId);
-        }
+        Repository::party()->syncUserEmployeesAndRoles($employee->party, $employee->legalEntity);
     }
 }

@@ -346,6 +346,8 @@ class SessionTerminationTest extends TestCase
     }
 
     /**
+     * Registration logs out the existing owner without sending new credentials.
+     *
      * @return void
      */
     public function test_successful_legal_entity_creation_logs_out_the_web_user(): void
@@ -388,7 +390,7 @@ class SessionTerminationTest extends TestCase
         $this->assertFalse(session()->has('error'));
         $this->assertSame('web', Auth::getDefaultDriver());
         $this->assertDatabaseHas('legal_entities', ['id' => $entity->id]);
-        Event::assertDispatched(LegalEntityCreate::class, fn ($event) => $event->authenticatedUser->is($user) && $event->owner->is($user));
+        Event::assertNotDispatched(LegalEntityCreate::class);
         $this->assertSessionEnded($user, $sessionId);
         $this->get($response->getTargetUrl())->assertOk()->assertSee(__('forms.le_create_successfully'));
     }

@@ -24,6 +24,11 @@ class EmployeeCreate extends AbstractEmployeeFormManager
         $this->pageTitle = __('forms.add_employee');
     }
 
+    /**
+     * Save both links from the account matching the validated email, including on repeated saves.
+     *
+     * @return EmployeeRequest
+     */
     protected function saveDraft(): EmployeeRequest
     {
         $preparedData = $this->form->getPreparedData();
@@ -33,9 +38,9 @@ class EmployeeCreate extends AbstractEmployeeFormManager
             'position', 'start_date', 'end_date', 'employee_type', 'division_id', 'email'
         ]);
 
-        if ($this->matchedParty) {
-            $employeeRequestData['party_id'] = $this->matchedParty->id;
-        }
+        $selectedUser = Repository::user()->findByEmail($preparedData['email']);
+        $employeeRequestData['user_id'] = $selectedUser?->id;
+        $employeeRequestData['party_id'] = $selectedUser?->partyId;
 
         if ($this->employeeRequestId) {
             $existingRequest = EmployeeRequest::find($this->employeeRequestId);

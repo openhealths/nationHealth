@@ -83,11 +83,19 @@ class PartyPolicy
 
     /**
      * TZ 3.23 roles: OWNER, HR, ADMIN, PHARMACY_OWNER.
-     * Prefer employee_type / Spatie hasRole — avoids hasAllowedRole() which
-     * queries Role permissions and breaks when the Permission model is Spatie's.
+     * Use the same session roles as the employee registry for eHealth users.
+     * Outside eHealth, keep the employee_type / Spatie hasRole checks for
+     * contexts where Spatie's Permission model lacks the legal entity type relation.
+     *
+     * @param  User  $user
+     * @return bool
      */
-    private function userHasTv323Role(User $user): bool
+    protected function userHasTv323Role(User $user): bool
     {
+        if ($user->currentEHealthScopes() !== null) {
+            return $user->hasElevatedEmployeeRole();
+        }
+
         $roles = [
             Role::ADMIN->value,
             Role::HR->value,

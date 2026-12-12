@@ -1,17 +1,10 @@
 @use(App\Models\Employee\Employee)
 @use(App\Models\Employee\EmployeeRequest)
-@use('App\Enums\User\Role')
 
 <div>
     @php
         $currentUser = auth()->user();
-        $isElevated = $currentUser->hasAllowedRole([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
-            || $currentUser->hasRole([
-                Role::ADMIN->value,
-                Role::HR->value,
-                Role::OWNER->value,
-                Role::PHARMACY_OWNER->value,
-            ]);
+        $isElevated = $currentUser->hasElevatedEmployeeRole();
 
         $permissions = [
             'employee_view' => $currentUser->can('employee:details') || $isElevated,
