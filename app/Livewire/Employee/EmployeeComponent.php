@@ -554,7 +554,7 @@ abstract class EmployeeComponent extends Component
     /**
      * Determine whether deactivating the position ended the eHealth session of the user.
      * A position of another party keeps the session. Without another active position in the legal entity
-     * the user has no role left there. Otherwise the session token is checked by reading the position in eHealth.
+     * the user has no role left there. Otherwise the session token is checked by reading and validating the position in eHealth.
      *
      * @param  Employee  $employee  Deactivated position.
      * @param  User  $user  Session user.
@@ -571,7 +571,7 @@ abstract class EmployeeComponent extends Component
         }
 
         try {
-            EHealth::employee()->getDetails($employee->uuid);
+            EHealth::employee()->getDetails($employee->uuid)->validate();
         } catch (EHealthResponseException $exception) {
             return $exception->getCode() === 401;
         } catch (Exception) {

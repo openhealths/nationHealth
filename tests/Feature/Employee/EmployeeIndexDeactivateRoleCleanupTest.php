@@ -253,8 +253,9 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
         $employeeApi->shouldReceive('deactivate')->once()->andReturn($response);
 
         if ($sessionTokenAccepted) {
-            $employeeApi->shouldReceive('getDetails')->once()->with($employee->uuid)
-                ->andReturn(Mockery::mock(EHealthResponse::class));
+            $details = Mockery::mock(EHealthResponse::class);
+            $details->shouldReceive('validate')->once()->andReturn([]);
+            $employeeApi->shouldReceive('getDetails')->once()->with($employee->uuid)->andReturn($details);
         }
 
         $this->instance(EmployeeApi::class, $employeeApi);
