@@ -12,8 +12,6 @@ use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
-use App\Services\Party\PartyVerificationCache;
-use App\Traits\ProcessesPartyVerificationResponses;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -26,7 +24,6 @@ use Throwable;
 class PartyVerify extends Component
 {
     use AuthorizesRequests;
-    use ProcessesPartyVerificationResponses;
 
     public Party $party;
     public LegalEntity $legalEntity;
@@ -38,8 +35,6 @@ class PartyVerify extends Component
 
     #[Locked]
     public bool $showUpdateModal = false;
-
-    public bool $isSyncing = false;
 
     /**
      * Always VERIFIED for DRACS death updates (API allows only this status).
@@ -71,7 +66,7 @@ class PartyVerify extends Component
         $previous = url()->previous();
         $current = request()->url();
 
-        if ($previous !== $current && str_contains($previous, '/party-verification')) {
+        if ($previous !== $current && (str_contains($previous, '/party-verification') || str_contains($previous, '/employee'))) {
             $this->backUrl = $previous;
         } else {
             $this->backUrl = route('party.verification.index', ['legalEntity' => $legalEntity->id]);
@@ -112,7 +107,7 @@ class PartyVerify extends Component
     }
 
     /**
-     * Validates the verification details response, shows it and stores it in the verification cache.
+     * Validates the verification details response and shows it.
      *
      * @param  EHealthResponse  $response
      * @return void
@@ -121,64 +116,6 @@ class PartyVerify extends Component
     protected function showVerificationDetails(EHealthResponse $response): void
     {
         $this->verificationDetails = $response->validate();
-
-        PartyVerificationCache::put($this->party->uuid, $this->verificationDetails);
-    }
-
-    /**
-     * Force-sync one party verification via GET /api/parties/{uuid}/verification.
-     * Validates the response once, shows and caches it, then persists the overall status.
-     */
-    public function syncOne(): void
-    {
-        $this->authorize('syncVerification', Party::class);
-
-        if ($this->isSyncing) {
-            return;
-        }
-
-        if (!$this->party->uuid) {
-            $this->dispatch('flashMessage', [
-                'message' => __('party_verification.messages.sync_one_missing_uuid'),
-                'type' => 'error',
-            ]);
-
-            return;
-        }
-
-        $this->isSyncing = true;
-
-        try {
-            Log::info('[PartyVerify SyncOne] Started', [
-                'party_uuid' => $this->party->uuid,
-                'legal_entity_id' => $this->legalEntity->id,
-            ]);
-
-            $response = EHealth::party()->getDetails($this->party->uuid);
-
-            $this->showVerificationDetails($response);
-            $this->processPartyVerificationDetail($this->party->uuid, $response, $this->legalEntity);
-            $this->party->refresh();
-
-            $this->dispatch('flashMessage', [
-                'message' => __('party_verification.messages.sync_one_success'),
-                'type' => 'success',
-            ]);
-        } catch (Throwable $e) {
-            Log::error('[PartyVerify SyncOne] ERROR: ' . $e->getMessage(), [
-                'party_uuid' => $this->party->uuid,
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            $this->dispatch('flashMessage', [
-                'message' => __('party_verification.messages.sync_one_failed', [
-                    'error' => $e->getMessage(),
-                ]),
-                'type' => 'error',
-            ]);
-        } finally {
-            $this->isSyncing = false;
-        }
     }
 
     public function checkAndOpenModal(): void

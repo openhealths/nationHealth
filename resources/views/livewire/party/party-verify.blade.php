@@ -1,6 +1,5 @@
 @use(App\Enums\Party\DracsDeathVerificationReason)
 @use(App\Enums\Party\VerificationStatus)
-@use(App\Models\Relations\Party)
 
 <div x-data="{ showUpdateModal: false }" x-effect="showUpdateModal = $wire.showUpdateModal">
     {{-- Breadcrumb Navigation --}}
@@ -105,10 +104,6 @@
         {{-- 3. Action Buttons --}}
         <div class="mt-8 flex items-center justify-start gap-4">
             <a href="{{ $backUrl }}" class="button-minor"> {{ __('forms.back') }} </a>
-
-            @can('syncVerification', Party::class)
-                <x-buttons.sync wire:click="syncOne" wire:loading.attr="disabled" :disabled="$isSyncing" />
-            @endcan
 
             <button type="button" wire:click="checkAndOpenModal" class="button-primary-outline">
                 {{ __('forms.update_data') }}

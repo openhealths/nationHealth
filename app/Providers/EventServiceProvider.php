@@ -18,7 +18,6 @@ use App\Listeners\SyncUserRolesAfterVerification;
 use App\Listeners\FirstLoginOwnerSynchronization;
 use App\Listeners\eHealth\EmployeeRequestActualize;
 use App\Listeners\eHealth\EmployeePendingEditApply;
-use App\Listeners\PartyVerificationSyncStatusOnLogin;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 
 class EventServiceProvider extends ServiceProvider
@@ -47,7 +46,6 @@ class EventServiceProvider extends ServiceProvider
             EmployeePendingEditApply::class,
             OwnerNewReplace::class,
             EmployeeRequestActualize::class,
-            PartyVerificationSyncStatusOnLogin::class
         ]
     ];
 

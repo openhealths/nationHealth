@@ -1,7 +1,6 @@
 @use('App\Enums\Status')
 @use('App\Enums\User\Role')
 @use('App\Enums\JobStatus')
-@use('App\Enums\Party\VerificationDirection')
 @use('App\Enums\Party\VerificationStatus')
 @use('App\Models\Employee\Employee')
 @use('App\Models\Employee\EmployeeRequest')
@@ -301,52 +300,16 @@
                                     @endif
                                 </div>
 
-                                @if ($permissions['employee_admin_hr'])
-                                    @php
-                                        $verificationDetails = $this->partyVerificationDetails($party);
-                                    @endphp
-                                    <div x-data="{ showVerificationDetails: false }">
-                                        <button
-                                            type="button"
-                                            class="cursor-pointer"
-                                            aria-controls="employee-verification-details-{{ $party->id }}"
-                                            x-bind:aria-expanded="showVerificationDetails.toString()"
-                                            @click="showVerificationDetails = !showVerificationDetails"
+                                @if ($permissions['employee_admin_hr'] && $party->uuid)
+                                    @can('viewVerification', $party)
+                                        <a
+                                            href="{{ route('party.verification.show', ['legalEntity' => $currentLegalEntityId, 'party' => $party->id]) }}"
+                                            class="inline-flex items-center gap-2 underline"
                                         >
-                                            <span x-show="!showVerificationDetails" class="inline-flex items-center gap-2 underline">
-                                                @icon('eye', 'size-5 shrink-0')
-                                                {{ __('employees.show_verification_details') }}
-                                            </span>
-                                            <span
-                                                x-show="showVerificationDetails"
-                                                x-cloak
-                                                class="inline-flex items-center gap-2 underline"
-                                            >
-                                                @icon('eye-off', 'size-5 shrink-0')
-                                                {{ __('employees.hide_verification_details') }}
-                                            </span>
-                                        </button>
-                                        <dl
-                                            id="employee-verification-details-{{ $party->id }}"
-                                            x-show="showVerificationDetails"
-                                            x-cloak
-                                            class="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3"
-                                        >
-                                            @foreach (VerificationDirection::cases() as $direction)
-                                                @php
-                                                    $streamStatus = $verificationDetails[$direction->value]['verification_status'] ?? null;
-                                                @endphp
-                                                <div @class(['order-last' => $direction === VerificationDirection::MVS_PASSPORT])>
-                                                    <dt class="inline">
-                                                        {{ $direction->label() }}:
-                                                    </dt>
-                                                    <dd class="inline">
-                                                        {{ $streamStatus ? ($dictionaries[VerificationStatus::DICTIONARY][$streamStatus] ?? (VerificationStatus::tryFrom($streamStatus)?->label() ?? $streamStatus)) : '—' }}
-                                                    </dd>
-                                                </div>
-                                            @endforeach
-                                        </dl>
-                                    </div>
+                                            @icon('eye', 'size-5 shrink-0')
+                                            {{ __('employees.show_verification_details') }}
+                                        </a>
+                                    @endcan
                                 @endif
                             </div>
 

@@ -134,12 +134,6 @@ class AppServiceProvider extends ServiceProvider
                 ->by($job->user->id)
         );
 
-        RateLimiter::for('ehealth-party-verification-get', function (object $job) {
-            $limit = config('ehealth.rate_limit.party_request', 20);
-
-            return Limit::perMinute($limit)->by($job->user->id);
-        });
-
         RateLimiter::for('ehealth-employee-request-get', function (object $job) {
             return Limit::perMinute(config('ehealth.rate_limit.employee_request'))->by($job->user->id);
         });

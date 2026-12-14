@@ -228,6 +228,7 @@ return [
     // Employee & Party
     'employees' => 'Працівники',
     'employee' => 'Працівник',
+    'party_not_found_locally' => 'Працівника не знайдено в системі',
     'employee_search' => 'Пошук працівника',
     'employee_id' => 'Ідентифікатор працівника',
     'new_employee' => 'Новий працівник',
@@ -277,7 +278,6 @@ return [
     'request_id' => 'ID запиту',
     'save_and_send' => 'Зберегти та надіслати',
     'cyrillic_with_spaces_and_dots' => ':Attribute має містити лише кириличні символи, пробіли та крапки.',
-    'dracs_status' => 'Статус ДРАЦСГ',
     'type_drafts_patients' => 'Тип (чернетки/пацієнти)',
     'update_verification_status_dracs' => 'Оновити статус верифікації працівника в ДРАЦСГ',
     'no_positions_found' => 'Посади відсутні',

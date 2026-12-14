@@ -77,11 +77,6 @@ return [
         'seed_icd10_from_api' => filter_var(env('EHEALTH_SEED_ICD10', true), FILTER_VALIDATE_BOOL),
     ],
 
-    'party_verification' => [
-        // Local parties synced synchronously via getDetails before the rest go to the queue.
-        'details_sync_page_size' => (int) env('EHEALTH_PARTY_VERIFICATION_DETAILS_PAGE_SIZE', 50),
-    ],
-
     'auth' => [
         'delay_seconds' => 900,     // Window in seconds within which failed login attempts are counted
         'max_login_attempts' => 5,  // Amount of the wrong attempt before locking out
@@ -158,7 +153,6 @@ return [
         'device_association' => 50,
         'device_dispense' => 50,
         'employee_role' => 50,
-        'party_request' => 30,
         'declaration' => [
             'minute' => 9,
             'hour' => 99
