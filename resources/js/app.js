@@ -1,9 +1,8 @@
-import { initFlowbite } from 'flowbite';
+import { DatepickerEngine as Datepicker, initFlowbite } from 'flowbite';
 import './index';
 import { bindReferralDateRange } from './referral-date-range';
 
-import Datepicker from 'flowbite-datepicker/Datepicker';
-import uk from '../../node_modules/flowbite-datepicker/js/i18n/locales/uk.js';
+import uk from 'flowbite/lib/esm/components/datepicker/engine/i18n/locales/uk.js';
 
 // Date input mask DD.MM.YYYY
 const dateMaskInputs = new WeakSet();
