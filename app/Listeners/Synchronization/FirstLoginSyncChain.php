@@ -17,9 +17,7 @@ use App\Jobs\ConnectionSync;
 use App\Jobs\LegalEntitySync;
 use App\Jobs\DeclarationsSync;
 use App\Jobs\EmployeeRoleSync;
-use App\Jobs\PartyVerificationSync;
 use App\Jobs\EmployeeRequestsSyncAll;
-use App\Services\Party\PartyVerificationBulkAccess;
 
 class FirstLoginSyncChain
 {
@@ -61,16 +59,6 @@ class FirstLoginSyncChain
             nextEntity: $nextJob,
             isFirstLogin: true
         );
-
-        // Run after EmployeeSync so parties already exist locally for cache updates.
-        if (PartyVerificationBulkAccess::canBulkSync($scopes)) {
-            $nextJob = new PartyVerificationSync(
-                legalEntity: $legalEntity,
-                nextEntity: $nextJob,
-                isFirstLogin: true
-            );
-            PartyVerificationBulkAccess::markSynced($legalEntity);
-        }
 
         $nextJob = new EmployeeSync(
             legalEntity: $legalEntity,

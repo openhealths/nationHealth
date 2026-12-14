@@ -4,49 +4,53 @@ declare(strict_types=1);
 
 namespace App\Livewire\Party;
 
-use App\Auth\EHealth\Services\TokenStorage;
 use App\Classes\eHealth\EHealth;
-use App\Enums\JobStatus;
 use App\Enums\Party\VerificationStatus;
+use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
-use App\Jobs\PartyVerificationDetailsUpsert;
-use App\Jobs\PartyVerificationSync;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
-use App\Services\Party\PartyVerificationBulkAccess;
-use App\Services\Party\PartyVerificationCache;
-use App\Traits\BatchLegalEntityQueries;
-use App\Traits\ProcessesPartyVerificationResponses;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Bus;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Throwable;
-use App\Notifications\SyncNotification;
 
 class PartyVerificationIndex extends Component
 {
-    use AuthorizesRequests;
-    use BatchLegalEntityQueries;
-    use ProcessesPartyVerificationResponses;
     use WithPagination;
+
+    /**
+     * Employee statuses offered by the employee status filter.
+     */
+    protected const array EMPLOYEE_STATUS_FILTER_OPTIONS = [
+        Status::APPROVED,
+        Status::REORGANIZED,
+        Status::STOPPED,
+        Status::DISMISSED,
+        Status::ENTERED_IN_ERROR,
+        Status::DEACTIVATED,
+    ];
 
     public LegalEntity $legalEntity;
 
-    public string $dracsDeathStatus = '';
+    public string $verificationStatus = VerificationStatus::VERIFICATION_NEEDED->value;
 
-    public bool $isSyncing = false;
+    public string $divisionId = '';
 
-    public bool $canBulkSync = false;
+    public string $employeeStatus = '';
 
-    public bool $canDetailsSync = false;
+    /**
+     * Active divisions of the legal entity that have an eHealth identifier.
+     *
+     * @var list<array{uuid: string, name: string}>
+     */
+    public array $divisions = [];
 
     /**
      * Labels of the party verification status dictionary keyed by dictionary name.
@@ -55,276 +59,148 @@ class PartyVerificationIndex extends Component
      */
     public array $dictionaries = [];
 
-    public function updatedDracsDeathStatus(): void
-    {
-        $this->resetPage();
-    }
-
     public function mount(LegalEntity $legalEntity): void
     {
         $this->legalEntity = $legalEntity;
         $this->dictionaries = dictionary()->basics()
             ->getMultipleFormatted([VerificationStatus::DICTIONARY], onlyActive: false)
             ->toArray();
-        $this->refreshSyncCapabilities();
-    }
-
-    public function sync(): void
-    {
-        $this->authorize('syncVerification', Party::class);
-
-        if ($this->isSyncing) {
-            return;
-        }
-
-        $this->refreshSyncCapabilities();
-
-        $user = Auth::user();
-
-        if (!$user || (!$this->canBulkSync && !$this->canDetailsSync)) {
-            $this->notifyFlash(__('party_verification.messages.sync_requires_details_or_read'), 'error');
-
-            return;
-        }
-
-        $this->isSyncing = true;
-
-        try {
-            $token = session()->get(config('ehealth.api.oauth.bearer_token'));
-
-            if (!$token) {
-                $this->notifyFlash(__('party_verification.messages.sync_requires_ehealth_session'), 'error');
-
-                return;
-            }
-
-            if ($this->canBulkSync) {
-                $this->syncViaBulkList($user, $token);
-
-                return;
-            }
-
-            $this->syncViaDetails($user, $token);
-        } catch (Throwable $e) {
-            Log::error('Party verification sync failed while processing the eHealth response.', [
-                'error' => $e->getMessage(),
-                'exception' => $e::class,
-                'legal_entity_id' => $this->legalEntity->id,
-            ]);
-            $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_PARTY_VERIFICATION);
-            $this->notifyFlash(__('party_verification.messages.sync_failed'), 'error');
-        } finally {
-            $this->isSyncing = false;
-        }
+        $this->divisions = $legalEntity->divisions()
+            ->where('status', Status::ACTIVE)
+            ->whereNotNull('uuid')
+            ->orderBy('name')
+            ->get(['uuid', 'name'])
+            ->toArray();
     }
 
     /**
-     * Economical bulk path: sync page 1 of getMany now, queue remaining pages.
+     * Returns the list to the first page after a filter change.
+     *
+     * @return void
      */
-    private function syncViaBulkList($user, string $token): void
+    public function updated(): void
     {
-        $this->legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_PARTY_VERIFICATION);
-
-        try {
-            // LE comes from the OAuth token; the list schema rejects legal_entity_id as an additional property.
-            $response = EHealth::party()->getMany([], 1);
-            $eHealthStatuses = $response->map($response->validate());
-        } catch (EHealthConnectionException $e) {
-            Log::error('Party verification bulk sync failed: no connection.', ['error' => $e->getMessage()]);
-            $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_PARTY_VERIFICATION);
-            $this->notifyFlash(__('errors.ehealth.messages.no_connection'), 'error');
-
-            return;
-        } catch (EHealthValidationException|EHealthResponseException $e) {
-            Log::error('Party verification bulk sync failed: API error.', [
-                'error' => $e->getMessage(),
-                'code' => $e->getCode(),
-            ]);
-            $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_PARTY_VERIFICATION);
-            $this->notifyFlash(__('party_verification.messages.sync_failed'), 'error');
-
-            return;
-        }
-
-        $this->processPartyVerificationResponse($eHealthStatuses, $this->legalEntity);
-
-        foreach ($eHealthStatuses as $partyUuid => $item) {
-            PartyVerificationCache::put($partyUuid, $item);
-        }
-
-        PartyVerificationBulkAccess::markSynced($this->legalEntity);
-
-        if ($response->isNotLast()) {
-            Bus::batch([
-                new PartyVerificationSync(
-                    legalEntity: $this->legalEntity,
-                    page: 2,
-                    standalone: true
-                ),
-            ])
-                ->name('Party Verification Status Sync')
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_PARTY_VERIFICATION)
-                ->onQueue('sync')
-                ->dispatch();
-
-            $this->notifyFlash(__('party_verification.messages.sync_page_done'));
-
-            Auth::user()->notify(new SyncNotification('party_verification', 'started'));
-
-            return;
-        }
-
-        $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_PARTY_VERIFICATION);
-        $this->notifyFlash(__('party_verification.messages.sync_success'));
+        $this->resetPage();
     }
 
     /**
-     * Fallback when token has party_verification:details but not :read (e.g. ADMIN).
-     * Syncs first N parties via getDetails, queues the rest.
+     * Labels of the employee status filter keyed by status value.
+     *
+     * @return array<string, string>
      */
-    private function syncViaDetails($user, string $token): void
+    public function employeeStatusOptions(): array
     {
-        $parties = $this->localPartiesQuery()->get();
-        $pageSize = max(1, (int) config('ehealth.party_verification.details_sync_page_size', 50));
-        $firstPage = $parties->take($pageSize);
-        $remaining = $parties->slice($pageSize)->values();
+        $options = [];
 
-        $this->legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_PARTY_VERIFICATION);
-
-        foreach ($firstPage as $party) {
-            try {
-                $response = EHealth::party()->getDetails($party->uuid);
-                $this->processPartyVerificationDetail($party->uuid, $response, $this->legalEntity);
-
-                $payload = $response->json();
-                $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
-
-                if (is_array($data)) {
-                    PartyVerificationCache::put($party->uuid, $data);
-                }
-            } catch (Throwable $e) {
-                Log::warning('Failed to fetch party verification details during sync', [
-                    'party_uuid' => $party->uuid,
-                    'error' => $e->getMessage(),
-                    'user_id' => Auth::id(),
-                ]);
-            }
+        foreach (self::EMPLOYEE_STATUS_FILTER_OPTIONS as $status) {
+            $options[$status->value] = $status->employmentLabel();
         }
 
-        $startJob = $this->getPartyVerificationDetailsStartJob($this->legalEntity, $remaining);
-
-        if ($startJob instanceof PartyVerificationDetailsUpsert) {
-            Bus::batch([$startJob])
-                ->name('Party Verification Details Sync')
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_PARTY_VERIFICATION)
-                ->onQueue('sync')
-                ->dispatch();
-
-            $this->notifyFlash(__('party_verification.messages.sync_page_done'));
-
-            return;
-        }
-
-        $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_PARTY_VERIFICATION);
-        $this->notifyFlash(__('party_verification.messages.sync_success'));
+        return $options;
     }
 
     public function render(): \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\View\View
     {
-        $this->refreshSyncCapabilities();
+        return view('livewire.party.party-verification-index', [
+            'verifications' => $this->verifications(),
+        ]);
+    }
 
-        $localItems = $this->localVerificationItems();
+    /**
+     * Requests one page of party verifications from eHealth with the selected filters.
+     *
+     * @return LengthAwarePaginator
+     */
+    protected function verifications(): LengthAwarePaginator
+    {
+        $perPage = $this->perPage();
+        $page = $this->getPage();
+        $items = [];
+        $total = 0;
 
-        if (!empty($this->dracsDeathStatus)) {
-            $localItems = $localItems->filter(
-                fn (array $item) => ($item['details']['dracs_death']['verification_status'] ?? null) === $this->dracsDeathStatus
-            )->values();
+        try {
+            $response = EHealth::party()->getMany([...$this->verificationFilters(), 'page_size' => $perPage], $page);
+            $items = $response->validate();
+            $total = (int) ($response->getPaging()['total_entries'] ?? 0);
+        } catch (EHealthConnectionException) {
+            Session::flash('error', __('errors.ehealth.messages.no_connection'));
+        } catch (EHealthResponseException|EHealthValidationException|ValidationException $exception) {
+            Log::error('Party verification list request failed.', [
+                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
+                'legal_entity_id' => $this->legalEntity->id,
+            ]);
+            Session::flash('error', __('party_verification.messages.load_failed'));
         }
 
-        $perPage = 50;
-        $total = $localItems->count();
-        $pageItems = $localItems
-            ->slice(($this->getPage() - 1) * $perPage, $perPage)
-            ->values();
-
-        $paginator = new LengthAwarePaginator(
-            $pageItems,
-            $total,
-            $perPage,
-            $this->getPage(),
-            ['path' => request()->url()]
-        );
-
-        return view('livewire.party.party-verification-index', [
-            'verifications' => $paginator,
+        return new LengthAwarePaginator($this->presentVerifications($items), $total, $perPage, $page, [
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
         ]);
     }
 
     /**
-     * Local parties for the current legal entity (list source).
-     * Direction statuses come from the cache filled by synchronization; without it only the overall local verification_status is known.
+     * Page size of the list: the application page size limited by the eHealth maximum for this endpoint.
+     *
+     * @return int
      */
-    private function localVerificationItems(): Collection
+    protected function perPage(): int
     {
-        return $this->localPartiesQuery()
+        return min((int) config('pagination.per_page'), (int) config('ehealth.api.page_size'));
+    }
+
+    /**
+     * Builds the query filters of GET /api/parties/verifications from the selected values.
+     *
+     * @return array{verification_status: string, division_id?: string, status?: string}
+     * @throws ValidationException
+     */
+    protected function verificationFilters(): array
+    {
+        $filters = Validator::make(
+            [
+                'verification_status' => $this->verificationStatus,
+                'division_id' => $this->divisionId,
+                'status' => $this->employeeStatus,
+            ],
+            [
+                'verification_status' => [
+                    'required',
+                    Rule::in(array_map(
+                        static fn (VerificationStatus $status): string => $status->value,
+                        VerificationStatus::LIST_FILTER_OPTIONS
+                    )),
+                ],
+                'division_id' => ['nullable', Rule::in(array_column($this->divisions, 'uuid'))],
+                'status' => ['nullable', Rule::in(array_keys($this->employeeStatusOptions()))],
+            ]
+        )->validate();
+
+        return array_filter($filters);
+    }
+
+    /**
+     * Adds local party data to the validated eHealth items.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    protected function presentVerifications(array $items): array
+    {
+        $parties = Party::query()
+            ->whereIn('uuid', array_column($items, 'party_id'))
+            ->whereHas('employees', fn ($query) => $query->where('legal_entity_id', $this->legalEntity->id))
             ->get()
-            ->map(function (Party $party) {
-                $cached = PartyVerificationCache::get($party->uuid);
-                if (is_array($cached)) {
-                    return [
-                        'party_id' => $party->uuid,
-                        'party_name' => $party->fullName,
-                        'local_id' => $party->id,
-                        'verification_status' => $cached['verification_status'],
-                        'details' => $cached['details'],
-                    ];
-                }
+            ->keyBy('uuid');
 
-                return [
-                    'party_id' => $party->uuid,
-                    'party_name' => $party->fullName,
-                    'local_id' => $party->id,
-                    'verification_status' => $party->verification_status ?: '-',
-                    'details' => [],
-                ];
-            })
-            ->values();
-    }
-
-    private function localPartiesQuery()
-    {
-        return Party::query()
-            ->whereHas(
-                'employees',
-                fn ($query) => $query->where('legal_entity_id', $this->legalEntity->id)
-            )
-            ->whereNotNull('uuid')
-            ->orderBy('last_name')
-            ->orderBy('first_name');
-    }
-
-    private function refreshSyncCapabilities(): void
-    {
-        $scopes = app(TokenStorage::class)->getTokenScopes();
-        $this->canBulkSync = PartyVerificationBulkAccess::canBulkSync($scopes);
-        $this->canDetailsSync = PartyVerificationBulkAccess::canDetailsSync($scopes);
-    }
-
-    /**
-     * Livewire requests do not reliably surface session flashes in the layout toast —
-     * use the same flashMessage event as other index sync actions.
-     */
-    private function notifyFlash(string $message, string $type = 'success'): void
-    {
-        $this->dispatch('flashMessage', [
-            'message' => $message,
-            'type' => $type,
-        ]);
+        return collect($items)
+            ->map(fn (array $item) => [
+                'employee_id' => $item['employee_id'],
+                'party_id' => $item['party_id'],
+                'party_name' => $parties->get($item['party_id'])?->fullName ?? $item['party_id'],
+                'local_id' => $parties->get($item['party_id'])?->id,
+                'verification_status' => $item['verification_status'],
+                'details' => $item['details'] ?? [],
+            ])
+            ->all();
     }
 }

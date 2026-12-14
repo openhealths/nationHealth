@@ -29,7 +29,7 @@ class Party extends EHealthRequest
      * Scope is limited by legal_entity_id from the OAuth token — do not pass legal_entity_id
      * (schema rejects it as an additional property).
      *
-     * @param  array  $filters  Query filters allowed by the eHealth schema (e.g. pagination helpers only).
+     * @param  array{verification_status?: string, division_id?: string, status?: string, page_size?: int}  $filters  Query filters of the eHealth schema.
      * @param  int  $page
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException
@@ -39,7 +39,6 @@ class Party extends EHealthRequest
     public function getMany(array $filters = [], int $page = 1): PromiseInterface|EHealthResponse
     {
         $this->setValidator($this->validateMany(...));
-        $this->setMapper($this->mapMany(...));
         $this->setDefaultPageSize();
 
         $mergedQuery = array_merge(
@@ -49,24 +48,6 @@ class Party extends EHealthRequest
         );
 
         return $this->get(self::URL . '/verifications', $mergedQuery);
-    }
-
-    /**
-     * Maps (transforms) the validated data.
-     * It now returns [party_uuid=>{full_item_object}]
-     *
-     * @param  array  $validatedData  The data that has passed validation.
-     * @return array
-     */
-    protected function mapMany(array $validatedData): array
-    {
-        return collect($validatedData)->mapWithKeys(function ($item) {
-            if (empty($item['party_id'])) {
-                return [];
-            }
-
-            return [$item['party_id'] => $item];
-        })->filter()->all();
     }
 
     /**
@@ -176,7 +157,9 @@ class Party extends EHealthRequest
         $items = $validator->validated()['data'];
 
         $rules = [
+            'employee_id' => 'required|uuid',
             'party_id' => 'required|uuid',
+            'division_id' => 'nullable|uuid',
             'verification_status' => 'required|string',
 
             'details' => 'nullable|array',
