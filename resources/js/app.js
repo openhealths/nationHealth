@@ -780,11 +780,13 @@ function initUkDateRangePickers(root = document) {
 document.addEventListener("DOMContentLoaded", () => {
     initUkTimepickers();
     initUkDateRangePickers();
-    const tpObserver = new MutationObserver(() => {
+
+    const pickerObserver = new MutationObserver(() => {
         initUkTimepickers();
         initUkDateRangePickers();
     });
-    tpObserver.observe(document.body, { childList: true, subtree: true });
+
+    pickerObserver.observe(document.documentElement, { childList: true, subtree: true });
 });
 
 document.addEventListener("livewire:navigated", () => {

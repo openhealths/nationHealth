@@ -60,7 +60,7 @@ return [
     'type_to_search' => 'Введіть текст для пошуку',
     'changing_search_parameters' => 'Спробуйте змінити параметри пошуку.',
     'number' => 'Номер',
-    'ehealth_id' => 'ID ЕСОЗ',
+    'ehealth_id' => 'ID',
     'update_info' => 'Оновити інформацію',
     'update_successful' => 'Дані оновлено успішно',
     'with_terms' => 'з умовами використання',

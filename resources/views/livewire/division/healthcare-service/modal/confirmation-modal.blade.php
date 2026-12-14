@@ -30,6 +30,9 @@
                         <span x-show="actionType === 'deactivate'">
                             {{ __('healthcare-services.modals.deactivate.title') }}
                         </span>
+                        <span x-show="actionType === 'delete'">
+                            {{ __('healthcare-services.modals.delete.title') }}
+                        </span>
                     </h3>
 
                     <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -38,6 +41,9 @@
                         </span>
                         <span x-show="actionType === 'deactivate'">
                             {{ __('healthcare-services.modals.deactivate.confirmation_text') }}
+                        </span>
+                        <span x-show="actionType === 'delete'">
+                            {{ __('healthcare-services.modals.delete.confirmation_text') }}
                         </span>
                     </p>
 
@@ -57,6 +63,7 @@
                         >
                             <span x-show="actionType === 'activate'"> {{ __('forms.activate') }} </span>
                             <span x-show="actionType === 'deactivate'"> {{ __('forms.deactivate') }} </span>
+                            <span x-show="actionType === 'delete'"> {{ __('forms.delete') }} </span>
                         </button>
                     </div>
                 </div>

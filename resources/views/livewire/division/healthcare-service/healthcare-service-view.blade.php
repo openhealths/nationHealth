@@ -23,7 +23,7 @@
         <div class="flex min-w-0 flex-col">
             <dt class="record-inner-label">{{ __('healthcare-services.category') }}</dt>
             <dd class="input grow wrap-break-word">
-                {{ $dictionaries['HEALTHCARE_SERVICE_CATEGORIES'][$form->categoryCode ?? ''] ?? ($form->categoryCode ?? '—') }}
+                {{ $dictionaries['HEALTHCARE_SERVICE_CATEGORIES'][$form->categoryCode ?? ''] ?? ($form->categoryCode ?? '-') }}
             </dd>
         </div>
         <div class="flex min-w-0 flex-col">
@@ -41,13 +41,13 @@
         <div class="flex min-w-0 flex-col">
             <dt class="record-inner-label">{{ __('healthcare-services.license') }}</dt>
             <dd class="input grow wrap-break-word">
-                {{ $licenses->firstWhere('uuid', $form->licenseId)?->type?->label() ?? ($form->licenseId ?: '-') }}
+                {{ $this->license?->type?->label() ?? ($form->licenseId ?: '-') }}
             </dd>
         </div>
         <div class="flex min-w-0 flex-col">
             <dt class="record-inner-label">{{ __('healthcare-services.type') }}</dt>
             <dd class="input grow wrap-break-word">
-                {{ $dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$form->typeCode ?? ''] ?? ($form->typeCode ?? '—') }}
+                {{ $dictionaries['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$form->typeCode ?? ''] ?? ($form->typeCode ?? '-') }}
             </dd>
         </div>
         @if (filled($this->healthcareService->licensedHealthcareService['status'] ?? null))
