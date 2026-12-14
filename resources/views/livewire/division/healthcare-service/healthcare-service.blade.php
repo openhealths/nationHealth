@@ -1,9 +1,18 @@
 @use('App\Models\LegalEntity')
 
+@php
+    $title ??= $healthcareServiceId ? __('healthcare-services.edit_draft') : __('healthcare-services.add');
+@endphp
+
 <section class="section-form">
     <x-header-navigation
         class="breadcrumb-form"
-        :title="$title ?? ($healthcareServiceId ? __('healthcare-services.edit_draft') : __('healthcare-services.add'))"
+        :title="$title"
+        :breadcrumbs="[
+            ['label' => __('forms.home'), 'url' => route('dashboard', [legalEntity()])],
+            ['label' => __('forms.services'), 'url' => route('healthcare-services.index', [legalEntity()])],
+            ['label' => $title],
+        ]"
     >
         @yield('healthcare-service-header-actions')
     </x-header-navigation>
@@ -11,6 +20,7 @@
     <div class="form shift-content">
         <fieldset
             class="fieldset"
+            data-license-options="{{ json_encode($isDisabled ? [] : $this->licenseOptions) }}"
             x-data="{
                 isDisabled: $wire.entangle('isDisabled'),
                 categoryCode: $wire.entangle('form.categoryCode'),
@@ -19,11 +29,16 @@
                 typeCode: $wire.entangle('form.typeCode'),
                 licenseId: $wire.entangle('form.licenseId'),
                 requiredCategories: @js($this->categoryRequiredFields),
+                licenseOptions: {},
+
                 isRequired(field) {
                     return this.requiredCategories[field].includes(this.categoryCode);
                 },
+
                 init() {
                     if (this.isDisabled) return;
+
+                    this.licenseOptions = JSON.parse(this.$root.dataset.licenseOptions);
 
                     this.$watch('categoryCode', () => {
                         if (! this.isRequired('speciality')) {
@@ -38,7 +53,7 @@
                             this.typeCode = '';
                         }
 
-                        if (! this.isRequired('license')) {
+                        if (! (this.licenseId in (this.licenseOptions[this.categoryCode] ?? {}))) {
                             this.licenseId = null;
                         }
                     });
@@ -145,7 +160,7 @@
                         </div>
 
                         <x-forms.listbox
-                            :options="$licenses->mapWithKeys(static fn($license) => [$license->uuid => $license->type->label()])->all()"
+                            options-expression="licenseOptions[categoryCode] ?? {}"
                             bind="form.licenseId"
                             :label="__('healthcare-services.license')"
                             is-disabled="isDisabled || !isRequired('license')"
@@ -166,7 +181,7 @@
                         name="comment"
                         rows="{{ $isDisabled ? 1 : 5 }}"
                         @readonly($isDisabled)
-                        placeholder="{{ $isDisabled ? '—' : __('forms.write_comment_here') }}"
+                        placeholder="{{ $isDisabled ? '-' : __('forms.write_comment_here') }}"
                         @class([
                             'default-input min-h-10 resize-none read-only:text-gray-600 dark:read-only:text-gray-300',
                             'field-sizing-content' => $isDisabled,

@@ -1,9 +1,6 @@
 <div class="fragment">
     <x-authentication-card>
-
-        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-            {{ __('forms.enter') }}
-        </h2>
+        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">{{ __('forms.enter') }}</h2>
 
         <form
             wire:submit.prevent="login"
@@ -18,7 +15,7 @@
                     this.roleMsg = this.chooseRoleMsg;
 
                     this.$watch('isSingleRoleAuth', value => {
-                        if (this.isSingleRoleAuth && !this.isLocalAuth) {
+                        if (this.isSingleRoleAuth && ! this.isLocalAuth) {
                             this.showRoleSelect = true;
                         } else if (this.isFirstLogin) {
                             this.showRoleSelect = true;
@@ -50,38 +47,34 @@
                 />
 
                 @error('email')
-                    <p id="hasEmailErrorHelp" class="text-error">
-                        {{ $message }}
-                    </p>
+                    <p id="hasEmailErrorHelp" class="text-error">{{ $message }}</p>
                 @enderror
 
-                <label for="email" class="label z-10">
-                    {{ __('forms.email') }}
-                </label>
+                <label for="email" class="label z-10"> {{ __('forms.email') }} </label>
             </div>
 
             {{-- Legal Entity Select --}}
             <x-forms.combobox
                 :options="$legalEntitiesList"
-                x-show="!isLocalAuth"
+                x-show="! isLocalAuth"
                 x-cloak
                 x-transition:enter="transition ease-out duration-300"
                 x-transition:enter-start="opacity-0 scale-95"
                 x-transition:enter-end="opacity-100 scale-100"
                 is-required="!isLocalAuth"
                 bind="legalEntityUuid"
-                bindValue='uuid'
-                bindParam='name'
+                bindValue="uuid"
+                bindParam="name"
                 :label="__('Медичний Заклад')"
                 class="z-100! mt-6"
             />
 
             {{-- Role select --}}
-            <div x-show="showRoleSelect && !isLocalAuth" x-cloak>
+            <div x-show="showRoleSelect && ! isLocalAuth" x-cloak>
                 <div class="form-group group">
-                    <select wire:model="role" class="input-select peer">
+                    <select wire:model="role" id="role" name="role" class="input-select peer">
                         <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach($rolesList as $role)
+                        @foreach ($rolesList as $role)
                             <option value="{{ $role }}">{{ __("users.role.$role") }}</option>
                         @endforeach
                     </select>
@@ -92,7 +85,7 @@
 
             @yield('showPassword')
 
-            <div class="flex items-center justify-end mt-4">
+            <div class="mt-4 flex items-center justify-end">
                 <button type="submit" id="submitButton" class="login-button cursor-pointer">
                     {{ __('forms.enter') }}
                 </button>

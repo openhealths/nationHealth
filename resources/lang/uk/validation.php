@@ -38,6 +38,14 @@ return [
     'date' => 'Поле :attribute не є датою.',
     'date_equals' => 'Поле :attribute має містити дату :date.',
     'date_format' => 'Поле :attribute не відповідає формату :format.',
+    'date_format_letters' => [
+        'd' => 'ДД',
+        'm' => 'ММ',
+        'Y' => 'РРРР',
+        'H' => 'ГГ',
+        'i' => 'ХХ',
+        's' => 'СС',
+    ],
     'declined_if' => 'Поле :attribute має бути відхилено, якщо :other є :value.',
     'different' => 'Поля :attribute та :other повинні бути різними.',
     'digits' => 'Поле «:attribute» має містити рівно :digits цифр.',
@@ -48,6 +56,7 @@ return [
     'ends_with' => 'Поле :attribute повинно закінчуватися одним із наступних розширень: :values.',
     'file' => 'Поле :attribute має містити файл.',
     'filled' => "Поле :attribute є обов'язковим для заповнення.",
+    'enum' => 'Вибране для :attribute значення не коректне.',
     'exists' => 'Вибране для :attribute значення не коректне.',
     'extensions' => 'Файл у полі :attribute повинен мати одне з наступних розширень: :values.',
     'gt' => [

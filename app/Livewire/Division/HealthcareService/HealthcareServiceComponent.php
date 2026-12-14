@@ -13,10 +13,11 @@ use App\Livewire\Division\Forms\HealthcareServiceForm as Form;
 use App\Models\Division;
 use App\Models\HealthcareService;
 use App\Models\LegalEntity;
+use App\Models\License;
 use App\Traits\FormTrait;
 use App\Traits\WorkTimeUtilities;
 use GuzzleHttp\Promise\PromiseInterface;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -34,8 +35,6 @@ class HealthcareServiceComponent extends Component
 
     #[Locked]
     public int $divisionId;
-
-    public Collection $licenses;
 
     public bool $working = false;
 
@@ -62,8 +61,8 @@ class HealthcareServiceComponent extends Component
     ];
 
     /**
-     * Prepare the form shared by the create, edit and view pages: dictionaries allowed for the legal entity type,
-     * the division and the licenses to choose from.
+     * Prepare the form shared by the create, edit and view pages: dictionaries allowed for the legal entity type
+     * and the division.
      *
      * @param  LegalEntity  $legalEntity
      * @param  Division  $division
@@ -85,8 +84,6 @@ class HealthcareServiceComponent extends Component
         $this->divisionName = $division->name;
         $this->form->divisionIds = [$division->uuid];
         $this->divisionId = $division->id;
-
-        $this->licenses = $legalEntity->licenses()->get(['id', 'uuid', 'type']);
     }
 
     /**
@@ -112,6 +109,34 @@ class HealthcareServiceComponent extends Component
                 ),
             ),
         ];
+    }
+
+    /**
+     * Licenses to choose from by category: each category that needs a license takes one of its own type, active and
+     * not expired, as the form accepts it.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function licenseOptions(): array
+    {
+        $licenseTypes = config('ehealth.healthcare_service.license_type', []);
+
+        $licenses = legalEntity()->licenses()
+            ->whereIn('type', $licenseTypes)
+            ->whereIsActive(true)
+            ->where(static function (Builder $query): void {
+                $query->where('expiry_date', '>=', now()->toDateString())->orWhereNull('expiry_date');
+            })
+            ->get(['uuid', 'type']);
+
+        return array_map(
+            static fn(string $licenseType): array => $licenses
+                ->filter(static fn(License $license): bool => $license->type->value === $licenseType)
+                ->mapWithKeys(static fn(License $license): array => [$license->uuid => $license->type->label()])
+                ->all(),
+            $licenseTypes,
+        );
     }
 
     /**

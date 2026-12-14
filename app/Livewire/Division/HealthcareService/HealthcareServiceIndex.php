@@ -159,14 +159,15 @@ class HealthcareServiceIndex extends Component
     }
 
     /**
-     * Divisions of the current legal entity to filter by.
+     * Divisions of the current legal entity to filter by. The search sends the division's uuid, so a draft without one
+     * isn't offered.
      *
      * @return array
      */
     #[Computed]
     public function divisions(): array
     {
-        return legalEntity()->divisions()->get(['id', 'name'])->toArray();
+        return legalEntity()->divisions()->whereNotNull('uuid')->get(['id', 'name'])->toArray();
     }
 
     /**
@@ -488,7 +489,7 @@ class HealthcareServiceIndex extends Component
             'filterDivision' => [
                 'nullable',
                 'integer',
-                Rule::exists('divisions', 'id')->where('legal_entity_id', legalEntity()->id),
+                Rule::exists('divisions', 'id')->where('legal_entity_id', legalEntity()->id)->whereNotNull('uuid'),
             ],
             'filterStatus' => ['nullable', 'string', Rule::in(array_keys(Status::searchableOptions()))],
         ];

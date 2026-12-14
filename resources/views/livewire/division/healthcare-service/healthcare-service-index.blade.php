@@ -122,8 +122,8 @@
 
                         {{-- A draft has no uuid, and a service found in eHealth has no local id --}}
                         <tr wire:key="healthcare-service-{{ $service->uuid ?? $service->id }}">
-                            <td class="index-table-td-primary">{{ $service->uuid ?? '—' }}</td>
-                            <td>{{ $this->dictionaryLabels['SPECIALITY_TYPE'][$service->specialityType] ?? '—' }}</td>
+                            <td class="index-table-td-primary">{{ $service->uuid ?? '-' }}</td>
+                            <td>{{ $this->dictionaryLabels['SPECIALITY_TYPE'][$service->specialityType] ?? '-' }}</td>
                             <td>
                                 @if ($division)
                                     {{ $division->name }}
@@ -131,17 +131,17 @@
                                         {{ $division->status->label() }}
                                     </span>
                                 @else
-                                    —
+                                    -
                                 @endif
                             </td>
                             <td>
-                                {{ $this->dictionaryLabels['PROVIDING_CONDITION'][$service->providingCondition] ?? '—' }}
+                                {{ $this->dictionaryLabels['PROVIDING_CONDITION'][$service->providingCondition] ?? '-' }}
                             </td>
                             <td>
-                                {{ $this->dictionaryLabels['HEALTHCARE_SERVICE_CATEGORIES'][$service->categoryCode] ?? '—' }}
+                                {{ $this->dictionaryLabels['HEALTHCARE_SERVICE_CATEGORIES'][$service->categoryCode] ?? '-' }}
                             </td>
                             <td>
-                                {{ $this->dictionaryLabels['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$service->typeCode] ?? '—' }}
+                                {{ $this->dictionaryLabels['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$service->typeCode] ?? '-' }}
                             </td>
                             <td>
                                 @if (filled($service->licenseStatus))
@@ -149,7 +149,7 @@
                                         {{ Status::tryFrom($service->licenseStatus)?->label() ?? $service->licenseStatus }}
                                     </span>
                                 @else
-                                    —
+                                    -
                                 @endif
                             </td>
                             <td>
@@ -239,7 +239,10 @@
                                                 @can('delete', $localService)
                                                     <button
                                                         type="button"
-                                                        @click="$wire.delete({{ $localService->getKey() }})"
+                                                        @click="
+                                                            serviceId = {{ $localService->getKey() }};
+                                                            actionType = 'delete';
+                                                        "
                                                         class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!"
                                                     >
                                                         @icon('delete', 'size-5')
