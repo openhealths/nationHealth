@@ -8,9 +8,10 @@ use App\Traits\EnumUtils;
 use Illuminate\Support\Facades\Lang;
 
 /**
- * Displays the general (cumulative) verification status of Party.
+ * Party verification statuses of the PARTY_VERIFICATION_STATUSES dictionary for the overall status and verification directions.
  *
- * @see \App\Traits\ProcessesPartyVerificationResponses
+ * @see https://e-health-ua.atlassian.net/wiki/spaces/ESOZ/pages/18422661383/PARTY_VERIFICATION_STATUSES
+ * @see https://e-health-ua.atlassian.net/wiki/spaces/ESOZ/pages/20633980279/RC+_+DRACS2+Party+verification+status+model
  */
 enum VerificationStatus: string
 {
@@ -31,6 +32,15 @@ enum VerificationStatus: string
      * eHealth dictionary of party verification status reason labels.
      */
     public const string REASONS_DICTIONARY = 'PARTY_VERIFICATION_STATUS_REASONS';
+
+    /**
+     * Values of the overall party verification status (parties.verification_status).
+     */
+    public const array OVERALL_STATUSES = [
+        self::VERIFIED,
+        self::NOT_VERIFIED,
+        self::VERIFICATION_NEEDED,
+    ];
 
     /**
      * Statuses offered by the DRACS death status filter of the verification list.
