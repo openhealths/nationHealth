@@ -5,6 +5,8 @@ declare(strict_types=1);
 return [
     'position_status' => 'Статус працівника',
     'overall_verification_status' => 'Загальний статус верифікації',
+    'show_verification_details' => 'Переглянути деталі верифікації',
+    'hide_verification_details' => 'Сховати деталі верифікації',
     'add_position' => 'Додати посаду',
     'update_personal_data' => 'Оновити персональні дані',
     'work_period' => 'Період роботи',
