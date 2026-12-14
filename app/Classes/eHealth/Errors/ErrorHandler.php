@@ -6,6 +6,12 @@ namespace App\Classes\eHealth\Errors;
 
 class ErrorHandler
 {
+    /**
+     * Translate known eHealth errors and format their messages.
+     *
+     * @param  array  $error
+     * @return array{errors: list<string>}
+     */
     public function handleError(array $error)
     {
         $errorMessages = [];
@@ -21,6 +27,21 @@ class ErrorHandler
                     }
 
                     $description = $rule['description'] ?? 'No description';
+
+                    // TODO:: change it to more comprehensive translation handling (will be done in future PR)
+                    if ($entry === '$.drfo' && in_array($description, ['Does not match the signer drfo', 'has invalid format'], true)) {
+                        $translationKey = $description === 'Does not match the signer drfo'
+                            ? 'errors.ehealth.messages.signer_drfo_mismatch'
+                            : 'errors.ehealth.messages.invalid_format';
+
+                        $errorMessages[] = __(':field: :message', [
+                            'field' => __('forms.tax_id'),
+                            'message' => __($translationKey),
+                        ]);
+
+                        continue;
+                    }
+
                     if (
                         $description === 'required property issued_by was not present'
                         && preg_match('/^\$\.owner\.documents\[\d+\]\.issued_by$/D', $entry) === 1
