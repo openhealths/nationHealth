@@ -115,21 +115,7 @@
 
                 <div class="flex flex-col gap-2 pb-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
                     @if (filled($carePlan->uuid))
-                        <button
-                            type="button"
-                            class="button-sync flex items-center justify-center gap-2 whitespace-nowrap"
-                            wire:click="sync"
-                            wire:loading.attr="disabled"
-                            wire:target="sync"
-                        >
-                            <span wire:loading.remove wire:target="sync">
-                                @icon('refresh', 'w-4 h-4')
-                            </span>
-                            <span wire:loading wire:target="sync" class="animate-spin">
-                                @icon('refresh', 'w-4 h-4')
-                            </span>
-                            <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                        </button>
+                        <x-buttons.sync wire:click="sync" wire:loading.attr="disabled" wire:target="sync" />
                     @endif
 
                     @if ($this->canManageActivities && in_array(strtolower((string) $status), [CarePlanStatus::ACTIVE->value, 'new', 'pending']))

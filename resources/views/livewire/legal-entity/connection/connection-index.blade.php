@@ -16,17 +16,13 @@
             @endcan
 
             @can('sync', Connection::class)
-                <button
-                    type="button"
+                <x-buttons.sync
                     wire:click="sync"
                     wire:loading.attr="disabled"
                     wire:target="sync"
-                    class="{{ $this->isSync ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                    {{ $this->isSync ? 'disabled' : '' }}
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    <span>{{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-                </button>
+                    :disabled="$this->isSync"
+                    :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                />
             @endcan
         </div>
     </x-header-navigation>

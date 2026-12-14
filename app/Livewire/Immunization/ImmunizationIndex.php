@@ -123,6 +123,9 @@ class ImmunizationIndex extends BasePatientComponent
     protected function initializeComponent(): void
     {
         $this->getDictionary();
+
+        $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_IMMUNIZATION) ?? '';
+
         $this->loadFilterOptions();
 
         if ($this->isEHealthSearch) {

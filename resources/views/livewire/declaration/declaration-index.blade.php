@@ -17,15 +17,11 @@
 
         @can('sync', Declaration::class)
             <div class="mt-2 ml-auto flex items-center gap-2 lg:mt-0">
-                <button
-                    :key="sync - button"
-                    wire:click="{{ !$this->isSync ? 'sync' : '' }}"
-                    class="{{ $this->isSync ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                    {{ $this->isSync ? 'disabled' : '' }}
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    <span>{{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-                </button>
+                <x-buttons.sync
+                    wire:click="sync"
+                    :disabled="$this->isSync"
+                    :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                />
             </div>
         @endcan
 

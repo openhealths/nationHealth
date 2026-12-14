@@ -1,6 +1,6 @@
 @php
-    use App\Models\LegalEntity;
     use App\Enums\JobStatus;
+    use App\Models\LegalEntity;
 
     $le = $this->legalEntity;
     $isEdit = $isDetails = true;
@@ -9,112 +9,111 @@
 @endphp
 
 <div x-data="{ isDisabled: true, isEdit: @json($isEdit), activeStep: 0}">
-    <livewire:components.x-message :key="now()->timestamp"/>
+    <livewire:components.x-message :key="now()->timestamp" />
 
     <x-header-navigation class="items-start" x-data="{ showFilter: false }">
-
         <x-slot name="title">
             {{ data_get($le->edr, 'name') ?? data_get($le->edr, 'public_name') ?? __('Unnamed legal entity') }}
         </x-slot>
 
-        @if(auth()->getDefaultDriver() === 'ehealth')
+        @if (auth()->getDefaultDriver() === 'ehealth')
             @can('sync', [LegalEntity::class, $le])
-                <div class="flex flex-wrap items-end justify-between gap-4 max-w-6xl">
-                    <button
-                        wire:click="{{ !$this->isSync ? 'sync' : '' }}"
-                        class="{{ $this->isSync ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                        {{ $this->isSync ? 'disabled' : '' }}
-                    >
-                        @icon('refresh', 'w-4 h-4')
-                        <span>{{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-                    </button>
+                <div class="flex max-w-6xl flex-wrap items-end justify-between gap-4">
+                    <x-buttons.sync
+                        wire:click="sync"
+                        :disabled="$this->isSync"
+                        :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                    />
                 </div>
             @endcan
         @endif
     </x-header-navigation>
 
     <div class="shift-content pl-3.5">
-        <fieldset class="p-4 sm:p-8 sm:pb-10 mb-16 mt-6 border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 max-w-[1280px]">
+        <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
             <legend class="legend">{{ __('forms.status_in_the_system') }}</legend>
             <div class="{{ $this->statusStyle }} status-alert-full mb-6">
-                    <span class="flex-shrink-0">
-                        @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
-                    </span>
-                        <span class="ms-1">{{ $this->statusLabel }}</span>
-                </div>
+                <span class="flex-shrink-0">
+                    @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
+                </span>
+                <span class="ms-1">{{ $this->statusLabel }}</span>
+            </div>
         </fieldset>
 
-        <fieldset class="p-4 sm:p-8 sm:pb-10 mb-16 mt-6 border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 max-w-[1280px]">
+        <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
             <legend class="legend">{{ __('forms.verification_NSZU') }}</legend>
-            <div class="flow-root mt-4">
+            <div class="mt-4 flow-root">
                 <div class="max-w-screen-xl">
                     <div class="table-scroll">
-                    <table class="table-input hidden w-full table-fixed min-w-[600px] text-sm md:table">
-                        <thead class="thead-input">
-                        <tr>
-                            <th scope="col" class="px-3 py-3 th-input w-[25%]">{{__('forms.verified_NHS')}}</th>
-                            <th scope="col" class="px-3 py-3 th-input w-[25%]">{{__('forms.reviewed_NHS')}}</th>
-                            <th scope="col" class="px-3 py-3 th-input w-[50%]">{{__('forms.comment_NSZU')}}</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr>
-                            <td class="td-input break-words whitespace-nowrap max-lg:whitespace-normal align-top">
-                                @if($le->nhs_verified)
-                                    <span class="badge-green">{{__('forms.verified_NHS')}}</span>
-                                @else
-                                    <span class="badge-red">{{__('forms.not_verified')}}</span>
-                                @endif
-                            </td>
-                            <td class="td-input break-words whitespace-nowrap max-lg:whitespace-normal align-top">
-                                @if($le->nhs_reviewed)
-                                    <span class="badge-green">{{__('forms.yes')}}</span>
-                                @else
-                                    <span class="badge-red">{{__('forms.no')}}</span>
-                                @endif
-                            </td>
-                            <td class="max-lg:px-6 max-lg:py-4 max-lg:break-words max-lg:whitespace-normal max-lg:align-top">
-                                {{ $le->nhs_comment }}
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
-                    <dl class="space-y-4 md:hidden">
-                        <div>
-                            <dt class="default-label">{{ __('forms.verified_NHS') }}</dt>
-                            <dd>
-                                <span class="{{ $le->nhs_verified ? 'badge-green' : 'badge-red' }}">
-                                    {{ $le->nhs_verified ? __('forms.verified_NHS') : __('forms.not_verified') }}
-                                </span>
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="default-label">{{ __('forms.reviewed_NHS') }}</dt>
-                            <dd>
-                                <span class="{{ $le->nhs_reviewed ? 'badge-green' : 'badge-red' }}">
-                                    {{ $le->nhs_reviewed ? __('forms.yes') : __('forms.no') }}
-                                </span>
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="default-label">{{ __('forms.comment_NSZU') }}</dt>
-                            <dd class="text-sm text-gray-700 dark:text-gray-300">{{ $le->nhs_comment ?? '-' }}</dd>
-                        </div>
-                    </dl>
+                        <table class="table-input hidden w-full min-w-[600px] table-fixed text-sm md:table">
+                            <thead class="thead-input">
+                                <tr>
+                                    <th scope="col" class="th-input w-[25%] px-3 py-3">
+                                        {{ __('forms.verified_NHS') }}
+                                    </th>
+                                    <th scope="col" class="th-input w-[25%] px-3 py-3">
+                                        {{ __('forms.reviewed_NHS') }}
+                                    </th>
+                                    <th scope="col" class="th-input w-[50%] px-3 py-3">
+                                        {{ __('forms.comment_NSZU') }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="td-input align-top break-words whitespace-nowrap max-lg:whitespace-normal">
+                                        @if ($le->nhs_verified)
+                                            <span class="badge-green">{{ __('forms.verified_NHS') }}</span>
+                                        @else
+                                            <span class="badge-red">{{ __('forms.not_verified') }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="td-input align-top break-words whitespace-nowrap max-lg:whitespace-normal">
+                                        @if ($le->nhs_reviewed)
+                                            <span class="badge-green">{{ __('forms.yes') }}</span>
+                                        @else
+                                            <span class="badge-red">{{ __('forms.no') }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="max-lg:px-6 max-lg:py-4 max-lg:align-top max-lg:break-words max-lg:whitespace-normal">
+                                        {{ $le->nhs_comment }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <dl class="space-y-4 md:hidden">
+                            <div>
+                                <dt class="default-label">{{ __('forms.verified_NHS') }}</dt>
+                                <dd>
+                                    <span class="{{ $le->nhs_verified ? 'badge-green' : 'badge-red' }}">
+                                        {{ $le->nhs_verified ? __('forms.verified_NHS') : __('forms.not_verified') }}
+                                    </span>
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="default-label">{{ __('forms.reviewed_NHS') }}</dt>
+                                <dd>
+                                    <span class="{{ $le->nhs_reviewed ? 'badge-green' : 'badge-red' }}">
+                                        {{ $le->nhs_reviewed ? __('forms.yes') : __('forms.no') }}
+                                    </span>
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="default-label">{{ __('forms.comment_NSZU') }}</dt>
+                                <dd class="text-sm text-gray-700 dark:text-gray-300">{{ $le->nhs_comment ?? '-' }}</dd>
+                            </div>
+                        </dl>
                     </div>
                 </div>
             </div>
         </fieldset>
 
         {{-- E D R --}}
-        <fieldset class="p-4 sm:p-8 sm:pb-10 mb-16 mt-6 border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 max-w-[1280px]">
+        <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
             <legend class="legend">{{ __('forms.state_of_the_NMP') }}</legend>
 
-            <span class="text-xs text-gray-500 dark:text-gray-400 mb-2 block">
-                {{ __('forms.edr.edrStatus') }}
-            </span>
+            <span class="mb-2 block text-xs text-gray-500 dark:text-gray-400"> {{ __('forms.edr.edrStatus') }} </span>
             <div id="edrStatus" class="{{ $this->edrStatusStyle }} status-alert-full mb-6">
-
                 <span class="flex-shrink-0">
                     @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
                 </span>
@@ -135,12 +134,7 @@
                             readonly
                         />
 
-                        <label
-                            for="edrEdrpou"
-                            class="label"
-                        >
-                            {{ __('forms.edr.edrpou') }}
-                        </label>
+                        <label for="edrEdrpou" class="label"> {{ __('forms.edr.edrpou') }} </label>
                     </div>
 
                     {{-- NAME --}}
@@ -155,12 +149,7 @@
                             reaodonly
                         />
 
-                        <label
-                            for="edrName"
-                            class="label"
-                        >
-                            {{ __('forms.full_name_division') }}
-                        </label>
+                        <label for="edrName" class="label"> {{ __('forms.full_name_division') }} </label>
                     </div>
 
                     {{-- EDR UUID --}}
@@ -175,12 +164,7 @@
                             readonly
                         />
 
-                        <label
-                            for="edrUuid"
-                            class="label"
-                        >
-                            {{ __('forms.edr.uuid') }}
-                        </label>
+                        <label for="edrUuid" class="label"> {{ __('forms.edr.uuid') }} </label>
                     </div>
 
                     {{-- PUBLIC NAME --}}
@@ -195,12 +179,7 @@
                             readonly
                         />
 
-                        <label
-                            for="publicName"
-                            class="label"
-                        >
-                            {{ __('forms.public_name') }}
-                        </label>
+                        <label for="publicName" class="label"> {{ __('forms.public_name') }} </label>
                     </div>
 
                     {{-- SHORT NAME --}}
@@ -215,12 +194,7 @@
                             readonly
                         />
 
-                        <label
-                            for="shortName"
-                            class="label"
-                        >
-                            {{ __('forms.abbreviated_name') }}
-                        </label>
+                        <label for="shortName" class="label"> {{ __('forms.abbreviated_name') }} </label>
                     </div>
 
                     {{-- ORGANIZATIONAL LEGAL FORM --}}
@@ -235,12 +209,7 @@
                             readonly
                         />
 
-                        <label
-                            for="legalForm"
-                            class="label"
-                        >
-                            {{ __('forms.organizational_legal_form') }}
-                        </label>
+                        <label for="legalForm" class="label"> {{ __('forms.organizational_legal_form') }} </label>
                     </div>
 
                     {{-- ADDRESS REGISTRATION NMP --}}
@@ -257,9 +226,7 @@
                             readonly
                         />
 
-                        <label for="addressCountry" class="label z-10">
-                            {{ __('forms.country') }}
-                        </label>
+                        <label for="addressCountry" class="label z-10"> {{ __('forms.country') }} </label>
                     </div>
 
                     {{-- ZIP --}}
@@ -274,9 +241,7 @@
                             readonly
                         />
 
-                        <label for="addressZip" class="label z-10">
-                            {{ __('forms.zip_code') }}
-                        </label>
+                        <label for="addressZip" class="label z-10"> {{ __('forms.zip_code') }} </label>
                     </div>
 
                     {{-- FULL ADDRESS --}}
@@ -291,38 +256,29 @@
                             readonly
                         />
 
-                        <label
-                            for="addressRegistrationNMP"
-                            class="label"
-                        >
-                            {{ __('forms.address') }}
-                        </label>
+                        <label for="addressRegistrationNMP" class="label"> {{ __('forms.address') }} </label>
                     </div>
 
                     <div
                         x-data="{ open: false }"
-                        class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden shadow-sm"
+                        class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
                     >
                         <h2>
                             <button
                                 type="button"
-                                class="flex items-center justify-between w-full px-6 py-4 text-left group cursor-pointer"
-                                @click="open = !open"
+                                class="group flex w-full cursor-pointer items-center justify-between px-6 py-4 text-left"
+                                @click="open = ! open"
                                 :aria-expanded="open"
                             >
-                                    <span class="text-base font-semibold text-gray-900 dark:text-white">
-                                        {{ __('Детальні дані про адресу реєстрації') }}
-                                    </span>
+                                <span class="text-base font-semibold text-gray-900 dark:text-white">
+                                    {{ __('Детальні дані про адресу реєстрації') }}
+                                </span>
                                 @icon('chevron-down', 'w-5 h-5 text-gray-400 transition-transform group-aria-expanded:rotate-180 shrink-0')
                             </button>
                         </h2>
 
-                        <div
-                            x-cloak
-                            x-show="open"
-                            wire:ignore.self
-                        >
-                            <div class="px-6 pb-6 border-t border-gray-100 dark:border-gray-700 pt-6">
+                        <div x-cloak x-show="open" wire:ignore.self>
+                            <div class="border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
                                 <div class="form-row-2">
                                     <div class="form-group group">
                                         <input
@@ -354,7 +310,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            id='edrAddressStreet'
+                                            id="edrAddressStreet"
                                             class="input peer"
                                             placeholder=" "
                                             readonly
@@ -366,7 +322,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            id='edrAddressHouseType'
+                                            id="edrAddressHouseType"
                                             class="input peer"
                                             placeholder=" "
                                             readonly
@@ -379,7 +335,7 @@
                                         <input
                                             type="text"
                                             class="input peer"
-                                            id='edrAddressHouse'
+                                            id="edrAddressHouse"
                                             placeholder=" "
                                             readonly
                                             value="{{ __(Arr::get($le->edr, 'registration_address.parts.house', '-') ?? '-') }}"
@@ -395,19 +351,22 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            id='edrAddressBuildingType'
+                                            id="edrAddressBuildingType"
                                             class="input peer"
                                             placeholder=" "
                                             readonly
                                             value="{{ __(Arr::get($le->edr, 'registration_address.parts.building_type', '-') ?? '-') }}"
                                         />
-                                        <label for="edrAddressBuildingType" class="label">{{ __('forms.subtype') }}</label>
+                                        <label
+                                            for="edrAddressBuildingType"
+                                            class="label"
+                                        >{{ __('forms.subtype') }}</label>
                                     </div>
 
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            id='edrAddressBuilding'
+                                            id="edrAddressBuilding"
                                             class="input peer"
                                             placeholder=" "
                                             readonly
@@ -424,25 +383,31 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            id='edrAddressLodgementType'
+                                            id="edrAddressLodgementType"
                                             class="input peer"
                                             placeholder=" "
                                             readonly
                                             value="{{ __(Arr::get($le->edr, 'registration_address.parts.num_type', '-') ?? '-') }}"
                                         />
-                                        <label for="edrAddressLodgementType" class="label">{{ __('forms.type') }}</label>
+                                        <label
+                                            for="edrAddressLodgementType"
+                                            class="label"
+                                        >{{ __('forms.type') }}</label>
                                     </div>
 
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            id='edrAddressLodgementNumber'
+                                            id="edrAddressLodgementNumber"
                                             class="input peer"
                                             placeholder=" "
                                             readonly
                                             value="{{ __(Arr::get($le->edr, 'registration_address.parts.num', '-') ?? '-') }}"
                                         />
-                                        <label for="edrAddressLodgementNumber" class="label">{{ __('forms.number') }}</label>
+                                        <label
+                                            for="edrAddressLodgementNumber"
+                                            class="label"
+                                        >{{ __('forms.number') }}</label>
                                     </div>
                                 </div>
                             </div>
@@ -450,16 +415,22 @@
                     </div>
                 </div>
 
-                <div class="lg:mt-0 lg:min-w-[280px] lg:flex-shrink-0 space-y-4">
-                <p class="text-base font-semibold text-gray-900 dark:text-gray-200 mb-4">{{ __('forms.edr.kved') . ':' }}</p>
+                <div class="space-y-4 lg:mt-0 lg:min-w-[280px] lg:flex-shrink-0">
+                    <p class="mb-4 text-base font-semibold text-gray-900 dark:text-gray-200">
+                        {{ __('forms.edr.kved') . ':' }}
+                    </p>
 
-                    <div class="text-sm text-gray-900 dark:text-gray-200 space-y-4">
+                    <div class="space-y-4 text-sm text-gray-900 dark:text-gray-200">
                         <div>
-                            <p class="mb-2 font-semibold text-gray-600 dark:text-gray-400">{{ __('forms.edr.main_kved') }}</p>
+                            <p class="mb-2 font-semibold text-gray-600 dark:text-gray-400">
+                                {{ __('forms.edr.main_kved') }}
+                            </p>
                             <p class="ms-2">{{ __($mainKVED['code'] . ' ' . $mainKVED['name'] ?? '') }}</p>
                         </div>
                         <div>
-                            <p class="mb-2 font-semibold text-gray-600 dark:text-gray-400">{{ __('forms.edr.additional_kveds') }}</p>
+                            <p class="mb-2 font-semibold text-gray-600 dark:text-gray-400">
+                                {{ __('forms.edr.additional_kveds') }}
+                            </p>
 
                             @foreach ($additionalKVEDs as $kved)
                                 <p class="ms-2">{{ __($kved['code'] . ' ' . $kved['name'] ?? '') }}</p>
@@ -471,26 +442,26 @@
         </fieldset>
 
         {{-- REORGANIZATION --}}
-        <fieldset class="p-4 sm:p-8 sm:pb-10 mb-16 mt-6 border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 max-w-[1280px]">
+        <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
             <legend class="legend">{{ __('forms.participation_reorganization') }}</legend>
 
             @if ($le->status !== 'REORGANIZED')
                 @if ($this->relatedLegalEntities->isEmpty())
-                <div class="status-alert-green status-alert-full mb-6">
-                    <span class="flex-shrink-0">
-                        @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
-                    </span>
+                    <div class="status-alert-green status-alert-full mb-6">
+                        <span class="flex-shrink-0">
+                            @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
+                        </span>
 
-                    <span class="ms-1">{{__('forms.not_process_of_reorganization')}}</span>
-                </div>
+                        <span class="ms-1">{{ __('forms.not_process_of_reorganization') }}</span>
+                    </div>
                 @else
-                <div class="status-info-cyan status-alert-full mb-6">
-                    <span class="flex-shrink-0">
-                        @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
-                    </span>
+                    <div class="status-info-cyan status-alert-full mb-6">
+                        <span class="flex-shrink-0">
+                            @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
+                        </span>
 
-                    <span class="ms-1">{{__('forms.le_accessor')}}</span>
-                </div>
+                        <span class="ms-1">{{ __('forms.le_accessor') }}</span>
+                    </div>
                 @endif
             @else
                 <div class="status-alert-red status-alert-full mb-6">
@@ -498,55 +469,55 @@
                         @icon('alert-circle', 'w-5 h-5 text-red-500 mr-3')
                     </span>
 
-                    <span class="ms-1">{{__('forms.process_of_reorganization')}}</span>
+                    <span class="ms-1">{{ __('forms.process_of_reorganization') }}</span>
                 </div>
             @endif
 
-            @if($this->relatedLegalEntities->isNotEmpty() || $parentLegalEntity)
-            <div class=" lg:mt-0 lg:min-w-[280px] lg:-ml-1 space-y-4">
-                <p class="text-base font-semibold text-gray-900 dark:text-gray-200 mb-4">{{__('forms.reorg_related_legal_entities')}}:</p>
+            @if ($this->relatedLegalEntities->isNotEmpty() || $parentLegalEntity)
+                <div class="space-y-4 lg:mt-0 lg:-ml-1 lg:min-w-[280px]">
+                    <p class="mb-4 text-base font-semibold text-gray-900 dark:text-gray-200">
+                        {{ __('forms.reorg_related_legal_entities') }}:
+                    </p>
 
-                <ul class="list-disc list-inside">
-                    @if($parentLegalEntity)
-                        <li class="ms-4">{{ $parentLegalEntity->edr['name'] ?? __('forms.name_not_defined') }}</li>
-                    @endif
+                    <ul class="list-inside list-disc">
+                        @if ($parentLegalEntity)
+                            <li class="ms-4">{{ $parentLegalEntity->edr['name'] ?? __('forms.name_not_defined') }}</li>
+                        @endif
 
-                    @foreach ($this->relatedLegalEntities as $relatedLegalEntity)
-                        <li class="ms-4">{{ $relatedLegalEntity->name }}</li>
-                    @endforeach
-                </ul>
-            </div>
+                        @foreach ($this->relatedLegalEntities as $relatedLegalEntity)
+                            <li class="ms-4">{{ $relatedLegalEntity->name }}</li>
+                        @endforeach
+                    </ul>
+                </div>
             @endif
 
             <!-- TODO: restore this functionality later -->
-            @if(false)
-            <div class="flex items-center gap-4 mt-6">
-                <a href=" "
-                class="cursor-pointer text-blue-600 hover:text-blue-800 flex items-center gap-1">
-                    @icon('download', 'w-4 h-4 text-blue-600 hover:text-blue-800')
-                    <span class="text-sm">{{ __('forms.download_list_employees') }}</span>
-                </a>
+            @if (false)
+                <div class="mt-6 flex items-center gap-4">
+                    <a href=" " class="flex cursor-pointer items-center gap-1 text-blue-600 hover:text-blue-800">
+                        @icon('download', 'w-4 h-4 text-blue-600 hover:text-blue-800')
+                        <span class="text-sm">{{ __('forms.download_list_employees') }}</span>
+                    </a>
 
-                <a href=" "
-                class="cursor-pointer text-blue-600 hover:text-blue-800 flex items-center gap-1">
-                    @icon('upload', 'w-4 h-4 text-blue-600 hover:text-blue-800')
-                    <span class="text-sm">{{ __('forms.upload_employee_list') }}</span>
-                </a>
-            </div>
+                    <a href=" " class="flex cursor-pointer items-center gap-1 text-blue-600 hover:text-blue-800">
+                        @icon('upload', 'w-4 h-4 text-blue-600 hover:text-blue-800')
+                        <span class="text-sm">{{ __('forms.upload_employee_list') }}</span>
+                    </a>
+                </div>
             @endif
         </fieldset>
 
         {{-- STEPS --}}
         <fieldset x-bind:disabled="isDisabled">
-                @include('livewire.legal-entity.step._step_edrpou')
-                @include('livewire.legal-entity.step._step_owner')
-                @include('livewire.legal-entity.step._step_contact')
-                @include('livewire.legal-entity.step._step_residence_address')
-                @include('livewire.legal-entity.step._step_accreditation')
-                @include('livewire.legal-entity.step._step_license')
-                @include('livewire.legal-entity.step._step_additional_information')
+            @include('livewire.legal-entity.step._step_edrpou')
+            @include('livewire.legal-entity.step._step_owner')
+            @include('livewire.legal-entity.step._step_contact')
+            @include('livewire.legal-entity.step._step_residence_address')
+            @include('livewire.legal-entity.step._step_accreditation')
+            @include('livewire.legal-entity.step._step_license')
+            @include('livewire.legal-entity.step._step_additional_information')
 
-            <div class="mt-6 flex flex-col gap-6 xl:flex-row justify-between items-center max-w-[1280px]">
+            <div class="mt-6 flex max-w-[1280px] flex-col items-center justify-between gap-6 xl:flex-row">
                 <div class="form-group group">
                     <div class="form-row mx-5 mb-6 sm:w-1/2 lg:w-1/2">
                         <div class="form-group group opacity-50">
@@ -574,10 +545,7 @@
                             checked
                             disabled
                         />
-                        <label
-                            for="public_offer_consent"
-                            class="steps-agreement_label !text-xs"
-                        >
+                        <label for="public_offer_consent" class="steps-agreement_label !text-xs">
                             {{ __(dictionary()->basics()->byName('LE_CONSENT_TEXT')->value('description')) }}
                         </label>
                     </div>
@@ -586,16 +554,22 @@
         </fieldset>
 
         {{-- BUTTONS --}}
-        <div class="flex gap-2 items-center additional-actions">
-            <a role="button"
-                class="alternative-button cursor-pointer !mb-0 inline-flex items-center leading-none"
-                href="javascript:history.back()">
+        <div class="additional-actions flex items-center gap-2">
+            <a
+                role="button"
+                class="alternative-button !mb-0 inline-flex cursor-pointer items-center leading-none"
+                href="javascript:history.back()"
+            >
                 {{ __('forms.back') }}
             </a>
 
-            @if(auth()->getDefaultDriver() === 'ehealth')
+            @if (auth()->getDefaultDriver() === 'ehealth')
                 @can('edit', [LegalEntity::class, $le])
-                    <a role="button" class="default-button cursor-pointer inline-flex items-center leading-none !mb-0" href="{{ route('legal-entity.edit', [legalEntity()]) }}">
+                    <a
+                        role="button"
+                        class="default-button !mb-0 inline-flex cursor-pointer items-center leading-none"
+                        href="{{ route('legal-entity.edit', [legalEntity()]) }}"
+                    >
                         {{ __('forms.edit') }}
                     </a>
                 @endcan

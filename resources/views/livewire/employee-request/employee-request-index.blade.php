@@ -9,16 +9,9 @@
         <x-slot name="title">{{ __('forms.application_register') }}</x-slot>
 
         <div class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap">
-            <button
-                wire:click="{{ !$this->isSync ? 'sync' : '' }}"
-                wire:loading.attr="disabled"
-                class="{{ $this->isSync ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                {{ $this->isSync ? 'disabled' : '' }}
-            >
-                <span wire:loading.remove wire:target="sync">@icon('refresh', 'w-4 h-4')</span>
-                <span wire:loading wire:target="sync" class="animate-spin">@icon('refresh', 'w-4 h-4')</span>
-                <span>{{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.sync_all') }}</span>
-            </button>
+            <x-buttons.sync wire:click="sync" wire:loading.attr="disabled" :disabled="$this->isSync">
+                {{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.sync_all') }}
+            </x-buttons.sync>
         </div>
 
         <x-slot name="navigation">
@@ -88,9 +81,7 @@
                                 </span>
                             </td>
 
-                            <td>
-                                {{ ($request->inserted_at ?? $request->created_at)?->format('d.m.Y H:i') ?? '-' }}
-                            </td>
+                            <td>{{ ($request->inserted_at ?? $request->created_at)?->format('d.m.Y H:i') ?? '-' }}</td>
 
                             <td class="whitespace-nowrap">
                                 @if ($request->isLocalDraft())
@@ -104,9 +95,9 @@
 
                             <td class="index-table-td-actions">
                                 @include('livewire.employee.parts.actions-dropdown', [
-                                                                                                                'position' => $request,
-                                                                                                                'permissions' => $permissions
-                                                                                                            ])
+                                    'position' => $request,
+                                    'permissions' => $permissions,
+                                ])
                             </td>
                         </tr>
                     @endforeach

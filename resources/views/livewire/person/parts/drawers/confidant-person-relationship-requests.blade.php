@@ -14,10 +14,9 @@
             </select>
             <label class="label" for="filterRequestStatus">{{ __('forms.status.label') }}</label>
         </div>
-        <button wire:click.prevent="syncConfidantPersonRelationshipRequestsList" type="button" class="button-sync">
-            @icon('refresh', 'w-4 h-4 mr-2')
+        <x-buttons.sync wire:click.prevent="syncConfidantPersonRelationshipRequestsList">
             {{ __('patients.sync_requests') }}
-        </button>
+        </x-buttons.sync>
     </div>
 
     <div class="table-scroll">

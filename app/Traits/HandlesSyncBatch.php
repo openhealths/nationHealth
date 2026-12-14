@@ -68,9 +68,7 @@ trait HandlesSyncBatch
      * @param  JobStatus  $status
      * @return void
      */
-    protected function onSyncStatusChanged(string $entityType, JobStatus $status): void
-    {
-    }
+    protected function onSyncStatusChanged(string $entityType, JobStatus $status): void {}
 
     /**
      * Whether the user has access to all the patient's records being synced: an active declaration (ABAC rule 1) or an
@@ -107,7 +105,7 @@ trait HandlesSyncBatch
             'device_dispense' => 'device-dispenses',
             'encounter' => 'encounters',
             'episode' => 'episodes',
-            default => 'patients'
+            default => 'patients',
         };
     }
 
@@ -123,9 +121,9 @@ trait HandlesSyncBatch
         $batchName = $this->getBatchName($entityType);
         $runningBatches = $fresh
             ? $this->findRunningBatchesByLegalEntity(legalEntity()->id)
-            : once(fn () => $this->findRunningBatchesByLegalEntity(legalEntity()->id));
+            : once(fn() => $this->findRunningBatchesByLegalEntity(legalEntity()->id));
 
-        return $runningBatches->contains(fn (stdClass $batch): bool => $this->isPatientBatch($batch, $batchName));
+        return $runningBatches->contains(fn(stdClass $batch): bool => $this->isPatientBatch($batch, $batchName));
     }
 
     /**
@@ -147,25 +145,34 @@ trait HandlesSyncBatch
     }
 
     /**
-     * Returns true if the caller must not start a full sync: the entity sync of this patient is already running
-     * (e.g. a concurrent request has just restarted its failed batch), or it is paused or failed and has a failed batch
-     * to resume. Handle it with handleResumeLogic().
+     * Returns true if the entity sync of this patient paused or failed and has a failed batch to resume, so the sync
+     * button offers to retry it.
      *
-     * The status is stored per legal entity, so it may be left by the sync of another patient.
+     * The status is stored per legal entity and may be left by the sync of another patient, so the failed batch of this
+     * patient is checked as well.
+     *
+     * @param  string  $entityType
+     * @return bool
+     */
+    protected function isSyncRetryable(string $entityType): bool
+    {
+        $status = $this->getSyncStatus($entityType);
+
+        return ($status === JobStatus::PAUSED->value || $status === JobStatus::FAILED->value)
+            && $this->findFailedBatchForPatient($entityType) !== null;
+    }
+
+    /**
+     * Returns true if the caller must not start a full sync: the entity sync of this patient is already running
+     * (e.g. a concurrent request has just restarted its failed batch), or it is retryable. Handle it with
+     * handleResumeLogic().
      *
      * @param  string  $entityType
      * @return bool
      */
     protected function shouldResumeSync(string $entityType): bool
     {
-        if ($this->isSyncProcessing($entityType, fresh: true)) {
-            return true;
-        }
-
-        $status = $this->getSyncStatus($entityType);
-
-        return ($status === JobStatus::PAUSED->value || $status === JobStatus::FAILED->value)
-            && $this->findFailedBatchForPatient($entityType) !== null;
+        return $this->isSyncProcessing($entityType, fresh: true) || $this->isSyncRetryable($entityType);
     }
 
     /**
@@ -190,7 +197,7 @@ trait HandlesSyncBatch
         $batchName = $this->getBatchName($entityType);
 
         return $this->findFailedBatchesByLegalEntity(legalEntity()->id, 'ASC')
-            ->filter(fn (stdClass $batch): bool => $this->isPatientBatch($batch, $batchName))
+            ->filter(fn(stdClass $batch): bool => $this->isPatientBatch($batch, $batchName))
             ->values();
     }
 
@@ -298,7 +305,7 @@ trait HandlesSyncBatch
                 $user,
                 $encryptedToken,
                 legalEntity(),
-                fn () => legalEntity()->setEntityStatus(JobStatus::PROCESSING, $entityConstant)
+                fn() => legalEntity()->setEntityStatus(JobStatus::PROCESSING, $entityConstant),
             );
 
             if ($isRestarted) {
@@ -341,12 +348,12 @@ trait HandlesSyncBatch
             ->withOption('person_id', $this->personId)
             ->withOption('preperson_id', $this->prepersonId)
             ->withOption('has_patient_access', $hasPatientAccess)
-            ->then(static fn () => User::find($userId)?->notify(new SyncNotification($entityType, 'completed')))
+            ->then(static fn() => User::find($userId)?->notify(new SyncNotification($entityType, 'completed')))
             ->catch(static function (Batch $batch, Throwable $exception) use ($userId, $entityType, $patientUuid): void {
                 Log::error(ucfirst($entityType) . ' sync batch failed.', [
                     'batch_id' => $batch->id,
                     'patient_uuid' => $patientUuid,
-                    'exception' => $exception
+                    'exception' => $exception,
                 ]);
                 User::find($userId)?->notify(new SyncNotification($entityType, 'failed'));
             })

@@ -48,15 +48,11 @@
             @endcan
 
             @can('sync', Employee::class)
-                <button
-                    wire:click="{{ !$this->isSync ? 'sync' : '' }}"
-                    type="button"
-                    class="{{ $this->isSync ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                    {{ $this->isSync ? 'disabled' : '' }}
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    <span>{{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-                </button>
+                <x-buttons.sync
+                    wire:click="sync"
+                    :disabled="$this->isSync"
+                    :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                />
             @endcan
         </div>
 
@@ -137,9 +133,7 @@
                                         id="filter_phone"
                                     />
                                     @icon('tabler-phone', 'pointer-events-none absolute top-2.5 left-2 size-5 text-gray-500 dark:text-gray-400')
-                                    <label for="filter_phone" class="label pl-10">
-                                        {{ __('forms.phone') }}
-                                    </label>
+                                    <label for="filter_phone" class="label pl-10"> {{ __('forms.phone') }} </label>
                                 </div>
                                 <div class="form-group group">
                                     <input
@@ -151,9 +145,7 @@
                                         placeholder=" "
                                         autocomplete="off"
                                     />
-                                    <label for="filter_email" class="label">
-                                        {{ __('forms.email') }}
-                                    </label>
+                                    <label for="filter_email" class="label"> {{ __('forms.email') }} </label>
                                 </div>
                                 @if ($permissions['employee_admin_hr'])
                                     <div class="form-group group">
@@ -166,9 +158,7 @@
                                             placeholder=" "
                                             autocomplete="off"
                                         />
-                                        <label for="filter_tax_id" class="label">
-                                            {{ __('forms.rnokpp') }}
-                                        </label>
+                                        <label for="filter_tax_id" class="label"> {{ __('forms.rnokpp') }} </label>
                                     </div>
                                 @endif
                             </div>
@@ -185,9 +175,7 @@
                                             <option value="{{ $key }}">{{ $value }}</option>
                                         @endforeach
                                     </select>
-                                    <label for="filter_role" class="label">
-                                        {{ __('forms.employee_type') }}
-                                    </label>
+                                    <label for="filter_role" class="label"> {{ __('forms.employee_type') }} </label>
                                 </div>
                                 <div class="form-group group">
                                     <select
@@ -201,9 +189,7 @@
                                             <option value="{{ $key }}">{{ $value }}</option>
                                         @endforeach
                                     </select>
-                                    <label for="filter_position" class="label">
-                                        {{ __('forms.position') }}
-                                    </label>
+                                    <label for="filter_position" class="label"> {{ __('forms.position') }} </label>
                                 </div>
                                 <div class="form-group group">
                                     <select
@@ -218,9 +204,7 @@
                                             <option value="{{ $division['id'] }}">{{ $division['name'] }}</option>
                                         @endforeach
                                     </select>
-                                    <label for="filter_division" class="label">
-                                        {{ __('forms.division_name') }}
-                                    </label>
+                                    <label for="filter_division" class="label"> {{ __('forms.division_name') }} </label>
                                 </div>
                             </div>
                             <div class="form-row-3">
@@ -288,7 +272,10 @@
                             <div class="min-w-0 space-y-3">
                                 <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
                                     @if ($mobilePhone = $party->phones->firstWhere('type', 'MOBILE'))
-                                        <a href="tel:{{ $mobilePhone->number }}" class="inline-flex items-center gap-2 hover:underline">
+                                        <a
+                                            href="tel:{{ $mobilePhone->number }}"
+                                            class="inline-flex items-center gap-2 hover:underline"
+                                        >
                                             @icon('tabler-phone', 'size-5 shrink-0')
                                             {{ $mobilePhone->number }}
                                         </a>
@@ -324,9 +311,7 @@
                                                 $streamStatus = $verificationDetails[$direction->value]['verification_status'] ?? null;
                                             @endphp
                                             <div @class(['order-last' => $direction === VerificationDirection::MVS_PASSPORT])>
-                                                <dt class="inline">
-                                                    {{ $direction->label() }}:
-                                                </dt>
+                                                <dt class="inline">{{ $direction->label() }}:</dt>
                                                 <dd class="inline">
                                                     {{ $streamStatus ? ($dictionaries[VerificationStatus::DICTIONARY][$streamStatus] ?? (VerificationStatus::tryFrom($streamStatus)?->label() ?? $streamStatus)) : '—' }}
                                                 </dd>
@@ -370,18 +355,14 @@
                                 <table class="table-input w-full min-w-[600px] table-auto text-sm">
                                     <thead class="thead-input">
                                         <tr>
-                                            <th scope="col" class="th-input w-1/5">
-                                                {{ __('forms.position') }}
-                                            </th>
+                                            <th scope="col" class="th-input w-1/5">{{ __('forms.position') }}</th>
                                             <th scope="col" class="th-input w-[19%]">
                                                 {{ __('forms.employee_type') }}
                                             </th>
                                             <th scope="col" class="th-input w-[19%]">
                                                 {{ __('forms.division_name') }}
                                             </th>
-                                            <th scope="col" class="th-input w-1/5">
-                                                {{ __('forms.email') }}
-                                            </th>
+                                            <th scope="col" class="th-input w-1/5">{{ __('forms.email') }}</th>
                                             <th scope="col" class="th-input w-[10%]">{{ __('forms.status.label') }}</th>
                                             @if ($hasAnyActionInTable)
                                                 <th scope="col" class="th-input w-[7%] text-center">
@@ -422,16 +403,25 @@
 
                                                 <td class="td-input align-top wrap-anywhere whitespace-normal">
                                                     @if ($positionEmails->isNotEmpty())
-                                                        <a href="mailto:{{ $positionEmails->first() }}" class="hover:underline">
+                                                        <a
+                                                            href="mailto:{{ $positionEmails->first() }}"
+                                                            class="hover:underline"
+                                                        >
                                                             {{ $positionEmails->first() }}
                                                         </a>
                                                         @if ($positionEmails->count() > 1)
                                                             <details class="mt-1">
-                                                                <summary class="cursor-pointer text-xs" aria-label="{{ __('forms.show_all_emails') }}">
+                                                                <summary
+                                                                    class="cursor-pointer text-xs"
+                                                                    aria-label="{{ __('forms.show_all_emails') }}"
+                                                                >
                                                                     +{{ $positionEmails->count() - 1 }}
                                                                 </summary>
                                                                 @foreach ($positionEmails->skip(1) as $email)
-                                                                    <a href="mailto:{{ $email }}" class="block hover:underline">
+                                                                    <a
+                                                                        href="mailto:{{ $email }}"
+                                                                        class="block hover:underline"
+                                                                    >
                                                                         {{ $email }}
                                                                     </a>
                                                                 @endforeach

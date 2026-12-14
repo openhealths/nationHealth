@@ -8,17 +8,11 @@
 
         <div class="mt-3 ml-0 flex flex-col gap-1 self-start">
             @can('syncVerification', Party::class)
-                <button
-                    type="button"
-                    wire:click="{{ !$isSyncing ? 'sync' : '' }}"
-                    @disabled($isSyncing)
-                    class="{{ $isSyncing ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    {{ __('forms.synchronise_with_eHealth') }}
-                </button>
-                @if ($canDetailsSync && ! $canBulkSync)
-                    <p class="max-w-md text-sm text-gray-500">{{ __('party_verification.messages.sync_details_hint') }}</p>
+                <x-buttons.sync wire:click="sync" :disabled="$isSyncing" />
+                @if ($canDetailsSync && !$canBulkSync)
+                    <p class="max-w-md text-sm text-gray-500">
+                        {{ __('party_verification.messages.sync_details_hint') }}
+                    </p>
                 @endif
             @endcan
         </div>
@@ -42,10 +36,7 @@
                                 </option>
                             @endforeach
                         </select>
-                        <label
-                            for="dracsDeathStatus"
-                            class="label"
-                        >{{ __('forms.dracs_status') }}</label>
+                        <label for="dracsDeathStatus" class="label">{{ __('forms.dracs_status') }}</label>
                     </div>
                 </div>
             </div>
@@ -53,7 +44,7 @@
             @forelse ($verifications as $item)
                 <fieldset
                     wire:key="verif-{{ $item['party_id'] }}"
-                    class="mt-6 mb-8 min-w-0 max-w-6xl rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
+                    class="mt-6 mb-8 max-w-6xl min-w-0 rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
                 >
                     <legend class="legend">{{ $item['party_name'] }}</legend>
 
@@ -83,9 +74,7 @@
                                             {{ $direction->label() }}
                                         </th>
                                     @endforeach
-                                    <th scope="col" class="th-input w-px text-center">
-                                        {{ __('forms.actions') }}
-                                    </th>
+                                    <th scope="col" class="th-input w-px text-center">{{ __('forms.actions') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -103,9 +92,7 @@
                                     @endforeach
                                     <td class="td-input text-center align-middle">
                                         @if ($item['local_id'])
-                                            <x-patient.record-actions
-                                                :href="route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']])"
-                                            />
+                                            <x-patient.record-actions :href="route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']])" />
                                         @else
                                             <span title="{{ __('forms.party_not_found_locally') }}">—</span>
                                         @endif
@@ -116,7 +103,9 @@
                     </div>
 
                     @if (empty($item['details']))
-                        <p class="mt-3 text-sm text-gray-500">{{ __('party_verification.messages.directions_not_synced') }}</p>
+                        <p class="mt-3 text-sm text-gray-500">
+                            {{ __('party_verification.messages.directions_not_synced') }}
+                        </p>
                     @endif
                 </fieldset>
             @empty

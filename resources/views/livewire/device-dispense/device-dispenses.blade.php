@@ -1,4 +1,3 @@
-@use(App\Enums\JobStatus)
 @use(App\Enums\DeviceDispense\Status)
 
 <x-layouts.patient
@@ -8,23 +7,13 @@
     :activeTab="'device-dispenses'"
 >
     <x-slot name="headerActions">
-        @php
-            $isSyncing = $syncStatus === JobStatus::PROCESSING->value;
-            $isRetryable = $syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value;
-        @endphp
-
-        <button
-            @if (!$isSyncing) wire:click="sync" @endif
+        <x-buttons.sync
+            wire:click="sync"
             wire:loading.attr="disabled"
             wire:target="sync"
-            type="button"
-            @if ($isSyncing) disabled @endif
-            class="flex items-center gap-2 whitespace-nowrap px-5 py-2 text-sm shadow-sm transition-colors
-            @if($isSyncing) button-sync-disabled cursor-not-allowed @else button-sync @endif"
-        >
-            @icon('refresh', 'w-4 h-4')
-            <span>{{ $isRetryable ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-        </button>
+            :disabled="$this->isSyncProcessing('device_dispense', fresh: true)"
+            :retry="$this->isSyncRetryable('device_dispense')"
+        />
     </x-slot>
     <div
         class="breadcrumb-form shift-content px-4 pt-4 pb-10"

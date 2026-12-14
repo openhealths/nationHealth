@@ -141,6 +141,9 @@ class PatientSpecimens extends BasePatientComponent
     protected function initializeComponent(): void
     {
         $this->getDictionary();
+
+        $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_SPECIMEN) ?? '';
+
         $this->loadFilterOptions();
 
         if ($this->isEHealthSearch) {

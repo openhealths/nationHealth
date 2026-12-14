@@ -17,17 +17,7 @@
         @endcan
 
         @can('sync', HealthcareService::class)
-            <button
-                type="button"
-                wire:click="sync"
-                class="{{ $this->isSync ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                @disabled($this->isSync)
-            >
-                @icon('refresh', 'w-4 h-4')
-                <span>
-                    {{ $this->isSyncResumable ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}
-                </span>
-            </button>
+            <x-buttons.sync wire:click="sync" :disabled="$this->isSync" :retry="$this->isSyncResumable" />
         @endcan
     </x-header-navigation>
 

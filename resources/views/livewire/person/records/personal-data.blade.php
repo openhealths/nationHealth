@@ -107,15 +107,6 @@
                 :key="'patient-approval-' . $personId"
                 @approval-message="$refresh"
             />
-
-            <button
-                type="button"
-                class="button-sync flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-                style="margin: 0 !important"
-            >
-                @icon('refresh', 'w-4 h-4')
-                <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-            </button>
         </div>
     </x-slot>
 

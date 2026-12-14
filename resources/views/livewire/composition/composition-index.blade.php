@@ -12,21 +12,7 @@
     <x-slot name="headerActions">
         <div class="flex flex-wrap gap-2">
             @can('viewAny', Composition::class)
-                <button
-                    type="button"
-                    wire:click="sync"
-                    wire:loading.attr="disabled"
-                    wire:target="sync,search"
-                    class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap"
-                >
-                    <span wire:loading.remove wire:target="sync">
-                        @icon('refresh', 'w-4 h-4')
-                    </span>
-                    <span wire:loading wire:target="sync" class="animate-spin">
-                        @icon('refresh', 'w-4 h-4')
-                    </span>
-                    {{ __('forms.synchronise_with_eHealth') }}
-                </button>
+                <x-buttons.sync wire:click="sync" wire:loading.attr="disabled" wire:target="sync,search" />
             @endcan
             @if ($this->canCreateMedicalEvents && Auth::user()->can('createNewborn', Composition::class))
                 <a

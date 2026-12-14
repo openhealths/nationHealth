@@ -28,14 +28,11 @@
                 {{ __('patients.data_access') }}
             </button>
             @can('viewAny', DetectedIssue::class)
-                <button
+                <x-buttons.sync
                     wire:click.prevent="sync"
-                    type="button"
-                    class="button-sync m-0! flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                </button>
+                    :disabled="$this->isSyncProcessing('detected_issue', fresh: true)"
+                    :retry="$this->isSyncRetryable('detected_issue')"
+                />
             @endcan
         </div>
     </x-slot>

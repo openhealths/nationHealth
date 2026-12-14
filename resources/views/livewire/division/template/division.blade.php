@@ -1,6 +1,7 @@
 @use('App\Enums\Division\Status', 'DivisionStatus')
 @use('App\Enums\Status')
 @use('App\Models\LegalEntity')
+@use('Illuminate\Support\Js')
 
 @php
     $readonly = $action === 'show';
@@ -10,7 +11,7 @@
         'show' => 'GET',
         'update' => 'PATCH',
         'store' => 'POST',
-        default => 'GET'
+        default => 'GET',
     };
 @endphp
 
@@ -38,23 +39,19 @@
             @if ($readonly)
                 @can('sync', $division)
                     <div class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap">
-                        <button
-                            @if ($division->status === Status::UNSYNCED)
+                        @if ($division->status === Status::UNSYNCED)
+                            <x-buttons.sync
                                 x-on:click.prevent="
-                                divisionId={{ $division->id }};
-                                textConfirmation=@js(__('divisions.modals.sync.confirmation_text'));
-                                actionType='sync';
-                                actionTitle=@js(__('divisions.modals.sync.title'));
-                                actionButtonText=@js(__('forms.synchronise_with_eHealth'));
-                            "
-                            @else
-                                wire:click="sync"
-                            @endif
-                            class="button-sync flex items-center gap-2 whitespace-nowrap"
-                        >
-                            @icon('refresh', 'w-4 h-4')
-                            <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                        </button>
+                                    divisionId={{ $division->id }};
+                                    textConfirmation={{ Js::from(__('divisions.modals.sync.confirmation_text')) }};
+                                    actionType='sync';
+                                    actionTitle={{ Js::from(__('divisions.modals.sync.title')) }};
+                                    actionButtonText={{ Js::from(__('forms.synchronise_with_eHealth')) }};
+                                "
+                            />
+                        @else
+                            <x-buttons.sync wire:click="sync" />
+                        @endif
                     </div>
                 @endcan
             @endif
@@ -226,7 +223,7 @@
                                         phoneErrors: $wire.$errors.messages(),
 
                                         init() {
-                                            if (!Array.isArray(this.phones) || this.phones.length === 0) {
+                                            if (! Array.isArray(this.phones) || this.phones.length === 0) {
                                                 this.phones = [{ type: '', number: '' }];
                                             }
 
@@ -236,8 +233,12 @@
                                         },
 
                                         phoneError(index, field) {
-                                            return this.phoneErrors[`divisionForm.division.phones.${index}.${field}`]?.[0] ?? '';
-                                        }
+                                            return (
+                                                this.phoneErrors[
+                                                    `divisionForm.division.phones.${index}.${field}`
+                                                ]?.[0] ?? ''
+                                            );
+                                        },
                                     }"
                                     x-id="['phone']"
                                 >
@@ -251,7 +252,9 @@
                                                     class="input-select"
                                                     :class="{ 'input-error': phoneError(index, 'type') }"
                                                     :aria-invalid="!!phoneError(index, 'type')"
-                                                    :aria-describedby="phoneError(index, 'type') ? $id('phone', '_type_error_' + index) : null"
+                                                    :aria-describedby="phoneError(index, 'type')
+                                                        ? $id('phone', '_type_error_' + index)
+                                                        : null"
                                                     :disabled="isDisabled"
                                                     :id="$id('phone', '_type_' + index)"
                                                 >
@@ -295,9 +298,13 @@
                                                         x-model="phones[index].number"
                                                         x-mask="+380999999999"
                                                         :id="$id('phone', '_number' + index)"
-                                                        :class="{ 'input-error border-red-500': phoneError(index, 'number') }"
+                                                        :class="{
+                                                            'input-error border-red-500': phoneError(index, 'number'),
+                                                        }"
                                                         :aria-invalid="!!phoneError(index, 'number')"
-                                                        :aria-describedby="phoneError(index, 'number') ? $id('phone', '_number_error_' + index) : null"
+                                                        :aria-describedby="phoneError(index, 'number')
+                                                            ? $id('phone', '_number_error_' + index)
+                                                            : null"
                                                         :disabled="isDisabled"
                                                     />
 

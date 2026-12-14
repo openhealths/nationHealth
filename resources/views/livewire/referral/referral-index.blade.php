@@ -11,8 +11,11 @@
                     wire:click="search"
                     wire:loading.attr="disabled"
                     wire:target="search"
-                    @click="patient = ''; status = []"
-                    class="button-sync gap-2 whitespace-nowrap disabled:cursor-default disabled:opacity-50"
+                    @click="
+                        patient = '';
+                        status = [];
+                    "
+                    class="button-sync gap-2 whitespace-nowrap"
                     :disabled="! requisition.trim()"
                 >
                     @icon('refresh', 'w-4 h-4')
@@ -24,7 +27,10 @@
         <x-slot name="navigation">
             <form
                 wire:submit="search"
-                @submit="patient = ''; status = []"
+                @submit="
+                    patient = '';
+                    status = [];
+                "
                 class="-my-4"
             >
                 <div class="mb-6 flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
@@ -85,14 +91,8 @@
                     </button>
                 </div>
 
-                <div
-                    class="mt-6"
-                    x-show="$wire.searchResults.length > 0"
-                    x-cloak
-                >
-                    <p class="mb-4 font-semibold text-gray-900 dark:text-white">
-                        {{ __('referrals.result_filters') }}
-                    </p>
+                <div class="mt-6" x-show="$wire.searchResults.length > 0" x-cloak>
+                    <p class="mb-4 font-semibold text-gray-900 dark:text-white">{{ __('referrals.result_filters') }}</p>
                     <div
                         class="form-row-3"
                         x-data="{ statusOpen: false }"
@@ -110,9 +110,7 @@
                                 autocomplete="off"
                                 aria-describedby="patient-hint"
                             />
-                            <label for="patient" class="label">
-                                {{ __('referrals.patient_filter') }}
-                            </label>
+                            <label for="patient" class="label"> {{ __('referrals.patient_filter') }} </label>
                             <button
                                 type="button"
                                 @click="patient = ''"
@@ -161,10 +159,7 @@
                     :description="__('referrals.no_search_results')"
                 />
             @else
-                <x-nothing-found
-                    :title="__('referrals.search_prompt')"
-                    :description="__('referrals.search_hint')"
-                />
+                <x-nothing-found :title="__('referrals.search_prompt')" :description="__('referrals.search_hint')" />
             @endif
         </div>
     </div>
@@ -173,11 +168,7 @@
 
     <!-- Cancel Usage Modal -->
     @if ($showCancelModal)
-        <div
-            class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50"
-            aria-modal="true"
-            role="dialog"
-        >
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50" aria-modal="true" role="dialog">
             <div class="relative w-full max-w-lg rounded-lg bg-white p-6 shadow dark:bg-gray-800">
                 <button
                     type="button"
@@ -235,11 +226,7 @@
 
     <!-- Complete Referral Modal -->
     @if ($showCompleteModal)
-        <div
-            class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50"
-            aria-modal="true"
-            role="dialog"
-        >
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50" aria-modal="true" role="dialog">
             <div class="relative w-full max-w-lg rounded-lg bg-white p-6 shadow dark:bg-gray-800">
                 <button
                     type="button"

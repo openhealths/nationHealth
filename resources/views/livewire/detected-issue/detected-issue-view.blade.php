@@ -14,14 +14,7 @@
 
             <x-slot name="actions">
                 @can('view', DetectedIssue::class)
-                    <button
-                        wire:click.prevent="sync"
-                        type="button"
-                        class="button-sync flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-                    >
-                        @icon('refresh', 'w-4 h-4')
-                        <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                    </button>
+                    <x-buttons.sync wire:click.prevent="sync" />
                 @endcan
             </x-slot>
         </x-header-navigation>
