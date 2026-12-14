@@ -89,20 +89,73 @@
         </div>
 
         <div class="form-group group">
-            <select
-                x-model="reactionEpisodeId"
-                id="reactionEpisodeId"
-                class="input-select peer w-full"
-                @change="loadReactionImmunizations()"
-            >
-                <option value="">{{ __('forms.select') }}</option>
+            @if (($context ?? 'encounter') === 'encounter')
+                <div
+                    x-listbox
+                    x-data="{
+                        optionsMounted: false,
+                        choices: @js(collect($this->episodes)->mapWithKeys(fn (array $episode) => [$episode['uuid'] => $episode['name'] . ' (' . mb_strtolower(__('episodes.status.active')) . ') від ' . convertToAppDateFormat(data_get($episode, 'period.start'))])->all()),
 
-                @foreach ($this->episodes as $episode)
-                    <option value="{{ data_get($episode, 'uuid') }}">
-                        {{ data_get($episode, 'name') }} ({{ mb_strtolower(__('episodes.status.active')) }}) від {{ convertToAppDateFormat(data_get($episode, 'period.start')) }}
-                    </option>
-                @endforeach
-            </select>
+                        get choice() {
+                            return reactionEpisodeId;
+                        },
+
+                        set choice(value) {
+                            if (value === reactionEpisodeId) return;
+                            reactionEpisodeId = value;
+                            $nextTick(() => {
+                                loadReactionImmunizations()
+                            });
+                        }
+                    }"
+                    x-model="choice"
+                    x-effect="if ($listbox.isOpen) optionsMounted = true"
+                    class="encounter-listbox"
+                    :class="{ 'z-50': $listbox.isOpen }"
+                >
+                    <button
+                        x-listbox:button
+                        type="button"
+                        :id="'reactionEpisodeId'"
+                        :aria-labelledby="null"
+                        class="input-select peer has-clear"
+                        x-text="choices[reactionEpisodeId] ?? @js(__('forms.select'))"
+                    ></button>
+                    <button
+                        type="button"
+                        x-cloak
+                        x-show="reactionEpisodeId != null && reactionEpisodeId !== ''"
+                        @click="choice = ''; $el.previousElementSibling.focus()"
+                        aria-label="{{ __('forms.clear_selection') }}"
+                        class="dropdown-clear"
+                    >
+                        @icon('close', 'size-4')
+                    </button>
+                    <ul x-listbox:options x-cloak :aria-labelledby="'reactionEpisodeId'" class="dropdown-panel">
+                        <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">
+                            {{ __('forms.select') }}
+                        </li>
+                        <template x-for="[key, text] in (optionsMounted ? Object.entries(choices) : [])" :key="key">
+                            <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
+                        </template>
+                    </ul>
+                </div>
+            @else
+                <select
+                    x-model="reactionEpisodeId"
+                    id="reactionEpisodeId"
+                    class="input-select peer w-full"
+                    @change="loadReactionImmunizations()"
+                >
+                    <option value="">{{ __('forms.select') }}</option>
+
+                    @foreach ($this->episodes as $episode)
+                        <option value="{{ data_get($episode, 'uuid') }}">
+                            {{ data_get($episode, 'name') }} ({{ mb_strtolower(__('episodes.status.active')) }}) від {{ convertToAppDateFormat(data_get($episode, 'period.start')) }}
+                        </option>
+                    @endforeach
+                </select>
+            @endif
 
             <label for="reactionEpisodeId" class="label"> {{ __('episodes.label') }} </label>
         </div>
