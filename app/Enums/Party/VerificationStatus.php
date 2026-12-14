@@ -12,8 +12,6 @@ use Illuminate\Support\Facades\Lang;
  *
  * @see https://e-health-ua.atlassian.net/wiki/spaces/ESOZ/pages/18422661383/PARTY_VERIFICATION_STATUSES
  * @see https://e-health-ua.atlassian.net/wiki/spaces/ESOZ/pages/20633980279/RC+_+DRACS2+Party+verification+status+model
- *
- * @see \App\Traits\ProcessesPartyVerificationResponses
  */
 enum VerificationStatus: string
 {
@@ -51,7 +49,6 @@ enum VerificationStatus: string
         self::VERIFIED,
         self::NOT_VERIFIED,
         self::VERIFICATION_NEEDED,
-        self::IN_REVIEW,
     ];
 
     /**
