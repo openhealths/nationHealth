@@ -29,8 +29,8 @@ return [
     'verification_not_needed' => 'Не потребує верифікації',
 
     'statuses' => [
-        'VERIFIED' => 'Верифіковано',
-        'NOT_VERIFIED' => 'Не верифіковано',
+        'VERIFIED' => 'Успішна верифікація',
+        'NOT_VERIFIED' => 'Неуспішна верифікація',
         'VERIFICATION_NEEDED' => 'Потребує верифікації',
         'VERIFICATION_NOT_NEEDED' => 'Не потребує верифікації',
         'IN_REVIEW' => 'На верифікації',
