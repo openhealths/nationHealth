@@ -21,6 +21,7 @@ enum VerificationStatus: string
     case VERIFICATION_NEEDED = 'VERIFICATION_NEEDED';
     case VERIFICATION_NOT_NEEDED = 'VERIFICATION_NOT_NEEDED';
     case IN_REVIEW = 'IN_REVIEW';
+    case CHANGES_NEEDED = 'CHANGES_NEEDED';
 
     /**
      * eHealth dictionary of party verification status labels.
@@ -31,6 +32,18 @@ enum VerificationStatus: string
      * eHealth dictionary of party verification status reason labels.
      */
     public const string REASONS_DICTIONARY = 'PARTY_VERIFICATION_STATUS_REASONS';
+
+    /**
+     * Values of the verification_status filter of the Get Party Verification Statuses List operation.
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/GET/api/parties/verifications
+     */
+    public const array LIST_FILTER_STATUSES = [
+        self::VERIFIED,
+        self::NOT_VERIFIED,
+        self::VERIFICATION_NEEDED,
+        self::CHANGES_NEEDED,
+    ];
 
     /**
      * Statuses offered by the DRACS death status filter of the verification list.
@@ -56,7 +69,7 @@ enum VerificationStatus: string
     {
         return match ($this) {
             self::VERIFIED => 'badge-green',
-            self::VERIFICATION_NEEDED, self::IN_REVIEW => 'badge-yellow',
+            self::VERIFICATION_NEEDED, self::IN_REVIEW, self::CHANGES_NEEDED => 'badge-yellow',
             self::NOT_VERIFIED => 'badge-red',
             self::VERIFICATION_NOT_NEEDED => 'badge-dark',
         };

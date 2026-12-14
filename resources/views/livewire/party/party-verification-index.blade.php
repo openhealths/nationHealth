@@ -16,18 +16,15 @@
                 @endif
             @endcan
         </div>
-    </x-header-navigation>
 
-    <div class="shift-content mt-8 flow-root pl-3.5">
-        <div class="max-w-screen-xl">
-            {{-- Filter Section --}}
-            <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-                <div class="w-full lg:w-96">
+        <x-slot name="navigation">
+            <div class="-my-4 flex flex-col">
+                <div class="form-row-4">
                     <div class="form-group group">
                         <select
                             wire:model.live="dracsDeathStatus"
                             id="dracsDeathStatus"
-                            class="input-select peer px-4 py-2"
+                            class="input-select peer"
                         >
                             <option value="">{{ __('forms.all') }}</option>
                             @foreach (VerificationStatus::DRACS_DEATH_FILTER_OPTIONS as $filterStatus)
@@ -40,80 +37,55 @@
                     </div>
                 </div>
             </div>
+        </x-slot>
+    </x-header-navigation>
 
-            @forelse ($verifications as $item)
-                <fieldset
-                    wire:key="verif-{{ $item['party_id'] }}"
-                    class="mt-6 mb-8 max-w-6xl min-w-0 rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
+    <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
+
+    <div class="shift-content mt-8 flow-root pl-3.5">
+        <div class="max-w-screen-xl">
+            @if ($verifications->isNotEmpty())
+                <x-tables.index
+                    :paginator="$verifications"
+                    :columns="[
+                        ['label' => __('forms.employee'), 'class' => 'w-[45%]'],
+                        ['label' => VerificationDirection::DRFO->label(), 'class' => 'w-[25%]'],
+                        ['label' => VerificationDirection::DRACS_DEATH->label(), 'class' => 'w-[22%]'],
+                        ['label' => __('forms.action'), 'class' => 'w-[8%]'],
+                    ]"
                 >
-                    <legend class="legend">{{ $item['party_name'] }}</legend>
+                    @foreach ($verifications as $item)
+                        <tr wire:key="verif-{{ $item['party_id'] }}">
+                            <td class="index-table-td-primary">
+                                <span title="{{ $item['party_id'] }}">{{ $item['party_name'] }}</span>
+                            </td>
 
-                    <div class="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 pb-4 text-sm text-gray-500">
-                        <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                            @icon('file-lines', 'w-5 h-5 text-gray-800 dark:text-white')
-                            <span>{{ __('forms.ehealth_id') }}: {{ $item['party_id'] }}</span>
-                        </span>
-                        <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                            <span>{{ __('party_verification.status') }}:</span>
-                            <x-verification-status-badge
-                                :status="$item['verification_status']"
-                                :label="$dictionaries[VerificationStatus::DICTIONARY][$item['verification_status']] ?? null"
-                            />
-                        </span>
-                    </div>
+                            @foreach ([VerificationDirection::DRFO, VerificationDirection::DRACS_DEATH] as $direction)
+                                @php
+                                    $directionStatus = $item['details'][$direction->value]['verification_status'] ?? '-';
+                                @endphp
+                                <td>
+                                    <x-verification-status-badge
+                                        :status="$directionStatus"
+                                        :label="$dictionaries[VerificationStatus::DICTIONARY][$directionStatus] ?? null"
+                                    />
+                                </td>
+                            @endforeach
 
-                    <div class="mt-4 flow-root overflow-x-auto">
-                        <table class="table-input w-full table-auto">
-                            <thead class="thead-input">
-                                <tr>
-                                    @foreach (VerificationDirection::cases() as $direction)
-                                        <th
-                                            scope="col"
-                                            class="th-input text-left text-xs font-bold tracking-wider text-gray-500 uppercase"
-                                        >
-                                            {{ $direction->label() }}
-                                        </th>
-                                    @endforeach
-                                    <th scope="col" class="th-input w-px text-center">{{ __('forms.actions') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    @foreach (VerificationDirection::cases() as $direction)
-                                        <td class="td-input align-middle whitespace-nowrap">
-                                            @php
-                                                $directionStatus = $item['details'][$direction->value]['verification_status'] ?? '-';
-                                            @endphp
-                                            <x-verification-status-badge
-                                                :status="$directionStatus"
-                                                :label="$dictionaries[VerificationStatus::DICTIONARY][$directionStatus] ?? null"
-                                            />
-                                        </td>
-                                    @endforeach
-                                    <td class="td-input text-center align-middle">
-                                        @if ($item['local_id'])
-                                            <x-patient.record-actions :href="route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']])" />
-                                        @else
-                                            <span title="{{ __('forms.party_not_found_locally') }}">—</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    @if (empty($item['details']))
-                        <p class="mt-3 text-sm text-gray-500">
-                            {{ __('party_verification.messages.directions_not_synced') }}
-                        </p>
-                    @endif
-                </fieldset>
-            @empty
+                            <td class="index-table-td-actions">
+                                @if ($item['local_id'])
+                                    <x-patient.record-actions
+                                        :href="route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']])"
+                                    />
+                                @else
+                                    <span title="{{ __('forms.party_not_found_locally') }}">—</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-tables.index>
+            @else
                 <x-nothing-found />
-            @endforelse
-
-            @if ($verifications->hasPages())
-                <div class="mt-8 max-w-6xl">{{ $verifications->links() }}</div>
             @endif
         </div>
     </div>

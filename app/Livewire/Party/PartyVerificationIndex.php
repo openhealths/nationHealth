@@ -7,6 +7,7 @@ namespace App\Livewire\Party;
 use App\Auth\EHealth\Services\TokenStorage;
 use App\Classes\eHealth\EHealth;
 use App\Enums\JobStatus;
+use App\Enums\Party\VerificationDirection;
 use App\Enums\Party\VerificationStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Throwable;
@@ -37,6 +40,8 @@ class PartyVerificationIndex extends Component
     use BatchLegalEntityQueries;
     use ProcessesPartyVerificationResponses;
     use WithPagination;
+
+    protected const int PER_PAGE = 20;
 
     public LegalEntity $legalEntity;
 
@@ -127,7 +132,8 @@ class PartyVerificationIndex extends Component
 
         try {
             // LE comes from the OAuth token; the list schema rejects legal_entity_id as an additional property.
-            $response = EHealth::party()->getMany([], 1);
+            $firstStatus = VerificationStatus::LIST_FILTER_STATUSES[0];
+            $response = EHealth::party()->getMany(['verification_status' => $firstStatus->value], 1);
             $eHealthStatuses = $response->map($response->validate());
         } catch (EHealthConnectionException $e) {
             Log::error('Party verification bulk sync failed: no connection.', ['error' => $e->getMessage()]);
@@ -154,31 +160,31 @@ class PartyVerificationIndex extends Component
 
         PartyVerificationBulkAccess::markSynced($this->legalEntity);
 
-        if ($response->isNotLast()) {
-            Bus::batch([
-                new PartyVerificationSync(
-                    legalEntity: $this->legalEntity,
-                    page: 2,
-                    standalone: true
-                ),
-            ])
-                ->name('Party Verification Status Sync')
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_PARTY_VERIFICATION)
-                ->onQueue('sync')
-                ->dispatch();
+        $nextJob = $response->isNotLast()
+            ? new PartyVerificationSync(
+                legalEntity: $this->legalEntity,
+                page: 2,
+                standalone: true,
+                verificationStatus: $firstStatus
+            )
+            : new PartyVerificationSync(
+                legalEntity: $this->legalEntity,
+                standalone: true,
+                verificationStatus: VerificationStatus::LIST_FILTER_STATUSES[1]
+            );
 
-            $this->notifyFlash(__('party_verification.messages.sync_page_done'));
+        Bus::batch([$nextJob])
+            ->name('Party Verification Status Sync')
+            ->withOption('legal_entity_id', $this->legalEntity->id)
+            ->withOption('token', Crypt::encryptString($token))
+            ->withOption('user', $user)
+            ->withOption('sync_entity', LegalEntity::ENTITY_PARTY_VERIFICATION)
+            ->onQueue('sync')
+            ->dispatch();
 
-            Auth::user()->notify(new SyncNotification('party_verification', 'started'));
+        $this->notifyFlash(__('party_verification.messages.sync_page_done'));
 
-            return;
-        }
-
-        $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_PARTY_VERIFICATION);
-        $this->notifyFlash(__('party_verification.messages.sync_success'));
+        Auth::user()->notify(new SyncNotification('party_verification', 'started'));
     }
 
     /**
@@ -235,66 +241,166 @@ class PartyVerificationIndex extends Component
         $this->notifyFlash(__('party_verification.messages.sync_success'));
     }
 
-    public function render(): \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\View\View
+    public function render(): View
     {
         $this->refreshSyncCapabilities();
 
-        $localItems = $this->localVerificationItems();
-
-        if (!empty($this->dracsDeathStatus)) {
-            $localItems = $localItems->filter(
-                fn (array $item) => ($item['details']['dracs_death']['verification_status'] ?? null) === $this->dracsDeathStatus
-            )->values();
-        }
-
-        $perPage = 50;
-        $total = $localItems->count();
-        $pageItems = $localItems
-            ->slice(($this->getPage() - 1) * $perPage, $perPage)
-            ->values();
-
-        $paginator = new LengthAwarePaginator(
-            $pageItems,
-            $total,
-            $perPage,
-            $this->getPage(),
-            ['path' => request()->url()]
-        );
-
         return view('livewire.party.party-verification-index', [
-            'verifications' => $paginator,
+            'verifications' => match (true) {
+                $this->canBulkSync => $this->verificationsFromList(),
+                $this->canDetailsSync => $this->verificationsFromDetails(),
+                default => $this->paginateItems(collect()),
+            },
         ]);
     }
 
     /**
-     * Local parties for the current legal entity (list source).
-     * Direction statuses come from the cache filled by synchronization; without it only the overall local verification_status is known.
+     * Request every page of the eHealth party verification list for each verification status and paginate the filtered result.
+     *
+     * @return LengthAwarePaginator
      */
-    private function localVerificationItems(): Collection
+    protected function verificationsFromList(): LengthAwarePaginator
     {
-        return $this->localPartiesQuery()
-            ->get()
-            ->map(function (Party $party) {
-                $cached = PartyVerificationCache::get($party->uuid);
-                if (is_array($cached)) {
-                    return [
-                        'party_id' => $party->uuid,
-                        'party_name' => $party->fullName,
-                        'local_id' => $party->id,
-                        'verification_status' => $cached['verification_status'],
-                        'details' => $cached['details'],
-                    ];
-                }
+        $statuses = [];
 
-                return [
-                    'party_id' => $party->uuid,
-                    'party_name' => $party->fullName,
-                    'local_id' => $party->id,
-                    'verification_status' => $party->verification_status ?: '-',
-                    'details' => [],
-                ];
-            })
+        try {
+            foreach (VerificationStatus::LIST_FILTER_STATUSES as $verificationStatus) {
+                $page = 1;
+
+                do {
+                    $response = EHealth::party()->getMany(['verification_status' => $verificationStatus->value], $page);
+                    $statuses += $response->map($response->validate());
+                    $page++;
+                } while ($response->isNotLast());
+            }
+        } catch (EHealthConnectionException $e) {
+            $this->flashLoadError(__('errors.ehealth.messages.no_connection'), $e);
+
+            return $this->paginateItems(collect());
+        } catch (EHealthValidationException|EHealthResponseException $e) {
+            $this->flashLoadError(__('party_verification.messages.load_failed'), $e);
+
+            return $this->paginateItems(collect());
+        }
+
+        $parties = Party::query()->whereIn('uuid', array_keys($statuses))->get()->keyBy('uuid');
+
+        $items = collect($statuses)
+            ->map(fn (array $item, string $partyUuid) => [
+                'party_id' => $partyUuid,
+                'party_name' => $parties->get($partyUuid)?->fullName ?? $partyUuid,
+                'local_id' => $parties->get($partyUuid)?->id,
+                'verification_status' => $item['verification_status'],
+                'details' => $item['details'] ?? [],
+            ])
+            ->sortBy('party_name')
             ->values();
+
+        return $this->paginateItems($this->filterByDracsDeath($items));
+    }
+
+    /**
+     * Request eHealth verification details for each party on the current page of the legal entity parties.
+     *
+     * @return LengthAwarePaginator
+     */
+    protected function verificationsFromDetails(): LengthAwarePaginator
+    {
+        $parties = $this->localPartiesQuery()->paginate(self::PER_PAGE);
+
+        try {
+            $items = $parties->getCollection()->map(fn (Party $party) => [
+                'party_id' => $party->uuid,
+                'party_name' => $party->fullName,
+                'local_id' => $party->id,
+                ...$this->requestVerificationDetails($party),
+            ]);
+        } catch (EHealthConnectionException $e) {
+            $this->flashLoadError(__('errors.ehealth.messages.no_connection'), $e);
+
+            return $this->paginateItems(collect());
+        }
+
+        return $parties->setCollection($this->filterByDracsDeath($items));
+    }
+
+    /**
+     * Request the verification status and directions of one party from eHealth.
+     *
+     * @param  Party  $party
+     * @return array{verification_status: string, details: array<string, array<string, mixed>>}
+     * @throws EHealthConnectionException
+     */
+    protected function requestVerificationDetails(Party $party): array
+    {
+        try {
+            $response = EHealth::party()->getDetails($party->uuid);
+            $data = $response->validate();
+        } catch (EHealthResponseException|ValidationException $e) {
+            Log::warning('Failed to load party verification details from eHealth.', [
+                'party_uuid' => $party->uuid,
+                'error' => $e->getMessage(),
+            ]);
+
+            return ['verification_status' => '-', 'details' => []];
+        }
+
+        return [
+            'verification_status' => $data['verification_status'],
+            'details' => $data['details'],
+        ];
+    }
+
+    /**
+     * Keep the items whose DRACS death direction has the selected status.
+     *
+     * @param  Collection  $items
+     * @return Collection
+     */
+    protected function filterByDracsDeath(Collection $items): Collection
+    {
+        if ($this->dracsDeathStatus === '') {
+            return $items;
+        }
+
+        return $items
+            ->filter(fn (array $item) => ($item['details'][VerificationDirection::DRACS_DEATH->value]['verification_status'] ?? null) === $this->dracsDeathStatus)
+            ->values();
+    }
+
+    /**
+     * Paginate verification items for the current page.
+     *
+     * @param  Collection  $items
+     * @return LengthAwarePaginator
+     */
+    protected function paginateItems(Collection $items): LengthAwarePaginator
+    {
+        return new LengthAwarePaginator(
+            $items->forPage($this->getPage(), self::PER_PAGE)->values(),
+            $items->count(),
+            self::PER_PAGE,
+            $this->getPage(),
+            ['path' => request()->url()]
+        );
+    }
+
+    /**
+     * Log a failed eHealth verification request and flash the error message.
+     *
+     * @param  string  $message
+     * @param  Throwable  $exception
+     * @return void
+     */
+    protected function flashLoadError(string $message, Throwable $exception): void
+    {
+        Log::error('Failed to load party verification statuses from eHealth.', [
+            'error' => $exception->getMessage(),
+            'exception' => $exception::class,
+            'legal_entity_id' => $this->legalEntity->id,
+        ]);
+
+        session()->flash('error', $message);
     }
 
     private function localPartiesQuery()
