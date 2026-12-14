@@ -6,6 +6,7 @@ namespace Tests\Feature\Employee;
 
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\Api\EmployeeRequest as EmployeeRequestApi;
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Status;
@@ -86,18 +87,24 @@ class EmployeeEsozComplianceTest extends TestCase
     public static function allowedDeactivations(): array
     {
         return [
-            'stopped' => [Status::STOPPED, '2024-02-29'],
-            'entered in error' => [Status::ENTERED_IN_ERROR, null],
+            'stopped' => [Status::STOPPED, '2024-02-29', 'STOPPED'],
+            'entered in error' => [Status::ENTERED_IN_ERROR, null, 'ENTERED IN ERROR'],
         ];
     }
 
     #[DataProvider('allowedDeactivations')]
-    public function test_authorized_deactivation_preserves_the_expected_payload(Status $status, ?string $endDate): void
-    {
+    public function test_authorized_deactivation_preserves_the_expected_payload(
+        Status $status,
+        ?string $endDate,
+        string $remoteStatus
+    ): void {
         [$legalEntity, $employee] = $this->fixture();
         $this->assertTrue(Gate::allows('deactivate', $employee));
         $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive('validate')->once()->andReturn([]);
+        $response->shouldReceive('validate')->once()->andReturn(['employee' => new EmployeeDetails([
+            'uuid' => $employee->uuid, 'status' => $remoteStatus, 'position' => 'P8', 'employee_type' => 'DOCTOR',
+            'start_date' => '2024-01-01', 'end_date' => $endDate, 'is_active' => false,
+        ])]);
         $api = Mockery::mock(EmployeeApi::class);
         $api->shouldReceive('deactivate')->once()->with($employee->uuid, $endDate, $status->value)
             ->andReturn($response);

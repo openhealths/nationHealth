@@ -490,7 +490,8 @@ abstract class EmployeeComponent extends Component
     }
 
     /**
-     * Deactivate the selected employee in eHealth, validate the response, then revoke its local roles and scopes.
+     * Deactivate the selected employee in eHealth, store the status, end date and is_active of the validated response,
+     * then revoke its local roles and scopes.
      * Logs out when eHealth no longer accepts the session token after the session user's own position is deactivated.
      *
      * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/employees/{id}/actions/deactivate
@@ -513,7 +514,12 @@ abstract class EmployeeComponent extends Component
         $endDate = $status === Status::STOPPED->value ? toIsoDate($validated['endDate']) : null;
 
         try {
-            EHealth::employee()->deactivate($employee->uuid, $endDate, $status)->validate();
+            $validatedData = EHealth::employee()->deactivate($employee->uuid, $endDate, $status)->validate();
+
+            Repository::employee()->updateEmployeeData(
+                $employee,
+                objectMapper()->map($validatedData['employee'], EmployeeData::class)
+            );
         } catch (Exception $exception) {
             Log::error('Employee deactivation failed', [
                 'employee_id' => $employee->id,
@@ -530,12 +536,6 @@ abstract class EmployeeComponent extends Component
 
             return null;
         }
-
-        $employee->update([
-            'status' => $status,
-            'end_date' => $endDate,
-            'is_active' => false,
-        ]);
 
         $this->deactivateEmployeeRole($employee);
         $this->closeDeactivation();

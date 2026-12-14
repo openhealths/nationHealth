@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Employee;
 
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Livewire\Actions\Logout;
 use App\Enums\Status;
@@ -54,7 +55,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
         [$legalEntity, $employee, $user] = $this->createDeactivateScenario(sameParty: true);
         $this->grantEmployeeIndexAccess($user, $legalEntity);
         $this->instance('legalEntity', $legalEntity);
-        $this->mockSuccessfulDeactivate();
+        $this->mockSuccessfulDeactivate($employee);
         $this->mockLogout(shouldBeCalled: true);
         Auth::shouldUse('ehealth');
 
@@ -70,7 +71,7 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
         [$legalEntity, $employee, $user] = $this->createDeactivateScenario(sameParty: false);
         $this->grantEmployeeIndexAccess($user, $legalEntity);
         $this->instance('legalEntity', $legalEntity);
-        $this->mockSuccessfulDeactivate();
+        $this->mockSuccessfulDeactivate($employee);
         $this->mockLogout(shouldBeCalled: false);
         Auth::shouldUse('ehealth');
 
@@ -158,10 +159,14 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
         return [$legalEntity, $employee, $user];
     }
 
-    private function mockSuccessfulDeactivate(): void
+    private function mockSuccessfulDeactivate(Employee $employee): void
     {
         $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive('validate')->once()->andReturn([]);
+        $response->shouldReceive('validate')->once()->andReturn(['employee' => new EmployeeDetails([
+            'uuid' => $employee->uuid, 'status' => Status::STOPPED->value, 'position' => $employee->position,
+            'employee_type' => $employee->employeeType, 'start_date' => toIsoDate($employee->startDate),
+            'end_date' => now()->toDateString(), 'is_active' => true,
+        ])]);
 
         $employeeApi = Mockery::mock(EmployeeApi::class);
         $employeeApi->shouldReceive('deactivate')->once()->andReturn($response);

@@ -37,7 +37,7 @@
         && auth()->user()->can('delete', $position);
 
     // Deactivation: Policy (legal entity, APPROVED status, not OWNER or PHARMACY_OWNER, employee:deactivate).
-    $showDismiss = !$linksOnly && $isEmployee && $user->can('deactivate', $position);
+    $showDismiss = !$linksOnly && $isEmployee && (auth()->user()?->can('deactivate', $position) ?? false);
 
     $hasActions = $showView || $showEdit || $showSync || $showDelete || $showDismiss;
 @endphp

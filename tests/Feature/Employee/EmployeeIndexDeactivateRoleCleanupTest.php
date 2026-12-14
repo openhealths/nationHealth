@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Employee;
 
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Status;
 use App\Enums\User\Role;
@@ -54,15 +55,16 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
         [$legalEntity, $user, $employeeToDeactivate, $remainingEmployee] = $this->createSameTypeScenario();
         $this->assignRoleForLegalEntity($user, $legalEntity, Role::ADMIN->value);
         $this->instance('legalEntity', $legalEntity);
-        $this->mockSuccessfulDeactivate();
-        $this->mockLogout(shouldBeCalled: true);
+        $this->mockSuccessfulDeactivate($employeeToDeactivate, sessionTokenAccepted: true);
+        $this->mockLogout(shouldBeCalled: false);
         Auth::shouldUse('ehealth');
 
         Livewire::actingAs($user, 'ehealth')
             ->test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
             ->call('showModalDeactivate', $employeeToDeactivate->id)
             ->set('deactivation.endDate', now('Europe/Kyiv')->format(config('app.date_format')))
-            ->call('deactivate');
+            ->call('deactivate')
+            ->assertSee(__('employees.dismissalSuccess'));
 
         setPermissionsTeamId($legalEntity->id);
         $this->assertTrue($user->fresh()->hasRole(Role::ADMIN->value));
@@ -76,7 +78,7 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
         $this->assignRoleForLegalEntity($user, $legalEntity, Role::HR->value);
         $this->assignRoleForLegalEntity($user, $legalEntity, Role::ADMIN->value);
         $this->instance('legalEntity', $legalEntity);
-        $this->mockSuccessfulDeactivate();
+        $this->mockSuccessfulDeactivate($employee);
         $this->mockLogout(shouldBeCalled: true);
         Auth::shouldUse('ehealth');
 
@@ -99,7 +101,7 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
         // Index mount authorizes viewAny; elevated ADMIN also covers deactivate.
         $this->assignRoleForLegalEntity($user, $legalEntity, Role::ADMIN->value);
         $this->instance('legalEntity', $legalEntity);
-        $this->mockSuccessfulDeactivate();
+        $this->mockSuccessfulDeactivate($employee);
         $this->mockLogout(shouldBeCalled: true);
         Auth::shouldUse('ehealth');
 
@@ -120,7 +122,7 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
         $employee->update(['start_date' => now('Europe/Kyiv')->subMonth()->format('Y-m-d')]);
         $this->assignRoleForLegalEntity($user, $legalEntity, Role::ADMIN->value);
         $this->instance('legalEntity', $legalEntity);
-        $this->mockSuccessfulDeactivate();
+        $this->mockSuccessfulDeactivate($employee);
         $this->mockLogout(shouldBeCalled: true);
         Auth::shouldUse('ehealth');
 
@@ -238,13 +240,23 @@ class EmployeeIndexDeactivateRoleCleanupTest extends TestCase
         }
     }
 
-    private function mockSuccessfulDeactivate(): void
+    private function mockSuccessfulDeactivate(Employee $employee, bool $sessionTokenAccepted = false): void
     {
         $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive('validate')->once()->andReturn([]);
+        $response->shouldReceive('validate')->once()->andReturn(['employee' => new EmployeeDetails([
+            'uuid' => $employee->uuid, 'status' => Status::STOPPED->value, 'position' => $employee->position,
+            'employee_type' => $employee->employeeType, 'start_date' => toIsoDate($employee->startDate),
+            'end_date' => now()->toDateString(), 'is_active' => true,
+        ])]);
 
         $employeeApi = Mockery::mock(EmployeeApi::class);
         $employeeApi->shouldReceive('deactivate')->once()->andReturn($response);
+
+        if ($sessionTokenAccepted) {
+            $employeeApi->shouldReceive('getDetails')->once()->with($employee->uuid)
+                ->andReturn(Mockery::mock(EHealthResponse::class));
+        }
+
         $this->instance(EmployeeApi::class, $employeeApi);
     }
 

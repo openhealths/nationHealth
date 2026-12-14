@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Employee;
 
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Status;
 use App\Enums\User\Role;
@@ -96,7 +97,7 @@ class EmployeeDeactivationFlowTest extends TestCase
         [$legalEntity, $sessionUser, $employee, $employeeUser] = $this->scenario(sameParty: false);
         $this->assignRole($employeeUser, $legalEntity, Role::RECEPTIONIST->value);
         DB::table('employee_users')->insert(['employee_id' => $employee->id, 'user_id' => $employeeUser->id]);
-        $this->mockDeactivateSuccess();
+        $this->mockDeactivateSuccess($employee);
         $this->mockLogout(null);
 
         $this->card($sessionUser, $legalEntity, $employee)
@@ -115,7 +116,7 @@ class EmployeeDeactivationFlowTest extends TestCase
     public function card_logs_out_after_deactivating_a_position_of_the_session_party(): void
     {
         [$legalEntity, $sessionUser, $employee] = $this->scenario(sameParty: true);
-        $this->mockDeactivateSuccess();
+        $this->mockDeactivateSuccess($employee);
         $this->mockLogout(__('employees.dismissalSuccess'));
 
         $this->card($sessionUser, $legalEntity, $employee)
@@ -143,7 +144,7 @@ class EmployeeDeactivationFlowTest extends TestCase
         $this->assignRole($employeeUser, $legalEntity, Role::RECEPTIONIST->value);
         $this->giveDirectPermissions($employeeUser, $legalEntity, ['employee:read', 'receptionist:write']);
         DB::table('employee_users')->insert(['employee_id' => $employee->id, 'user_id' => $employeeUser->id]);
-        $this->mockDeactivateSuccess();
+        $this->mockDeactivateSuccess($employee);
         $this->mockLogout(null);
 
         Livewire::actingAs($sessionUser, 'ehealth')
@@ -297,11 +298,15 @@ class EmployeeDeactivationFlowTest extends TestCase
         }
     }
 
-    private function mockDeactivateSuccess(): void
+    private function mockDeactivateSuccess(Employee $employee): void
     {
         $api = Mockery::mock(EmployeeApi::class);
         $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive('validate')->once()->andReturn([]);
+        $response->shouldReceive('validate')->once()->andReturn(['employee' => new EmployeeDetails([
+            'uuid' => $employee->uuid, 'status' => Status::STOPPED->value, 'position' => $employee->position,
+            'employee_type' => $employee->employeeType, 'start_date' => toIsoDate($employee->startDate),
+            'end_date' => now()->toDateString(), 'is_active' => true,
+        ])]);
         $api->shouldReceive('deactivate')->once()->andReturn($response);
         $this->instance(EmployeeApi::class, $api);
     }
