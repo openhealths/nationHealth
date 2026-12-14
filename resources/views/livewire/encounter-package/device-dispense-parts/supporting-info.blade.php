@@ -1,9 +1,23 @@
 <div class="relative">
     {{-- This required for table overflow scrolling --}}
     <fieldset
-        class="fieldset"
+        class="fieldset mb-0! w-full min-w-0 max-w-none! rounded-2xl! shadow-none!"
         x-data="{
             openModal: false,
+
+            referenceTypeLabel(type) {
+                const labels = @js([
+                    'condition' => __('conditions.condition_or_diagnosis'),
+                    'observation' => __('observations.label'),
+                    'diagnostic_report' => __('diagnostic-reports.label'),
+                    'procedure' => __('procedures.label'),
+                    'encounter' => __('encounters.label'),
+                    'episode' => __('episodes.label'),
+                    'episode_of_care' => __('episodes.label'),
+                ]);
+
+                return labels[type] || '—';
+            },
 
             isSupportingInfoAdded(recordId) {
                 return modalDeviceDispense.supportingInfo.some((supporting) => supporting.uuid === recordId);
@@ -20,169 +34,154 @@
         @device-dispense-supporting-info-selected.window="addSupportingInfo($event.detail.record)"
     >
         <legend class="legend">
-            <h2>{{ __('device-dispenses.supporting_info') }}</h2>
+            <h2>{{ __('device-dispenses.supporting_medical_data') }}</h2>
         </legend>
 
-        <div class="table-scroll">
-        <table class="table-input w-inherit">
-            <thead class="thead-input">
-                <tr>
-                    <th scope="col" class="th-input">{{ __('forms.date') }}</th>
-                    <th scope="col" class="th-input">{{ __('medical-events.code_and_name') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.action') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <template x-for="(supporting, index) in modalDeviceDispense.supportingInfo">
+        <div class="table-scroll block! overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
+            <table class="table-input my-0! w-full">
+                <thead class="thead-input">
                     <tr>
-                        <td class="td-input" x-text="supporting.ehealthInsertedAt || ''"></td>
-                        <td
-                            class="td-input"
-                            x-text="
-                                (() => {
-                                    const dictName =
-                                        $wire.dictionaries['eHealth/LOINC/observation_codes'][supporting.code] ||
-                                        $wire.dictionaries['eHealth/ICF/classifiers'][supporting.code] ||
-                                        $wire.dictionaries['eHealth/ICPC2/condition_codes'][supporting.code] ||
-                                        supporting.description;
+                        <th scope="col" class="th-input">
+                            {{ __('forms.date') }}
+                        </th>
+                        <th scope="col" class="th-input">
+                            {{ __('forms.type') }}
+                        </th>
+                        <th scope="col" class="th-input">
+                            {{ __('device-dispenses.medical_record') }}
+                        </th>
 
-                                    if (dictName) {
-                                        return `${supporting.code} - ${dictName}`;
-                                    }
+                        @unless ($isReadonly ?? false)
+                            <th scope="col" class="th-input text-center">
+                                {{ __('forms.action') }}
+                            </th>
+                        @endunless
+                    </tr>
+                </thead>
 
-                                    const service = Object.values($store['custom/services']).find(
-                                        (s) => s.id === supporting.code,
-                                    );
-                                    return service ? `${service.code} / ${service.name}` : supporting.code;
-                                })()
-                            "
-                        ></td>
-                        <td class="td-input">
-                            {{-- That all that is needed for the dropdown --}}
-                            <div
-                                x-data="{
-                                    openDropdown: false,
-                                    toggle() {
-                                        if (this.openDropdown) {
-                                            return this.close();
+                <tbody>
+                    <template
+                        x-for="(supporting, index) in modalDeviceDispense.supportingInfo"
+                        :key="supporting.type + '-' + supporting.uuid"
+                    >
+                        <tr class="border-t border-gray-200 dark:border-gray-700">
+                            <td
+                                class="td-input whitespace-nowrap"
+                                x-text="supporting.ehealthInsertedAt || '—'"
+                            ></td>
+
+                            <td
+                                class="td-input"
+                                x-text="referenceTypeLabel(supporting.type)"
+                            ></td>
+
+                            <td
+                                class="td-input"
+                                x-text="
+                                    (() => {
+                                        const dictName =
+                                            $wire.dictionaries['eHealth/LOINC/observation_codes']?.[supporting.code] ||
+                                            $wire.dictionaries['eHealth/ICF/classifiers']?.[supporting.code] ||
+                                            $wire.dictionaries['eHealth/ICPC2/condition_codes']?.[supporting.code] ||
+                                            supporting.description;
+
+                                        if (dictName) {
+                                            return `${supporting.code} - ${dictName}`;
                                         }
 
-                                        this.$refs.button.focus();
+                                        const service = Object.values($store['custom/services'] ?? {}).find(
+                                            (s) => s.id === supporting.code
+                                        );
 
-                                        this.openDropdown = true;
-                                    },
-                                    close(focusAfter) {
-                                        if (! this.openDropdown) return;
+                                        return service
+                                            ? `${service.code} / ${service.name}`
+                                            : supporting.code || '—';
+                                    })()
+                                "
+                            ></td>
 
-                                        this.openDropdown = false;
-
-                                        focusAfter && focusAfter.focus();
-                                    },
-                                }"
-                                @keydown.escape.prevent.stop="close($refs.button)"
-                                @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                x-id="['dropdown-button']"
-                                class="relative"
-                            >
-                                {{-- Dropdown Button --}}
-                                <button
-                                    x-ref="button"
-                                    @click="toggle()"
-                                    :aria-expanded="openDropdown"
-                                    :aria-controls="$id('dropdown-button')"
-                                    type="button"
-                                    class="record-inner-action-btn"
-                                >
-                                    @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
-                                </button>
-
-                                {{-- Dropdown Panel --}}
-                                <div class="absolute left-1/2">
-                                    {{-- Center a dropdown panel --}}
-                                    <div
-                                        x-ref="panel"
-                                        x-show="openDropdown"
-                                        x-transition.origin.top.left
-                                        @click.outside="close($refs.button)"
-                                        :id="$id('dropdown-button')"
-                                        x-cloak
-                                        class="dropdown-panel relative -left-1/2!"
-                                        {{-- Center a dropdown panel --}}
+                            @unless ($isReadonly ?? false)
+                                <td class="td-input text-center">
+                                    <button
+                                        type="button"
+                                        @click="modalDeviceDispense.supportingInfo.splice(index, 1)"
+                                        class="cursor-pointer p-1 text-gray-400 transition-colors hover:text-red-500 dark:text-gray-500 dark:hover:text-red-400"
+                                        aria-label="{{ __('forms.delete') }}"
+                                        title="{{ __('forms.delete') }}"
                                     >
-                                        <button
-                                            @click.prevent="
-                                                modalDeviceDispense.supportingInfo.splice(index, 1);
-                                                close($refs.button);
-                                            "
-                                            class="dropdown-button dropdown-delete"
-                                        >
-                                            {{ __('forms.delete') }}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                </template>
-            </tbody>
-        </table>
+                                        @icon('delete', 'w-5 h-5')
+                                    </button>
+                                </td>
+                            @endunless
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
         </div>
 
-        <div>
-            {{-- Button to trigger the modal --}}
-            <button @click.prevent="openModal = true" class="item-add my-5">{{ __('forms.add') }}</button>
-
-            {{-- Modal --}}
-            <template x-teleport="body">
-                {{-- This moves the modal at the end of the body tag --}}
-                <div
-                    x-show="openModal"
-                    x-cloak
-                    @keydown.escape.prevent.stop="openModal = false"
-                    role="dialog"
-                    aria-modal="true"
-                    x-id="['modal-title']"
-                    :aria-labelledby="$id('modal-title')"
-                    class="modal"
+        @unless ($isReadonly ?? false)
+            <div>
+                {{-- Button to trigger the modal --}}
+                <button
+                    type="button"
+                    @click.prevent="openModal = true"
+                    class="item-add mt-6"
                 >
-                    {{-- Overlay --}}
-                    <div x-show="openModal" x-transition.opacity class="fixed inset-0 bg-black/25"></div>
+                    {{ __('device-dispenses.add_medical_records') }}
+                </button>
 
-                    {{-- Panel --}}
+                {{-- Modal --}}
+                <template x-teleport="body">
+                    {{-- This moves the modal at the end of the body tag --}}
                     <div
                         x-show="openModal"
-                        x-transition
-                        @click="openModal = false"
-                        class="relative flex min-h-screen items-center justify-center p-4"
+                        x-cloak
+                        @keydown.escape.prevent.stop="openModal = false"
+                        role="dialog"
+                        aria-modal="true"
+                        x-id="['modal-title']"
+                        :aria-labelledby="$id('modal-title')"
+                        class="modal"
                     >
+                        {{-- Overlay --}}
+                        <div x-show="openModal" x-transition.opacity class="fixed inset-0 bg-black/25"></div>
+
+                        {{-- Panel --}}
                         <div
-                            @click.stop
-                            x-trap.noscroll.inert="openModal"
-                            class="modal-content h-fit w-full lg:max-w-4xl"
+                            x-show="openModal"
+                            x-transition
+                            @click="openModal = false"
+                            class="relative flex min-h-screen items-center justify-center p-4"
                         >
-                            {{-- Title --}}
-                            <h3 class="modal-header" :id="$id('modal-title')">{{ __('forms.add') }}</h3>
+                            <div
+                                @click.stop
+                                x-trap.noscroll.inert="openModal"
+                                class="modal-content h-fit w-full lg:max-w-4xl"
+                            >
+                                {{-- Title --}}
+                                <h3 class="modal-header" :id="$id('modal-title')">{{ __('forms.add') }}</h3>
 
-                            {{-- Content --}}
-                            <livewire:encounter-package.supporting-info-search
-                                :patient-uuid="$patientUuid"
-                                selection-event="device-dispense-supporting-info-selected"
-                                is-added-check="isSupportingInfoAdded"
-                                :record-types="['condition', 'observation', 'diagnosticReport', 'procedure', 'encounter', 'episodes']"
-                                :episodes="$episodes"
-                                :with-episode-filter="true"
-                                :key="'device-dispense-supporting-info-search'"
-                            />
+                                {{-- Content --}}
+                                <livewire:encounter-package.supporting-info-search
+                                    :patient-uuid="$patientUuid"
+                                    selection-event="device-dispense-supporting-info-selected"
+                                    is-added-check="isSupportingInfoAdded"
+                                    :record-types="['condition', 'observation', 'diagnosticReport', 'procedure', 'encounter', 'episodes']"
+                                    :episodes="$episodes"
+                                    :with-episode-filter="true"
+                                    :key="'device-dispense-supporting-info-search'"
+                                />
 
-                            <div class="mt-6 flex justify-between space-x-2">
-                                <button type="button" @click="openModal = false" class="button-minor cursor-pointer">
-                                    {{ __('forms.close') }}
-                                </button>
+                                <div class="mt-6 flex justify-between space-x-2">
+                                    <button type="button" @click="openModal = false" class="button-minor cursor-pointer">
+                                        {{ __('forms.close') }}
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
-            </template>
-        </div>
+                </template>
+            </div>
+        @endunless
     </fieldset>
 </div>

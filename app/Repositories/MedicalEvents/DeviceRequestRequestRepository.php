@@ -4,22 +4,22 @@ declare(strict_types=1);
 
 namespace App\Repositories\MedicalEvents;
 
+use App\Enums\Person\DeviceRequestStatus;
+use App\Enums\Person\EncounterStatus;
 use App\Enums\Person\ServiceRequestStatus;
 use App\Models\CarePlanActivity;
-use App\Enums\Person\DeviceRequestStatus;
-use App\Models\MedicalEvents\Sql\DeviceRequestRequest;
-use App\Models\MedicalEvents\Sql\Encounter;
-use App\Models\MedicalEvents\Sql\Condition;
-use App\Models\MedicalEvents\Sql\Observation;
-use App\Models\MedicalEvents\Sql\DiagnosticReport;
-use App\Models\Person\Person;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
+use App\Models\MedicalEvents\Sql\Condition;
+use App\Models\MedicalEvents\Sql\DeviceRequestRequest;
+use App\Models\MedicalEvents\Sql\DiagnosticReport;
+use App\Models\MedicalEvents\Sql\Encounter;
+use App\Models\MedicalEvents\Sql\Observation;
+use App\Models\Person\Person;
 use App\Models\User;
-use App\Enums\Person\EncounterStatus;
+use App\Repositories\MedicalEvents\Concerns\ResolvesRequestFhirRefs;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
-use App\Repositories\MedicalEvents\Concerns\ResolvesRequestFhirRefs;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Throwable;
@@ -43,8 +43,8 @@ class DeviceRequestRequestRepository extends BaseRepository
         $today = CarbonImmutable::now((string) config('app.timezone'))->startOfDay();
 
         return $person->encounters()->whereStatus(EncounterStatus::FINISHED)
-            ->whereHas('performer', fn ($query) => $query->whereIn('value', $employees))
-            ->whereHas('period', fn ($query) => $query->where('end', '>=', $today->utc())
+            ->whereHas('performer', fn($query) => $query->whereIn('value', $employees))
+            ->whereHas('period', fn($query) => $query->where('end', '>=', $today->utc())
                 ->where('end', '<', $today->addDay()->utc()))
             ->with(['performer', 'period'])->latest('id')->get();
     }
@@ -54,10 +54,19 @@ class DeviceRequestRequestRepository extends BaseRepository
         return $person->encounters()->whereUuid($uuid)->with(['performer', 'period'])->firstOrFail();
     }
 
+    public function requestNumbersByUuids(int $personId, array $uuids): array
+    {
+        return $this->model->newQuery()
+            ->wherePersonId($personId)
+            ->whereIn('uuid', $uuids)
+            ->pluck('request_number', 'uuid')
+            ->all();
+    }
+
     public function draftsForPatientUser(int $personId, User $user, LegalEntity $legalEntity): Collection
     {
         return $this->model->newQuery()->wherePersonId($personId)
-            ->whereHas('employee', fn ($query) => $query->forUserInLegalEntity($user, $legalEntity)
+            ->whereHas('employee', fn($query) => $query->forUserInLegalEntity($user, $legalEntity)
                 ->whereIn('employee_type', ['DOCTOR', 'SPECIALIST']))
             ->whereStatus(DeviceRequestStatus::DRAFT->value)->whereNotNull('request_payload')->latest()->get();
     }
@@ -81,10 +90,10 @@ class DeviceRequestRequestRepository extends BaseRepository
                 $query->where(function ($submitted) use ($submittedEncounters, $submittedReports, $type): void {
                     $submitted->whereNotNull('ehealth_inserted_at')->orWhereHas(
                         'context',
-                        fn ($identifier) => $identifier->whereIn('value', $submittedEncounters)
+                        fn($identifier) => $identifier->whereIn('value', $submittedEncounters),
                     );
                     if ($type === 'observation') {
-                        $submitted->orWhereHas('diagnosticReport', fn ($identifier) => $identifier->whereIn('value', $submittedReports));
+                        $submitted->orWhereHas('diagnosticReport', fn($identifier) => $identifier->whereIn('value', $submittedReports));
                     }
                 });
             }
@@ -99,11 +108,11 @@ class DeviceRequestRequestRepository extends BaseRepository
                         if (!$description || $description === $code) {
                             $description = $record->code?->text ?: $record->code?->coding->first()?->display;
                         }
-                        $name = trim(($code ?? '').($description && $description !== $code ? ' — '.$description : ''));
+                        $name = trim(($code ?? '') . ($description && $description !== $code ? ' — ' . $description : ''));
                     }
                     $date = $type === 'condition' ? $record->onsetDate : $record->issued;
 
-                    return [$record->uuid => trim(($name ?: __('device-requests.reason_types.'.$type)).' · '.formatDisplayDate($date ?: ''))];
+                    return [$record->uuid => trim(($name ?: __('device-requests.reason_types.' . $type)) . ' · ' . formatDisplayDate($date ?: ''))];
                 })->all();
         }
 
@@ -149,7 +158,7 @@ class DeviceRequestRequestRepository extends BaseRepository
                     'priority_id' => $fhirRefs['priority_id'],
                     'note' => $data['note'] ?? null,
                     'supporting_info' => $data['supporting_info'] ?? null,
-                ]
+                ],
             );
 
             return (int) $request->id;
@@ -197,7 +206,7 @@ class DeviceRequestRequestRepository extends BaseRepository
             ->get();
 
         $activityUuids = $requests
-            ->map(fn ($r) => $r->basedOn?->value)
+            ->map(fn($r) => $r->basedOn?->value)
             ->filter()
             ->unique()
             ->values()
@@ -212,7 +221,7 @@ class DeviceRequestRequestRepository extends BaseRepository
                 ->all();
 
         $encounterUuids = $requests
-            ->map(fn ($r) => $r->context?->value)
+            ->map(fn($r) => $r->context?->value)
             ->filter()
             ->unique()
             ->values()
@@ -226,10 +235,10 @@ class DeviceRequestRequestRepository extends BaseRepository
                 ->all();
 
         return $requests
-            ->map(fn (DeviceRequestRequest $request): array => $this->toPatientRegistryRow(
+            ->map(fn(DeviceRequestRequest $request): array => $this->toPatientRegistryRow(
                 $request,
                 $carePlanIdsByActivityUuid,
-                $encounterIdsByUuid
+                $encounterIdsByUuid,
             ))
             ->all();
     }
@@ -242,7 +251,7 @@ class DeviceRequestRequestRepository extends BaseRepository
     public function toPatientRegistryRow(
         DeviceRequestRequest $request,
         array $carePlanIdsByActivityUuid = [],
-        array $encounterIdsByUuid = []
+        array $encounterIdsByUuid = [],
     ): array {
         $status = strtolower((string) $request->status);
         $startedAt = $request->startedAt;
@@ -253,13 +262,13 @@ class DeviceRequestRequestRepository extends BaseRepository
             : '';
 
         $category = strtolower((string) ($request->category?->text ?? ''));
-        $categoryKey = 'care-plan.referral_category.'.$category;
+        $categoryKey = 'care-plan.referral_category.' . $category;
         $categoryLabel = $category !== '' && Lang::has($categoryKey)
             ? __($categoryKey)
             : ($category !== '' ? $category : '—');
 
         $priority = strtolower((string) ($request->priority?->text ?? ''));
-        $priorityKey = 'care-plan.referral_priority.'.$priority;
+        $priorityKey = 'care-plan.referral_priority.' . $priority;
         $priorityLabel = $priority !== '' && Lang::has($priorityKey)
             ? __($priorityKey)
             : ($priority !== '' ? $priority : '—');
@@ -284,9 +293,9 @@ class DeviceRequestRequestRepository extends BaseRepository
 
         $periodLabel = '—';
         if ($startedAt !== null && $endedAt !== null) {
-            $periodLabel = $startedAt->format('d.m.Y').' — '.$endedAt->format('d.m.Y');
+            $periodLabel = $startedAt->format('d.m.Y') . ' — ' . $endedAt->format('d.m.Y');
         } elseif ($startedAt !== null) {
-            $periodLabel = 'з '.$startedAt->format('d.m.Y');
+            $periodLabel = 'з ' . $startedAt->format('d.m.Y');
         }
 
         $draftStatuses = [
@@ -354,7 +363,7 @@ class DeviceRequestRequestRepository extends BaseRepository
     public function sumIssuedQuantityByActivity(string $activityUuid, array $excludedStatuses = MedicalEventsRequestStatuses::EXCLUDED_FROM_ISSUED_SUM): float
     {
         return (float) $this->model->newQuery()
-            ->whereHas('basedOn', fn ($q) => $q->where('value', $activityUuid))
+            ->whereHas('basedOn', fn($q) => $q->where('value', $activityUuid))
             ->whereNotIn('status', $excludedStatuses)
             ->sum('quantity');
     }
@@ -362,7 +371,7 @@ class DeviceRequestRequestRepository extends BaseRepository
     public function findDraftByActivity(string $activityUuid): ?DeviceRequestRequest
     {
         return $this->model->newQuery()
-            ->whereHas('basedOn', fn ($q) => $q->where('value', $activityUuid))
+            ->whereHas('basedOn', fn($q) => $q->where('value', $activityUuid))
             ->whereIn('status', ['draft', 'DRAFT'])
             ->latest('id')
             ->first();

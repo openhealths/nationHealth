@@ -50,6 +50,7 @@ use App\Services\MedData\MedData;
 use App\Services\MedicalEvents\Fhir;
 use App\Traits\FormTrait;
 use App\Traits\SearchesElectronicReferrals;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -390,6 +391,22 @@ class EncounterPackageComponent extends Component
      */
     #[Locked]
     public string $episodePrimaryDiagnosisCode = '';
+
+    /**
+     * Device Request numbers indexed by their UUIDs.
+     *
+     * @var array<string, string|null>
+     */
+    #[Locked]
+    public array $savedDeviceRequestNumbers = [];
+
+    /**
+     * Active employees available as device dispense performers.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $deviceDispenseEmployees = [];
 
     /**
      * eHealth IDs of the package records picked to be marked as entered in error, keyed by package section.
@@ -824,6 +841,23 @@ class EncounterPackageComponent extends Component
             'position' => $encounterWriterEmployee->position,
         ];
 
+        $this->deviceDispenseEmployees = Employee::forUserInLegalEntity(Auth::user(), legalEntity())
+            ->where(
+                static fn($query) => $query
+                    ->whereNull('end_date')
+                    ->orWhereDate('end_date', '>', today()),
+            )
+            ->select(['uuid', 'party_id', 'position'])
+            ->with('party:id,last_name,first_name,second_name')
+            ->get()
+            ->map(static fn(Employee $employee): array => [
+                'uuid' => $employee->uuid,
+                'name' => $employee->fullName,
+                'position' => $employee->position,
+            ])
+            ->values()
+            ->toArray();
+
         $this->form->encounter['performerId'] = $encounterWriterEmployee->uuid;
 
         $participantEmployeeTypes = config('ehealth.encounter.package_allowed_encounter_participant_employee_types');
@@ -1008,6 +1042,7 @@ class EncounterPackageComponent extends Component
             $this->deviceRequests = collect($items)
                 ->map(function (array $request): ?array {
                     $deviceCode = data_get($request, 'code.coding.0.code');
+                    $deviceCodeSystem = data_get($request, 'code.coding.0.system', 'eHealth/assistive_devices');
                     $deviceDefinitionId = data_get($request, 'code_reference.identifier.value');
                     $deviceSelectionType = $deviceDefinitionId ? 'model' : 'type';
                     $deviceId = $deviceDefinitionId ?: $deviceCode;
@@ -1026,10 +1061,11 @@ class EncounterPackageComponent extends Component
                     }
 
                     if (!$itemName && $deviceCode) {
-                        $itemName = $this->dictionaries['device_definition_classification_type'][$deviceCode] ?? $deviceCode;
+                        $itemName = $this->dictionaries[$deviceCodeSystem][$deviceCode] ?? $deviceCode;
                     }
 
                     $quantity = data_get($request, 'quantity.value');
+                    $hasQuantityLimit = is_numeric($quantity);
 
                     return [
                         'uuid' => data_get($request, 'uuid'),
@@ -1038,9 +1074,14 @@ class EncounterPackageComponent extends Component
                         'intent' => data_get($request, 'intent'),
                         'itemName' => $itemName ?: __('device-dispenses.medical_device'),
                         'deviceId' => $deviceId,
+                        'deviceCodeSystem' => $deviceSelectionType === 'type' ? $deviceCodeSystem : null,
                         'deviceSelectionType' => $deviceSelectionType,
-                        'quantityValue' => $quantity !== null ? (int) $quantity : null,
+                        'quantityValue' => $hasQuantityLimit ? (int) $quantity : null,
                         'quantityCode' => data_get($request, 'quantity.code'),
+                        'hasQuantityLimit' => $hasQuantityLimit,
+                        'remainingQuantity' => null,
+                        'quantityDetailsLoaded' => false,
+                        'authoredOn' => data_get($request, 'authored_on'),
                         'programId' => data_get($request, 'program.identifier.value'),
                         'carePlanUuid' => data_get($request, 'based_on.identifier.value'),
                         'dispenseValidTo' => data_get($request, 'dispense_valid_to'),
@@ -1079,20 +1120,33 @@ class EncounterPackageComponent extends Component
                 ->getById($this->patientUuid, $deviceRequestId)
                 ->getData();
 
-            $remainingQuantity = data_get($request, 'remaining_quantity.value');
+            $remainingQuantity = data_get(
+                $request,
+                'remaining_quantity.value',
+                $request['remaining_quantity'] ?? null,
+            );
 
-            $hasQuantityLimit = isset($request['quantity'])
-                || is_numeric($remainingQuantity)
-                || is_numeric($cachedRequest['remainingQuantity'] ?? null)
-                || is_numeric($cachedRequest['quantityValue'] ?? null)
-                || ($cachedRequest['hasQuantityLimit'] ?? false);
+            $quantityValue = data_get(
+                $request,
+                'quantity.value',
+                $cachedRequest['quantityValue'] ?? null,
+            );
+
+            $hasQuantityLimit = is_numeric($quantityValue) || is_numeric($remainingQuantity);
+
+            $authoredOn = data_get($request, 'authored_on') ?? ($cachedRequest['authoredOn'] ?? null);
 
             $details = [
-                'remainingQuantity' => is_numeric($remainingQuantity) ? $remainingQuantity : ($cachedRequest['remainingQuantity'] ?? null),
-                'quantityValue' => data_get($request, 'quantity.value') ?? ($cachedRequest['quantityValue'] ?? null),
+                'remainingQuantity' => $hasQuantityLimit && is_numeric($remainingQuantity) ? (int) $remainingQuantity : null,
+                'quantityValue' => $quantityValue,
                 'quantityCode' => data_get($request, 'quantity.code') ?? ($cachedRequest['quantityCode'] ?? null),
                 'quantityDetailsLoaded' => !empty($request) && (!$hasQuantityLimit || is_numeric($remainingQuantity)),
-                'hasQuantityLimit' => $hasQuantityLimit
+                'hasQuantityLimit' => $hasQuantityLimit,
+                'authoredOn' => $authoredOn,
+                'authoredOnLocal' => $authoredOn
+                    ? CarbonImmutable::parse($authoredOn, 'UTC')
+                        ->setTimezone(config('app.timezone'))
+                        ->format('Y-m-d H:i:s.u') : null,
             ];
 
             if ($index !== false) {
@@ -1120,7 +1174,7 @@ class EncounterPackageComponent extends Component
             ->unique();
 
         foreach ($deviceRequestIds as $deviceRequestId) {
-            $index = collect($this->deviceRequests)->search(static fn (array $request): bool => $request['uuid'] === $deviceRequestId);
+            $index = collect($this->deviceRequests)->search(static fn(array $request): bool => $request['uuid'] === $deviceRequestId);
 
             if ($index === false) {
                 continue;
@@ -1316,6 +1370,7 @@ class EncounterPackageComponent extends Component
             ...$this->conditionForm->referencedRecords(),
             ...$this->clinicalImpressionForm->referencedRecords(),
             ...$this->procedureForm->referencedRecords(),
+            ...$this->deviceDispenseForm->referencedRecords(),
         ]);
 
         $encounterIds = $references->where('type', 'encounter')->pluck('id')->unique()->values()->all();
@@ -1656,6 +1711,11 @@ class EncounterPackageComponent extends Component
     {
         $basics = dictionary()->basics();
 
+        $this->dictionaries['eHealth/assistive_devices'] = $basics
+            ->byName('eHealth/assistive_devices')
+            ->flattenedChildValues()
+            ->toArray();
+
         $this->dictionaries['eHealth/ICF/classifiers'] = $basics->byName('eHealth/ICF/classifiers')
             ->flattenedChildValues()
             ->toArray();
@@ -1677,6 +1737,14 @@ class EncounterPackageComponent extends Component
                     ->map(static fn(mixed $code): string => (string) $code)
                     ->values()
                     ->all(),
+                'typeCodesBySystem' => collect($deviceDefinition['classification_types'])
+                    ->groupBy('system')
+                    ->map(static fn(Collection $types): array => $types
+                        ->pluck('code')
+                        ->map(static fn(mixed $code): string => (string) $code)
+                        ->values()
+                        ->all())
+                    ->all(),
             ])
             ->values()
             ->toArray();
@@ -1690,10 +1758,16 @@ class EncounterPackageComponent extends Component
         $definitions = collect(Cache::get(DeviceDefinitionDictionary::KEY, []))->keyBy('id');
         $basics = dictionary()->basics();
 
-        $typeNames = $basics
-            ->byName('device_definition_classification_type', false)
-            ->asCodeDescription()
-            ->all();
+        $typeNames = [
+            'eHealth/assistive_devices' => $basics
+                ->byName('eHealth/assistive_devices', false)
+                ->flattenedChildValues()
+                ->all(),
+            'device_definition_classification_type' => $basics
+                ->byName('device_definition_classification_type', false)
+                ->asCodeDescription()
+                ->all(),
+        ];
 
         $unitNames = $basics
             ->byName('device_unit', false)
@@ -1705,7 +1779,8 @@ class EncounterPackageComponent extends Component
             ->map(static function (array $detail) use ($definitions, $typeNames, $unitNames): string {
                 $modelId = data_get($detail, 'device.identifier.value');
                 $typeCode = data_get($detail, 'device_code.coding.0.code');
-                $name = $modelId ? (data_get($definitions->get($modelId), 'device_names.0.name') ?: __('device-dispenses.medical_device') . ' (' . $modelId . ')') : ($typeNames[$typeCode ?? ''] ?? $typeCode ?? __('device-dispenses.medical_device'));
+                $typeSystem = data_get($detail, 'device_code.coding.0.system');
+                $name = $modelId ? (data_get($definitions->get($modelId), 'device_names.0.name') ?: __('device-dispenses.medical_device') . ' (' . $modelId . ')') : ($typeNames[$typeSystem][$typeCode ?? ''] ?? $typeCode ?? __('device-dispenses.medical_device'));
                 $quantity = data_get($detail, 'quantity.value', '?');
                 $unitCode = data_get($detail, 'quantity.code', 'piece');
                 $unit = $unitCode === 'piece' ? __('device-dispenses.messages.piece') : ($unitNames[$unitCode] ?? $unitCode);

@@ -159,6 +159,12 @@ class DeviceDispenses extends BasePatientComponent
     {
         $this->getDictionary();
 
+        $this->dictionaries['eHealth/assistive_devices'] = dictionary()
+            ->basics()
+            ->byName('eHealth/assistive_devices', false)
+            ->flattenedChildValues()
+            ->toArray();
+
         $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DEVICE_DISPENSE) ?? '';
 
         $this->loadFilterOptions();
@@ -639,8 +645,9 @@ class DeviceDispenses extends BasePatientComponent
                 }
 
                 $deviceCode = data_get($detail, 'deviceCode.coding.0.code');
+                $system = data_get($detail, 'deviceCode.coding.0.system');
 
-                return $this->dictionaries['device_definition_classification_type'][$deviceCode] ?? $deviceCode ?? '-';
+                return $this->dictionaries[$system][$deviceCode] ?? $deviceCode ?? '-';
             })
             ->values()
             ->all();
@@ -677,9 +684,7 @@ class DeviceDispenses extends BasePatientComponent
 
     private function getDeviceTypes(): void
     {
-        $this->deviceTypes = collect(
-            data_get($this->dictionaries, 'device_definition_classification_type', []),
-        )
+        $this->deviceTypes = collect(($this->dictionaries['eHealth/assistive_devices'] ?? []) + ($this->dictionaries['device_definition_classification_type'] ?? []))
             ->map(static fn(string $name, string|int $code): array => [
                 'code' => (string) $code,
                 'name' => $name,
@@ -883,7 +888,14 @@ class DeviceDispenses extends BasePatientComponent
     {
         return [
             'filterDeviceId' => ['nullable', 'uuid'],
-            'filterDeviceCode' => ['nullable', 'string', new InDictionary('device_definition_classification_type')],
+            'filterDeviceCode' => [
+                'nullable',
+                'string',
+                new InDictionary([
+                    'eHealth/assistive_devices',
+                    'device_definition_classification_type',
+                ]),
+            ],
             'filterEncounterId' => ['nullable', 'uuid'],
             'filterStatus' => ['nullable', Rule::in(Status::values())],
             'filterEpisodeId' => ['nullable', 'uuid'],
