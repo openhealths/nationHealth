@@ -17,18 +17,14 @@
             class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap"
             x-data="{ patientId: $wire.entangle('filterPatientId') }"
         >
-            <button
-                type="button"
+            <x-buttons.sync
                 wire:click="sync"
                 wire:loading.attr="disabled"
                 wire:target="sync"
-                :disabled="! patientId"
-                class="flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium whitespace-nowrap text-white"
-                :class="patientId ? 'button-sync' : 'bg-gray-500 cursor-not-allowed'"
+                x-bind:disabled="! patientId"
             >
-                @icon('refresh', 'w-4 h-4')
                 <span x-text="patientId ? @js(__('forms.synchronise_with_eHealth')) : @js(__('approval.select_patient_to_sync'))"></span>
-            </button>
+            </x-buttons.sync>
         </div>
 
         <x-slot name="navigation">

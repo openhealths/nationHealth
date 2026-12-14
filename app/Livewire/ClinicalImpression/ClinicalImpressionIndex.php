@@ -117,6 +117,8 @@ class ClinicalImpressionIndex extends BasePatientComponent
     {
         $this->getDictionary();
 
+        $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_CLINICAL_IMPRESSION) ?? '';
+
         $this->loadFilterOptions();
 
         if ($this->isEHealthSearch) {

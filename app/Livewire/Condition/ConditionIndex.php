@@ -128,6 +128,8 @@ class ConditionIndex extends BasePatientComponent
     {
         $this->getDictionary();
 
+        $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_CONDITION) ?? '';
+
         $this->loadFilterOptions();
 
         if ($this->isEHealthSearch) {

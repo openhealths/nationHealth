@@ -19,14 +19,11 @@
             {{ __('patients.data_access') }}
         </button>
 
-        <button
+        <x-buttons.sync
             wire:click.prevent="sync"
-            type="button"
-            class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm"
-        >
-            @icon('refresh', 'w-4 h-4')
-            {{ __('forms.synchronise_with_eHealth') }}
-        </button>
+            :disabled="$this->isSyncProcessing('observation', fresh: true)"
+            :retry="$this->isSyncRetryable('observation')"
+        />
     </x-slot>
 
     <div class="breadcrumb-form shift-content p-4">
@@ -67,6 +64,7 @@
                             id="filterCodeLoinc"
                             class="input-select peer w-full"
                         />
+                        <label for="filterCodeLoinc" class="label">{{ __('observations.code') }}</label>
                     </div>
 
                     <div x-show="dictionary === 'custom'">
@@ -76,6 +74,7 @@
                             id="filterCodeCustom"
                             class="input-select peer w-full"
                         />
+                        <label for="filterCodeCustom" class="label">{{ __('observations.code') }}</label>
                     </div>
 
                     <div x-show="dictionary === 'icf'" x-data="{ modalObservation: { categoryCode: '' } }">
@@ -85,14 +84,8 @@
                             id="filterCodeIcf"
                             class="input-select peer w-full"
                         />
+                        <label for="filterCodeIcf" class="label">{{ __('observations.code') }}</label>
                     </div>
-
-                    <label
-                        :for="{ loinc: 'filterCodeLoinc', custom: 'filterCodeCustom', icf: 'filterCodeIcf' }[
-                            dictionary
-                        ]"
-                        class="label"
-                    >{{ __('observations.code') }}</label>
 
                     @error('filterCode')
                         <p class="text-error mt-1 text-xs">{{ $message }}</p>

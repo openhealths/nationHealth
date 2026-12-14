@@ -167,6 +167,8 @@ class ObservationIndex extends BasePatientComponent
             ->flattenedChildValues()
             ->toArray();
 
+        $this->syncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_OBSERVATION) ?? '';
+
         $this->loadFilterOptions();
 
         if ($this->isEHealthSearch) {

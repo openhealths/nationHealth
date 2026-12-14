@@ -1,6 +1,5 @@
 @use('App\Models\MedicalEvents\Sql\Encounter')
 @use('App\Enums\Person\EncounterStatus')
-@use('App\Enums\JobStatus')
 
 <x-layouts.patient :personId="$personId" :prepersonId="$prepersonId" :patientFullName="$patientFullName">
     <x-slot name="headerActions">
@@ -20,20 +19,11 @@
             {{ __('patients.data_access') }}
         </button>
 
-        @php
-            $isSyncing = $syncStatus === JobStatus::PROCESSING->value;
-            $isRetryable = $syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value;
-        @endphp
-        <button
-            @if (!$isSyncing) wire:click="sync" @endif
-            type="button"
-            @if ($isSyncing) disabled @endif
-            class="flex items-center gap-2 whitespace-nowrap px-5 py-2 text-sm shadow-sm transition-colors
-                @if($isSyncing) button-sync-disabled cursor-not-allowed @else button-sync @endif"
-        >
-            @icon('refresh', 'w-4 h-4')
-            <span>{{ $isRetryable ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-        </button>
+        <x-buttons.sync
+            wire:click="sync"
+            :disabled="$this->isSyncProcessing('encounter', fresh: true)"
+            :retry="$this->isSyncRetryable('encounter')"
+        />
     </x-slot>
 
     <div class="breadcrumb-form shift-content p-4">

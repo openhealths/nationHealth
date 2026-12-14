@@ -7,15 +7,7 @@
 
             <x-slot name="actions">
                 @can('sync', $employeeRole)
-                    <button
-                        wire:click.prevent="sync"
-                        wire:loading.attr="disabled"
-                        type="button"
-                        class="button-sync flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-                    >
-                        @icon('refresh', 'w-4 h-4')
-                        <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                    </button>
+                    <x-buttons.sync wire:click.prevent="sync" wire:loading.attr="disabled" />
                 @endcan
             </x-slot>
         </x-header-navigation>

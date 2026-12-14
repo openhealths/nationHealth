@@ -47,7 +47,7 @@ enum ContractRequestStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::DRAFT => 'badge-gray',
+            self::DRAFT => 'badge-dark',
             self::NEW, self::SIGNED => 'badge-green',
             self::IN_PROCESS, self::PENDING_NHS_SIGN => 'badge-yellow',
             self::APPROVED, self::NHS_SIGNED, self::MSP_APPROVED => 'badge-blue',

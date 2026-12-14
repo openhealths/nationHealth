@@ -13,16 +13,13 @@
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
             @can('viewAny', DeviceAssociation::class)
-                <button
+                <x-buttons.sync
                     wire:click.prevent="sync"
                     wire:loading.attr="disabled"
                     wire:target="sync"
-                    type="button"
-                    class="button-sync m-0! flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                </button>
+                    :disabled="$this->isSyncProcessing('device_association', fresh: true)"
+                    :retry="$this->isSyncRetryable('device_association')"
+                />
             @endcan
         </div>
     </x-slot>

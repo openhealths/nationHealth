@@ -37,9 +37,9 @@
                                     </button>
                                 @endif
 
-                                <button type="button" class="button-sync" wire:click.prevent="syncAuthMethods">
-                                    <span>{{ __('patients.sync_auth_methods') }}</span>
-                                </button>
+                                <x-buttons.sync wire:click.prevent="syncAuthMethods">
+                                    {{ __('patients.sync_auth_methods') }}
+                                </x-buttons.sync>
 
                                 <div
                                     x-show="openAdd"

@@ -19,14 +19,11 @@
             {{ __('patients.data_access') }}
         </button>
 
-        <button
+        <x-buttons.sync
             wire:click.prevent="sync"
-            type="button"
-            class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm"
-        >
-            @icon('refresh', 'w-4 h-4')
-            {{ __('forms.synchronise_with_eHealth') }}
-        </button>
+            :disabled="$this->isSyncProcessing('immunization', fresh: true)"
+            :retry="$this->isSyncRetryable('immunization')"
+        />
     </x-slot>
 
     <div class="breadcrumb-form shift-content p-4">

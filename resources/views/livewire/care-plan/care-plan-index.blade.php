@@ -18,22 +18,12 @@
                 {{ __('care-plan.new_care_plan') }}
             </x-buttons.create>
 
-            <button
+            <x-buttons.sync
                 wire:click.prevent="sync"
-                type="button"
-                class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm"
                 wire:loading.attr="disabled"
                 wire:target="sync"
-                @disabled($syncBatchIds !== [])
-            >
-                <span wire:loading.remove wire:target="sync">
-                    @icon('refresh', 'w-4 h-4')
-                </span>
-                <span wire:loading wire:target="sync" class="animate-spin">
-                    @icon('refresh', 'w-4 h-4')
-                </span>
-                <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-            </button>
+                :disabled="$syncBatchIds !== []"
+            />
         </div>
     </x-header-navigation>
 

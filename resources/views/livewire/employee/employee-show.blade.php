@@ -18,14 +18,7 @@
         <div class="flex items-center gap-2">
             @if ($employee instanceof Employee)
                 @can('syncEmployee', $employee)
-                    <button
-                        wire:click="sync"
-                        wire:loading.attr="disabled"
-                        type="button"
-                        class="button-sync flex items-center gap-2"
-                    >
-                        <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                    </button>
+                    <x-buttons.sync wire:click="sync" wire:loading.attr="disabled" />
                 @endcan
             @endif
         </div>
@@ -42,7 +35,9 @@
                         {{ __('forms.employee_uuid') }}
                     @endif
                 </dt>
-                <dd class="font-mono break-all">{{ $employee->uuid ?? ($employee instanceof EmployeeRequest ? $employee->id : '—') }}</dd>
+                <dd class="font-mono break-all">
+                    {{ $employee->uuid ?? ($employee instanceof EmployeeRequest ? $employee->id : '—') }}
+                </dd>
             </div>
             <div>
                 <dt class="text-gray-500">{{ __('forms.status.label') }}</dt>
@@ -73,7 +68,7 @@
             @php
                 $verificationDetails = \App\Services\Party\PartyVerificationCache::get($employee->party->uuid ?? '')['details'] ?? [];
                 $unverifiedStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
-                    ->filter(fn (string $stream) => ($verificationDetails[$stream]['verification_status'] ?? null) === VerificationStatus::NOT_VERIFIED->value);
+                    ->filter(fn(string $stream) => ($verificationDetails[$stream]['verification_status'] ?? null) === VerificationStatus::NOT_VERIFIED->value);
             @endphp
             @can('viewVerification', $employee->party)
                 <div class="space-y-2 rounded-lg border border-gray-200 p-4">

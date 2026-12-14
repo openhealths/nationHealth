@@ -34,10 +34,7 @@
             @endcan
 
             @can('sync', Contract::class)
-                <button wire:click="sync" type="button" class="button-sync flex items-center gap-2 whitespace-nowrap">
-                    @icon('refresh', 'w-4 h-4')
-                    {{ __('forms.synchronise_with_eHealth') }}
-                </button>
+                <x-buttons.sync wire:click="sync" />
             @endcan
         </div>
 

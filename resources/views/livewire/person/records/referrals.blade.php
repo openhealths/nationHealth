@@ -18,17 +18,12 @@
 
     <x-slot name="headerActions">
         @can('search', ServiceRequestRequest::class)
-            <button
-                type="button"
+            <x-buttons.sync
                 wire:click="sync"
                 wire:loading.attr="disabled"
                 wire:target="sync"
-                @disabled($syncBatchId !== null)
-                class="button-sync"
-            >
-                @icon('refresh', 'w-4 h-4')
-                {{ __('forms.synchronise_with_eHealth') }}
-            </button>
+                :disabled="$syncBatchId !== null"
+            />
         @endcan
         @can('viewAny', DeviceRequestRequest::class)
             <a
@@ -446,7 +441,7 @@
                                     </div>
                                     <div>
                                         @include('livewire.person.records.parts.referral-identifier', [
-                                            'identifierLabel' => __('forms.ehealth_id').' (UUID)',
+                                            'identifierLabel' => __('forms.ehealth_id') . ' (UUID)',
                                             'identifierValue' => $referral['uuid'],
                                         ])
                                     </div>

@@ -16,10 +16,9 @@
     </legend>
 
     <div class="mb-5 flex justify-end">
-        <button type="button" class="button-sync" wire:click.prevent="syncConfidantPersons">
-            @icon('refresh', 'mr-2 size-4')
+        <x-buttons.sync wire:click.prevent="syncConfidantPersons">
             {{ __('patients.sync_legal_representatives') }}
-        </button>
+        </x-buttons.sync>
     </div>
 
     <div class="form-group group mb-8 w-full max-w-sm">
@@ -106,7 +105,7 @@
                     @endforelse
                 </td>
                 <td>
-                    <span class="{{ $relationship['verificationStatus'] === VerificationStatus::VERIFIED->value ? 'badge-green' : 'badge-gray' }}">
+                    <span class="{{ $relationship['verificationStatus'] === VerificationStatus::VERIFIED->value ? 'badge-green' : 'badge-dark' }}">
                         {{ $relationship['verificationStatus'] ? $dictionaries['PERSONS_RELATIONSHIP_VERIFICATION_STATUSES'][$relationship['verificationStatus']] : '—' }}
                     </span>
                 </td>
@@ -120,7 +119,7 @@
                     @if ($relationship['isActive'])
                         <span class="badge-green">{{ __('patients.active_status') }}</span>
                     @else
-                        <span class="badge-gray">{{ __('patients.inactive_status') }}</span>
+                        <span class="badge-dark">{{ __('patients.inactive_status') }}</span>
                     @endif
                 </td>
                 <td class="index-table-td-actions">
