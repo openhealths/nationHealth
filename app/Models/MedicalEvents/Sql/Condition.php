@@ -356,7 +356,7 @@ class Condition extends Model
             ->select('value')
             ->whereIn('id', $identifierIds);
 
-        return $query->whereIn(DB::raw($query->qualifyColumn('uuid').'::text'), $conditionUuids)->with('code.coding');
+        return $query->whereIn(DB::raw($query->qualifyColumn('uuid') . '::text'), $conditionUuids)->with('code.coding');
     }
 
     /**

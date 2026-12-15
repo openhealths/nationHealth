@@ -67,8 +67,8 @@ class Ehealth
     public static function episodesOfCare(array $episodes): array
     {
         return array_map(
-            static fn (string $uuid): self => self::reference($uuid, ResourceType::EPISODE_OF_CARE),
-            array_column($episodes, 'uuid')
+            static fn(string $uuid): self => self::reference($uuid, ResourceType::EPISODE_OF_CARE),
+            array_column($episodes, 'uuid'),
         );
     }
 
