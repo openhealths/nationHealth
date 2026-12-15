@@ -1,4 +1,4 @@
-@props(['value'])
+@props(['value', 'label'])
 
 <div
     x-data="{
@@ -30,8 +30,8 @@
     <button
         type="button"
         data-id="{{ $value }}"
-        aria-label="{{ __('employees.copy_position_id') }}: {{ $value }}"
-        title="{{ __('employees.copy_position_id') }}"
+        aria-label="{{ $label }}: {{ $value }}"
+        title="{{ $label }}"
         class="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
         @click="copy($el.dataset.id)"
     >

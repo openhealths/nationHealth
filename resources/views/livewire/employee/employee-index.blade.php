@@ -374,7 +374,10 @@
                                                 <td class="td-input align-top break-words whitespace-normal">
                                                     {{ $dictionaries['POSITION'][$position->position] ?? $position->position }}
                                                     <div class="mt-1">
-                                                        <x-employee-position-id :value="(string) ($position->uuid ?? $position->id)" />
+                                                        <x-copy-id
+                                                            :value="(string) ($position->uuid ?? $position->id)"
+                                                            :label="__('employees.copy_position_id')"
+                                                        />
                                                     </div>
                                                 </td>
                                                 <td class="td-input align-top break-words whitespace-normal">

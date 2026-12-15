@@ -18,6 +18,7 @@ return [
     'details' => 'Деталі верифікації',
     'subject_verification' => 'Предмет верифікації',
     'verification_list' => 'Список верифікацій працівників',
+    'copy_party_id' => 'Скопіювати повний ID особи в ЕСОЗ',
     'update_verification_status' => 'Оновлення статусу верифікації',
     'new_status' => 'Новий статус',
     'reason' => 'Причина',
