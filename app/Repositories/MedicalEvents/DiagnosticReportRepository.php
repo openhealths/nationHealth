@@ -15,7 +15,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Throwable;
 
 /**
@@ -83,7 +82,7 @@ class DiagnosticReportRepository extends BaseRepository
 
                 $code = Repository::identifier()->store(
                     $codeValue,
-                    $this->getServiceDisplayValue($codeValue)
+                    $this->getServiceDisplayValue($codeValue),
                 );
 
                 Repository::codeableConcept()->attach($code, $datum['code']);
@@ -91,7 +90,7 @@ class DiagnosticReportRepository extends BaseRepository
                 $recordedByValue = $datum['recordedBy']['identifier']['value'];
                 $recordedBy = Repository::identifier()->store(
                     $recordedByValue,
-                    $this->getEmployeeDisplayValue($recordedByValue)
+                    $this->getEmployeeDisplayValue($recordedByValue),
                 );
                 Repository::codeableConcept()->attach($recordedBy, $datum['recordedBy']);
 
@@ -160,11 +159,11 @@ class DiagnosticReportRepository extends BaseRepository
 
                 if (isset($datum['effectivePeriod'])) {
                     $diagnosticReport->effectivePeriod()->create([
-                        'start' =>
-                            $datum['effectivePeriod']['start'],
+                        'start'
+                            => $datum['effectivePeriod']['start'],
 
-                        'end' =>
-                            $datum['effectivePeriod']['end']
+                        'end'
+                            => $datum['effectivePeriod']['end']
                             ?? null,
                     ]);
                 }
@@ -211,11 +210,11 @@ class DiagnosticReportRepository extends BaseRepository
 
                         $reference = Repository::identifier()->store(
                             $resultsInterpreterValue,
-                            $this->getEmployeeDisplayValue($resultsInterpreterValue)
+                            $this->getEmployeeDisplayValue($resultsInterpreterValue),
                         );
                         Repository::codeableConcept()->attach(
                             $reference,
-                            $datum['resultsInterpreter']['reference']
+                            $datum['resultsInterpreter']['reference'],
                         );
                     }
 
@@ -257,7 +256,7 @@ class DiagnosticReportRepository extends BaseRepository
     public function markAsEnteredInError(
         DiagnosticReport $diagnosticReport,
         array $cancellationReason,
-        ?string $explanatoryLetter = null
+        ?string $explanatoryLetter = null,
     ): void {
         DB::transaction(static function () use ($diagnosticReport, $cancellationReason, $explanatoryLetter): void {
             $diagnosticReport->loadMissing(['cancellationReason.coding']);
@@ -276,7 +275,7 @@ class DiagnosticReportRepository extends BaseRepository
 
             Observation::query()
                 ->where($ownerColumn, $diagnosticReport->getAttribute($ownerColumn))
-                ->whereHas('diagnosticReport', fn (Builder $query) => $query->where('value', $diagnosticReport->uuid))
+                ->whereHas('diagnosticReport', fn(Builder $query) => $query->where('value', $diagnosticReport->uuid))
                 ->where('status', '!=', ObservationStatus::ENTERED_IN_ERROR->value)
                 ->update([
                     'status' => ObservationStatus::ENTERED_IN_ERROR->value,
@@ -310,7 +309,7 @@ class DiagnosticReportRepository extends BaseRepository
             'usedReferences.type.coding',
             'specimens.type.coding',
         ])
-            ->whereHas('encounter', fn (Builder $query) => $query->where('value', $encounterUuid))
+            ->whereHas('encounter', fn(Builder $query) => $query->where('value', $encounterUuid))
             ->get()
             ->toArray();
     }
@@ -370,11 +369,12 @@ class DiagnosticReportRepository extends BaseRepository
         return $this->model->whereIn('uuid', $uuids)
             ->with('code')
             ->get()
-            ->mapWithKeys(fn (DiagnosticReport $diagnosticReport) => [
+            ->mapWithKeys(fn(DiagnosticReport $diagnosticReport) => [
                 $diagnosticReport->uuid => [
                     'ehealthInsertedAt' => convertToAppDateFormat($diagnosticReport->ehealthInsertedAt),
                     'codeCode' => $diagnosticReport->code?->value,
-                    'type' => 'diagnostic_report'
+                    'codeDisplayValue' => $diagnosticReport->code?->displayValue,
+                    'type' => 'diagnostic_report',
                 ],
             ])
             ->toArray();
@@ -412,7 +412,7 @@ class DiagnosticReportRepository extends BaseRepository
                 $conclusionCode = $this->syncCodeableConcept(
                     $existing,
                     $data['conclusion_code'] ?? null,
-                    'conclusionCode'
+                    'conclusionCode',
                 );
                 $recordedByData = $data['recorded_by'];
                 $recordedByValue = data_get($recordedByData, 'identifier.value');
@@ -423,14 +423,14 @@ class DiagnosticReportRepository extends BaseRepository
                 $managingOrganization = $this->syncIdentifier(
                     $existing,
                     $data['managing_organization'] ?? null,
-                    'managingOrganization'
+                    'managingOrganization',
                 );
                 $reportOrigin = $this->syncCodeableConcept($existing, $data['report_origin'] ?? null, 'reportOrigin');
                 $originEpisode = $this->syncIdentifier($existing, $data['origin_episode'] ?? null, 'originEpisode');
                 $cancellationReason = $this->syncCodeableConcept(
                     $existing,
                     $data['cancellation_reason'] ?? null,
-                    'cancellationReason'
+                    'cancellationReason',
                 );
 
                 $diagnosticReportData = [
@@ -452,7 +452,7 @@ class DiagnosticReportRepository extends BaseRepository
                     'explanatory_letter' => $data['explanatory_letter'] ?? null,
                     'primary_source' => $data['primary_source'],
                     'ehealth_inserted_at' => $data['ehealth_inserted_at'] ?? $existing?->ehealthInsertedAt ?? now(),
-                    'ehealth_updated_at' => $data['ehealth_updated_at'] ?? now()
+                    'ehealth_updated_at' => $data['ehealth_updated_at'] ?? now(),
                 ];
 
                 if ($existing) {
@@ -460,7 +460,7 @@ class DiagnosticReportRepository extends BaseRepository
                     $diagnosticReport = $existing;
                 } else {
                     $diagnosticReport = $this->model->create(
-                        array_merge(['uuid' => $data['uuid']], $diagnosticReportData)
+                        array_merge(['uuid' => $data['uuid']], $diagnosticReportData),
                     );
                 }
 
@@ -471,7 +471,7 @@ class DiagnosticReportRepository extends BaseRepository
                 $this->syncPivot(
                     $diagnosticReport,
                     'category',
-                    $this->syncCodeableConcepts($existing, $data['category'], 'category')
+                    $this->syncCodeableConcepts($existing, $data['category'], 'category'),
                 );
 
                 Repository::period()->sync($diagnosticReport, $data['effective_period'] ?? [], 'effectivePeriod');
@@ -482,12 +482,12 @@ class DiagnosticReportRepository extends BaseRepository
                 $this->syncPivot(
                     $diagnosticReport,
                     'specimens',
-                    $this->syncIdentifiers($existing, $data['specimens'] ?? [], 'specimens')
+                    $this->syncIdentifiers($existing, $data['specimens'] ?? [], 'specimens'),
                 );
                 $this->syncPivot(
                     $diagnosticReport,
                     'usedReferences',
-                    $this->syncIdentifiers($existing, $data['used_references'] ?? [], 'usedReferences')
+                    $this->syncIdentifiers($existing, $data['used_references'] ?? [], 'usedReferences'),
                 );
             }
         });
@@ -538,7 +538,7 @@ class DiagnosticReportRepository extends BaseRepository
 
         $existingPerformers
             ->slice(count($performers))
-            ->each(static fn ($performer) => $performer->delete());
+            ->each(static fn($performer) => $performer->delete());
     }
 
     /**
@@ -552,7 +552,7 @@ class DiagnosticReportRepository extends BaseRepository
     private function syncHasOneReference(
         DiagnosticReport $diagnosticReport,
         string $relationName,
-        array $entityData
+        array $entityData,
     ): void {
         $existing = $diagnosticReport->relationLoaded($relationName) ? $diagnosticReport->{$relationName} : null;
 
@@ -577,7 +577,7 @@ class DiagnosticReportRepository extends BaseRepository
             } else {
                 $reference = Repository::identifier()->store(
                     $referenceValue,
-                    data_get($entityData, 'reference.display_value')
+                    data_get($entityData, 'reference.display_value'),
                 );
 
                 Repository::codeableConcept()->attach($reference, $entityData['reference']);
@@ -591,13 +591,13 @@ class DiagnosticReportRepository extends BaseRepository
             if ($hasChanged) {
                 $existing->update([
                     'reference_id' => $referenceId,
-                    'text' => $text
+                    'text' => $text,
                 ]);
             }
         } else {
             $diagnosticReport->{$relationName}()->create([
                 'reference_id' => $referenceId,
-                'text' => $text
+                'text' => $text,
             ]);
         }
     }

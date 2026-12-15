@@ -4,23 +4,28 @@ declare(strict_types=1);
 
 namespace App\Livewire\DeviceDispense;
 
-use App\Livewire\Person\Records\BasePatientComponent;
 use App\Classes\eHealth\EHealth;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
+use App\Livewire\Person\Records\BasePatientComponent;
 use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
-use App\Models\MedicalEvents\Sql\Encounter;
 use App\Models\MedicalEvents\Sql\DeviceDispense;
 use App\Models\MedicalEvents\Sql\DeviceDispenseDetail;
+use App\Models\MedicalEvents\Sql\Encounter;
 use App\Models\MedicalEvents\Sql\Procedure;
 use App\Models\Person\Person;
 use App\Models\Preperson;
 use App\Repositories\MedicalEvents\Repository;
-use App\Exceptions\EHealth\EHealthConnectionException;
-use App\Exceptions\EHealth\EHealthException;
-use Illuminate\View\View;
+use App\Services\Dictionary\Collections\ServiceCollection;
+use App\Services\Dictionary\Dictionaries\ServiceDictionary;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Throwable;
 
@@ -35,6 +40,14 @@ class DeviceDispenseView extends BasePatientComponent
     public int $deviceDispenseId;
 
     /**
+     * Number of the linked Device Request.
+     *
+     * @var string|null
+     */
+    #[Locked]
+    public ?string $deviceRequestNumber = null;
+
+    /**
      * Request-scoped memoized device dispense.
      *
      * @var DeviceDispense|null
@@ -45,9 +58,6 @@ class DeviceDispenseView extends BasePatientComponent
         'device_definition_classification_type',
         'device_unit',
         'eHealth/report_origins',
-        'eHealth/LOINC/observation_codes',
-        'eHealth/ICF/classifiers',
-        'eHealth/ICPC2/condition_codes'
     ];
 
     /**
@@ -63,7 +73,7 @@ class DeviceDispenseView extends BasePatientComponent
         LegalEntity $legalEntity,
         ?Person $person = null,
         ?Preperson $preperson = null,
-        ?DeviceDispense $deviceDispense = null
+        ?DeviceDispense $deviceDispense = null,
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
@@ -72,7 +82,7 @@ class DeviceDispenseView extends BasePatientComponent
 
         $this->deviceDispenseId = $deviceDispense->id;
 
-        $this->deviceDispense();
+        $this->deviceRequestNumber = $this->resolveDeviceRequestNumber($this->deviceDispense());
     }
 
     /**
@@ -97,6 +107,42 @@ class DeviceDispenseView extends BasePatientComponent
     }
 
     /**
+     * Resolve the linked Device Request number.
+     *
+     * @param  DeviceDispense  $deviceDispense
+     * @return string|null
+     */
+    protected function resolveDeviceRequestNumber(DeviceDispense $deviceDispense): ?string
+    {
+        $uuid = $deviceDispense->basedOn?->value;
+
+        if ($this->personId === null || !is_string($uuid) || !Str::isUuid($uuid)) {
+            return null;
+        }
+
+        $numbers = Repository::deviceRequest()
+            ->requestNumbersByUuids($this->personId, [$uuid]);
+
+        if (filled($numbers[$uuid] ?? null)) {
+            return $numbers[$uuid];
+        }
+
+        try {
+            $request = EHealth::deviceRequest()
+                ->getById($this->uuid, $uuid)
+                ->getData();
+
+            return $request['requisition'] ?? null;
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            Log::warning('Unable to load saved Device Request number', [
+                'exceptionType' => $exception::class,
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
      * Resolve the linked encounter name.
      *
      * @param  DeviceDispense  $deviceDispense
@@ -115,7 +161,7 @@ class DeviceDispenseView extends BasePatientComponent
         }
 
         $encounter = collect(
-            Repository::encounter()->getByPersonId($this->patient(), true)
+            Repository::encounter()->getByPersonId($this->patient(), true),
         )->firstWhere('uuid', $uuid);
 
         return $encounter['name'] ?? $uuid;
@@ -128,15 +174,10 @@ class DeviceDispenseView extends BasePatientComponent
      */
     protected function loadCustomDictionaries(): void
     {
-        $this->dictionaries['eHealth/ICF/classifiers'] = dictionary()
+        $this->dictionaries['eHealth/assistive_devices'] = dictionary()
             ->basics()
-            ->byName('eHealth/ICF/classifiers')
+            ->byName('eHealth/assistive_devices', false)
             ->flattenedChildValues()
-            ->toArray();
-
-        $this->dictionaries['custom/services'] = dictionary()
-            ->services()
-            ->flattened()
             ->toArray();
     }
 
@@ -172,6 +213,7 @@ class DeviceDispenseView extends BasePatientComponent
         }
 
         $this->deviceDispenseModel = null;
+        $this->deviceRequestNumber = $this->resolveDeviceRequestNumber($this->deviceDispense());
 
         Session::flash('success', __('device-dispenses.messages.record_synced_successfully'));
     }
@@ -213,7 +255,9 @@ class DeviceDispenseView extends BasePatientComponent
             return data_get($deviceDefinition, 'device_names.0.name') ?? $deviceDefinitionId;
         }
 
-        return $this->dictionaries['device_definition_classification_type'][$deviceCode] ?? $deviceCode;
+        $system = $detail->deviceCode?->coding->first()?->system;
+
+        return $this->dictionaries[$system][$deviceCode] ?? $deviceCode;
     }
 
     /**
@@ -359,16 +403,16 @@ class DeviceDispenseView extends BasePatientComponent
 
         $uuidsByType = $supportingInfo
             ->groupBy(
-                static fn ($supporting): ?string =>
-                    $supporting->type->first()?->coding->first()?->code
+                static fn($supporting): ?string
+                    => $supporting->type->first()?->coding->first()?->code,
             )
             ->map(
-                static fn ($group): array => $group
+                static fn($group): array => $group
                     ->pluck('value')
                     ->filter()
                     ->unique()
                     ->values()
-                    ->toArray()
+                    ->toArray(),
             );
 
         $detailsMap = array_merge(
@@ -377,19 +421,74 @@ class DeviceDispenseView extends BasePatientComponent
             Repository::diagnosticReport()->getDetailsMapByUuids($uuidsByType->get('diagnostic_report', [])),
             Repository::procedure()->getDetailsMapByUuids($uuidsByType->get('procedure', [])),
             Repository::encounter()->getDetailsMapByUuids($uuidsByType->get('encounter', [])),
-            Repository::episode()->getDetailsMapByUuids($uuidsByType->get('episode', []))
+            Repository::episode()->getDetailsMapByUuids(array_merge($uuidsByType->get('episode', []), $uuidsByType->get('episode_of_care', []))),
         );
 
+        $serviceIds = collect($detailsMap)
+            ->whereIn('type', ['procedure', 'diagnostic_report'])
+            ->pluck('codeCode')
+            ->filter()
+            ->unique()
+            ->all();
+
+        $services = $serviceIds === []
+            ? collect()
+            : ServiceCollection::make(Cache::get(ServiceDictionary::KEY, []))
+                ->flattened()
+                ->whereIn('id', $serviceIds)
+                ->keyBy('id');
+
+        $codeSystems = collect($detailsMap)
+            ->pluck('codeSystem')
+            ->intersect([
+                'eHealth/LOINC/observation_codes',
+                'eHealth/ICPC2/condition_codes',
+                'eHealth/ICF/classifiers',
+            ])
+            ->unique()
+            ->all();
+
+        $descriptions = [];
+
+        if ($codeSystems !== []) {
+            $basics = dictionary()->basics();
+
+            $descriptions = $basics->getMultipleFormatted(
+                array_diff($codeSystems, ['eHealth/ICF/classifiers']),
+                onlyActive: false,
+            )->toArray();
+
+            if (in_array('eHealth/ICF/classifiers', $codeSystems, true)
+                && $basics->contains('name', 'eHealth/ICF/classifiers')) {
+                $descriptions['eHealth/ICF/classifiers'] = $basics
+                    ->byName('eHealth/ICF/classifiers', false)
+                    ->flattenedChildValues()
+                    ->toArray();
+            }
+        }
+
         return $supportingInfo
-            ->map(static function ($supporting) use ($detailsMap): array {
+            ->map(static function ($supporting) use ($detailsMap, $services, $descriptions): array {
                 $uuid = $supporting->value;
                 $details = $detailsMap[$uuid] ?? [];
+                $code = $details['codeCode'] ?? '';
+                $type = $supporting->type->first()?->coding->first()?->code;
+                $service = $services->get($code);
+                $description = $descriptions[$details['codeSystem'] ?? ''][$code] ?? null;
+
+                $name = match (true) {
+                    $service !== null => "{$service['code']} / {$service['name']}",
+                    filled($details['codeDisplayValue'] ?? null) => $details['codeDisplayValue'],
+                    $description !== null => "$code - $description",
+                    default => $code ?: $uuid ?: '-',
+                };
 
                 return [
                     'uuid' => $uuid,
-                    'type' => $supporting->type->first()?->coding->first()?->code,
-                    'recordDate' => $details['recordDate'] ?? convertToAppDateFormat($details['ehealthInsertedAt'] ?? null),
-                    'code' => $details['codeCode'] ?? null
+                    'type' => $type,
+                    'recordDate' => $details['recordDate']
+                        ?? convertToAppDateFormat($details['ehealthInsertedAt'] ?? null),
+                    'name' => $name,
                 ];
             })
             ->values()
@@ -405,16 +504,16 @@ class DeviceDispenseView extends BasePatientComponent
     {
         $deviceDispense = $this->deviceDispense()->loadMissing([
             'insertedByUser.party',
-            'updatedByUser.party'
+            'updatedByUser.party',
         ]);
 
         return view('livewire.device-dispense.device-dispense-view')->with([
             'deviceDispense' => $deviceDispense,
             'encounter' => $this->encounter($deviceDispense),
             'deviceNames' => $deviceDispense->details->mapWithKeys(
-                fn (DeviceDispenseDetail $detail): array => [
-                    $detail->id => $this->deviceName($detail)
-                ]
+                fn(DeviceDispenseDetail $detail): array => [
+                    $detail->id => $this->deviceName($detail),
+                ],
             ),
             'deviceUnits' => $this->dictionaries['device_unit'] ?? [],
             'programName' => $this->programName($deviceDispense),

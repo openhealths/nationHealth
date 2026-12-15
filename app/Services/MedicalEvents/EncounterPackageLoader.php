@@ -33,7 +33,7 @@ class EncounterPackageLoader
             'devices' => $this->loadDevices($encounterId),
             'deviceAssociations' => $this->loadDeviceAssociations($encounterId),
             'detectedIssues' => $this->loadDetectedIssues($encounterId),
-            'clinicalImpressions' => $this->loadClinicalImpressions($encounterId)
+            'clinicalImpressions' => $this->loadClinicalImpressions($encounterId),
         ];
     }
 
@@ -55,7 +55,7 @@ class EncounterPackageLoader
 
         $conditions = array_merge(
             Repository::condition()->getByUuids($conditionIds->toArray()),
-            $encounterConditions
+            $encounterConditions,
         );
 
         $conditionsById = collect($conditions)->keyBy('uuid');
@@ -65,10 +65,10 @@ class EncounterPackageLoader
         // package that says something the encounter never said, refuse to rebuild it at all.
         if (
             $conditionIds->count() !== count($diagnoses)
-            || $conditionIds->contains(static fn (string $conditionId): bool => !$conditionsById->has($conditionId))
+            || $conditionIds->contains(static fn(string $conditionId): bool => !$conditionsById->has($conditionId))
         ) {
             throw new RuntimeException(
-                sprintf('Conditions of the diagnoses of encounter %s are missing locally', $encounter['uuid'])
+                sprintf('Conditions of the diagnoses of encounter %s are missing locally', $encounter['uuid']),
             );
         }
 
@@ -81,11 +81,11 @@ class EncounterPackageLoader
         // The diagnoses set the order; a condition of the encounter that is no diagnosis of it follows them
         return $conditionIds
             ->merge($conditionsById->keys()->diff($conditionIds))
-            ->map(static fn (string $conditionId): array => $conditionsById->get($conditionId))
-            ->map(static fn (array $condition): array => [
+            ->map(static fn(string $conditionId): array => $conditionsById->get($conditionId))
+            ->map(static fn(array $condition): array => [
                 ...Fhir::condition()->fromFhir($condition, $detailsMap),
                 // A diagnosis may reference a condition registered before this encounter
-                'isRegistered' => !$encounterConditionIds->contains($condition['uuid'])
+                'isRegistered' => !$encounterConditionIds->contains($condition['uuid']),
             ])
             ->values()
             ->toArray();
@@ -98,7 +98,7 @@ class EncounterPackageLoader
     private function loadImmunizations(string $encounterId): array
     {
         return collect(Repository::immunization()->get($encounterId))
-            ->map(static fn (array $immunization) => Fhir::immunization()->fromFhir($immunization))
+            ->map(static fn(array $immunization) => Fhir::immunization()->fromFhir($immunization))
             ->toArray();
     }
 
@@ -109,7 +109,7 @@ class EncounterPackageLoader
     private function loadDiagnosticReports(string $encounterId): array
     {
         return collect(Repository::diagnosticReport()->get($encounterId))
-            ->map(static fn (array $diagnosticReport) => Fhir::diagnosticReport()->fromFhir($diagnosticReport))
+            ->map(static fn(array $diagnosticReport) => Fhir::diagnosticReport()->fromFhir($diagnosticReport))
             ->toArray();
     }
 
@@ -120,7 +120,7 @@ class EncounterPackageLoader
     private function loadObservations(string $encounterId): array
     {
         return collect(Repository::observation()->get($encounterId))
-            ->map(static fn (array $observation) => Fhir::observation()->fromFhir($observation))
+            ->map(static fn(array $observation) => Fhir::observation()->fromFhir($observation))
             ->toArray();
     }
 
@@ -137,33 +137,33 @@ class EncounterPackageLoader
         }
 
         $conditionUuids = collect($procedures)
-            ->flatMap(static fn (array $procedure) => array_merge(
+            ->flatMap(static fn(array $procedure) => array_merge(
                 collect(data_get($procedure, 'reasonReferences', []))
-                    ->filter(static fn (array $reference) => data_get($reference, 'identifier.type.coding.0.code') === 'condition')
+                    ->filter(static fn(array $reference) => data_get($reference, 'identifier.type.coding.0.code') === 'condition')
                     ->pluck('identifier.value')
                     ->toArray(),
                 collect(data_get($procedure, 'complicationDetails', []))
                     ->pluck('identifier.value')
-                    ->toArray()
+                    ->toArray(),
             ))
             ->filter()->unique()->values()->toArray();
 
         $observationUuids = collect($procedures)
             ->flatMap(
-                static fn (array $procedure) => collect(data_get($procedure, 'reasonReferences', []))
-                    ->filter(static fn (array $reference) => data_get($reference, 'identifier.type.coding.0.code') === 'observation')
+                static fn(array $procedure) => collect(data_get($procedure, 'reasonReferences', []))
+                    ->filter(static fn(array $reference) => data_get($reference, 'identifier.type.coding.0.code') === 'observation')
                     ->pluck('identifier.value')
-                    ->toArray()
+                    ->toArray(),
             )
             ->filter()->unique()->values()->toArray();
 
         $detailsMap = array_merge(
             Repository::condition()->getProcedureReferenceDetailsMapByUuids($conditionUuids),
-            Repository::observation()->getDetailsMapByUuids($observationUuids)
+            Repository::observation()->getDetailsMapByUuids($observationUuids),
         );
 
         return collect($procedures)
-            ->map(static fn (array $procedure) => Fhir::procedure()->fromFhir($procedure, $detailsMap))
+            ->map(static fn(array $procedure) => Fhir::procedure()->fromFhir($procedure, $detailsMap))
             ->toArray();
     }
 
@@ -176,7 +176,7 @@ class EncounterPackageLoader
     private function loadSpecimens(string $encounterId): array
     {
         return collect(Repository::specimen()->get($encounterId))
-            ->map(static fn (array $specimen): array => Fhir::specimen()->fromFhir($specimen))
+            ->map(static fn(array $specimen): array => Fhir::specimen()->fromFhir($specimen))
             ->toArray();
     }
 
@@ -193,19 +193,19 @@ class EncounterPackageLoader
         }
 
         $allSupportingInfo = collect($deviceDispenses)
-            ->flatMap(static fn (array $deviceDispense) => data_get($deviceDispense, 'supportingInfo', []))
+            ->flatMap(static fn(array $deviceDispense) => data_get($deviceDispense, 'supportingInfo', []))
             ->filter();
 
         $uuidsByType = $allSupportingInfo
-            ->groupBy(static fn (array $item) => data_get($item, 'identifier.type.coding.0.code'))
+            ->groupBy(static fn(array $item) => data_get($item, 'identifier.type.coding.0.code'))
             ->map(
-                static fn ($group) =>
-                $group
+                static fn($group)
+                => $group
                     ->pluck('identifier.value')
                     ->filter()
                     ->unique()
                     ->values()
-                    ->toArray()
+                    ->toArray(),
             );
 
         $detailsMap = array_merge(
@@ -214,11 +214,11 @@ class EncounterPackageLoader
             Repository::diagnosticReport()->getDetailsMapByUuids($uuidsByType->get('diagnostic_report', [])),
             Repository::procedure()->getDetailsMapByUuids($uuidsByType->get('procedure', [])),
             Repository::encounter()->getDetailsMapByUuids($uuidsByType->get('encounter', [])),
-            Repository::episode()->getDetailsMapByUuids($uuidsByType->get('episode', []))
+            Repository::episode()->getDetailsMapByUuids(array_merge($uuidsByType->get('episode', []), $uuidsByType->get('episode_of_care', []))),
         );
 
         return collect($deviceDispenses)
-            ->map(static fn (array $deviceDispense) => Fhir::deviceDispense()->fromFhir($deviceDispense, $detailsMap))
+            ->map(static fn(array $deviceDispense) => Fhir::deviceDispense()->fromFhir($deviceDispense, $detailsMap))
             ->toArray();
     }
 
@@ -229,7 +229,7 @@ class EncounterPackageLoader
     private function loadDevices(string $encounterId): array
     {
         return collect(Repository::device()->get($encounterId))
-            ->map(static fn (array $device) => Fhir::device()->fromFhir($device))
+            ->map(static fn(array $device) => Fhir::device()->fromFhir($device))
             ->toArray();
     }
 
@@ -240,7 +240,7 @@ class EncounterPackageLoader
     private function loadDeviceAssociations(string $encounterId): array
     {
         return collect(Repository::deviceAssociation()->get($encounterId))
-            ->map(static fn (array $deviceAssociation) => Fhir::deviceAssociation()->fromFhir($deviceAssociation))
+            ->map(static fn(array $deviceAssociation) => Fhir::deviceAssociation()->fromFhir($deviceAssociation))
             ->toArray();
     }
 
@@ -251,7 +251,7 @@ class EncounterPackageLoader
     private function loadDetectedIssues(string $encounterId): array
     {
         return collect(Repository::detectedIssue()->get($encounterId))
-            ->map(static fn (array $detectedIssue): array => Fhir::detectedIssue()->fromFhir($detectedIssue))
+            ->map(static fn(array $detectedIssue): array => Fhir::detectedIssue()->fromFhir($detectedIssue))
             ->toArray();
     }
 
@@ -278,32 +278,32 @@ class EncounterPackageLoader
         }
 
         $allSupportingInfo = collect($clinicalImpressions)
-            ->flatMap(static fn (array $clinicalImpression) => data_get($clinicalImpression, 'supportingInfo', []))
+            ->flatMap(static fn(array $clinicalImpression) => data_get($clinicalImpression, 'supportingInfo', []))
             ->filter();
 
         $uuidsByType = $allSupportingInfo
-            ->groupBy(static fn (array $item) => data_get($item, 'identifier.type.coding.0.code'))
-            ->map(static fn ($group) => $group->pluck('identifier.value')->filter()->unique()->values()->toArray());
+            ->groupBy(static fn(array $item) => data_get($item, 'identifier.type.coding.0.code'))
+            ->map(static fn($group) => $group->pluck('identifier.value')->filter()->unique()->values()->toArray());
 
         $conditionUuids = collect($clinicalImpressions)
-            ->flatMap(static fn (array $clinicalImpression) => array_merge(
+            ->flatMap(static fn(array $clinicalImpression) => array_merge(
                 collect(data_get($clinicalImpression, 'problems', []))
                     ->pluck('identifier.value')
                     ->toArray(),
                 collect(data_get($clinicalImpression, 'findings', []))
-                    ->filter(static fn (array $finding) => data_get($finding, 'itemReference.identifier.type.coding.0.code') === 'condition')
+                    ->filter(static fn(array $finding) => data_get($finding, 'itemReference.identifier.type.coding.0.code') === 'condition')
                     ->pluck('itemReference.identifier.value')
                     ->toArray(),
-                $uuidsByType->get('condition', [])
+                $uuidsByType->get('condition', []),
             ))
             ->filter()->unique()->values()->toArray();
 
         $observationUuids = collect($clinicalImpressions)
             ->flatMap(
-                static fn (array $clinicalImpression) => collect(data_get($clinicalImpression, 'findings', []))
-                    ->filter(static fn (array $finding) => data_get($finding, 'itemReference.identifier.type.coding.0.code') === 'observation')
+                static fn(array $clinicalImpression) => collect(data_get($clinicalImpression, 'findings', []))
+                    ->filter(static fn(array $finding) => data_get($finding, 'itemReference.identifier.type.coding.0.code') === 'observation')
                     ->pluck('itemReference.identifier.value')
-                    ->toArray()
+                    ->toArray(),
             )
             ->concat($uuidsByType->get('observation', []))
             ->filter()->unique()->values()->toArray();
@@ -319,11 +319,11 @@ class EncounterPackageLoader
             Repository::diagnosticReport()->getDetailsMapByUuids($uuidsByType->get('diagnostic_report', [])),
             Repository::procedure()->getDetailsMapByUuids($uuidsByType->get('procedure', [])),
             Repository::encounter()->getDetailsMapByUuids($uuidsByType->get('encounter', [])),
-            Repository::episode()->getDetailsMapByUuids($uuidsByType->get('episode_of_care', []))
+            Repository::episode()->getDetailsMapByUuids($uuidsByType->get('episode_of_care', [])),
         );
 
         return collect($clinicalImpressions)
-            ->map(static fn (array $clinicalImpression) => Fhir::clinicalImpression()->fromFhir($clinicalImpression, $detailsMap))
+            ->map(static fn(array $clinicalImpression) => Fhir::clinicalImpression()->fromFhir($clinicalImpression, $detailsMap))
             ->toArray();
     }
 
@@ -336,13 +336,13 @@ class EncounterPackageLoader
     private function supportingInfoDetailsMap(array $encounter): array
     {
         $uuidsByType = collect(data_get($encounter, 'supporting_info', []))
-            ->groupBy(static fn (array $item) => data_get($item, 'identifier.type.coding.0.code'))
-            ->map(static fn ($group) => $group->pluck('identifier.value')->filter()->unique()->values()->toArray());
+            ->groupBy(static fn(array $item) => data_get($item, 'identifier.type.coding.0.code'))
+            ->map(static fn($group) => $group->pluck('identifier.value')->filter()->unique()->values()->toArray());
 
         return array_merge(
             Repository::condition()->getDetailsMapByUuids($uuidsByType->get('condition', [])),
             Repository::observation()->getDetailsMapByUuids($uuidsByType->get('observation', [])),
-            Repository::diagnosticReport()->getDetailsMapByUuids($uuidsByType->get('diagnostic_report', []))
+            Repository::diagnosticReport()->getDetailsMapByUuids($uuidsByType->get('diagnostic_report', [])),
         );
     }
 }

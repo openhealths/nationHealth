@@ -21,9 +21,7 @@ class InDictionary implements ValidationRule
      *
      * @param  string|array  $dictionaryNames  One or multiple dictionary names to check against
      */
-    public function __construct(protected string|array $dictionaryNames)
-    {
-    }
+    public function __construct(protected string|array $dictionaryNames) {}
 
     /**
      * Run the validation rule.
@@ -54,11 +52,12 @@ class InDictionary implements ValidationRule
                         ->toArray();
                 } elseif ($name === 'eHealth/ICD10_AM/condition_codes') {
                     self::$dictionaryCache[$name] = Icd10::pluck('code')->toArray();
-                } elseif ($name === 'eHealth/assistive_products') {
+                } elseif (in_array($name, ['eHealth/assistive_products', 'eHealth/assistive_devices'], true)) {
                     self::$dictionaryCache[$name] = dictionary()->basics()
-                        ->byName('eHealth/assistive_products', false)
+                        ->byName($name, false)
                         ->flattenedChildValues()
                         ->keys()
+                        ->map(static fn(int|string $key): string => (string) $key)
                         ->toArray();
                 } elseif ($name === 'device_definition_classification_type') {
                     // Convert all keys to string
@@ -66,13 +65,13 @@ class InDictionary implements ValidationRule
                         ->byName('device_definition_classification_type', false)
                         ->asCodeDescription()
                         ->keys()
-                        ->map(static fn (int|string $key) => (string)$key)
+                        ->map(static fn(int|string $key) => (string) $key)
                         ->toArray();
                 } else {
                     // Numeric codes become integer array keys, while the validated value arrives as a string
                     self::$dictionaryCache[$name] = array_map(
                         'strval',
-                        array_keys(dictionary()->basics()->byName($name, false)->asCodeDescription()->toArray())
+                        array_keys(dictionary()->basics()->byName($name, false)->asCodeDescription()->toArray()),
                     );
                 }
             }
