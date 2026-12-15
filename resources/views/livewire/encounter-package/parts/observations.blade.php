@@ -463,6 +463,7 @@
      * Representation of the user's personal observation
      */
     class Observation {
+        uuid = crypto.randomUUID();
         codingSystem = 'loinc';
         categorySystem = 'eHealth/observation_categories';
         codeSystem = 'eHealth/LOINC/observation_codes';

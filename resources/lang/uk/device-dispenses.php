@@ -78,6 +78,8 @@ return [
     'note_label' => 'Примітка',
     'request_created_at' => 'Е-запит створено',
     'encounter_period' => 'Період взаємодії',
+    'current_encounter' => 'Поточна взаємодія',
+    'search_in_ehealth' => 'Пошук у ЕСОЗ',
     'status' => [
         'in_progress' => 'В роботі',
         'completed' => 'Завершено',

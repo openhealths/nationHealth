@@ -1,7 +1,10 @@
+@use(App\Livewire\EncounterPackage\Forms\DeviceDispenseForm)
+
 <div
     class="p-4 sm:p-8"
     id="device-dispenses-section"
     x-data="{
+        maxQuantity: @js(DeviceDispenseForm::MAX_QUANTITY),
         deviceDispenses: $wire.entangle('deviceDispenseForm.deviceDispenses'),
         procedures: $wire.entangle('procedureForm.procedures'),
 
@@ -360,6 +363,7 @@
             deviceDispense.performerName = this.employeeName(deviceDispense.performerId);
 
             deviceDispense.details.forEach((detail) => {
+                detail.quantity = Number(detail.quantity);
                 detail.deviceCodeSystem = detail.deviceSelectionType === 'type' ? deviceRequest?.deviceCodeSystem || detail.deviceCodeSystem || 'eHealth/assistive_devices' : '';
             });
 
@@ -423,20 +427,23 @@
             const deviceRequest = this.selectedDeviceRequest();
 
             if (!deviceRequest || deviceRequest.quantityDetailsLoaded !== true || deviceRequest.hasQuantityLimit !== true) {
-                return null;
+                return this.maxQuantity;
             }
 
             const remainingQuantity = deviceRequest.remainingQuantity;
 
             if (remainingQuantity == null) {
-                return null;
+                return this.maxQuantity;
             }
 
             const otherDetailsQuantity = this.modalDeviceDispense.details
                 .filter((detail, index) => index !== detailIndex)
                 .reduce((quantity, detail) => quantity + Math.max(0, Number(detail.quantity) || 0), 0);
 
-            return Math.max(0, Number(remainingQuantity) - this.otherDeviceDispensesQuantity() - otherDetailsQuantity);
+            return Math.min(
+                this.maxQuantity,
+                Math.max(0, Number(remainingQuantity) - this.otherDeviceDispensesQuantity() - otherDetailsQuantity)
+            );
         },
 
         isDeviceQuantityExceeded(detail, detailIndex) {
@@ -509,9 +516,10 @@
                         )
                     )
                 ) &&
-                deviceDispense.details.every((detail) =>
+                deviceDispense.details.every((detail, detailIndex) =>
                     (!this.isDeviceRequestModel() || detail.deviceSelectionType === 'model') &&
                     !this.isDeviceQuantityInvalid(detail) &&
+                    !this.isDeviceQuantityExceeded(detail, detailIndex) &&
                     Number(detail.quantity) % this.packagingCount(detail) === 0 &&
                     (
                         (
@@ -1180,11 +1188,17 @@
                                         <div class="min-w-0">
                                             <div class="form-group group relative mb-0!">
                                                 <input
-                                                    x-model.number="detail.quantity"
-                                                    type="number"
-                                                    :min="packagingCount(detail)"
-                                                    :step="packagingCount(detail)"
-                                                    :max="maxDeviceQuantity(detailIndex)"
+                                                    :value="detail.quantity ?? ''"
+                                                    type="text"
+                                                    inputmode="numeric"
+                                                    pattern="[1-9][0-9]*"
+                                                    @input="
+                                                        if (/^[0-9]*$/.test($event.target.value)) {
+                                                            detail.quantity = $event.target.value;
+                                                        } else {
+                                                            $event.target.value = detail.quantity ?? '';
+                                                        }
+                                                    "
                                                     :id="`deviceDispenseQuantity${detailIndex}`"
                                                     :class="{'input-error': isDeviceQuantityInvalid(detail) || isDeviceQuantityExceeded(detail, detailIndex)}"
                                                     :aria-invalid="isDeviceQuantityInvalid(detail) || isDeviceQuantityExceeded(detail, detailIndex)"
