@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\EmployeeRole\Forms;
 
+use App\Enums\EmployeeRole\Status as EmployeeRoleStatus;
 use App\Enums\HealthcareService\Status as HealthcareServiceStatus;
 use App\Enums\Status;
 use App\Enums\User\Role;
@@ -103,7 +104,7 @@ class EmployeeRoleForm extends Form
     {
         $exists = EmployeeRole::whereEmployeeId($employee->id)
             ->whereHealthcareServiceId($healthcareService->id)
-            ->whereStatus(Status::ACTIVE)
+            ->whereStatus(EmployeeRoleStatus::ACTIVE)
             ->exists();
 
         if ($exists) {
