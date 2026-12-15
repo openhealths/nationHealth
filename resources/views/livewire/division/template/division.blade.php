@@ -105,7 +105,7 @@
                         @endif
 
                         @if ($action === 'show')
-                            <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
+                            <fieldset class="fieldset mt-6">
                                 <legend class="legend">{{ __('forms.status_division') }}</legend>
                                 <div class="{{ $statusStyle }} status-alert-full mb-6">
                                     <span class="flex-shrink-0">

@@ -30,7 +30,7 @@
     </x-header-navigation>
 
     <div class="shift-content pl-3.5">
-        <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
+        <fieldset class="fieldset mt-6">
             <legend class="legend">{{ __('forms.status_in_the_system') }}</legend>
             <div class="{{ $this->statusStyle }} status-alert-full mb-6">
                 <span class="flex-shrink-0">
@@ -40,7 +40,7 @@
             </div>
         </fieldset>
 
-        <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
+        <fieldset class="fieldset mt-6">
             <legend class="legend">{{ __('forms.verification_NSZU') }}</legend>
             <div class="mt-4 flow-root">
                 <div class="max-w-screen-xl">
@@ -109,7 +109,7 @@
         </fieldset>
 
         {{-- E D R --}}
-        <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
+        <fieldset class="fieldset mt-6">
             <legend class="legend">{{ __('forms.state_of_the_NMP') }}</legend>
 
             <span class="mb-2 block text-xs text-gray-500 dark:text-gray-400"> {{ __('forms.edr.edrStatus') }} </span>
@@ -442,7 +442,7 @@
         </fieldset>
 
         {{-- REORGANIZATION --}}
-        <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
+        <fieldset class="fieldset mt-6">
             <legend class="legend">{{ __('forms.participation_reorganization') }}</legend>
 
             @if ($le->status !== 'REORGANIZED')
