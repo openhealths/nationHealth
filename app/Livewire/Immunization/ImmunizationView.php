@@ -72,7 +72,7 @@ class ImmunizationView extends BasePatientComponent
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($immunization->ehealthInsertedAt);
 
         $this->immunizationId = $immunization->id;
         $this->immunizationUuid = $immunization->uuid;

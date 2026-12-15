@@ -16,6 +16,7 @@ use App\Models\LegalEntity;
 use App\Models\License;
 use App\Traits\FormTrait;
 use App\Traits\WorkTimeUtilities;
+use Carbon\CarbonInterface;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Session;
@@ -66,20 +67,25 @@ class HealthcareServiceComponent extends Component
      *
      * @param  LegalEntity  $legalEntity
      * @param  Division  $division
+     * @param  CarbonInterface|string|null  $at  Creation moment of the service shown, for the wording of its codes
      * @return void
      */
-    protected function baseMount(LegalEntity $legalEntity, Division $division): void
+    protected function baseMount(LegalEntity $legalEntity, Division $division, CarbonInterface|string|null $at = null): void
     {
-        $this->getDictionary();
+        $this->getDictionary($at);
 
-        $this->dictionaries['HEALTHCARE_SERVICE_CATEGORIES'] = $this->getDictionariesFields(
-            config('ehealth.healthcare_service.categories.' . legalEntity()->type->name, []),
-            'HEALTHCARE_SERVICE_CATEGORIES',
-        );
-        $this->dictionaries['PROVIDING_CONDITION'] = $this->getDictionariesFields(
-            config('ehealth.legal_entity_' . strtolower(legalEntity()->type->name) . '_providing_conditions', []),
-            'PROVIDING_CONDITION',
-        );
+        // The current configuration limits what can be chosen; a stored service keeps the names of its codes even when
+        // they are no longer allowed
+        if (blank($at)) {
+            $this->dictionaries['HEALTHCARE_SERVICE_CATEGORIES'] = $this->getDictionariesFields(
+                config('ehealth.healthcare_service.categories.' . legalEntity()->type->name, []),
+                'HEALTHCARE_SERVICE_CATEGORIES',
+            );
+            $this->dictionaries['PROVIDING_CONDITION'] = $this->getDictionariesFields(
+                config('ehealth.legal_entity_' . strtolower(legalEntity()->type->name) . '_providing_conditions', []),
+                'PROVIDING_CONDITION',
+            );
+        }
 
         $this->divisionName = $division->name;
         $this->form->divisionIds = [$division->uuid];

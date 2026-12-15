@@ -414,7 +414,7 @@
                                         <div class="record-inner-value font-semibold">
                                             @forelse (data_get($specimen, 'container', []) as $container)
                                                 <div>
-                                                    {{ data_get($container, 'identifier') }}, {{ $this->dictionaryLabel($container, 'type') }}
+                                                    {{ data_get($container, 'identifier') }}, {{ $this->dictionaryLabel($container, 'type', $specimen) }}
                                                 </div>
                                             @empty
                                                 -

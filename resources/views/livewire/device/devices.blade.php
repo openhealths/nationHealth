@@ -475,7 +475,7 @@
                                     <div class="min-w-0">
                                         <div class="record-inner-label">{{ __('devices.inserted_at') }}</div>
                                         <div class="record-inner-value">
-                                            {{ data_get($device, 'ehealthInsertedAt') ?? '-' }}
+                                            {{ formatDisplayDate(data_get($device, 'ehealthInsertedAt')) ?: '-' }}
                                         </div>
                                     </div>
                                     <div class="min-w-0">
@@ -515,7 +515,7 @@
                                         <div class="record-inner-value wrap-break-word">
                                             @forelse ($deviceProperties as $property)
                                                 <div>
-                                                    {{ $this->dictionaryLabel($property, 'code') }} : {{ DeviceProperty::displayValue($property) }}
+                                                    {{ $this->dictionaryLabel($property, 'code', $device) }} : {{ DeviceProperty::displayValue($property) }}
                                                 </div>
                                             @empty
                                                 -

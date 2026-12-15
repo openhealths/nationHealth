@@ -69,7 +69,7 @@ class DeviceView extends BasePatientComponent
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($device->ehealthInsertedAt);
 
         $this->deviceId = $device->id;
         $this->deviceUuid = $device->uuid;

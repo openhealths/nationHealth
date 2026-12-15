@@ -353,7 +353,7 @@
                             <td>{{ $equipment->inventoryNumber ?? '-' }}</td>
 
                             <td>
-                                {{ $this->dictionaries['device_definition_classification_type'][$equipment->type] ?? $equipment->type ?? '-' }}
+                                {{ dictionary()->basics()->descriptionAt('device_definition_classification_type', $equipment->type, $equipment->ehealthInsertedAt) ?? $equipment->type ?? '-' }}
                             </td>
 
                             <td>{{ $division?->name ?? '-' }}</td>

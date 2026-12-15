@@ -428,7 +428,7 @@
                                         <div>
                                             <div class="record-inner-label">{{ __('observations.inserted_at') }}</div>
                                             <div class="record-inner-value">
-                                                {{ data_get($observation, 'ehealthInsertedAt') ?? '-' }}
+                                                {{ formatDisplayDate(data_get($observation, 'ehealthInsertedAt')) ?: '-' }}
                                             </div>
                                         </div>
                                     </div>

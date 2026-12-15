@@ -27,7 +27,7 @@ class EmployeeShow extends EmployeeComponent
 
     public function mount(LegalEntity $legalEntity, Employee $employee): void
     {
-        $this->loadDictionaries();
+        $this->loadDictionaries($employee->insertedAt);
         $this->loadDivisions($legalEntity);
         $this->employee = $employee;
         $this->employeeId = $employee->id;

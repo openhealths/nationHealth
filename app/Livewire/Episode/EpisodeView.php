@@ -82,6 +82,13 @@ class EpisodeView extends BasePatientComponent
     protected array $icd10Descriptions = [];
 
     /**
+     * Creation moments of the conditions behind the diagnoses, keyed by UUID.
+     *
+     * @var array
+     */
+    protected array $conditionInsertedAt = [];
+
+    /**
      * Bind the route models and remember the episode being displayed.
      *
      * @param  LegalEntity  $legalEntity
@@ -98,7 +105,7 @@ class EpisodeView extends BasePatientComponent
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($episode->ehealthInsertedAt);
 
         $this->episodeId = $episode->id;
         $this->episodeUuid = $episode->uuid;
@@ -179,9 +186,28 @@ class EpisodeView extends BasePatientComponent
 
         $description = $coding->system === 'eHealth/ICD10_AM/condition_codes'
             ? ($this->icd10Descriptions[$coding->code] ?? null)
-            : data_get($this->dictionaries, $coding->system . '.' . $coding->code);
+            : (dictionary()->basics()->descriptionAt($coding->system, $coding->code, $this->diagnosisInsertedAt($diagnosis))
+                ?? data_get($this->dictionaries, $coding->system . '.' . $coding->code));
 
         return trim($coding->code . ' - ' . $description, ' -');
+    }
+
+    /**
+     * Label of the role of a diagnosis.
+     *
+     * @param  EpisodeCurrentDiagnosis|EpisodeDiagnosesHistoryItem  $diagnosis
+     * @return string
+     */
+    public function getDiagnosisRoleDisplay(EpisodeCurrentDiagnosis|EpisodeDiagnosesHistoryItem $diagnosis): string
+    {
+        $code = $diagnosis->role?->coding->first()?->code;
+
+        if ($code === null) {
+            return '-';
+        }
+
+        return dictionary()->basics()->descriptionAt('eHealth/diagnosis_roles', $code, $this->diagnosisInsertedAt($diagnosis))
+            ?? ($this->dictionaries['eHealth/diagnosis_roles'][$code] ?? '-');
     }
 
     /**
@@ -230,11 +256,45 @@ class EpisodeView extends BasePatientComponent
             : Icd10::whereIn('code', $icd10Codes)->pluck('description', 'code')->toArray();
     }
 
+    /**
+     * Creation moment of the condition behind a diagnosis. A diagnosis is added to the episode later than the episode
+     * was created, so its code and role are worded as they were when its condition was created. A condition not
+     * synced yet is worded as of the episode's creation, like the rest of the page.
+     *
+     * @param  EpisodeCurrentDiagnosis|EpisodeDiagnosesHistoryItem  $diagnosis
+     * @return string|null
+     */
+    protected function diagnosisInsertedAt(EpisodeCurrentDiagnosis|EpisodeDiagnosesHistoryItem $diagnosis): ?string
+    {
+        return $this->conditionInsertedAt[$diagnosis->condition?->value] ?? $this->episode()->ehealthInsertedAt;
+    }
+
+    /**
+     * Creation moments of the stored conditions behind the episode's current and past diagnoses, keyed by UUID.
+     *
+     * @param  Episode  $episode
+     * @return array
+     */
+    protected function conditionInsertedAt(Episode $episode): array
+    {
+        return Repository::condition()->insertedAtByUuids(
+            $episode->currentDiagnoses
+                ->concat($episode->diagnosesHistory->flatMap->diagnoses)
+                ->map(static fn (EpisodeCurrentDiagnosis|EpisodeDiagnosesHistoryItem $diagnosis): ?string
+                    => $diagnosis->condition?->value)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all()
+        );
+    }
+
     public function render(): View
     {
         $episode = $this->episode();
 
         $this->icd10Descriptions = $this->icd10Descriptions($episode);
+        $this->conditionInsertedAt = $this->conditionInsertedAt($episode);
 
         $organization = $episode->managingOrganization;
         $careManager = $episode->careManager;

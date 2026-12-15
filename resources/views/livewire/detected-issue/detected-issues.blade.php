@@ -429,7 +429,7 @@
                                             {{ __('detected-issues.record_created_at') }}
                                         </div>
                                         <div class="record-inner-value">
-                                            {{ data_get($issue, 'ehealthInsertedAt') ?? '-' }}
+                                            {{ formatDisplayDateTime(data_get($issue, 'ehealthInsertedAt')) ?: '-' }}
                                         </div>
                                     </div>
                                     <div class="col-span-2 min-w-0 xl:col-span-3">

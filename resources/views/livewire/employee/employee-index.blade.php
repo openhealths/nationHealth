@@ -372,7 +372,7 @@
                                             @endphp
                                             <tr wire:key="employee-position-{{ class_basename($position) }}-{{ $position->id }}">
                                                 <td class="td-input align-top break-words whitespace-normal">
-                                                    {{ $dictionaries['POSITION'][$position->position] ?? $position->position }}
+                                                    {{ dictionary()->basics()->descriptionAt('POSITION', $position->position, $position->insertedAt) ?? $position->position }}
                                                     <div class="mt-1">
                                                         <x-copy-id
                                                             :value="(string) ($position->uuid ?? $position->id)"

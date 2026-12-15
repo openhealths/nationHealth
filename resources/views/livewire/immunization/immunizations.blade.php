@@ -280,7 +280,7 @@
                                 <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
                                     <div class="min-w-0 space-y-2.5">
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.dose_quantity') }}
                                             </div>
 
@@ -290,7 +290,7 @@
                                         </div>
 
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.manufacturer_and_lot_number') }}
                                             </div>
 
@@ -300,7 +300,7 @@
                                         </div>
 
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('medical-events.performer') }}
                                             </div>
 
@@ -312,7 +312,7 @@
 
                                     <div class="min-w-0 space-y-2.5">
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.route') }}
                                             </div>
 
@@ -322,7 +322,7 @@
                                         </div>
 
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.site') }}
                                             </div>
 
@@ -332,19 +332,19 @@
                                         </div>
 
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.inserted_at') }}
                                             </div>
 
                                             <div class="record-inner-value font-semibold">
-                                                {{ data_get($immunization, 'ehealthInsertedAt') ?? '-' }}
+                                                {{ formatDisplayDate(data_get($immunization, 'ehealthInsertedAt')) ?: '-' }}
                                             </div>
                                         </div>
                                     </div>
 
                                     <div class="min-w-0 space-y-2.5">
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.explanation') }}
                                             </div>
 
@@ -354,7 +354,7 @@
                                         </div>
 
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.was_performed') }}
                                             </div>
 
@@ -366,7 +366,7 @@
 
                                     <div class="min-w-0 space-y-2.5">
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.reactions') }}
                                             </div>
 
@@ -376,7 +376,7 @@
                                         </div>
 
                                         <div class="min-w-0">
-                                            <div class="record-inner-label text-[10px]">
+                                            <div class="record-inner-label text-2xs">
                                                 {{ __('immunizations.date_time_performed') }}
                                             </div>
 
@@ -399,11 +399,11 @@
                                             <li class="flex items-start gap-1.5 text-[13px] leading-tight">
                                                 <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gray-400"></span>
                                                 <div class="min-w-0">
-                                                    <div class="mb-0 text-[10px] text-gray-500 dark:text-gray-400">
+                                                    <div class="mb-0 text-2xs text-gray-500 dark:text-gray-400">
                                                         {{ __('immunizations.target_diseases') }}:
                                                     </div>
                                                     <div class="font-semibold wrap-break-word text-gray-800 dark:text-gray-200">
-                                                        {{ $this->dictionaryLabel($protocol, 'targetDiseases.0') }}
+                                                        {{ $this->dictionaryLabel($protocol, 'targetDiseases.0', $immunization) }}
                                                     </div>
                                                 </div>
                                             </li>
@@ -411,11 +411,11 @@
                                             <li class="flex items-start gap-1.5 text-[13px] leading-tight">
                                                 <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gray-400"></span>
                                                 <div class="min-w-0">
-                                                    <div class="mb-0 text-[10px] text-gray-500 dark:text-gray-400">
+                                                    <div class="mb-0 text-2xs text-gray-500 dark:text-gray-400">
                                                         {{ __('immunizations.protocol_author') }}:
                                                     </div>
                                                     <div class="text-[11px] font-semibold tracking-wide wrap-break-word text-gray-800 uppercase dark:text-gray-200">
-                                                        {{ $this->dictionaryLabel($protocol, 'authority') }}
+                                                        {{ $this->dictionaryLabel($protocol, 'authority', $immunization) }}
                                                     </div>
                                                 </div>
                                             </li>
@@ -425,7 +425,7 @@
                                             <li class="flex items-start gap-1.5 text-[13px] leading-tight">
                                                 <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gray-400"></span>
                                                 <div class="min-w-0">
-                                                    <div class="mb-0 text-[10px] text-gray-500 dark:text-gray-400">
+                                                    <div class="mb-0 text-2xs text-gray-500 dark:text-gray-400">
                                                         {{ __('immunizations.dose_sequence') }}:
                                                     </div>
                                                     <div class="font-semibold text-gray-800 dark:text-gray-200">
@@ -437,7 +437,7 @@
                                             <li class="flex items-start gap-1.5 text-[13px] leading-tight">
                                                 <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gray-400"></span>
                                                 <div class="min-w-0">
-                                                    <div class="mb-0 text-[10px] text-gray-500 dark:text-gray-400">
+                                                    <div class="mb-0 text-2xs text-gray-500 dark:text-gray-400">
                                                         {{ __('immunizations.series') }}:
                                                     </div>
                                                     <div class="font-semibold text-gray-800 dark:text-gray-200">
@@ -451,7 +451,7 @@
                                             <li class="flex items-start gap-1.5 text-[13px] leading-tight">
                                                 <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gray-400"></span>
                                                 <div class="min-w-0">
-                                                    <div class="mb-0 text-[10px] text-gray-500 dark:text-gray-400">
+                                                    <div class="mb-0 text-2xs text-gray-500 dark:text-gray-400">
                                                         {{ __('immunizations.series_of_doses_by_protocol') }}:
                                                     </div>
                                                     <div class="font-semibold text-gray-800 dark:text-gray-200">
@@ -463,7 +463,7 @@
                                             <li class="flex items-start gap-1.5 text-[13px] leading-tight">
                                                 <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gray-400"></span>
                                                 <div class="min-w-0">
-                                                    <div class="mb-0 text-[10px] text-gray-500 dark:text-gray-400">
+                                                    <div class="mb-0 text-2xs text-gray-500 dark:text-gray-400">
                                                         {{ __('immunizations.protocol_description') }}:
                                                     </div>
                                                     <div class="font-semibold wrap-break-word text-gray-800 dark:text-gray-200">

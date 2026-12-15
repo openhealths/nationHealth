@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Models\MedicalEvents\Sql;
 
-use App\Casts\EHealthDateCast;
 use App\Casts\EHealthTimestampCast;
 use App\Enums\ClinicalImpression\Status;
 use App\Enums\Person\EncounterStatus;
@@ -40,7 +39,7 @@ class ClinicalImpression extends Model
         'note',
         'explanatory_letter',
         'ehealth_inserted_at',
-        'ehealth_updated_at'
+        'ehealth_updated_at',
     ];
 
     protected $hidden = [
@@ -52,14 +51,14 @@ class ClinicalImpression extends Model
         'assessor_id',
         'previous_id',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $casts = [
         'status' => Status::class,
         'effective_date_time' => EHealthTimestampCast::class,
-        'ehealth_inserted_at' => EHealthDateCast::class,
-        'ehealth_updated_at' => EHealthDateCast::class
+        'ehealth_inserted_at' => EHealthTimestampCast::class,
+        'ehealth_updated_at' => EHealthTimestampCast::class,
     ];
 
     protected $appends = [
@@ -68,56 +67,56 @@ class ClinicalImpression extends Model
         'effective_period_start_date',
         'effective_period_start_time',
         'effective_period_end_date',
-        'effective_period_end_time'
+        'effective_period_end_time',
     ];
 
     protected function effectiveDate(): Attribute
     {
         return Attribute::make(
-            get: fn (): string => $this->effectiveDateTime ? convertToAppDateFormat($this->effectiveDateTime) : '',
+            get: fn(): string => $this->effectiveDateTime ? convertToAppDateFormat($this->effectiveDateTime) : '',
         );
     }
 
     protected function effectiveTime(): Attribute
     {
         return Attribute::make(
-            get: fn (): string => $this->effectiveDateTime ? CarbonImmutable::parse($this->effectiveDateTime)->format('H:i') : '',
+            get: fn(): string => $this->effectiveDateTime ? CarbonImmutable::parse($this->effectiveDateTime)->format('H:i') : '',
         );
     }
 
     protected function effectivePeriodStartDate(): Attribute
     {
         return Attribute::make(
-            get: fn () => isset($this->effectivePeriod['start'])
+            get: fn() => isset($this->effectivePeriod['start'])
                 ? CarbonImmutable::parse($this->effectivePeriod['start'])->format(config('app.date_format'))
-                : null
+                : null,
         );
     }
 
     protected function effectivePeriodStartTime(): Attribute
     {
         return Attribute::make(
-            get: fn () => isset($this->effectivePeriod['start'])
+            get: fn() => isset($this->effectivePeriod['start'])
                 ? CarbonImmutable::parse($this->effectivePeriod['start'])->format('H:i')
-                : null
+                : null,
         );
     }
 
     protected function effectivePeriodEndDate(): Attribute
     {
         return Attribute::make(
-            get: fn () => isset($this->effectivePeriod['end'])
+            get: fn() => isset($this->effectivePeriod['end'])
                 ? CarbonImmutable::parse($this->effectivePeriod['end'])->format(config('app.date_format'))
-                : null
+                : null,
         );
     }
 
     protected function effectivePeriodEndTime(): Attribute
     {
         return Attribute::make(
-            get: fn () => isset($this->effectivePeriod['end'])
+            get: fn() => isset($this->effectivePeriod['end'])
                 ? CarbonImmutable::parse($this->effectivePeriod['end'])->format('H:i')
-                : null
+                : null,
         );
     }
 
@@ -149,10 +148,10 @@ class ClinicalImpression extends Model
     {
         return $query->whereDoesntHave(
             'encounter',
-            static fn (Builder $identifier): Builder => $identifier->whereIn(
+            static fn(Builder $identifier): Builder => $identifier->whereIn(
                 'value',
-                Encounter::readableFor($patient, true)->whereStatus(EncounterStatus::DRAFT)->pluck('uuid')
-            )
+                Encounter::readableFor($patient, true)->whereStatus(EncounterStatus::DRAFT)->pluck('uuid'),
+            ),
         );
     }
 
@@ -171,10 +170,10 @@ class ClinicalImpression extends Model
     {
         return $query->forPatient($patient)->whereHas(
             'encounter',
-            static fn (Builder $identifier): Builder => $identifier->whereIn(
+            static fn(Builder $identifier): Builder => $identifier->whereIn(
                 'value',
-                Encounter::inEpisodeOfLegalEntity($patient)->pluck('uuid')
-            )
+                Encounter::inEpisodeOfLegalEntity($patient)->pluck('uuid'),
+            ),
         );
     }
 
@@ -211,10 +210,10 @@ class ClinicalImpression extends Model
     {
         return $query->whereHas(
             'code.coding',
-            static fn (Builder $coding): Builder => $coding->whereIn(
+            static fn(Builder $coding): Builder => $coding->whereIn(
                 'code',
-                config('ehealth.clinical_impression.summary_clinical_impressions_allowed')
-            )
+                config('ehealth.clinical_impression.summary_clinical_impressions_allowed'),
+            ),
         );
     }
 
@@ -243,7 +242,7 @@ class ClinicalImpression extends Model
     {
         return $query->whereHas(
             'encounter',
-            static fn (Builder $identifier): Builder => $identifier->whereValue($encounterId)
+            static fn(Builder $identifier): Builder => $identifier->whereValue($encounterId),
         );
     }
 
@@ -261,7 +260,7 @@ class ClinicalImpression extends Model
             'effectivePeriod',
             'problems.type.coding',
             'findings.itemReference.type.coding',
-            'supportingInfo.type.coding'
+            'supportingInfo.type.coding',
         ]);
     }
 
