@@ -14,14 +14,17 @@
 
     <div class="shift-content mt-6 pl-4">
         <div class="w-full max-w-screen-xl">
-            @include('livewire.care-plan.parts.doctors')
+            @include('livewire.care-plan.parts.doctors', ['doctors' => $this->doctors])
             @include('livewire.care-plan.parts.patient_data', [
                 'allowsPatientChange' => false,
                 'availableEncounters' => [['uuid' => $form->encounter, 'label' => __('care-plan.encounter').' #'.$encounterId]],
             ])
-            @include('livewire.care-plan.parts.care_plan_data')
-            @include('livewire.care-plan.parts.condition_diagnosis')
-            @include('livewire.care-plan.parts.supporting_information')
+            @include('livewire.care-plan.parts.care_plan_data', [
+                'categories' => $dictionaries['eHealth/care_plan_categories'] ?? [],
+                'allowedCategoryCodes' => $form->allowedCategories,
+            ])
+            @include('livewire.care-plan.parts.condition_diagnosis', ['diagnoses' => $this->diagnoses])
+            @include('livewire.care-plan.parts.supporting_information', ['availableEpisodes' => $this->availableEpisodes])
             @include('livewire.care-plan.parts.additional_info', ['context' => 'create'])
 
             @if ($errors->any())

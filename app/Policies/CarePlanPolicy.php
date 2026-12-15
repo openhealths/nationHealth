@@ -78,8 +78,7 @@ class CarePlanPolicy
 
     /**
      * Determine whether the user can create care plan.
-     * A care plan based on an encounter needs a finished encounter the user may view;
-     * the route groups already check the legal entity and the patient.
+     * A care plan based on an encounter needs a finished encounter of the patient the user may view.
      *
      * @param  User  $user
      * @param  Encounter|null  $encounter  Encounter the care plan is based on
@@ -92,7 +91,11 @@ class CarePlanPolicy
             return Response::deny(__('care-plan.no_permission_create'));
         }
 
-        if ($encounter !== null && ($encounter->status !== EncounterStatus::FINISHED || $user->cannot('view', [$encounter, $patient]))) {
+        if ($encounter !== null && (
+            $encounter->person_id !== $patient?->id
+            || $encounter->status !== EncounterStatus::FINISHED
+            || $user->cannot('view', [$encounter, $patient])
+        )) {
             return Response::denyWithStatus(404);
         }
 

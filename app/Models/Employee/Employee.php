@@ -272,8 +272,7 @@ class Employee extends BaseEmployee
     }
 
     /**
-     * Filter the active doctors and specialists of the legal entity who may be co-authors of a care plan,
-     * with the party their name is shown by.
+     * Scope to the employees that may be co-authors of a care plan.
      *
      * @param  Builder  $query
      * @param  int  $legalEntityId
@@ -285,8 +284,8 @@ class Employee extends BaseEmployee
         return $query->whereLegalEntityId($legalEntityId)
             ->whereIn('employee_type', [Role::DOCTOR, Role::SPECIALIST])
             ->active()
-            ->whereHas('party')
-            ->with('party');
+            ->select(['id', 'uuid', 'party_id', 'position'])
+            ->with('party:id,first_name,last_name,second_name');
     }
 
     #[Scope]

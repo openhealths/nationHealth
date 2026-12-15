@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Classes\eHealth\Api;
 
-use App\Core\Arr;
-
-use App\Classes\eHealth\EHealthRequest as Request;
+use App\Classes\eHealth\Api\Patient\PatientApiBase;
 use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\Errors\MedicalEventsErrorTranslator;
 use App\Contracts\ApiErrorTranslator;
+use App\Core\Arr;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -17,24 +16,27 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
-class CarePlan extends Request
+class CarePlan extends PatientApiBase
 {
     protected const string URL = '/api/care_plans';
 
     /**
-     * Create a new Care Plan in eHealth. The response is validated by validateSubmission().
+     * Create a care plan for the patient from its signed content.
      *
      * @param  string  $patientId
-     * @param  array  $payload
+     * @param  array{signed_data: string, signed_data_encoding: string}  $payload
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/care-plan/POST/api/patients/%7Bpatient_id%7D/care_plans
      */
     public function create(string $patientId, array $payload): PromiseInterface|EHealthResponse
     {
         $this->setValidator($this->validateSubmission(...));
 
-        return $this->post("/api/patients/{$patientId}/care_plans", $payload);
+        return $this->post(parent::URL . "/$patientId/care_plans", $payload);
     }
 
     /**
@@ -69,7 +71,7 @@ class CarePlan extends Request
 
     /**
      * Cancel a Care Plan.
-     * Note: This requires a Digital Signature (DS). The response is validated by validateSubmission().
+     * Note: This requires a Digital Signature (DS).
      * The payload must contain 'signed_content' which is the Care Plan object (without activities) + status_reason, signed by KEП.
      *
      * @param  string  $personId
@@ -87,7 +89,7 @@ class CarePlan extends Request
 
     /**
      * Complete a Care Plan.
-     * Note: This does NOT require a Digital Signature (DS). The response is validated by validateSubmission().
+     * Note: This does NOT require a Digital Signature (DS).
      * The payload just needs to contain 'status_reason'.
      *
      * @param  string  $personId
@@ -163,10 +165,8 @@ class CarePlan extends Request
     }
 
     /**
-     * Validate the response to a request that changes a care plan: create, cancel or complete.
-     * eHealth decides how to process such a request, and the response is validated by the way it has chosen:
-     * - 201: the request is processed at once and the care plan is returned, so it is validated as its details;
-     * - 202, the default: a job is created to process the request, so it is validated as the response of a job.
+     * Validate the response to a request that creates, cancels or completes a care plan. eHealth either processes
+     * the request at once and returns the care plan (201), or returns the job processing it (202).
      *
      * @param  EHealthResponse  $response
      * @return array
@@ -174,7 +174,9 @@ class CarePlan extends Request
      */
     protected function validateSubmission(EHealthResponse $response): array
     {
-        return $response->status() === 201 ? $this->validateDetails($response) : Job::validateSubmissionResponse($response);
+        return $response->getStatusCode() === Response::HTTP_CREATED
+            ? $this->validateDetails($response)
+            : $this->validateSubmittedJob($response);
     }
 
     protected function validateMany(EHealthResponse $response): array
