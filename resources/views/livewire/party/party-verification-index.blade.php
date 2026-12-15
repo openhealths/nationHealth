@@ -2,14 +2,14 @@
 @use(App\Enums\Party\VerificationStatus)
 
 <div>
-    <x-header-navigation class="items-start">
+    <x-header-navigation class="items-start [&_.breadcrumb]:mb-7">
         <x-slot name="title">
             {{ __('party_verification.verification_list') }}
         </x-slot>
 
         <x-slot name="navigation">
-            <div class="-my-4 flex flex-col">
-                <div class="form-row-4">
+            <div class="flex flex-col pt-2">
+                <div class="form-row-3">
                     <div class="form-group group">
                         <select wire:model.live="verificationStatus" id="verificationStatus" class="input-select peer" required>
                             @foreach (VerificationStatus::LIST_FILTER_OPTIONS as $filterStatus)
@@ -64,15 +64,20 @@
                     ]"
                     :paginator="$verifications"
                     class="overflow-x-auto"
-                    table-class="min-w-3xl! table-fixed! [&_th]:px-2! [&_td]:px-2!"
+                    table-class="min-w-3xl! table-auto!"
                 >
                     @foreach ($verifications as $item)
                         <tr wire:key="verif-{{ $item['employee_id'] }}">
                             <td class="index-table-td-primary">
-                                {{ $item['party_name'] }}
-                                <div class="mt-1 text-xs font-normal break-all text-gray-500 dark:text-gray-400">
-                                    {{ __('forms.ehealth_id') }}: {{ $item['party_id'] }}
-                                </div>
+                                @if ($item['local_id'])
+                                    <div class="mb-1">
+                                        {{ $item['party_name'] }}
+                                    </div>
+                                @endif
+                                <x-copy-id
+                                    :value="$item['party_id']"
+                                    :label="__('party_verification.copy_party_id')"
+                                />
                             </td>
                             <td class="{{ $statusCellClasses }}">
                                 <x-verification-status-badge
