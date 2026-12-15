@@ -40,7 +40,7 @@ class DetectedIssue extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/detected-issue/get-detected-issues-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/detected_issues
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -49,7 +49,7 @@ class DetectedIssue extends PatientApiBase
 
         $mergedQuery = array_merge(
             $this->options['query'],
-            $this->format($query, ['inserted_at_from', 'inserted_at_to'])
+            $this->format($query, ['inserted_at_from', 'inserted_at_to']),
         );
 
         return $this->get(self::URL . "/$patientId/detected_issues", $mergedQuery);
@@ -63,7 +63,7 @@ class DetectedIssue extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/detected-issue/get-detected-issue-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/detected_issues/%7Bdetected_issue_id%7D
      */
     public function getById(string $patientId, string $detectedIssueId): PromiseInterface|EHealthResponse
     {
@@ -118,14 +118,14 @@ class DetectedIssue extends PatientApiBase
     private function runDetectedIssueValidation(array $replacedItems): array
     {
         $rules = collect($this->detectedIssueValidationRules())
-            ->mapWithKeys(static fn (array $rule, string $key): array => ["*.$key" => $rule])
+            ->mapWithKeys(static fn(array $rule, string $key): array => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Detected issue validation failed: ' . implode(', ', $validator->errors()->all())
+                'Detected issue validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -148,7 +148,7 @@ class DetectedIssue extends PatientApiBase
                 'identified_date_time' => ['nullable', 'date'],
                 'explanatory_letter' => ['nullable', 'string', 'max:255'],
                 'ehealth_inserted_at' => ['required', 'date'],
-                'ehealth_updated_at' => ['required', 'date']
+                'ehealth_updated_at' => ['required', 'date'],
             ],
             ValidationRuleBuilder::identifierRules('subject', true),
             ValidationRuleBuilder::identifierRules('encounter', true),
@@ -158,7 +158,7 @@ class DetectedIssue extends PatientApiBase
             ValidationRuleBuilder::identifierRules('based_on'),
             ValidationRuleBuilder::codeableConceptRules('code'),
             ValidationRuleBuilder::codeableConceptRules('report_origin'),
-            ValidationRuleBuilder::codeableConceptRules('status_reason')
+            ValidationRuleBuilder::codeableConceptRules('status_reason'),
         );
     }
 }

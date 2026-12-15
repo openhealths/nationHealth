@@ -7,7 +7,7 @@
     $collectedAt = data_get($specimen, 'collection.collectedDateTime')
         ?? collect([
             data_get($specimen, 'collection.collectedPeriod.start'),
-            data_get($specimen, 'collection.collectedPeriod.end')
+            data_get($specimen, 'collection.collectedPeriod.end'),
         ])->filter()->implode(' - ');
 @endphp
 
@@ -20,14 +20,7 @@
     activeTab="specimens"
 >
     <x-slot name="headerActions">
-        <button
-            wire:click.prevent="sync"
-            type="button"
-            class="button-sync flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-        >
-            @icon('refresh', 'w-4 h-4')
-            <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-        </button>
+        <x-buttons.sync wire:click.prevent="sync" />
     </x-slot>
 
     <div class="shift-content mt-8 max-w-6xl pl-3.5">

@@ -12,16 +12,13 @@
 >
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
-            <button
+            <x-buttons.sync
                 wire:click.prevent="sync"
                 wire:loading.attr="disabled"
                 wire:target="sync"
-                type="button"
-                class="button-sync m-0! flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-            >
-                @icon('refresh', 'w-4 h-4')
-                <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-            </button>
+                :disabled="$this->isSyncProcessing('device', fresh: true)"
+                :retry="$this->isSyncRetryable('device')"
+            />
         </div>
     </x-slot>
 
@@ -38,11 +35,15 @@
                         type="text"
                         name="filterName"
                         id="filterName"
-                        class="input peer"
+                        class="input peer @error('filterName') input-error @enderror"
                         wire:model="filterName"
                         placeholder=" "
                     />
                     <label for="filterName" class="label">{{ __('devices.name') }}</label>
+
+                    @error('filterName')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="form-group group">
@@ -53,13 +54,17 @@
                         class="input-select peer w-full"
                     />
                     <label class="label">{{ __('devices.type') }}</label>
+
+                    @error('filterType')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="form-group group">
                     <select
                         name="filterStatus"
                         id="filterStatus"
-                        class="input-select peer w-full"
+                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
                         wire:model="filterStatus"
                     >
                         <option value="" selected>{{ __('forms.select') }}</option>
@@ -68,6 +73,10 @@
                         @endforeach
                     </select>
                     <label for="filterStatus" class="label">{{ __('forms.status.label') }}</label>
+
+                    @error('filterStatus')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -158,11 +167,15 @@
                             type="text"
                             name="filterModelNumber"
                             id="filterModelNumber"
-                            class="input peer"
+                            class="input peer @error('filterModelNumber') input-error @enderror"
                             wire:model="filterModelNumber"
                             placeholder=" "
                         />
                         <label for="filterModelNumber" class="label">{{ __('devices.model_number') }}</label>
+
+                        @error('filterModelNumber')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="form-group group">
@@ -170,11 +183,15 @@
                             type="text"
                             name="filterManufacturer"
                             id="filterManufacturer"
-                            class="input peer"
+                            class="input peer @error('filterManufacturer') input-error @enderror"
                             wire:model="filterManufacturer"
                             placeholder=" "
                         />
                         <label for="filterManufacturer" class="label">{{ __('devices.manufacturer') }}</label>
+
+                        @error('filterManufacturer')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="form-group group">
@@ -182,11 +199,15 @@
                             type="text"
                             name="filterSerialNumber"
                             id="filterSerialNumber"
-                            class="input peer"
+                            class="input peer @error('filterSerialNumber') input-error @enderror"
                             wire:model="filterSerialNumber"
                             placeholder=" "
                         />
                         <label for="filterSerialNumber" class="label">{{ __('devices.serial_number') }}</label>
+
+                        @error('filterSerialNumber')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 
@@ -196,11 +217,15 @@
                             type="text"
                             name="filterDefinition"
                             id="filterDefinition"
-                            class="input peer"
+                            class="input peer @error('filterDefinition') input-error @enderror"
                             wire:model="filterDefinition"
                             placeholder=" "
                         />
                         <label for="filterDefinition" class="label">{{ __('devices.definition') }}</label>
+
+                        @error('filterDefinition')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="form-group group">
@@ -244,12 +269,20 @@
                                 type="text"
                                 name="filterInsertedAt"
                                 id="filterInsertedAt"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterInsertedAtFrom') input-error @enderror @error('filterInsertedAtTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
 
                             <label for="filterInsertedAt" class="wrapped-label">{{ __('devices.inserted_at') }}</label>
+
+                            @error('filterInsertedAtFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterInsertedAtTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 

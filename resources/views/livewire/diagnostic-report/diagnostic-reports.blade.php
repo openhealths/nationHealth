@@ -1,4 +1,3 @@
-@use(App\Enums\JobStatus)
 @use(App\Enums\Person\DiagnosticReportStatus)
 @use(App\Models\MedicalEvents\Sql\DiagnosticReport)
 @use(App\Repositories\MedicalEvents\Repository)
@@ -21,20 +20,11 @@
             {{ __('patients.data_access') }}
         </button>
 
-        @php
-            $isSyncing = $syncStatus === JobStatus::PROCESSING->value;
-            $isRetryable = $syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value;
-        @endphp
-        <button
-            @if (!$isSyncing) wire:click="sync" @endif
-            type="button"
-            @if ($isSyncing) disabled @endif
-            class="flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm transition-colors
-                @if ($isSyncing) button-sync-disabled cursor-not-allowed @else button-sync @endif"
-        >
-            @icon('refresh', 'w-4 h-4')
-            <span>{{ $isRetryable ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-        </button>
+        <x-buttons.sync
+            wire:click="sync"
+            :disabled="$this->isSyncProcessing('diagnostic_report', fresh: true)"
+            :retry="$this->isSyncRetryable('diagnostic_report')"
+        />
     </x-slot>
 
     <div class="breadcrumb-form shift-content p-4">
@@ -50,7 +40,7 @@
                         wire:model.live="filterCategory"
                         id="filterCategory"
                         name="filterCategory"
-                        class="input-select peer w-full"
+                        class="input-select peer w-full @error('filterCategory') input-error @enderror"
                     >
                         <option value="">
                             {{ __('forms.select') }} {{ mb_strtolower(__('diagnostic-reports.category')) }}
@@ -64,6 +54,10 @@
                     <label for="filterCategory" class="label pointer-events-none">
                         {{ __('diagnostic-reports.category') }}
                     </label>
+
+                    @error('filterCategory')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <x-forms.combobox
@@ -170,7 +164,7 @@
                                 "
                                 type="text"
                                 id="filterIssuedRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterIssuedFrom') input-error @enderror @error('filterIssuedTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -178,6 +172,14 @@
                             <label for="filterIssuedRange" class="wrapped-label">
                                 {{ __('forms.filter_date_range') }}
                             </label>
+
+                            @error('filterIssuedFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterIssuedTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 

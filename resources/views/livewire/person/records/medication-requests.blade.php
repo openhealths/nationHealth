@@ -30,16 +30,13 @@
                 />
             @endif
 
-            <button
-                type="button"
+            <x-buttons.sync
                 wire:click="synchronizeSignedPrescriptions"
                 wire:loading.attr="disabled"
                 wire:target="synchronizeSignedPrescriptions"
-                class="button-sync flex items-center gap-2 px-5 py-2 text-sm shadow-sm"
             >
-                @icon('refresh', 'w-4 h-4')
-                <span>{{ __('medication-requests.synchronize_signed_details') }}</span>
-            </button>
+                {{ __('medication-requests.synchronize_signed_details') }}
+            </x-buttons.sync>
         </div>
     </x-slot>
 

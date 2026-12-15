@@ -13,10 +13,7 @@
             @endcan
 
             @can('sync', License::class)
-                <button wire:click="sync" class="button-sync flex items-center gap-2">
-                    @icon('refresh', 'w-4 h-4')
-                    {{ __('forms.synchronise_with_eHealth') }}
-                </button>
+                <x-buttons.sync wire:click="sync" />
             @endcan
         </div>
     </x-header-navigation>

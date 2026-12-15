@@ -27,7 +27,7 @@ class Episode extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/episode-of-care/create-episode
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/POST/api/patients/%7Bpatient_id%7D/episodes
      */
     public function create(string $id, array $data): PromiseInterface|EHealthResponse
     {
@@ -45,7 +45,7 @@ class Episode extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/episode-of-care/update-episode
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bpatient_id%7D/episodes/%7Bepisode_id%7D
      */
     public function update(string $patientId, string $episodeId, array $data): PromiseInterface|EHealthResponse
     {
@@ -61,7 +61,7 @@ class Episode extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/episode-of-care/cancel-episode
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bpatient_id%7D/episodes/%7Bepisode_id%7D/actions/cancel
      */
     public function cancel(string $patientId, string $episodeId, array $data): PromiseInterface|EHealthResponse
     {
@@ -79,7 +79,7 @@ class Episode extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/episode-of-care/close-episode
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bpatient_id%7D/episodes/%7Bepisode_id%7D/actions/close
      */
     public function close(string $patientId, string $episodeId, array $data): PromiseInterface|EHealthResponse
     {
@@ -96,7 +96,7 @@ class Episode extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/episode-of-care/get-episode-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/episodes/%7Bepisode_id%7D
      */
     public function getById(string $patientId, string $episodeId): PromiseInterface|EHealthResponse
     {
@@ -122,7 +122,7 @@ class Episode extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/episode-of-care/get-episodes-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/episodes
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -185,14 +185,14 @@ class Episode extends PatientApiBase
         }
 
         $rules = collect($this->shortEpisodeValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replaced, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Episode validation failed: ' . implode(', ', $validator->errors()->all())
+                'Episode validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -237,14 +237,14 @@ class Episode extends PatientApiBase
     private function runEpisodeValidation(array $replacedItems): array
     {
         $rules = collect($this->episodeValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Episode validation failed: ' . implode(', ', $validator->errors()->all())
+                'Episode validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -264,9 +264,9 @@ class Episode extends PatientApiBase
                 'name' => ['required', 'string', 'max:255'],
                 'status' => ['required', 'string', Rule::in(Status::values())],
                 'ehealth_inserted_at' => ['required', 'date'],
-                'ehealth_updated_at' => ['required', 'date']
+                'ehealth_updated_at' => ['required', 'date'],
             ],
-            ValidationRuleBuilder::periodRules('period')
+            ValidationRuleBuilder::periodRules('period'),
         );
     }
 
@@ -285,7 +285,7 @@ class Episode extends PatientApiBase
                 'name' => ['required', 'string', 'max:255'],
                 'status' => ['required', 'string', Rule::in(Status::values())],
                 'ehealth_inserted_at' => ['required', 'date'],
-                'ehealth_updated_at' => ['required', 'date']
+                'ehealth_updated_at' => ['required', 'date'],
             ],
 
             // Identifier relationships
@@ -295,7 +295,7 @@ class Episode extends PatientApiBase
             // Current diagnoses
             [
                 'current_diagnoses' => ['nullable', 'array'],
-                'current_diagnoses.*.rank' => ['nullable', 'integer']
+                'current_diagnoses.*.rank' => ['nullable', 'integer'],
             ],
             ValidationRuleBuilder::codeableConceptRules('current_diagnoses.*.code'),
             ValidationRuleBuilder::identifierRules('current_diagnoses.*.condition'),
@@ -306,7 +306,7 @@ class Episode extends PatientApiBase
                 'diagnoses_history' => ['nullable', 'array'],
                 'diagnoses_history.*.date' => ['nullable', 'date'],
                 'diagnoses_history.*.is_active' => ['nullable', 'boolean'],
-                'diagnoses_history.*.diagnoses.*.rank' => ['nullable', 'integer']
+                'diagnoses_history.*.diagnoses.*.rank' => ['nullable', 'integer'],
             ],
             ValidationRuleBuilder::identifierRules('diagnoses_history.*.evidence'),
             ValidationRuleBuilder::codeableConceptRules('diagnoses_history.*.diagnoses.*.code'),
@@ -319,7 +319,7 @@ class Episode extends PatientApiBase
                 'status_history' => ['required', 'array'],
                 'status_history.*.status' => ['required', 'string', Rule::in(Status::values())],
                 'status_history.*.ehealth_inserted_at' => ['required', 'date'],
-                'status_history.*.ehealth_inserted_by' => ['required', 'uuid']
+                'status_history.*.ehealth_inserted_by' => ['required', 'uuid'],
             ],
             ValidationRuleBuilder::codeableConceptRules('status_history.*.status_reason'),
 
@@ -327,7 +327,7 @@ class Episode extends PatientApiBase
             ValidationRuleBuilder::codeableConceptRules('status_reason'),
 
             // Coding relationships
-            ValidationRuleBuilder::codingRules('type', true)
+            ValidationRuleBuilder::codingRules('type', true),
         );
     }
 }

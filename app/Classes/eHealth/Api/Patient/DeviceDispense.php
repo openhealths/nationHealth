@@ -17,6 +17,16 @@ use Illuminate\Validation\Rule;
 
 class DeviceDispense extends PatientApiBase
 {
+    /**
+     * Get device dispense by ID.
+     *
+     * @param  string  $patientId
+     * @param  string  $deviceDispenseId
+     * @return PromiseInterface|EHealthResponse
+     * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/device-dispenses/GET/api/patients/%7Bpatient_id%7D/device_dispenses/%7Bdevice_dispense_id%7D
+     */
     public function getById(string $patientId, string $deviceDispenseId): PromiseInterface|EHealthResponse
     {
         $this->setValidator($this->validateDeviceDispense(...));
@@ -56,7 +66,7 @@ class DeviceDispense extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/device-dispenses/get-device-dispenses-by-search-params-in-patient-context/get-device-dispenses-by-search-params-in-patient-context
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/device-dispenses/GET/api/patients/%7Bpatient_id%7D/device_dispenses
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -65,7 +75,7 @@ class DeviceDispense extends PatientApiBase
 
         $mergedQuery = array_merge(
             $this->options['query'],
-            $this->format($query)
+            $this->format($query),
         );
 
         return $this->get(self::URL . "/$patientId/device_dispenses", $mergedQuery);
@@ -97,7 +107,7 @@ class DeviceDispense extends PatientApiBase
     private function runDeviceDispenseValidation(array $replacedItems): array
     {
         $rules = collect($this->deviceDispenseValidationRules())
-            ->mapWithKeys(static fn (array $rule, string $key): array => ["*.$key" => $rule])
+            ->mapWithKeys(static fn(array $rule, string $key): array => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
@@ -125,17 +135,17 @@ class DeviceDispense extends PatientApiBase
                 'external_provider' => [
                     'nullable',
                     'array',
-                    'required_array_keys:provider_legal_entity_name,provider_legal_entity_edrpou'
+                    'required_array_keys:provider_legal_entity_name,provider_legal_entity_edrpou',
                 ],
                 'external_provider.provider_legal_entity_name' => [
                     'filled',
                     'string',
-                    'max:255'
+                    'max:255',
                 ],
                 'external_provider.provider_legal_entity_edrpou' => [
                     'filled',
                     'string',
-                    'max:255'
+                    'max:255',
                 ],
                 'when_handed_over' => ['nullable', 'date'],
                 'payment_id' => ['nullable', 'string', 'max:255'],
@@ -159,7 +169,7 @@ class DeviceDispense extends PatientApiBase
                 'details.*.quantity.code' => ['required', 'string'],
                 'details.*.sell_price' => ['nullable', 'numeric'],
                 'details.*.reimbursement_amount' => ['nullable', 'numeric'],
-                'details.*.discount_amount' => ['nullable', 'numeric']
+                'details.*.discount_amount' => ['nullable', 'numeric'],
             ],
             ValidationRuleBuilder::identifierRules('subject'),
             ValidationRuleBuilder::identifierRules('based_on'),
@@ -174,7 +184,7 @@ class DeviceDispense extends PatientApiBase
             ValidationRuleBuilder::identifierRules('details.*.device'),
             ValidationRuleBuilder::codeableConceptRules('details.*.device_code'),
             ValidationRuleBuilder::identifierRules('details.*.program_device'),
-            ValidationRuleBuilder::identifierCollectionRules('supporting_info')
+            ValidationRuleBuilder::identifierCollectionRules('supporting_info'),
         );
     }
 }

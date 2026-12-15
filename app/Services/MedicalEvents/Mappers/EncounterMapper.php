@@ -10,6 +10,7 @@ use App\Enums\ClinicalImpression\Status;
 use App\Enums\DetectedIssue\Status as DetectedIssueStatus;
 use App\Enums\Device\Status as DeviceStatus;
 use App\Enums\DeviceAssociation\Status as DeviceAssociationStatus;
+use App\Enums\DeviceDispense\Status as DeviceDispenseStatus;
 use App\Enums\Person\ConditionVerificationStatus;
 use App\Enums\Person\DiagnosticReportStatus;
 use App\Enums\Person\EncounterStatus;
@@ -37,7 +38,7 @@ class EncounterMapper implements FhirMapperContract
         'devices' => ['status', DeviceStatus::ENTERED_IN_ERROR],
         'deviceAssociations' => ['status', DeviceAssociationStatus::ENTERED_IN_ERROR],
         'detectedIssues' => ['status', DetectedIssueStatus::ENTERED_IN_ERROR],
-        'specimens' => ['status', SpecimenStatus::ENTERED_IN_ERROR]
+        'specimens' => ['status', SpecimenStatus::ENTERED_IN_ERROR],
     ];
 
     /**
@@ -55,7 +56,8 @@ class EncounterMapper implements FhirMapperContract
         'devices' => ['status', DeviceStatus::ENTERED_IN_ERROR],
         'deviceAssociations' => ['status', DeviceAssociationStatus::ENTERED_IN_ERROR],
         'detectedIssues' => ['status', DetectedIssueStatus::ENTERED_IN_ERROR],
-        'specimens' => ['status', SpecimenStatus::ENTERED_IN_ERROR]
+        'specimens' => ['status', SpecimenStatus::ENTERED_IN_ERROR],
+        'deviceDispenses' => ['status', DeviceDispenseStatus::ENTERED_IN_ERROR],
     ];
 
     /**
@@ -74,7 +76,7 @@ class EncounterMapper implements FhirMapperContract
             'status' => EncounterStatus::FINISHED->value,
             'period' => [
                 'start' => convertToEHealthISO8601($data['periodDate'] . ' ' . $data['periodStart']),
-                'end' => convertToEHealthISO8601($data['periodDate'] . ' ' . $data['periodEnd'])
+                'end' => convertToEHealthISO8601($data['periodDate'] . ' ' . $data['periodEnd']),
             ],
             'visit' => FhirResource::make()->coding('eHealth/resources', 'visit')->toIdentifier($uuids['visit']),
             'episode' => FhirResource::make()->coding('eHealth/resources', 'episode')->toIdentifier($uuids['episode']),
@@ -82,7 +84,7 @@ class EncounterMapper implements FhirMapperContract
             'type' => FhirResource::make()->coding('eHealth/encounter_types', $data['typeCode'])
                 ->toCodeableConcept(),
             'performer' => FhirResource::make()->coding('eHealth/resources', 'employee')
-                ->toIdentifier($data['performerId'])
+                ->toIdentifier($data['performerId']),
         ];
 
         if ($data['referralType'] === 'electronic') {
@@ -106,9 +108,9 @@ class EncounterMapper implements FhirMapperContract
 
         if (!empty($data['reasons'])) {
             $result['reasons'] = array_map(
-                static fn (array $cc) => FhirResource::make()->coding('eHealth/ICPC2/reasons', $cc['code'])
+                static fn(array $cc) => FhirResource::make()->coding('eHealth/ICPC2/reasons', $cc['code'])
                     ->toCodeableConcept($cc['text'] ?? ''),
-                $data['reasons']
+                $data['reasons'],
             );
         }
 
@@ -127,7 +129,7 @@ class EncounterMapper implements FhirMapperContract
                 'condition' => FhirResource::make()->coding('eHealth/resources', 'condition')
                     ->toIdentifier($conditionId),
                 'role' => FhirResource::make()->coding('eHealth/diagnosis_roles', $diagnosis['roleCode'])
-                    ->toCodeableConcept()
+                    ->toCodeableConcept(),
             ];
 
             if (!empty($diagnosis['rank'])) {
@@ -139,9 +141,9 @@ class EncounterMapper implements FhirMapperContract
 
         if (!empty($data['actions'])) {
             $result['actions'] = array_map(
-                static fn (array $cc) => FhirResource::make()->coding('eHealth/ICPC2/actions', $cc['code'])
+                static fn(array $cc) => FhirResource::make()->coding('eHealth/ICPC2/actions', $cc['code'])
                     ->toCodeableConcept($cc['text'] ?? ''),
-                $data['actions']
+                $data['actions'],
             );
         }
 
@@ -149,7 +151,7 @@ class EncounterMapper implements FhirMapperContract
             ->pluck('uuid')
             ->filter()
             ->unique()
-            ->map(fn (string $uuid) => FhirResource::make()
+            ->map(fn(string $uuid) => FhirResource::make()
                 ->coding('eHealth/resources', 'service')
                 ->toIdentifier($uuid))
             ->values()
@@ -170,9 +172,9 @@ class EncounterMapper implements FhirMapperContract
 
         if (!empty($data['supportingInfo'])) {
             $result['supportingInfo'] = collect($data['supportingInfo'])
-                ->filter(fn (array $item) => !empty($item['uuid']) && !empty($item['type']))
-                ->unique(fn (array $item) => $item['type'] . ':' . $item['uuid'])
-                ->map(fn (array $item) => FhirResource::make()
+                ->filter(fn(array $item) => !empty($item['uuid']) && !empty($item['type']))
+                ->unique(fn(array $item) => $item['type'] . ':' . $item['uuid'])
+                ->map(fn(array $item) => FhirResource::make()
                     ->coding('eHealth/resources', $item['type'])
                     ->toIdentifier($item['uuid'], $item['typeLabel'] ?? ''))
                 ->values()
@@ -198,7 +200,7 @@ class EncounterMapper implements FhirMapperContract
                     ->toCodeableConcept(),
                 'dischargeDepartment' => empty($hospitalization['dischargeDepartment']) ? null : FhirResource::make()
                     ->coding('eHealth/encounter_discharge_department', $hospitalization['dischargeDepartment'])
-                    ->toCodeableConcept()
+                    ->toCodeableConcept(),
             ]);
         }
 
@@ -222,7 +224,7 @@ class EncounterMapper implements FhirMapperContract
             ->concat($asserterUuids->all())
             ->filter()
             ->unique()
-            ->map(fn (string $uuid) => FhirResource::make()
+            ->map(fn(string $uuid) => FhirResource::make()
                 ->coding('eHealth/resources', 'employee')
                 ->toIdentifier($uuid))
             ->values()
@@ -256,35 +258,35 @@ class EncounterMapper implements FhirMapperContract
             'periodStart' => CarbonImmutable::parse(data_get($data, 'period.start'))->format('H:i'),
             'periodEnd' => CarbonImmutable::parse(data_get($data, 'period.end'))->format('H:i'),
             'actions' => array_map(
-                static fn (array $action) => [
+                static fn(array $action) => [
                     'code' => data_get($action, 'coding.0.code'),
-                    'text' => data_get($action, 'text', '')
+                    'text' => data_get($action, 'text', ''),
                 ],
-                data_get($data, 'actions', [])
+                data_get($data, 'actions', []),
             ),
             'reasons' => array_map(
-                static fn (array $reason) => [
+                static fn(array $reason) => [
                     'code' => data_get($reason, 'coding.0.code'),
-                    'text' => data_get($reason, 'text', '')
+                    'text' => data_get($reason, 'text', ''),
                 ],
-                data_get($data, 'reasons', [])
+                data_get($data, 'reasons', []),
             ),
             'diagnoses' => array_map(
-                static fn (array $diagnosis) => [
+                static fn(array $diagnosis) => [
                     'roleCode' => data_get($diagnosis, 'role.coding.0.code'),
-                    'rank' => data_get($diagnosis, 'rank', '')
+                    'rank' => data_get($diagnosis, 'rank', ''),
                 ],
-                data_get($data, 'diagnoses', [])
+                data_get($data, 'diagnoses', []),
             ),
             'referralType' => match (true) {
                 !empty(data_get($data, 'incoming_referral')) => 'electronic',
                 !empty(data_get($data, 'paper_referral')) => 'paper',
-                default => ''
+                default => '',
             },
             'referralNumber' => data_get($data, 'incoming_referral.displayValue', ''),
             'paperReferral' => [
                 ...(data_get($data, 'paper_referral') ?? []),
-                'serviceRequestDate' => convertToAppDateFormat(data_get($data, 'paper_referral.serviceRequestDate'))
+                'serviceRequestDate' => convertToAppDateFormat(data_get($data, 'paper_referral.serviceRequestDate')),
             ],
             'prescriptions' => data_get($data, 'prescriptions', ''),
             'hospitalization' => [
@@ -293,19 +295,19 @@ class EncounterMapper implements FhirMapperContract
                 'reAdmission' => data_get($data, 'hospitalization.re_admission.code', ''),
                 'destination' => data_get($data, 'hospitalization.destination.identifier.value', ''),
                 'dischargeDisposition' => data_get($data, 'hospitalization.discharge_disposition.code', ''),
-                'dischargeDepartment' => data_get($data, 'hospitalization.discharge_department.code', '')
+                'dischargeDepartment' => data_get($data, 'hospitalization.discharge_department.code', ''),
             ],
             'actionReferences' => collect(data_get($data, 'action_references', []))
-                ->map(static fn (array $item) => ['uuid' => data_get($item, 'identifier.value')])
-                ->filter(static fn (array $item) => !empty($item['uuid']))
+                ->map(static fn(array $item) => ['uuid' => data_get($item, 'identifier.value')])
+                ->filter(static fn(array $item) => !empty($item['uuid']))
                 ->values()
                 ->toArray(),
             'participant' => collect(data_get($data, 'participants', []))
-                ->map(static fn (array $item) => [
+                ->map(static fn(array $item) => [
                     'uuid' => data_get($item, 'identifier.value'),
                     'name' => data_get($item, 'displayValue', data_get($item, 'display_value', '')),
                 ])
-                ->filter(static fn (array $item) => !empty($item['uuid']))
+                ->filter(static fn(array $item) => !empty($item['uuid']))
                 ->values()
                 ->toArray(),
             'supportingInfo' => collect(data_get($data, 'supporting_info', []))
@@ -321,7 +323,7 @@ class EncounterMapper implements FhirMapperContract
                         'code' => $details['codeCode'] ?? null,
                         'codeSystem' => $details['codeSystem'] ?? null,
                         'name' => '',
-                        'typeLabel' => ''
+                        'typeLabel' => '',
                     ];
                 })
                 ->values()
@@ -344,24 +346,24 @@ class EncounterMapper implements FhirMapperContract
         array $package,
         string $cancellationReason,
         string $explanatoryLetter,
-        ?string $cancellationReasonText = null
+        ?string $cancellationReasonText = null,
     ): array {
         $package['encounter'] = $this->withCancellationDetails(
             $package['encounter'],
             EncounterStatus::ENTERED_IN_ERROR->value,
             $cancellationReason,
             $explanatoryLetter,
-            $cancellationReasonText
+            $cancellationReasonText,
         );
 
         foreach (self::CANCELLED_STATUSES as $packageKey => [$statusField, $cancelledStatus]) {
             $package[$packageKey] = array_map(
-                static fn (array $record): array => [
+                static fn(array $record): array => [
                     ...$record,
                     $statusField => $cancelledStatus->value,
-                    'explanatoryLetter' => $explanatoryLetter
+                    'explanatoryLetter' => $explanatoryLetter,
                 ],
-                $package[$packageKey] ?? []
+                $package[$packageKey] ?? [],
             );
         }
 
@@ -381,6 +383,7 @@ class EncounterMapper implements FhirMapperContract
      * @param  string  $cancellationReason
      * @param  string  $explanatoryLetter
      * @param  string|null  $cancellationReasonText
+     * @param  array  $statusReasons  Optional codeable concepts keyed by package section
      * @return array
      */
     public function toRecordCancellationPackage(
@@ -389,28 +392,32 @@ class EncounterMapper implements FhirMapperContract
         array $recordIds,
         string $cancellationReason,
         string $explanatoryLetter,
-        ?string $cancellationReasonText = null
+        ?string $cancellationReasonText = null,
+        array $statusReasons = [],
     ): array {
         $package['encounter'] = $this->withCancellationDetails(
             $package['encounter'],
             $encounterStatus,
             $cancellationReason,
             $explanatoryLetter,
-            $cancellationReasonText
+            $cancellationReasonText,
         );
 
         foreach ($recordIds as $packageKey => $ids) {
             [$statusField, $cancelledStatus] = self::SEPARATELY_CANCELLED_STATUSES[$packageKey];
 
             $package[$packageKey] = array_map(
-                static fn (array $record): array => in_array($record['id'], $ids, true)
+                static fn(array $record): array => in_array($record['id'], $ids, true)
                     ? [
                         ...$record,
                         $statusField => $cancelledStatus->value,
-                        'explanatoryLetter' => $explanatoryLetter
+                        'explanatoryLetter' => $explanatoryLetter,
+                        ...(isset($statusReasons[$packageKey])
+                            ? ['statusReason' => $statusReasons[$packageKey]]
+                            : []),
                     ]
                     : $record,
-                $package[$packageKey] ?? []
+                $package[$packageKey] ?? [],
             );
         }
 
@@ -434,7 +441,7 @@ class EncounterMapper implements FhirMapperContract
         string $status,
         string $cancellationReason,
         string $explanatoryLetter,
-        ?string $cancellationReasonText
+        ?string $cancellationReasonText,
     ): array {
         return [
             ...$encounter,
@@ -442,7 +449,7 @@ class EncounterMapper implements FhirMapperContract
             'cancellationReason' => FhirResource::make()
                 ->coding('eHealth/cancellation_reasons', $cancellationReason)
                 ->toCodeableConcept($cancellationReasonText ?? ''),
-            'explanatoryLetter' => $explanatoryLetter
+            'explanatoryLetter' => $explanatoryLetter,
         ];
     }
 }

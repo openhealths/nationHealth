@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 abstract class BasePatientComponent extends Component
@@ -54,6 +55,8 @@ abstract class BasePatientComponent extends Component
      *
      * @var bool
      */
+    #[Locked]
+    #[Url(as: 'search', except: false)]
     public bool $isEHealthSearch = false;
 
     /**

@@ -1,4 +1,3 @@
-@use(App\Enums\JobStatus)
 @use(App\Enums\Person\ProcedureStatus)
 @use(App\Models\MedicalEvents\Sql\Encounter)
 @use(App\Repositories\MedicalEvents\Repository)
@@ -21,20 +20,11 @@
             {{ __('patients.data_access') }}
         </button>
 
-        @php
-            $isSyncing = $syncStatus === JobStatus::PROCESSING->value;
-            $isRetryable = $syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value;
-        @endphp
-        <button
-            @if (!$isSyncing) wire:click="sync" @endif
-            type="button"
-            @if ($isSyncing) disabled @endif
-            class="flex items-center gap-2 whitespace-nowrap px-5 py-2 text-sm shadow-sm transition-colors
-                @if($isSyncing) button-sync-disabled cursor-not-allowed @else button-sync @endif"
-        >
-            @icon('refresh', 'w-4 h-4')
-            <span>{{ $isRetryable ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-        </button>
+        <x-buttons.sync
+            wire:click="sync"
+            :disabled="$this->isSyncProcessing('procedure', fresh: true)"
+            :retry="$this->isSyncRetryable('procedure')"
+        />
     </x-slot>
 
     <div class="breadcrumb-form shift-content p-4">
@@ -58,7 +48,7 @@
                         @change="$dispatch('procedure-category-changed')"
                         id="filterCategory"
                         name="filterCategory"
-                        class="input-select peer w-full"
+                        class="input-select peer w-full @error('filterCategory') input-error @enderror"
                     >
                         <option value="">
                             {{ __('forms.select') }} {{ mb_strtolower(__('procedures.category')) }}
@@ -72,6 +62,10 @@
                     <label for="filterCategory" class="label pointer-events-none">
                         {{ __('procedures.category') }}
                     </label>
+
+                    @error('filterCategory')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <x-forms.combobox
@@ -150,7 +144,7 @@
                             wire:model="filterStatus"
                             name="filterStatus"
                             id="filterStatus"
-                            class="input-select peer w-full"
+                            class="input-select peer w-full @error('filterStatus') input-error @enderror"
                         >
                             <option value="">
                                 {{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}
@@ -163,6 +157,10 @@
                         </select>
 
                         <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
+
+                        @error('filterStatus')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <x-forms.combobox

@@ -15,20 +15,7 @@
             {{ __('patients.data_access') }}
         </button>
 
-        <button
-            wire:click.prevent="getVerificationStatus"
-            type="button"
-            class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm"
-            wire:loading.attr="disabled"
-        >
-            <span wire:loading.remove wire:target="getVerificationStatus">
-                @icon('refresh', 'w-4 h-4')
-            </span>
-            <span wire:loading wire:target="getVerificationStatus" class="animate-spin">
-                @icon('refresh', 'w-4 h-4')
-            </span>
-            <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-        </button>
+        <x-buttons.sync wire:click.prevent="getVerificationStatus" wire:loading.attr="disabled" />
     </x-slot>
 
     <div

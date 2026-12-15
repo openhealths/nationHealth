@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Classes\eHealth\Api\Responses\Collections;
+namespace App\Classes\eHealth\Api\Responses\Collections\Addresses;
 
+use App\Classes\eHealth\Api\Responses\Collections\PhoneCreate;
 use Illuminate\Support\Collection;
 
 /**

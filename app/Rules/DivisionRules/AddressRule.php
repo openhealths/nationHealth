@@ -133,7 +133,7 @@ class AddressRule implements ValidationRule
     }
 
     /**
-     * Check that addresses.street_type exists in dictionaries
+     * Check that each specified street type exists in the dictionary.
      *
      * @return bool
      */
@@ -142,7 +142,7 @@ class AddressRule implements ValidationRule
         foreach ($this->division['addresses'] as $address) {
             $streetType = $address['streetType'] ?? '';
 
-            if (!in_array($streetType, array_keys($this->dictionaries['STREET_TYPE']))) {
+            if ($streetType !== '' && !in_array($streetType, array_keys($this->dictionaries['STREET_TYPE'] ?? []), true)) {
                 $this->setMessage(__('divisions.errors.address.streetType'));
 
                 return false;

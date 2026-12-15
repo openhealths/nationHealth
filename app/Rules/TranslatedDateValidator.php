@@ -23,4 +23,21 @@ class TranslatedDateValidator extends Validator
 
         return parent::getDisplayableValue($attribute, $value);
     }
+
+    /**
+     * Show the expected format with letters a user reads (ДД.ММ.РРРР, ГГ:ХХ) instead of PHP format characters.
+     *
+     * @param  string  $message
+     * @param  string  $attribute
+     * @param  string  $rule
+     * @param  array  $parameters
+     * @return string
+     */
+    #[Override]
+    protected function replaceDateFormat($message, $attribute, $rule, $parameters): string
+    {
+        $format = strtr($parameters[0], __('validation.date_format_letters'));
+
+        return str_replace(':format', $format, $message);
+    }
 }

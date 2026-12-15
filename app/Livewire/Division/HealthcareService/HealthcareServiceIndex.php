@@ -65,26 +65,27 @@ class HealthcareServiceIndex extends Component
      *
      * @var bool
      */
-    #[Url(as: 'search')]
+    #[Locked]
+    #[Url(as: 'search', except: false)]
     public bool $isEHealthSearch = false;
 
-    #[Url(as: 'speciality_type')]
-    public ?string $filterSpecialityType = null;
+    #[Url(as: 'speciality_type', except: '')]
+    public string $filterSpecialityType = '';
 
-    #[Url(as: 'category')]
-    public ?string $filterCategory = null;
+    #[Url(as: 'category', except: '')]
+    public string $filterCategory = '';
 
-    #[Url(as: 'type')]
-    public ?string $filterType = null;
+    #[Url(as: 'type', except: '')]
+    public string $filterType = '';
 
-    #[Url(as: 'providing_condition')]
-    public ?string $filterProvidingCondition = null;
+    #[Url(as: 'providing_condition', except: '')]
+    public string $filterProvidingCondition = '';
 
     #[Url(as: 'division')]
     public ?int $filterDivision = null;
 
-    #[Url(as: 'status')]
-    public ?string $filterStatus = null;
+    #[Url(as: 'status', except: '')]
+    public string $filterStatus = '';
 
     /**
      * Validated filters of the active eHealth search, used for every page of its results.
@@ -158,14 +159,15 @@ class HealthcareServiceIndex extends Component
     }
 
     /**
-     * Divisions of the current legal entity to filter by.
+     * Divisions of the current legal entity to filter by. The search sends the division's uuid, so a draft without one
+     * isn't offered.
      *
      * @return array
      */
     #[Computed]
     public function divisions(): array
     {
-        return legalEntity()->divisions()->get(['id', 'name'])->toArray();
+        return legalEntity()->divisions()->whereNotNull('uuid')->get(['id', 'name'])->toArray();
     }
 
     /**
@@ -487,7 +489,7 @@ class HealthcareServiceIndex extends Component
             'filterDivision' => [
                 'nullable',
                 'integer',
-                Rule::exists('divisions', 'id')->where('legal_entity_id', legalEntity()->id),
+                Rule::exists('divisions', 'id')->where('legal_entity_id', legalEntity()->id)->whereNotNull('uuid'),
             ],
             'filterStatus' => ['nullable', 'string', Rule::in(array_keys(Status::searchableOptions()))],
         ];

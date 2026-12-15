@@ -34,7 +34,7 @@ class Device extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/patient-summary/get-devices-by-search-params-(summary)
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/summary/devices
      */
     public function getSummary(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -70,7 +70,7 @@ class Device extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/device/get-devices-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/devices
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -79,7 +79,7 @@ class Device extends PatientApiBase
 
         $mergedQuery = array_merge(
             $this->options['query'],
-            $this->format($query, ['inserted_at_from', 'inserted_at_to'])
+            $this->format($query, ['inserted_at_from', 'inserted_at_to']),
         );
 
         return $this->get(self::URL . "/$patientId/devices", $mergedQuery);
@@ -93,7 +93,7 @@ class Device extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/device/get-device-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/devices/%7Bdevice_id%7D
      */
     public function getById(string $patientId, string $deviceId): PromiseInterface|EHealthResponse
     {
@@ -165,14 +165,14 @@ class Device extends PatientApiBase
     private function runDeviceValidation(array $replacedItems): array
     {
         $rules = collect($this->deviceValidationRules())
-            ->mapWithKeys(static fn (array $rule, string $key): array => ["*.$key" => $rule])
+            ->mapWithKeys(static fn(array $rule, string $key): array => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Device validation failed: ' . implode(', ', $validator->errors()->all())
+                'Device validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -201,7 +201,7 @@ class Device extends PatientApiBase
                 'note' => ['nullable', 'string'],
                 'explanatory_letter' => ['nullable', 'string', 'max:255'],
                 'ehealth_inserted_at' => ['required', 'date'],
-                'ehealth_updated_at' => ['required', 'date']
+                'ehealth_updated_at' => ['required', 'date'],
             ],
 
             // Identifier relationships
@@ -219,13 +219,13 @@ class Device extends PatientApiBase
             [
                 'name' => ['required', 'array'],
                 'name.*.type' => ['required', Rule::in(DeviceNameType::values())],
-                'name.*.value' => ['required', 'string', 'max:255']
+                'name.*.value' => ['required', 'string', 'max:255'],
             ],
 
             // Identifiers of the device in external systems
             [
                 'identifier' => ['nullable', 'array'],
-                'identifier.*.value' => ['required_with:identifier', 'string', 'max:255']
+                'identifier.*.value' => ['required_with:identifier', 'string', 'max:255'],
             ],
             ValidationRuleBuilder::codeableConceptRules('identifier.*.type'),
 
@@ -235,13 +235,13 @@ class Device extends PatientApiBase
                 'property.*.value_boolean' => ['nullable', 'boolean'],
                 'property.*.value_integer' => ['nullable', 'integer'],
                 'property.*.value_string' => ['nullable', 'string', 'max:255'],
-                'property.*.value_range' => ['nullable', 'array']
+                'property.*.value_range' => ['nullable', 'array'],
             ],
             ValidationRuleBuilder::codeableConceptRules('property.*.code', true),
             ValidationRuleBuilder::codeableConceptRules('property.*.value_codeable_concept'),
             $this->quantityRules('property.*.value_quantity'),
             $this->quantityRules('property.*.value_range.low'),
-            $this->quantityRules('property.*.value_range.high')
+            $this->quantityRules('property.*.value_range.high'),
         );
     }
 
@@ -259,7 +259,7 @@ class Device extends PatientApiBase
             "$field.comparator" => ['nullable', 'string', 'max:255'],
             "$field.unit" => ["required_with:$field", 'string', 'max:255'],
             "$field.system" => ['nullable', 'string', 'max:255'],
-            "$field.code" => ['nullable', 'string', 'max:255']
+            "$field.code" => ['nullable', 'string', 'max:255'],
         ];
     }
 }

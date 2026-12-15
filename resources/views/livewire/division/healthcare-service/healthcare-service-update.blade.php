@@ -1,9 +1,15 @@
 @use('App\Models\HealthcareService')
 
 <section class="section-form">
-    <x-header-navigation class="breadcrumb-form" title="{{ __('forms.medical_service') }}">
-        <x-slot name="title">{{ __('forms.medical_service') }}</x-slot>
-    </x-header-navigation>
+    <x-header-navigation
+        class="breadcrumb-form"
+        title="{{ __('forms.medical_service') }}"
+        :breadcrumbs="[
+            ['label' => __('forms.home'), 'url' => route('dashboard', [legalEntity()])],
+            ['label' => __('forms.services'), 'url' => route('healthcare-services.index', [legalEntity()])],
+            ['label' => __('forms.medical_service')],
+        ]"
+    ></x-header-navigation>
 
     <div class="form shift-content">
         <fieldset class="fieldset">
@@ -16,7 +22,7 @@
                         name="comment"
                         rows="{{ $isDisabled ? 1 : 5 }}"
                         @readonly($isDisabled)
-                        placeholder="{{ $isDisabled ? '—' : __('forms.write_comment_here') }}"
+                        placeholder="{{ $isDisabled ? '-' : __('forms.write_comment_here') }}"
                         @class([
                             'default-input min-h-10 resize-none read-only:text-gray-600 dark:read-only:text-gray-300',
                             'field-sizing-content' => $isDisabled,

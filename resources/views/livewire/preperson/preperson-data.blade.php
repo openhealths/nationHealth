@@ -90,16 +90,11 @@
 
             <livewire:preperson.preperson-merge :preperson="$preperson" />
 
-            <button
-                type="button"
+            <x-buttons.sync
                 wire:click="syncFromEHealth({{ $preperson->id }})"
                 wire:target="syncFromEHealth"
                 wire:loading.attr="disabled"
-                class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm"
-            >
-                @icon('refresh', 'w-4 h-4')
-                {{ __('forms.synchronise_with_eHealth') }}
-            </button>
+            />
         </x-slot>
 
         @include('livewire.preperson.parts.preperson-data')

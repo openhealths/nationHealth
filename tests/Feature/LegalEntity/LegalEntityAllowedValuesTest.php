@@ -9,7 +9,10 @@ use App\Livewire\LegalEntity\EditLegalEntity;
 use App\Livewire\LegalEntity\Forms\LegalEntitiesForms;
 use App\Livewire\LegalEntity\LegalEntity as LegalEntityComponent;
 use App\Rules\InDictionary;
+use App\View\Components\Forms\AddressesReception;
+use App\View\Components\Forms\AddressesSearch;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -57,6 +60,34 @@ class LegalEntityAllowedValuesTest extends TestCase
     {
         new ReflectionProperty(InDictionary::class, 'dictionaryCache')->setValue(null, []);
         parent::tearDown();
+    }
+
+    #[DataProvider('addressForms')]
+    public function test_address_validation_rejects_a_dash_as_settlement_type(string $component, string $property, string $type): void
+    {
+        $address = [
+            'type' => $type,
+            'country' => 'UA',
+            'area' => 'М.КИЇВ',
+            'settlement' => 'КИЇВ',
+            'settlementId' => 'adaa4abf-f530-461c-bcbf-a0ac210d955b',
+        ];
+        $field = $property . '.settlementType';
+        $rules = $component::getAddressRules($address);
+        $messages = $component::getAddressMessages();
+        $invalid = Validator::make([$property => $address + ['settlementType' => '-']], $rules, $messages);
+        $valid = Validator::make([$property => $address + ['settlementType' => 'CITY']], $rules, $messages);
+
+        $this->assertSame([$field => [__('forms.addresses.error.settlementType')]], $invalid->errors()->messages());
+        $this->assertTrue($valid->passes());
+    }
+
+    public static function addressForms(): array
+    {
+        return [
+            'residence' => [AddressesSearch::class, 'address', 'RESIDENCE'],
+            'reception' => [AddressesReception::class, 'receptionAddress', 'RECEPTION'],
+        ];
     }
 
     #[DataProvider('invalidOwnerValues')]

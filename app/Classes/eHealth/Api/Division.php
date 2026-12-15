@@ -19,7 +19,7 @@ use App\Classes\eHealth\EHealthRequest as Request;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthValidationException;
-use App\Classes\eHealth\Api\Responses\Collections\DivisionCreate;
+use App\Classes\eHealth\Api\Responses\Collections\Addresses\DivisionCreate;
 
 class Division extends Request
 {

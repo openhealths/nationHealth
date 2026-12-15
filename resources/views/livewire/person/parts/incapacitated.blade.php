@@ -185,10 +185,9 @@
 
                         @if ($canManageConfidantRelationships)
                             @can('view', ConfidantPerson::class)
-                                <button type="button" class="button-sync" wire:click.prevent="syncConfidantPersons">
-                                    @icon('refresh', 'w-4 h-4 mr-2')
+                                <x-buttons.sync wire:click.prevent="syncConfidantPersons">
                                     {{ __('patients.sync_confidant_persons') }}
-                                </button>
+                                </x-buttons.sync>
                             @endcan
                         @endif
                     </div>

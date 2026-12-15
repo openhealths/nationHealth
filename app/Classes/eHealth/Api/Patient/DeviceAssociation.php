@@ -43,7 +43,7 @@ class DeviceAssociation extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/device-association/get-device-associations-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/device_associations
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -58,8 +58,8 @@ class DeviceAssociation extends PatientApiBase
                 'recorded_from',
                 'recorded_to',
                 'inserted_at_from',
-                'inserted_at_to'
-            ])
+                'inserted_at_to',
+            ]),
         );
 
         return $this->get(self::URL . "/$patientId/device_associations", $mergedQuery);
@@ -73,7 +73,7 @@ class DeviceAssociation extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/device-association/get-device-association-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/device_associations/%7Bdevice_association_id%7D
      */
     public function getById(string $patientId, string $deviceAssociationId): PromiseInterface|EHealthResponse
     {
@@ -128,14 +128,14 @@ class DeviceAssociation extends PatientApiBase
     private function runDeviceAssociationValidation(array $replacedItems): array
     {
         $rules = collect($this->deviceAssociationValidationRules())
-            ->mapWithKeys(static fn (array $rule, string $key): array => ["*.$key" => $rule])
+            ->mapWithKeys(static fn(array $rule, string $key): array => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Device association validation failed: ' . implode(', ', $validator->errors()->all())
+                'Device association validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -158,14 +158,14 @@ class DeviceAssociation extends PatientApiBase
                 'primary_source' => ['required', 'boolean'],
                 'explanatory_letter' => ['nullable', 'string', 'max:255'],
                 'ehealth_inserted_at' => ['nullable', 'date'],
-                'ehealth_updated_at' => ['nullable', 'date']
+                'ehealth_updated_at' => ['nullable', 'date'],
             ],
             ValidationRuleBuilder::identifierRules('device', true),
             ValidationRuleBuilder::identifierRules('context', true),
             ValidationRuleBuilder::identifierRules('recorder', true),
             ValidationRuleBuilder::codeableConceptRules('body_site'),
             ValidationRuleBuilder::codeableConceptRules('report_origin'),
-            ValidationRuleBuilder::codeableConceptRules('status_reason')
+            ValidationRuleBuilder::codeableConceptRules('status_reason'),
         );
     }
 }

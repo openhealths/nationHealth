@@ -10,10 +10,10 @@ use App\Classes\eHealth\ValidationRuleBuilder;
 use App\Contracts\ApiErrorTranslator;
 use App\Enums\Person\ConditionClinicalStatus;
 use App\Enums\Person\ConditionVerificationStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Exceptions\EHealth\EHealthConnectionException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -28,7 +28,7 @@ class Condition extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/patient-summary/get-conditions
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/summary/conditions
      */
     public function getSummary(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -54,7 +54,7 @@ class Condition extends PatientApiBase
     public function getInEpisodeContext(
         string $patientId,
         string $episodeId,
-        array $data = []
+        array $data = [],
     ): PromiseInterface|EHealthResponse {
         return $this->get(self::URL . "/$patientId/episodes/$episodeId/conditions", $data);
     }
@@ -67,7 +67,7 @@ class Condition extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/conditions/get-condition-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/conditions/%7Bcondition_id%7D
      */
     public function getById(string $patientId, string $conditionId): PromiseInterface|EHealthResponse
     {
@@ -87,13 +87,15 @@ class Condition extends PatientApiBase
      *     onset_date_from?: string,
      *     onset_date_to?: string,
      *     managing_organization_id?: string,
+     *     clinical_status?: string,
+     *     verification_status?: string,
      *     page?: int,
      *     page_size?: int
      * }  $query
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/conditions/get-conditions-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/conditions
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -153,14 +155,14 @@ class Condition extends PatientApiBase
     private function runConditionValidation(array $replacedItems): array
     {
         $rules = collect($this->conditionValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Condition validation failed: ' . implode(', ', $validator->errors()->all())
+                'Condition validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -185,7 +187,7 @@ class Condition extends PatientApiBase
                 'asserted_date' => ['nullable', 'date'],
                 'explanatory_letter' => ['nullable', 'string', 'max:255'],
                 'ehealth_inserted_at' => ['required', 'date'],
-                'ehealth_updated_at' => ['required', 'date']
+                'ehealth_updated_at' => ['required', 'date'],
             ],
 
             // Identifier relationships
@@ -207,7 +209,7 @@ class Condition extends PatientApiBase
             // Evidences
             ['evidences' => ['nullable', 'array']],
             ValidationRuleBuilder::codeableConceptCollectionRules('evidences.*.codes'),
-            ValidationRuleBuilder::identifierCollectionRules('evidences.*.details')
+            ValidationRuleBuilder::identifierCollectionRules('evidences.*.details'),
         );
     }
 }

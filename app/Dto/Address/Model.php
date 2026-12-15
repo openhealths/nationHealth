@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto\Address;
 
-use App\Classes\eHealth\Api\Responses\Collections\AddressCreate;
+use App\Classes\eHealth\Api\Responses\Collections\Addresses\AddressCreate;
 use App\Contracts\Dto\Model as ModelContract;
 use App\Dto\Input\FormCollection;
 use App\Models\Relations\Address as AddressModel;

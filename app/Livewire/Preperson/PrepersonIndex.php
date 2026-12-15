@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Throwable;
@@ -30,11 +31,14 @@ class PrepersonIndex extends Component
 
     public Form $form;
 
-    public ?string $searchId = null;
+    #[Url(as: 'id', except: '')]
+    public string $searchId = '';
 
-    public ?string $searchName = null;
+    #[Url(as: 'name', except: '')]
+    public string $searchName = '';
 
-    public ?string $searchBirthDate = null;
+    #[Url(as: 'birth_date', except: '')]
+    public string $searchBirthDate = '';
 
     /**
      * Validated search filters, used whenever the list is loaded.
@@ -60,7 +64,15 @@ class PrepersonIndex extends Component
      *
      * @var bool
      */
+    #[Locked]
     public bool $isEHealthSearch = false;
+
+    public function mount(): void
+    {
+        if (filled($this->searchId) || filled($this->searchName) || filled($this->searchBirthDate)) {
+            $this->applySearchFilters();
+        }
+    }
 
     /**
      * The preperson whose information certificate is currently open, if any.
@@ -249,30 +261,7 @@ class PrepersonIndex extends Component
     public function search(): void
     {
         $this->resetPage();
-
-        $this->searchId = trim($this->searchId ?? '');
-        $this->isEHealthSearch = false;
-
-        try {
-            $this->validate(
-                [
-                    'searchId' => ['uuid'],
-                    'searchBirthDate' => ['nullable', 'date_format:' . config('app.date_format')],
-                ],
-                attributes: ['searchBirthDate' => __('forms.birth_date')],
-            );
-        } catch (ValidationException $exception) {
-            Session::flash('error', $exception->validator->errors()->first());
-
-            throw $exception;
-        }
-
-        $this->appliedFilters = [
-            'id' => $this->searchId,
-            'name' => trim($this->searchName ?? ''),
-            'birth_date' => convertToYmd($this->searchBirthDate ?? ''),
-        ];
-        $this->isEHealthSearch = filled($this->searchId);
+        $this->applySearchFilters();
     }
 
     /**
@@ -284,6 +273,41 @@ class PrepersonIndex extends Component
     {
         $this->reset(['searchId', 'searchName', 'searchBirthDate', 'isEHealthSearch', 'appliedFilters']);
         $this->resetPage();
+    }
+
+    /**
+     * Validate the search filters and keep them for every page of the list.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->searchId = trim($this->searchId);
+        $this->isEHealthSearch = false;
+
+        try {
+            $this->validate(
+                [
+                    'searchId' => ['uuid'],
+                    'searchBirthDate' => ['nullable', 'date_format:' . config('app.date_format')],
+                ],
+                attributes: [
+                    'searchId' => __('preperson.patient_id'),
+                    'searchBirthDate' => __('forms.birth_date'),
+                ],
+            );
+        } catch (ValidationException $exception) {
+            Session::flash('error', $exception->validator->errors()->first());
+
+            throw $exception;
+        }
+
+        $this->appliedFilters = [
+            'id' => $this->searchId,
+            'name' => trim($this->searchName),
+            'birth_date' => convertToYmd($this->searchBirthDate),
+        ];
+        $this->isEHealthSearch = filled($this->searchId);
     }
 
     /**

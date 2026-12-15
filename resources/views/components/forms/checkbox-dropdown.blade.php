@@ -57,7 +57,7 @@
         },
     }"
     x-modelable="selected"
-    x-id="['checkbox-dropdown', 'checkbox-dropdown-trigger']"
+    x-id="['checkbox-dropdown', 'checkbox-dropdown-trigger', 'checkbox-dropdown-search']"
     :class="{ 'z-50!': open }"
     @click.outside="close()"
     @keydown.escape.prevent.stop="
@@ -118,6 +118,7 @@
                 @icon('search', 'pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-blue-600 dark:text-blue-400')
                 <input
                     type="search"
+                    :id="$id('checkbox-dropdown-search')"
                     x-model="search"
                     x-ref="search"
                     @keydown.enter.prevent

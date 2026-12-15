@@ -26,17 +26,12 @@
             :key="'care-plan-read-approval-' . $personId"
         />
 
-        <button
+        <x-buttons.sync
             wire:click.prevent="sync"
             wire:loading.attr="disabled"
             wire:target="sync"
-            @disabled($syncBatchId !== null)
-            type="button"
-            class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm"
-        >
-            @icon('refresh', 'w-4 h-4')
-            {{ __('forms.synchronise_with_eHealth') }}
-        </button>
+            :disabled="$syncBatchId !== null"
+        />
     </x-slot>
 
     <div class="breadcrumb-form shift-content p-4">

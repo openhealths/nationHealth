@@ -18,6 +18,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -40,8 +41,10 @@ class PatientVerifications extends Component
         'nhs' => 'nhs',
     ];
 
+    #[Url(as: 'employee', except: '')]
     public string $filterEmployeeId = '';
 
+    #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
 
     /**
@@ -49,6 +52,7 @@ class PatientVerifications extends Component
      *
      * @var string
      */
+    #[Url(as: 'dracs_death_status', except: '')]
     public string $filterDracsDeathStatus = '';
 
     /**
@@ -73,6 +77,8 @@ class PatientVerifications extends Component
         'PERSON_VERIFICATION_STATUSES',
     ];
 
+    #[Locked]
+    #[Url(as: 'search', except: false)]
     public bool $isEHealthSearch = false;
 
     /**
@@ -95,6 +101,11 @@ class PatientVerifications extends Component
             ->sortBy('name')
             ->values()
             ->toArray();
+
+        if ($this->isEHealthSearch) {
+            $this->isEHealthSearch = false;
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -102,16 +113,8 @@ class PatientVerifications extends Component
      */
     public function search(): void
     {
-        $this->validate($this->filterValidationRules());
-
-        $this->appliedFilters = [
-            'employee_id' => $this->filterEmployeeId,
-            'status' => $this->filterStatus,
-            'dracs_death_status' => $this->filterDracsDeathStatus,
-        ];
-
+        $this->applySearchFilters();
         $this->resetPage();
-        $this->isEHealthSearch = true;
     }
 
     /**
@@ -155,6 +158,24 @@ class PatientVerifications extends Component
         return [
             'filterEmployeeId.exists' => __('patient-verifications.errors.employee_not_found'),
         ];
+    }
+
+    /**
+     * Validate the search filters and keep them for every page of the eHealth search.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->validate($this->filterValidationRules());
+
+        $this->appliedFilters = [
+            'employee_id' => $this->filterEmployeeId,
+            'status' => $this->filterStatus,
+            'dracs_death_status' => $this->filterDracsDeathStatus,
+        ];
+
+        $this->isEHealthSearch = true;
     }
 
     /**

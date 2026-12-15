@@ -20,7 +20,6 @@ use App\Models\User;
 use App\Notifications\EmployeeSyncCompleted;
 use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
-use App\Services\Party\PartyVerificationCache;
 use App\Models\Relations\Party;
 use App\Traits\BatchLegalEntityQueries;
 use App\Livewire\Employee\Concerns\DeletesEmployeeRequestDraft;
@@ -156,18 +155,6 @@ class EmployeeIndex extends EmployeeComponent
     public function applyFilters(): void
     {
         $this->resetPage();
-    }
-
-    /**
-     * @return array<string, array{verification_status: mixed}>
-     */
-    public function partyVerificationDetails(Party $party): array
-    {
-        if (empty($party->uuid)) {
-            return [];
-        }
-
-        return PartyVerificationCache::get($party->uuid)['details'] ?? [];
     }
 
     /**

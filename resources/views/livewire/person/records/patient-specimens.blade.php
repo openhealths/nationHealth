@@ -25,16 +25,13 @@
             {{ __('patients.data_access') }}
         </button>
 
-        <button
+        <x-buttons.sync
             wire:click.prevent="sync"
             wire:loading.attr="disabled"
             wire:target="sync"
-            type="button"
-            class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm transition-colors"
-        >
-            @icon('refresh', 'w-4 h-4')
-            {{ __('forms.synchronise_with_eHealth') }}
-        </button>
+            :disabled="$this->isSyncProcessing('specimen', fresh: true)"
+            :retry="$this->isSyncRetryable('specimen')"
+        />
     </x-slot>
 
     <div class="breadcrumb-form shift-content p-4">
@@ -46,7 +43,11 @@
 
             <div class="form-row-3 mb-6">
                 <div class="form-group group">
-                    <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
+                    <select
+                        id="filterStatus"
+                        wire:model="filterStatus"
+                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
+                    >
                         <option value="" selected>{{ __('forms.select') }}</option>
                         @foreach (SpecimenStatus::cases() as $specimenStatus)
                             @continue($specimenStatus === SpecimenStatus::DRAFT)
@@ -54,16 +55,28 @@
                         @endforeach
                     </select>
                     <label class="label" for="filterStatus">{{ __('forms.status.label') }}</label>
+
+                    @error('filterStatus')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="form-group group">
-                    <select id="filterType" wire:model="filterType" class="input-select peer w-full">
+                    <select
+                        id="filterType"
+                        wire:model="filterType"
+                        class="input-select peer w-full @error('filterType') input-error @enderror"
+                    >
                         <option value="" selected>{{ __('forms.select') }}</option>
                         @foreach ($dictionaries['specimen_types'] as $code => $name)
                             <option value="{{ $code }}">{{ $name }}</option>
                         @endforeach
                     </select>
                     <label class="label" for="filterType">{{ __('specimens.specimen_type') }}</label>
+
+                    @error('filterType')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="form-group group">
@@ -71,7 +84,7 @@
                         <input
                             id="filterCollectedRange"
                             type="text"
-                            class="daterangepicker-uk with-leading-icon input peer w-full"
+                            class="daterangepicker-uk with-leading-icon input peer w-full @error('filterCollectedRange') input-error @enderror"
                             placeholder=" "
                             autocomplete="off"
                             wire:model="filterCollectedRange"
@@ -79,6 +92,10 @@
                         <label class="wrapped-label" for="filterCollectedRange">
                             {{ __('specimens.collection_date_range') }}
                         </label>
+
+                        @error('filterCollectedRange')
+                            <p class="text-error text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
             </div>
@@ -152,18 +169,22 @@
                         <input
                             id="filterContainerIdentifier"
                             type="text"
-                            class="input peer"
+                            class="input peer @error('filterContainerIdentifier') input-error @enderror"
                             wire:model="filterContainerIdentifier"
                             placeholder=" "
                             autocomplete="off"
                         />
                         <label class="label" for="filterContainerIdentifier">{{ __('specimens.container_id') }}</label>
+
+                        @error('filterContainerIdentifier')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
                     <div class="form-group group">
                         <select
                             id="filterContainerType"
                             wire:model="filterContainerType"
-                            class="input-select peer w-full"
+                            class="input-select peer w-full @error('filterContainerType') input-error @enderror"
                         >
                             <option value="" selected>{{ __('forms.select') }}</option>
                             @foreach ($dictionaries['specimen_container_types'] as $code => $name)
@@ -171,6 +192,10 @@
                             @endforeach
                         </select>
                         <label class="label" for="filterContainerType">{{ __('specimens.container_type') }}</label>
+
+                        @error('filterContainerType')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 

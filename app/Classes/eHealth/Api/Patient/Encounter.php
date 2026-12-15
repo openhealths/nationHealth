@@ -9,10 +9,10 @@ use App\Classes\eHealth\Errors\MedicalEventsErrorTranslator;
 use App\Classes\eHealth\ValidationRuleBuilder;
 use App\Contracts\ApiErrorTranslator;
 use App\Enums\Person\EncounterStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Exceptions\EHealth\EHealthConnectionException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -27,7 +27,7 @@ class Encounter extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/encounter-data-package/submit-encounter-package
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/POST/api/patients/%7Bid%7D/encounter_package
      */
     public function submit(string $id, array $data): PromiseInterface|EHealthResponse
     {
@@ -44,10 +44,12 @@ class Encounter extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/encounter-data-package/cancel-encounter-package
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/PATCH/api/patients/%7Bid%7D/encounter_package
      */
     public function cancel(string $id, array $data): PromiseInterface|EHealthResponse
     {
+        $this->setValidator($this->validateSubmittedJob(...));
+
         return $this->patch(self::URL . "/$id/encounter_package", $data);
     }
 
@@ -92,7 +94,7 @@ class Encounter extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/immunization/get-encounter-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/encounters/%7Bencounter_id%7D
      */
     public function getById(string $patientId, string $encounterId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -120,7 +122,7 @@ class Encounter extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/encounter/get-encounters-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/encounters
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -156,14 +158,14 @@ class Encounter extends PatientApiBase
         }
 
         $rules = collect($this->shortEncounterValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replaced, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Encounter validation failed: ' . implode(', ', $validator->errors()->all())
+                'Encounter validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -208,14 +210,14 @@ class Encounter extends PatientApiBase
     private function runEncounterValidation(array $replacedItems): array
     {
         $rules = collect($this->encounterValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Encounter validation failed: ' . implode(', ', $validator->errors()->all())
+                'Encounter validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -245,7 +247,7 @@ class Encounter extends PatientApiBase
 
             // Codeable concept relationships
             ValidationRuleBuilder::codeableConceptRules('type', true),
-            ValidationRuleBuilder::codeableConceptRules('performer_speciality', true)
+            ValidationRuleBuilder::codeableConceptRules('performer_speciality', true),
         );
     }
 
@@ -264,7 +266,7 @@ class Encounter extends PatientApiBase
                 'ehealth_inserted_at' => ['required', 'date'],
                 'prescriptions' => ['nullable', 'string'],
                 'status' => ['required', Rule::in(EncounterStatus::values())],
-                'ehealth_updated_at' => ['required', 'date']
+                'ehealth_updated_at' => ['required', 'date'],
             ],
 
             // Collections of identifiers
@@ -282,8 +284,8 @@ class Encounter extends PatientApiBase
                     'nullable',
                     'array',
                     'required_if:*.class.code,PHC',
-                    'prohibited_unless:*.class.code,PHC'
-                ]
+                    'prohibited_unless:*.class.code,PHC',
+                ],
             ],
             ValidationRuleBuilder::codeableConceptCollectionRules('reasons'),
             ['reasons' => ['nullable', 'array', 'required_if:*.class.code,PHC']],
@@ -295,7 +297,7 @@ class Encounter extends PatientApiBase
             // Diagnoses
             [
                 'diagnoses' => ['nullable', 'array'],
-                'diagnoses.*.rank' => ['nullable', 'integer']
+                'diagnoses.*.rank' => ['nullable', 'integer'],
             ],
             ValidationRuleBuilder::codeableConceptRules('diagnoses.*.code'),
             ValidationRuleBuilder::identifierRules('diagnoses.*.condition'),
@@ -324,7 +326,7 @@ class Encounter extends PatientApiBase
 
             // Codeable concept relationships
             ValidationRuleBuilder::codeableConceptRules('priority'),
-            ValidationRuleBuilder::codeableConceptRules('type', true)
+            ValidationRuleBuilder::codeableConceptRules('type', true),
         );
     }
 }

@@ -54,31 +54,32 @@ class EmployeeRoleIndex extends Component
      *
      * @var bool
      */
-    #[Url(as: 'search')]
+    #[Locked]
+    #[Url(as: 'search', except: false)]
     public bool $isEHealthSearch = false;
 
     /**
      * Selected employee, sent as employee_id.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'employee')]
-    public ?string $filterEmployeeId = null;
+    #[Url(as: 'employee', except: '')]
+    public string $filterEmployeeId = '';
 
     /**
      * Selected healthcare service, sent as healthcare_service_id.
      *
-     * @var string|null
+     * @var string
      */
-    #[Url(as: 'healthcare_service')]
-    public ?string $filterHealthcareServiceId = null;
+    #[Url(as: 'healthcare_service', except: '')]
+    public string $filterHealthcareServiceId = '';
 
     /**
      * Selected status, active roles by default.
      *
      * @var string|null
      */
-    #[Url(as: 'status')]
+    #[Url(as: 'status', except: Status::ACTIVE->value)]
     public ?string $filterStatus = Status::ACTIVE->value;
 
     /**

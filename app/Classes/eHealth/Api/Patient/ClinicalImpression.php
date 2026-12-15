@@ -25,7 +25,7 @@ class ClinicalImpression extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/clinical-impression/get-clinical-impression-by-id
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/clinical_impressions/%7Bclinical_impression_id%7D
      */
     public function getById(string $patientId, string $clinicalImpressionId): PromiseInterface|EHealthResponse
     {
@@ -42,7 +42,7 @@ class ClinicalImpression extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/patient-summary/get-clinical-impressions
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/summary/clinical_impressions
      */
     public function getSummary(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -71,7 +71,7 @@ class ClinicalImpression extends PatientApiBase
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
      *
-     * @see https://medicaleventsmisapi.docs.apiary.io/#reference/medical-events/clinical-impression/get-clinical-impression-by-search-params
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/medical-events/GET/api/patients/%7Bpatient_id%7D/clinical_impressions
      */
     public function getBySearchParams(string $patientId, array $query = []): PromiseInterface|EHealthResponse
     {
@@ -121,14 +121,14 @@ class ClinicalImpression extends PatientApiBase
     private function runClinicalImpressionValidation(array $replacedItems): array
     {
         $rules = collect($this->clinicalImpressionValidationRules())
-            ->mapWithKeys(static fn ($rule, $key) => ["*.$key" => $rule])
+            ->mapWithKeys(static fn($rule, $key) => ["*.$key" => $rule])
             ->toArray();
 
         $validator = Validator::make($replacedItems, $rules);
 
         if ($validator->fails()) {
             Log::channel('e_health_errors')->error(
-                'Clinical impression validation failed: ' . implode(', ', $validator->errors()->all())
+                'Clinical impression validation failed: ' . implode(', ', $validator->errors()->all()),
             );
         }
 
@@ -174,33 +174,33 @@ class ClinicalImpression extends PatientApiBase
                 'findings.*.item_reference.identifier' => ['required_with:findings.*.item_reference', 'array'],
                 'findings.*.item_reference.identifier.type' => [
                     'required_with:findings.*.item_reference.identifier',
-                    'array'
+                    'array',
                 ],
                 'findings.*.item_reference.identifier.type.coding' => [
                     'required_with:findings.*.item_reference.identifier.type',
-                    'array'
+                    'array',
                 ],
                 'findings.*.item_reference.identifier.type.coding.*.code' => [
                     'required_with:findings.*.item_reference.identifier.type.coding',
                     'string',
-                    'max:255'
+                    'max:255',
                 ],
                 'findings.*.item_reference.identifier.type.coding.*.system' => [
                     'required_with:findings.*.item_reference.identifier.type.coding',
                     'string',
-                    'max:255'
+                    'max:255',
                 ],
                 'findings.*.item_reference.identifier.type.text' => ['nullable', 'string', 'max:255'],
                 'findings.*.item_reference.identifier.value' => [
                     'required_with:findings.*.item_reference.identifier',
-                    'uuid'
+                    'uuid',
                 ],
-                'findings.*.basis' => ['nullable', 'string', 'max:255']
+                'findings.*.basis' => ['nullable', 'string', 'max:255'],
             ],
 
             // Collections of identifiers
             ValidationRuleBuilder::identifierCollectionRules('problems'),
-            ValidationRuleBuilder::identifierCollectionRules('supporting_info')
+            ValidationRuleBuilder::identifierCollectionRules('supporting_info'),
         );
     }
 }

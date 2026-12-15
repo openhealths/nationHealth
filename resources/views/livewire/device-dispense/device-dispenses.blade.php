@@ -1,4 +1,3 @@
-@use(App\Enums\JobStatus)
 @use(App\Enums\DeviceDispense\Status)
 
 <x-layouts.patient
@@ -8,23 +7,13 @@
     :activeTab="'device-dispenses'"
 >
     <x-slot name="headerActions">
-        @php
-            $isSyncing = $syncStatus === JobStatus::PROCESSING->value;
-            $isRetryable = $syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value;
-        @endphp
-
-        <button
-            @if (!$isSyncing) wire:click="sync" @endif
+        <x-buttons.sync
+            wire:click="sync"
             wire:loading.attr="disabled"
             wire:target="sync"
-            type="button"
-            @if ($isSyncing) disabled @endif
-            class="flex items-center gap-2 whitespace-nowrap px-5 py-2 text-sm shadow-sm transition-colors
-            @if($isSyncing) button-sync-disabled cursor-not-allowed @else button-sync @endif"
-        >
-            @icon('refresh', 'w-4 h-4')
-            <span>{{ $isRetryable ? __('forms.sync_retry') : __('forms.synchronise_with_eHealth') }}</span>
-        </button>
+            :disabled="$this->isSyncProcessing('device_dispense', fresh: true)"
+            :retry="$this->isSyncRetryable('device_dispense')"
+        />
     </x-slot>
     <div
         class="breadcrumb-form shift-content px-4 pt-4 pb-10"
@@ -67,14 +56,22 @@
                 />
 
                 <div class="form-group group">
-                    <select class="input-select peer w-full" wire:model="filterStatus">
+                    <select
+                        id="filterStatus"
+                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
+                        wire:model="filterStatus"
+                    >
                         <option value="">{{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}</option>
 
                         @foreach (Status::cases() as $status)
                             <option value="{{ $status->value }}">{{ $status->label() }}</option>
                         @endforeach
                     </select>
-                    <label class="label">{{ __('forms.status.label') }}</label>
+                    <label for="filterStatus" class="label">{{ __('forms.status.label') }}</label>
+
+                    @error('filterStatus')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -175,14 +172,6 @@
                     />
 
                     <x-forms.combobox
-                        :options="$carePlans"
-                        bind="filterCarePlanId"
-                        bindValue="uuid"
-                        bindParam="name"
-                        :label="__('device-dispenses.care_plan_id')"
-                    />
-
-                    <x-forms.combobox
                         :options="$relatedEpisodes"
                         bind="filterRelatedEpisodeId"
                         bindValue="uuid"
@@ -262,13 +251,21 @@
                                 "
                                 type="text"
                                 id="filterDispenseDateRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterDispenseDateFrom') input-error @enderror @error('filterDispenseDateTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
                             <label for="filterDispenseDateRange" class="wrapped-label">
                                 {{ __('device-dispenses.filter_date_range') }}
                             </label>
+
+                            @error('filterDispenseDateFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterDispenseDateTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
                     <div class="form-group group">
@@ -311,7 +308,7 @@
                                 "
                                 type="text"
                                 id="filterCreatedAtRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterCreatedAtFrom') input-error @enderror @error('filterCreatedAtTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -319,6 +316,14 @@
                                 for="filterCreatedAtRange"
                                 class="wrapped-label"
                             >{{ __('forms.filter_created_at_range') }}</label>
+
+                            @error('filterCreatedAtFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterCreatedAtTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
@@ -360,7 +365,9 @@
                                         $status = Status::tryFrom(data_get($dispense, 'status'));
                                     @endphp
 
-                                    <span class="badge-green">{{ $status?->label() ?? '-' }}</span>
+                                    <span class="{{ $status?->color() ?? 'badge-dark' }}">
+                                        {{ $status?->label() ?? '-' }}
+                                    </span>
                                 </div>
                             </div>
 
@@ -418,14 +425,21 @@
                                             {{ __('forms.view_details') }}
                                         </button>
 
-                                        <button
-                                            type="button"
-                                            @click="close($refs.button)"
-                                            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                        >
-                                            @icon('alert-circle', 'w-5 h-5 text-gray-500')
-                                            {{ __('medical-events.mark_as_error') }}
-                                        </button>
+                                        @can('encounter:cancel')
+                                            @if (data_get($dispense, 'status') !== Status::ENTERED_IN_ERROR->value)
+                                                <button
+                                                    type="button"
+                                                    @click="close($refs.button)"
+                                                    wire:click="openDeviceDispenseCancellation('{{ data_get($dispense, 'uuid') }}')"
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="openDeviceDispenseCancellation"
+                                                    class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                                >
+                                                    @icon('alert-circle', 'w-5 h-5 text-gray-500')
+                                                    {{ __('medical-events.mark_as_error') }}
+                                                </button>
+                                            @endif
+                                        @endcan
                                     </div>
                                 </div>
                             </div>
@@ -533,4 +547,9 @@
             <div class="mt-8">{{ $this->paginatedDeviceDispenses->links() }}</div>
         </div>
     </div>
+
+    @include('livewire.encounter-package.encounter-cancellation', [
+        'description' => __('device-dispenses.cancel_modal_description'),
+        'statusReasonOptions' => $this->dictionaries['device_dispense_mark_in_error_reasons'] ?? [],
+    ])
 </x-layouts.patient>

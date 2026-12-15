@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Division;
 
 use App\Classes\eHealth\Api\Division as DivisionApi;
-use App\Classes\eHealth\Api\Responses\Collections\DivisionCreate;
+use App\Classes\eHealth\Api\Responses\Collections\Addresses\DivisionCreate;
 use App\Classes\eHealth\EHealthResponse;
 use App\Dto\Division\Model;
 use App\Livewire\Division\DivisionComponent;

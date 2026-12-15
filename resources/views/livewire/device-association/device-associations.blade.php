@@ -13,16 +13,13 @@
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
             @can('viewAny', DeviceAssociation::class)
-                <button
+                <x-buttons.sync
                     wire:click.prevent="sync"
                     wire:loading.attr="disabled"
                     wire:target="sync"
-                    type="button"
-                    class="button-sync m-0! flex items-center gap-2 px-4 py-2 text-sm shadow-sm"
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                </button>
+                    :disabled="$this->isSyncProcessing('device_association', fresh: true)"
+                    :retry="$this->isSyncRetryable('device_association')"
+                />
             @endcan
         </div>
     </x-slot>
@@ -57,7 +54,7 @@
                     <select
                         name="filterStatus"
                         id="filterStatus"
-                        class="input-select peer w-full"
+                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
                         wire:model="filterStatus"
                     >
                         <option value="" selected>{{ __('forms.select') }}</option>
@@ -66,6 +63,10 @@
                         @endforeach
                     </select>
                     <label for="filterStatus" class="label">{{ __('device-associations.association_status') }}</label>
+
+                    @error('filterStatus')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -146,7 +147,7 @@
                         <select
                             name="filterBodySite"
                             id="filterBodySite"
-                            class="input-select peer w-full"
+                            class="input-select peer w-full @error('filterBodySite') input-error @enderror"
                             wire:model="filterBodySite"
                         >
                             <option value="" selected>{{ __('forms.select') }}</option>
@@ -155,6 +156,10 @@
                             @endforeach
                         </select>
                         <label for="filterBodySite" class="label">{{ __('device-associations.body_site') }}</label>
+
+                        @error('filterBodySite')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 
@@ -200,13 +205,21 @@
                                 type="text"
                                 name="filterAssociationDate"
                                 id="filterAssociationDate"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterAssociationDateFrom') input-error @enderror @error('filterAssociationDateTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
                             <label for="filterAssociationDate" class="wrapped-label">
                                 {{ __('device-associations.association_date_short') }}
                             </label>
+
+                            @error('filterAssociationDateFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterAssociationDateTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
@@ -251,13 +264,21 @@
                                 type="text"
                                 name="filterRecorded"
                                 id="filterRecorded"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterRecordedFrom') input-error @enderror @error('filterRecordedTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
                             <label for="filterRecorded" class="wrapped-label">
                                 {{ __('device-associations.recorded') }}
                             </label>
+
+                            @error('filterRecordedFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterRecordedTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
                 </div>

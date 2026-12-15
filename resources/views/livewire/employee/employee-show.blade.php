@@ -18,14 +18,7 @@
         <div class="flex items-center gap-2">
             @if ($employee instanceof Employee)
                 @can('syncEmployee', $employee)
-                    <button
-                        wire:click="sync"
-                        wire:loading.attr="disabled"
-                        type="button"
-                        class="button-sync flex items-center gap-2"
-                    >
-                        <span>{{ __('forms.synchronise_with_eHealth') }}</span>
-                    </button>
+                    <x-buttons.sync wire:click="sync" wire:loading.attr="disabled" />
                 @endcan
             @endif
         </div>
@@ -42,7 +35,9 @@
                         {{ __('forms.employee_uuid') }}
                     @endif
                 </dt>
-                <dd class="font-mono break-all">{{ $employee->uuid ?? ($employee instanceof EmployeeRequest ? $employee->id : '—') }}</dd>
+                <dd class="font-mono break-all">
+                    {{ $employee->uuid ?? ($employee instanceof EmployeeRequest ? $employee->id : '—') }}
+                </dd>
             </div>
             <div>
                 <dt class="text-gray-500">{{ __('forms.status.label') }}</dt>
@@ -70,11 +65,6 @@
         </dl>
 
         @if ($employee instanceof Employee && $employee->party)
-            @php
-                $verificationDetails = \App\Services\Party\PartyVerificationCache::get($employee->party->uuid ?? '')['details'] ?? [];
-                $unverifiedStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
-                    ->filter(fn (string $stream) => ($verificationDetails[$stream]['verification_status'] ?? null) === VerificationStatus::NOT_VERIFIED->value);
-            @endphp
             @can('viewVerification', $employee->party)
                 <div class="space-y-2 rounded-lg border border-gray-200 p-4">
                     <div class="flex items-center justify-between gap-4">
@@ -93,20 +83,6 @@
                                 :status="$employee->party->verification_status"
                                 :label="$this->dictionaries[VerificationStatus::DICTIONARY][$employee->party->verification_status] ?? null"
                             />
-                        </div>
-                    @endif
-                    @if ($unverifiedStreams->isNotEmpty())
-                        <div
-                            class="rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-gray-800 dark:text-red-400"
-                            role="alert"
-                        >
-                            <h4 class="font-bold">{{ __('party_verification.warning.header') }}</h4>
-                            <ul class="mt-2 list-inside list-disc space-y-1">
-                                @foreach ($unverifiedStreams as $stream)
-                                    <li>{{ __('party_verification.warning.' . $stream) }}</li>
-                                @endforeach
-                            </ul>
-                            <p class="mt-3">{{ __('party_verification.warning.footer') }}</p>
                         </div>
                     @endif
                 </div>

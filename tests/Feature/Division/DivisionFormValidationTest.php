@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Division;
 
+use App\Dto\Division\Ehealth;
 use App\Livewire\Division\DivisionCreate;
 use App\Livewire\Division\DivisionEdit;
 use App\Livewire\Division\Forms\DivisionForm;
@@ -346,13 +347,37 @@ class DivisionFormValidationTest extends TestCase
         $this->assertSame(1, $form->getComponent()->receptionValidationCalls);
     }
 
-    public function test_normalizes_default_kyiv_street_type_before_validation(): void
+    #[DataProvider('kyivStreetTypes')]
+    public function test_keeps_selected_kyiv_street_type_after_validation(array $streetType): void
     {
         $form = $this->divisionForm();
-        $form->getComponent()->address['streetType'] = '';
+        unset($form->getComponent()->address['streetType']);
+        $form->getComponent()->address += $streetType;
 
         $this->assertSame('', $form->doValidation());
-        $this->assertSame('STREET', $form->getDivision()['addresses']['residence']['streetType']);
+        $this->assertSame(
+            $form->getComponent()->address,
+            $form->getDivision()['addresses']['residence']
+        );
+
+        $address = Ehealth::fromForm($form)->toArray()['addresses'][0];
+        $this->assertSame('Київська', $address['street']);
+
+        if (($streetType['streetType'] ?? '') === '') {
+            $this->assertArrayNotHasKey('street_type', $address);
+        } else {
+            $this->assertSame($streetType['streetType'], $address['street_type']);
+        }
+    }
+
+    public static function kyivStreetTypes(): array
+    {
+        return [
+            'missing type' => [[]],
+            'null type' => [['streetType' => null]],
+            'empty type' => [['streetType' => '']],
+            'selected type' => [['streetType' => 'STREET']],
+        ];
     }
 
     public function test_rejects_inactive_legal_entity(): void

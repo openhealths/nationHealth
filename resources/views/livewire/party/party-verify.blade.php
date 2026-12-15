@@ -1,6 +1,5 @@
 @use(App\Enums\Party\DracsDeathVerificationReason)
 @use(App\Enums\Party\VerificationStatus)
-@use(App\Models\Relations\Party)
 
 <div x-data="{ showUpdateModal: false }" x-effect="showUpdateModal = $wire.showUpdateModal">
     {{-- Breadcrumb Navigation --}}
@@ -39,16 +38,12 @@
                     $comment = data_get($details, 'verification_comment'); // Або 'reason' з API
                     $result = data_get($details, 'result');
                 @endphp
-                <tr
-                    wire:key="details-{{ $key }}"
-                >
+                <tr wire:key="details-{{ $key }}">
                     {{-- Column 1: Type --}}
-                    <td class="index-table-td-primary">
-                        {{ __('party_verification.types.' . $key) }}
-                    </td>
+                    <td class="index-table-td-primary">{{ __('party_verification.types.' . $key) }}</td>
 
                     {{-- Column 2: Status --}}
-                    <td>
+                    <td class="*:inline-block">
                         <x-verification-status-badge
                             :status="$status"
                             :label="$dictionaries[VerificationStatus::DICTIONARY][$status] ?? null"
@@ -88,7 +83,7 @@
         {{-- 2. Warning Block (3.23 п.3.2.2: drfo / dracs_death / dms_passport) --}}
         @php
             $warningStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
-                ->filter(fn (string $stream) => data_get($verificationDetails, "details.{$stream}.verification_status") === VerificationStatus::NOT_VERIFIED->value)
+                ->filter(fn(string $stream) => data_get($verificationDetails, "details.{$stream}.verification_status") === VerificationStatus::NOT_VERIFIED->value)
                 ->values();
         @endphp
         @if ($warningStreams->isNotEmpty())
@@ -109,19 +104,6 @@
         {{-- 3. Action Buttons --}}
         <div class="mt-8 flex items-center justify-start gap-4">
             <a href="{{ $backUrl }}" class="button-minor"> {{ __('forms.back') }} </a>
-
-            @can('syncVerification', Party::class)
-                <button
-                    type="button"
-                    wire:click="{{ !$isSyncing ? 'syncOne' : '' }}"
-                    wire:loading.attr="disabled"
-                    @disabled($isSyncing)
-                    class="{{ $isSyncing ? 'button-sync-disabled' : 'button-sync' }} flex items-center gap-2 whitespace-nowrap"
-                >
-                    @icon('refresh', 'w-4 h-4')
-                    {{ __('forms.synchronise_with_eHealth') }}
-                </button>
-            @endcan
 
             <button type="button" wire:click="checkAndOpenModal" class="button-primary-outline">
                 {{ __('forms.update_data') }}

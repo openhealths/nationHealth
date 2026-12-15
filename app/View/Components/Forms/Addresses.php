@@ -6,21 +6,18 @@ namespace App\View\Components\Forms;
 
 use App\Traits\FormTrait;
 use Illuminate\View\Component;
-use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\Api\Responses\Collections\Addresses\RegionDetails;
+use App\Exceptions\EHealth\EHealthValidationException;
+use App\Traits\Addresses\CachesAddressRegions;
+use App\Dto\Address\Form\Area as AreaForm;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\EHealth\EHealthConnectionException;
+use Illuminate\Support\Collection;
 
 abstract class Addresses extends Component
 {
+    use CachesAddressRegions;
     use FormTrait;
-
-    /**
-     * The regions of the address registry are the same for every address on the page, so they are fetched
-     * once per request instead of once per rendered address.
-     *
-     * @var array|null
-     */
-    private static ?array $fetchedRegions = null;
 
     public bool $readonly;
 
@@ -51,12 +48,11 @@ abstract class Addresses extends Component
     public string $uid = '';
 
     /**
-     * Suffix that points the suggestion lists at the slot of this address, so that a page holding several
-     * of them searches the registry for each one on its own.
+     * Suffix for the search results of this address in a form with multiple addresses.
      *
      * @var string
      */
-    public string $suggestionsSuffix = '';
+    public string $searchResultsSuffix = '';
 
     public bool $enableType = false;
 
@@ -82,17 +78,13 @@ abstract class Addresses extends Component
 
         $this->property = $property;
 
-        // The default property keeps the ids and the suggestion lists the way they were before an address
+        // The default property keeps the ids and the search result lists the way they were before an address
         // could be bound elsewhere
         $this->uid = $property === 'address' ? '' : '-' . str_replace('.', '-', $property);
 
-        $this->suggestionsSuffix = str_contains($property, '.') ? strstr($property, '.') : '';
+        $this->searchResultsSuffix = str_contains($property, '.') ? strstr($property, '.') : '';
 
-        try {
-            $this->regions = self::regions();
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when searching for regions');
-        }
+        $this->regions = self::regions();
 
         $this->districts = $districts;
 
@@ -110,12 +102,30 @@ abstract class Addresses extends Component
     }
 
     /**
+     * Load and map region options, returning an empty list on an eHealth error.
+     * The regions of the address registry are the same for every address on the page, so they are fetched
+     * through the shared server cache instead of once per rendered address.
+     *
      * @return array
-     * @throws EHealthException|EHealthConnectionException
      */
     protected static function regions(): array
     {
-        return self::$fetchedRegions ??= EHealth::address()->getRegions()->getData();
+        try {
+            $regions = self::getCachedRegions();
+        } catch (EHealthException|EHealthConnectionException|EHealthValidationException $exception) {
+            $exception->handle(logMessage: 'Error when loading regions');
+
+            return [];
+        }
+
+        $mapper = objectMapper();
+
+        return $regions->toBase()->map(
+            static fn(RegionDetails $region): array => $mapper->map(
+                $mapper->map($region, AreaForm::class),
+                Collection::class,
+            )->all(),
+        )->all();
     }
 
     abstract public static function getAddressRules(array $address): array;

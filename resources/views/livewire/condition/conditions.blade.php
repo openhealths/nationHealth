@@ -22,14 +22,11 @@
             {{ __('patients.data_access') }}
         </button>
 
-        <button
+        <x-buttons.sync
             wire:click.prevent="sync"
-            type="button"
-            class="button-sync flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shadow-sm"
-        >
-            @icon('refresh', 'w-4 h-4')
-            {{ __('forms.synchronise_with_eHealth') }}
-        </button>
+            :disabled="$this->isSyncProcessing('condition', fresh: true)"
+            :retry="$this->isSyncRetryable('condition')"
+        />
     </x-slot>
 
     <div class="breadcrumb-form shift-content p-4">
@@ -42,7 +39,7 @@
             <div
                 class="form-row-3 mb-6"
                 x-data="{
-                    dictionary: '',
+                    dictionary: $wire.entangle('filterCodeSystem'),
                     filterCode: $wire.entangle('filterCode'),
                     selectedIcd10: null,
                 }"
@@ -80,7 +77,7 @@
                             "
                             @click.away="showResults = false"
                             id="filterCodeIcd10"
-                            class="input-select peer w-full"
+                            class="input-select peer w-full @error('filterCode') input-error @enderror"
                             placeholder="{{ __('forms.type_to_search') }}"
                             autocomplete="off"
                         />
@@ -113,6 +110,10 @@
                         :for="dictionary === 'icd10' ? 'filterCodeIcd10' : 'filterCodeIcpc2'"
                         class="label"
                     >{{ __('conditions.code') }}</label>
+
+                    @error('filterCode')
+                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -227,7 +228,7 @@
                                 "
                                 type="text"
                                 id="filterOnsetDateRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterOnsetDateFrom') input-error @enderror @error('filterOnsetDateTo') input-error @enderror"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -235,7 +236,57 @@
                             <label for="filterOnsetDateRange" class="wrapped-label">
                                 {{ __('conditions.filter_onset_date_range') }}
                             </label>
+
+                            @error('filterOnsetDateFrom')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+
+                            @error('filterOnsetDateTo')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
                         </div>
+                    </div>
+                </div>
+
+                <div class="form-row-3 mb-6">
+                    <div class="form-group group">
+                        <select
+                            wire:model="filterClinicalStatus"
+                            name="filterClinicalStatus"
+                            id="filterClinicalStatus"
+                            class="input-select peer w-full @error('filterClinicalStatus') input-error @enderror"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach (ConditionClinicalStatus::options() as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <label for="filterClinicalStatus" class="label"> {{ __('conditions.clinical_status') }} </label>
+
+                        @error('filterClinicalStatus')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="form-group group">
+                        <select
+                            wire:model="filterVerificationStatus"
+                            name="filterVerificationStatus"
+                            id="filterVerificationStatus"
+                            class="input-select peer w-full @error('filterVerificationStatus') input-error @enderror"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach (ConditionVerificationStatus::options() as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <label for="filterVerificationStatus" class="label">
+                            {{ __('conditions.verification_status') }}
+                        </label>
+
+                        @error('filterVerificationStatus')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
             </div>
