@@ -499,6 +499,7 @@
             };
             const timeOptions = { hour: '2-digit', minute: '2-digit', hour12: false };
 
+            this.uuid = crypto.randomUUID();
             this.categoryCode = '';
             this.codeValue = '';
             this.isReferralAvailable = false;

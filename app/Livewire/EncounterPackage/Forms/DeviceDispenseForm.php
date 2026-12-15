@@ -19,6 +19,8 @@ use Throwable;
 
 class DeviceDispenseForm extends Form
 {
+    public const int MAX_QUANTITY = 99_999_999_999_999;
+
     public array $deviceDispenses = [];
 
     /**
@@ -223,6 +225,7 @@ class DeviceDispenseForm extends Form
                         'required',
                         'integer',
                         'min:1',
+                        'max:' . self::MAX_QUANTITY,
                         function (string $attribute, mixed $value, Closure $fail) use ($index, $detailIndex): void {
                             $detail = $this->deviceDispenses[$index]['details'][$detailIndex] ?? [];
 
