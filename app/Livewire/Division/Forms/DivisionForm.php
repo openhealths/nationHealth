@@ -12,6 +12,7 @@ use App\Rules\InDictionary;
 use App\Rules\PhoneDuplicates;
 use App\Rules\DivisionRules\TypeRule;
 use App\Repositories\AddressRepository;
+use App\Enums\Division\Status as DivisionStatus;
 use App\Rules\DivisionRules\AddressRule;
 use App\Rules\DivisionRules\LocationRule;
 use App\Rules\DivisionRules\WorkingHoursRule;
@@ -62,6 +63,17 @@ class DivisionForm extends Form
 
     public string $search = '';
 
+    public string $searchByName = '';
+
+    /** @var list<string> */
+    public array $searchByUuid = [];
+
+    /** @var list<string> */
+    public array $statusFilter = [DivisionStatus::ACTIVE->value];
+
+    /** @var list<string> */
+    public array $typeFilter = [];
+
     public function boot(AddressRepository $addressRepository)
     {
         $this->addressRepository = $addressRepository;
@@ -90,6 +102,22 @@ class DivisionForm extends Form
         $this->workingHoursShifts = array_map(
             fn (array $shifts) => count($shifts) > 1,
             $division['workingHours'] ?? []
+        );
+    }
+
+    /**
+     * Validate the UUIDs selected in the division search.
+     *
+     * @return void
+     * @throws ValidationException
+     */
+    public function validateByUuidSearch(): void
+    {
+        $message = __('validation.uuid', ['attribute' => __('forms.uuid')]);
+
+        $this->validate(
+            ['searchByUuid.*' => ['bail', 'required', 'uuid']],
+            ['searchByUuid.*.required' => $message, 'searchByUuid.*.uuid' => $message],
         );
     }
 
