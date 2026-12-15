@@ -32,10 +32,7 @@
         }"
     >
         <div class="form-row">
-            <form
-                id="edit_legal_entity_form"
-                class="grid-cols-1 w-3/4"
-            >
+            <form id="edit_legal_entity_form" class="form-width">
                 <div class="p-5">
                     @include('livewire.legal-entity.step._step_edrpou')
                     @include('livewire.legal-entity.step._step_owner')

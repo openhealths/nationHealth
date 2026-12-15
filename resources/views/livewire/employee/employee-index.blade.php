@@ -262,7 +262,7 @@
                     @endphp
 
                     <fieldset
-                        class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
+                        class="fieldset mt-6"
                         wire:key="party-{{ $party->id }}"
                     >
                         <legend class="legend">{{ $party->fullName }}</legend>
