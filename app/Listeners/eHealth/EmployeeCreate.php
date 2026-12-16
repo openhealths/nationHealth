@@ -10,24 +10,33 @@ use App\Core\Arr;
 use Carbon\Carbon;
 use App\Models\User;
 use App\Enums\Status;
+use DateTimeInterface;
 use RuntimeException;
 use App\Enums\JobStatus;
 use App\Enums\User\Role;
+use Illuminate\Bus\Batch;
 use App\Models\Relations\Party;
 use App\Classes\eHealth\EHealth;
 use App\Events\EHealthUserLogin;
 use App\Repositories\Repository;
 use App\Models\Employee\Employee;
+use App\Models\LegalEntity;
+use App\Jobs\EmployeeDetailsUpsert;
+use App\Traits\BatchLegalEntityQueries;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
+use App\Notifications\EmployeeSyncCompleted;
 use App\Models\Employee\EmployeeRequest;
 use App\Services\Employee\EmployeeRequestMatcher;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 
 class EmployeeCreate
 {
+    use BatchLegalEntityQueries;
+
     /**
      * @throws Throwable
      */
@@ -224,7 +233,7 @@ class EmployeeCreate
                 $dataFromRevision = EHealth::employeeRequest()->mapCreate($employeeRequest->revision->data);
                 $dataFromEHealth = Arr::only(
                     $eHealthEmployee,
-                    ['uuid', 'status', 'position', 'employee_type', 'start_date', 'end_date', 'is_active']
+                    ['uuid', 'status', 'position', 'employee_type', 'start_date', 'end_date']
                 );
 
                 $newEmployee = Employee::updateOrCreate(
@@ -237,7 +246,7 @@ class EmployeeCreate
                 );
 
                 $newEmployee->insertedAt ??= ($employeeRequest->appliedAt ?? Carbon::now());
-                $newEmployee->status ??= JobStatus::PARTIAL;
+                $newEmployee->syncStatus ??= JobStatus::PARTIAL;
                 $newEmployee->divisionUuid ??= ($employeeRequest->divisionUuid ?? null);
 
                 $cleanPartyFromRevision = $dataFromRevision['party'];
@@ -300,6 +309,27 @@ class EmployeeCreate
 
         if ($user?->party) {
             Repository::party()->syncUserEmployeesAndRoles($user->party, $event->legalEntity);
+        }
+
+        $employeeDetails = $matched > 0 ? $this->getEmployeeDetailsStartJob($event->legalEntity, null) : null;
+
+        if ($employeeDetails) {
+            Bus::batch($employeeDetails)
+                ->name(EmployeeDetailsUpsert::BATCH_NAME)
+                ->withOption('legal_entity_id', $event->legalEntity->id)
+                ->withOption('token', $event->token)
+                ->withOption('user', $user)
+                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE)
+                ->catch(callback: static function (Batch $batch, Throwable $exception) use ($user): void {
+                    Log::error('[EmployeeCreate] Employee details sync batch failed.', [
+                        'batch_id' => $batch->id,
+                        'exception' => $exception,
+                    ]);
+
+                    $user->notify(new EmployeeSyncCompleted(__('employees.sync.failed'), 'error'));
+                })
+                ->onQueue('sync')
+                ->dispatch();
         }
     }
 
@@ -480,7 +510,7 @@ class EmployeeCreate
 
                     if (!is_string($fallbackStartDate) || $fallbackStartDate === '') {
                         $localStart = $matchedEmployee->startDate;
-                        $fallbackStartDate = $localStart instanceof \DateTimeInterface
+                        $fallbackStartDate = $localStart instanceof DateTimeInterface
                             ? $localStart->format('Y-m-d')
                             : (is_string($localStart) && $localStart !== '' ? $localStart : null);
                     }

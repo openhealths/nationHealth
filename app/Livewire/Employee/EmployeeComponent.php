@@ -8,6 +8,7 @@ use App\Classes\eHealth\EHealth;
 use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
+use App\Enums\JobStatus;
 use App\Enums\Party\VerificationStatus;
 use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
@@ -18,6 +19,7 @@ use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
+use Exception;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -288,6 +290,8 @@ abstract class EmployeeComponent extends Component
                 );
             });
 
+            $employee->setSyncStatus(JobStatus::COMPLETED);
+
             $this->dispatch('flashMessage', [
                 'message' => __('employees.sync.employee_updated'),
                 'type' => 'success'
@@ -307,7 +311,7 @@ abstract class EmployeeComponent extends Component
             ]);
 
             return false;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('Single Employee Sync Failed', [
                 'employee_id' => $employee->id,
                 'error' => $e->getMessage()
@@ -373,7 +377,7 @@ abstract class EmployeeComponent extends Component
                     );
                 }
 
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 Log::warning("Failed to check status for request {$request->uuid}: " . $e->getMessage());
                 // Continue to next request without stopping the flow
             }
