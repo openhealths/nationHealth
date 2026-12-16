@@ -68,6 +68,10 @@ class EmployeePolicy
             return Response::deny(__('employees.policy.deactivate_denied'));
         }
 
+        if (in_array($employee->employeeType, [Role::OWNER->value, Role::PHARMACY_OWNER->value], true)) {
+            return Response::deny(__('employees.policy.deactivate_owner_denied'));
+        }
+
         return ($user->can('employee:deactivate') || $user->hasElevatedEmployeeRole())
             ? Response::allow()
             : Response::deny(__('employees.policy.deactivate_denied'));

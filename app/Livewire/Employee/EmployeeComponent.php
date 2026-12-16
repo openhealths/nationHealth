@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Employee;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\Employee\EhealthDeactivate as EhealthDeactivateData;
 use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
@@ -16,19 +17,27 @@ use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
+use App\Livewire\Actions\Logout;
 use App\Models\LegalEntity;
+use App\Models\Role as ModelsRole;
+use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
 use Exception;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use App\Livewire\Employee\Forms\EmployeeDeactivationForm;
 use App\Livewire\Employee\Forms\EmployeeForm as Form;
 use Log;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use RuntimeException;
+use Spatie\Permission\PermissionRegistrar;
 use Throwable;
 
 abstract class EmployeeComponent extends Component
@@ -65,6 +74,10 @@ abstract class EmployeeComponent extends Component
     public array $divisions = [];
     public bool $showSignatureModal = false;
     public bool $showRequestPreviewModal = false;
+
+    public bool $showDeactivateModal = false;
+
+    public EmployeeDeactivationForm $deactivation;
 
     #[Locked]
     public ?array $dictionaryNames = [
@@ -445,5 +458,239 @@ abstract class EmployeeComponent extends Component
     {
         session()->flash('error', $message);
         $this->dispatch('flashMessage', ['message' => $message, 'type' => 'error']);
+    }
+
+    /**
+     * Open the deactivation dialog for an employee of the current legal entity.
+     *
+     * @param  int  $id
+     * @return void
+     */
+    public function showModalDeactivate(int $id): void
+    {
+        $employee = legalEntity()->employees()->availableForDeactivation()->find($id);
+
+        if (!$employee) {
+            Session::flash('error', __('employees.policy.deactivate_denied'));
+
+            return;
+        }
+
+        $this->deactivation->fillFromEmployee($employee);
+        $this->resetErrorBag(['deactivation.status', 'deactivation.endDate']);
+        $this->showDeactivateModal = true;
+    }
+
+    /**
+     * Deactivate the selected employee in eHealth, store the status, end date and is_active of the validated response,
+     * then revoke its local roles and scopes.
+     * Logs out when eHealth no longer accepts the session token after the session user's own position is deactivated.
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/employees/{id}/actions/deactivate
+     *
+     * @return mixed Redirect of the logout, or null
+     */
+    public function deactivate(): mixed
+    {
+        $employee = legalEntity()->employees()->availableForDeactivation()->find($this->deactivation->employeeId);
+
+        if (!$employee) {
+            $this->closeDeactivation();
+            Session::flash('error', __('employees.policy.deactivate_denied'));
+
+            return null;
+        }
+
+        $this->deactivation->validate();
+
+        $requestData = objectMapper()->map($this->deactivation, EhealthDeactivateData::class)->toArray();
+
+        try {
+            $validatedData = EHealth::employee()->deactivate($employee->uuid, $requestData)->validate();
+
+            Repository::employee()->updateEmployeeData(
+                $employee,
+                objectMapper()->map($validatedData['employee'], EmployeeData::class)
+            );
+        } catch (Exception $exception) {
+            Log::error('Employee deactivation failed', [
+                'employee_id' => $employee->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            $this->closeDeactivation();
+
+            if ($exception instanceof EHealthResponseException && $exception->getCode() === 401) {
+                return app(Logout::class)(message: __('errors.ehealth.messages.invalid_access_token'));
+            }
+
+            Session::flash('error', __('employees.requestError', ['error' => $this->translateRequestError($exception->getMessage())]));
+
+            return null;
+        }
+
+        $this->deactivateEmployeeRole($employee);
+        $this->closeDeactivation();
+
+        $sessionUser = Auth::guard('ehealth')->user() ?? Auth::guard('web')->user();
+
+        if ($sessionUser instanceof User && $this->sessionEndedByDeactivation($employee, $sessionUser)) {
+            return app(Logout::class)(message: __('employees.dismissalSuccess'));
+        }
+
+        Session::flash('success', __('employees.dismissalSuccess'));
+        $this->redirectAfterDeactivation();
+
+        return null;
+    }
+
+    /**
+     * Determine whether deactivating the position ended the eHealth session of the user.
+     * A position of another party keeps the session. Without another active position in the legal entity
+     * the user has no role left there. Otherwise the session token is checked by reading and validating the position in eHealth.
+     *
+     * @param  Employee  $employee  Deactivated position.
+     * @param  User  $user  Session user.
+     * @return bool
+     */
+    protected function sessionEndedByDeactivation(Employee $employee, User $user): bool
+    {
+        if ((int) $employee->partyId !== (int) $user->partyId) {
+            return false;
+        }
+
+        if (!Employee::forUserInLegalEntity($user, legalEntity())->exists()) {
+            return true;
+        }
+
+        try {
+            EHealth::employee()->getDetails($employee->uuid)->validate();
+        } catch (EHealthResponseException $exception) {
+            return $exception->getCode() === 401;
+        } catch (Exception) {
+            return false;
+        }
+
+        return false;
+    }
+
+    /**
+     * Leave the page after a successful deactivation. The employee list stays open and needs no redirect.
+     *
+     * @return void
+     */
+    protected function redirectAfterDeactivation(): void
+    {
+    }
+
+    /**
+     * Close the deactivation dialog and reset its form.
+     *
+     * @return void
+     */
+    public function closeDeactivation(): void
+    {
+        $this->showDeactivateModal = false;
+        $this->deactivation->reset();
+        $this->resetErrorBag(['deactivation.status', 'deactivation.endDate']);
+    }
+
+    /**
+     * Revoke the Spatie role of the deactivated employee type for linked users,
+     * unless another APPROVED employee of the same type remains in this legal entity.
+     * Keeps only the direct eHealth scopes granted by the remaining roles, so the next login
+     * does not request scopes eHealth no longer allows.
+     *
+     * @param  Employee  $employee
+     * @return void
+     */
+    protected function deactivateEmployeeRole(Employee $employee): void
+    {
+        $linkedUsers = $this->usersLinkedToEmployee($employee);
+
+        $employee->users()->detach();
+
+        if ($linkedUsers->isEmpty()) {
+            return;
+        }
+
+        $legalEntityId = (int) $employee->legalEntityId;
+        $guards = activeGuards();
+        $savedGuard = Auth::getDefaultDriver();
+        $employeeType = $employee->employeeType;
+
+        setPermissionsTeamId($legalEntityId);
+
+        foreach ($linkedUsers as $user) {
+            if (
+                is_string($employeeType)
+                && $employeeType !== ''
+                && !$employee->userHasOtherApprovedOfType((int) $user->id, $legalEntityId)
+            ) {
+                foreach ($guards as $guard) {
+                    Auth::shouldUse($guard);
+
+                    if ($user->hasRole($employeeType, $guard)) {
+                        $user->removeRole(ModelsRole::findByName($employeeType, $guard));
+                    }
+                }
+
+                Auth::shouldUse($savedGuard);
+            }
+
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+            $user->syncPermissions(
+                $user->getDirectPermissions()->pluck('name')
+                    ->intersect($user->getPermissionsViaRoles()->pluck('name'))
+                    ->values()
+                    ->all()
+            );
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    /**
+     * Users bound to the employee via `user_id` or the `employee_users` pivot.
+     *
+     * @param  Employee  $employee
+     * @return Collection<int, User>
+     */
+    protected function usersLinkedToEmployee(Employee $employee): Collection
+    {
+        $users = collect();
+
+        if ($employee->userId) {
+            $owner = User::query()->without(['person'])->find($employee->userId);
+
+            if ($owner instanceof User) {
+                $users->push($owner);
+            }
+        }
+
+        return $users
+            ->concat($employee->users()->without(['person'])->get())
+            ->unique('id')
+            ->values();
+    }
+
+    /**
+     * Translate a known eHealth deactivation error.
+     *
+     * @param  string  $error
+     * @return string
+     */
+    protected function translateRequestError(string $error): string
+    {
+        if (str_contains($error, 'Missing allowances: employee:deactivate')) {
+            return __('employees.errors.missing_allowance_employee_deactivate');
+        }
+
+        if (preg_match("/Owner( employees)? can[’']t be deactivated/u", $error) === 1) {
+            return __('employees.policy.deactivate_owner_denied');
+        }
+
+        return $error;
     }
 }
