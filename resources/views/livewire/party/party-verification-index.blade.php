@@ -8,40 +8,86 @@
         </x-slot>
 
         <x-slot name="navigation">
-            <div class="flex flex-col pt-2">
+            <form
+                x-data="{
+                    verificationStatus: $wire.verificationStatus,
+                    divisionId: $wire.divisionId,
+                    employeeStatus: $wire.employeeStatus,
+
+                    search() {
+                        this.$wire.$set('verificationStatus', this.verificationStatus, false);
+                        this.$wire.$set('divisionId', this.divisionId, false);
+                        this.$wire.$set('employeeStatus', this.employeeStatus, false);
+                        return this.$wire.resetPage();
+                    },
+
+                    resetFilters() {
+                        this.verificationStatus = @js(VerificationStatus::VERIFICATION_NEEDED->value);
+                        this.divisionId = '';
+                        this.employeeStatus = '';
+                        return this.search();
+                    }
+                }"
+                @submit.prevent="search()"
+                class="flex flex-col pt-2"
+            >
                 <div class="form-row-3">
                     <div class="form-group group">
-                        <select wire:model.live="verificationStatus" id="verificationStatus" class="input-select peer" required>
+                        <select x-model="verificationStatus" id="verificationStatus" class="input-select peer" required>
                             @foreach (VerificationStatus::LIST_FILTER_OPTIONS as $filterStatus)
                                 <option value="{{ $filterStatus->value }}">
                                     {{ $dictionaries[VerificationStatus::DICTIONARY][$filterStatus->value] ?? $filterStatus->label() }}
                                 </option>
                             @endforeach
                         </select>
-                        <label for="verificationStatus" class="label">{{ __('party_verification.status') }}</label>
+                        <label for="verificationStatus" class="label">
+                            {{ __('employees.overall_verification_status') }}
+                        </label>
                     </div>
 
                     <div class="form-group group">
-                        <select wire:model.live="divisionId" id="divisionId" class="input-select peer">
-                            <option value="">{{ __('forms.all') }}</option>
+                        <select x-model="divisionId" id="divisionId" class="input-select peer">
+                            <option value="">
+                                {{ __('forms.all') }}
+                            </option>
                             @foreach ($divisions as $division)
-                                <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
+                                <option value="{{ $division['uuid'] }}">
+                                    {{ $division['name'] }}
+                                </option>
                             @endforeach
                         </select>
-                        <label for="divisionId" class="label">{{ __('forms.division_name') }}</label>
+                        <label for="divisionId" class="label">
+                            {{ __('forms.division_name') }}
+                        </label>
                     </div>
 
                     <div class="form-group group">
-                        <select wire:model.live="employeeStatus" id="employeeStatus" class="input-select peer">
-                            <option value="">{{ __('forms.all') }}</option>
+                        <select x-model="employeeStatus" id="employeeStatus" class="input-select peer">
+                            <option value="">
+                                {{ __('forms.all') }}
+                            </option>
                             @foreach ($this->employeeStatusOptions() as $statusValue => $statusLabel)
-                                <option value="{{ $statusValue }}">{{ $statusLabel }}</option>
+                                <option value="{{ $statusValue }}">
+                                    {{ $statusLabel }}
+                                </option>
                             @endforeach
                         </select>
-                        <label for="employeeStatus" class="label">{{ __('employees.position_status') }}</label>
+                        <label for="employeeStatus" class="label">
+                            {{ __('employees.position_status') }}
+                        </label>
                     </div>
                 </div>
-            </div>
+
+                <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <button type="submit" class="button-primary flex items-center justify-center gap-2">
+                        @icon('search', 'w-4 h-4')
+                        {{ __('forms.search') }}
+                    </button>
+                    <button type="button" @click="resetFilters()" class="button-primary-outline-red">
+                        {{ __('forms.reset_all_filters') }}
+                    </button>
+                </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 
@@ -58,7 +104,7 @@
                 <x-tables.index
                     :columns="[
                         ['label' => __('forms.employee'), 'class' => 'w-1/6'],
-                        ['label' => __('party_verification.status')],
+                        ['label' => __('employees.overall_verification_status')],
                         ...array_map(fn (VerificationDirection $direction) => ['label' => $direction->label()], $directions),
                         ['label' => __('forms.actions'), 'class' => 'w-12 text-center'],
                     ]"
@@ -98,9 +144,15 @@
                             @endforeach
                             <td class="index-table-td-actions">
                                 @if ($item['local_id'])
-                                    <x-patient.record-actions
-                                        :href="route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']])"
-                                    />
+                                    <a
+                                        href="{{ route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']]) }}"
+                                        wire:navigate
+                                        class="record-inner-action-btn inline-flex items-center justify-center p-1"
+                                        aria-label="{{ __('employees.show_verification_details') }}"
+                                        title="{{ __('employees.show_verification_details') }}"
+                                    >
+                                        @icon('eye', 'w-5 h-5')
+                                    </a>
                                 @else
                                     <span title="{{ __('forms.party_not_found_locally') }}">
                                         —
