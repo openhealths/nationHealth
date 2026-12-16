@@ -35,7 +35,6 @@ return [
         'VERIFICATION_NEEDED' => 'Потребує верифікації',
         'VERIFICATION_NOT_NEEDED' => 'Не потребує верифікації',
         'IN_REVIEW' => 'На верифікації',
-        'CHANGES_NEEDED' => 'Потребує змін',
     ],
 
     // Types of checks (Streams)

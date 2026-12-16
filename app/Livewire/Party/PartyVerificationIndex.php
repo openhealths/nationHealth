@@ -167,7 +167,7 @@ class PartyVerificationIndex extends Component
                     'required',
                     Rule::in(array_map(
                         static fn (VerificationStatus $status): string => $status->value,
-                        VerificationStatus::LIST_FILTER_OPTIONS
+                        VerificationStatus::OVERALL_STATUSES
                     )),
                 ],
                 'division_id' => ['nullable', Rule::in(array_column($this->divisions, 'uuid'))],

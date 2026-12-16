@@ -34,7 +34,7 @@
                 <div class="form-row-3">
                     <div class="form-group group">
                         <select x-model="verificationStatus" id="verificationStatus" class="input-select peer" required>
-                            @foreach (VerificationStatus::LIST_FILTER_OPTIONS as $filterStatus)
+                            @foreach (VerificationStatus::OVERALL_STATUSES as $filterStatus)
                                 <option value="{{ $filterStatus->value }}">
                                     {{ $dictionaries[VerificationStatus::DICTIONARY][$filterStatus->value] ?? $filterStatus->label() }}
                                 </option>
