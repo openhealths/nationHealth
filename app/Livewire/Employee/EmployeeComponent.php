@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Livewire\Employee;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\Employee\EhealthDeactivate as EhealthDeactivateData;
 use App\Dto\Employee\Model as EmployeeData;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\JobStatus;
 use App\Enums\Party\VerificationStatus;
 use App\Enums\Status;
-use App\Enums\User\Role;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -461,14 +461,14 @@ abstract class EmployeeComponent extends Component
     }
 
     /**
-     * Open the deactivation dialog for a deactivatable employee of the current legal entity.
+     * Open the deactivation dialog for an employee of the current legal entity.
      *
      * @param  int  $id
      * @return void
      */
     public function showModalDeactivate(int $id): void
     {
-        $employee = legalEntity()->employees()->deactivatable()->find($id);
+        $employee = legalEntity()->employees()->availableForDeactivation()->find($id);
 
         if (!$employee) {
             Session::flash('error', __('employees.policy.deactivate_denied'));
@@ -476,16 +476,8 @@ abstract class EmployeeComponent extends Component
             return;
         }
 
-        $startDate = toIsoDate($employee->startDate) ?? '';
-        $today = now()->toDateString();
-
-        $this->deactivation->reset();
+        $this->deactivation->fillFromEmployee($employee);
         $this->resetErrorBag(['deactivation.status', 'deactivation.endDate']);
-        $this->deactivation->employeeId = $employee->id;
-        $this->deactivation->employeeName = $employee->full_name ?? ($employee->last_name . ' ' . $employee->first_name);
-        $this->deactivation->isDoctor = $employee->employeeType === Role::DOCTOR->value;
-        $this->deactivation->startDate = $startDate;
-        $this->deactivation->endDate = $startDate > $today ? $startDate : $today;
         $this->showDeactivateModal = true;
     }
 
@@ -500,7 +492,7 @@ abstract class EmployeeComponent extends Component
      */
     public function deactivate(): mixed
     {
-        $employee = legalEntity()->employees()->deactivatable()->find($this->deactivation->employeeId);
+        $employee = legalEntity()->employees()->availableForDeactivation()->find($this->deactivation->employeeId);
 
         if (!$employee) {
             $this->closeDeactivation();
@@ -509,12 +501,12 @@ abstract class EmployeeComponent extends Component
             return null;
         }
 
-        $validated = $this->deactivation->validate();
-        $status = $validated['status'];
-        $endDate = $status === Status::STOPPED->value ? toIsoDate($validated['endDate']) : null;
+        $this->deactivation->validate();
+
+        $requestData = objectMapper()->map($this->deactivation, EhealthDeactivateData::class)->toArray();
 
         try {
-            $validatedData = EHealth::employee()->deactivate($employee->uuid, $endDate, $status)->validate();
+            $validatedData = EHealth::employee()->deactivate($employee->uuid, $requestData)->validate();
 
             Repository::employee()->updateEmployeeData(
                 $employee,
@@ -546,7 +538,8 @@ abstract class EmployeeComponent extends Component
             return app(Logout::class)(message: __('employees.dismissalSuccess'));
         }
 
-        $this->completeDeactivation();
+        Session::flash('success', __('employees.dismissalSuccess'));
+        $this->redirectAfterDeactivation();
 
         return null;
     }
@@ -582,13 +575,12 @@ abstract class EmployeeComponent extends Component
     }
 
     /**
-     * Report a successful deactivation of an employee of another party.
+     * Leave the page after a successful deactivation. The employee list stays open and needs no redirect.
      *
      * @return void
      */
-    protected function completeDeactivation(): void
+    protected function redirectAfterDeactivation(): void
     {
-        Session::flash('success', __('employees.dismissalSuccess'));
     }
 
     /**
@@ -623,7 +615,7 @@ abstract class EmployeeComponent extends Component
         }
 
         $legalEntityId = (int) $employee->legalEntityId;
-        $guards = array_keys((array) config('auth.guards'));
+        $guards = activeGuards();
         $savedGuard = Auth::getDefaultDriver();
         $employeeType = $employee->employeeType;
 

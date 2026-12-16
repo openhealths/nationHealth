@@ -197,7 +197,7 @@ class Employee extends BaseEmployee
      * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/employees/{id}/actions/deactivate
      */
     #[Scope]
-    protected function deactivatable(Builder $query): Builder
+    protected function availableForDeactivation(Builder $query): Builder
     {
         return $query->where('status', Status::APPROVED)
             ->whereNotIn('employee_type', [Role::OWNER->value, Role::PHARMACY_OWNER->value]);

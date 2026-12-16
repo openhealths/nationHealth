@@ -60,13 +60,12 @@ class EmployeeShow extends EmployeeComponent
     }
 
     /**
-     * Report the deactivation and return to the employee list.
+     * Return to the employee list after a successful deactivation.
      *
      * @return void
      */
-    protected function completeDeactivation(): void
+    protected function redirectAfterDeactivation(): void
     {
-        session()->flash('success', __('employees.dismissalSuccess'));
         $this->redirectRoute('employee.index', [legalEntity()], navigate: true);
     }
 

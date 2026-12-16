@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Livewire\Employee\Forms;
 
 use App\Enums\Status;
+use App\Enums\User\Role;
+use App\Models\Employee\Employee;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Form;
@@ -36,6 +38,25 @@ class EmployeeDeactivationForm extends Form
     public string $status = Status::STOPPED->value;
 
     public string $endDate = '';
+
+    /**
+     * Fill the form for the given employee. The end date defaults to today, or to the position start when it is later.
+     *
+     * @param  Employee  $employee
+     * @return void
+     */
+    public function fillFromEmployee(Employee $employee): void
+    {
+        $this->reset();
+
+        $today = now()->toDateString();
+
+        $this->employeeId = $employee->id;
+        $this->employeeName = $employee->fullName;
+        $this->isDoctor = $employee->employeeType === Role::DOCTOR->value;
+        $this->startDate = toIsoDate($employee->startDate) ?? '';
+        $this->endDate = $this->startDate > $today ? $this->startDate : $today;
+    }
 
     /**
      * Rules for deactivating an employee: STOPPED needs an end date between the position start and today,

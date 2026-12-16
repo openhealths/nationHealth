@@ -106,8 +106,8 @@ class EmployeeEsozComplianceTest extends TestCase
             'start_date' => '2024-01-01', 'end_date' => $endDate, 'is_active' => false,
         ])]);
         $api = Mockery::mock(EmployeeApi::class);
-        $api->shouldReceive('deactivate')->once()->with($employee->uuid, $endDate, $status->value)
-            ->andReturn($response);
+        $payload = ['status' => $status->value] + ($endDate === null ? [] : ['end_date' => $endDate]);
+        $api->shouldReceive('deactivate')->once()->with($employee->uuid, $payload)->andReturn($response);
         $this->instance(EmployeeApi::class, $api);
 
         Livewire::test(EmployeeIndex::class, ['legalEntity' => $legalEntity])

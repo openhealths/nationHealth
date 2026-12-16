@@ -46,7 +46,7 @@
                                         {{ __('forms.status.label') }}
                                     </label>
                                     <select id="deactivation-status"
-                                            wire:model.live="deactivation.status"
+                                            wire:model="deactivation.status"
                                             class="input w-full px-3 py-2 text-sm"
                                     >
                                         <option value="{{ Status::STOPPED->value }}">
@@ -58,23 +58,23 @@
                                     </select>
                                 </div>
 
-                                @if($this->deactivation->status === Status::STOPPED->value)
-                                    <div class="mt-4 text-left">
-                                        <label for="deactivation-end-date" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                            {{ __('forms.end_date') }}
-                                        </label>
-                                        <input type="date"
-                                               id="deactivation-end-date"
-                                               wire:model="deactivation.endDate"
-                                               @if($this->deactivation->startDate !== '') min="{{ $this->deactivation->startDate }}" @endif
-                                               max="{{ now()->toDateString() }}"
-                                               class="input w-full px-3 py-2 text-sm"
-                                        />
-                                        @error('deactivation.endDate')
-                                            <p class="text-error">{{ $message }}</p>
-                                        @enderror
-                                    </div>
-                                @endif
+                                <div class="mt-4 text-left"
+                                     x-show="$wire.deactivation.status === '{{ Status::STOPPED->value }}'"
+                                >
+                                    <label for="deactivation-end-date" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                        {{ __('forms.end_date') }}
+                                    </label>
+                                    <input type="date"
+                                           id="deactivation-end-date"
+                                           wire:model="deactivation.endDate"
+                                           @if($this->deactivation->startDate !== '') min="{{ $this->deactivation->startDate }}" @endif
+                                           max="{{ now()->toDateString() }}"
+                                           class="input w-full px-3 py-2 text-sm"
+                                    />
+                                    @error('deactivation.endDate')
+                                        <p class="text-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
 
                                 <div class="mt-6 flex justify-center gap-4">
                                     <button type="button" @click="show = false" class="button-minor">
