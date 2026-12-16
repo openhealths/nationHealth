@@ -44,9 +44,16 @@ class PartyPolicy
             : Response::allow();
     }
 
-    public function updateVerification(User $user, Party $party): Response
+    /**
+     * Allows the verification update to the TZ 3.23 roles.
+     *
+     * @param  User  $user
+     * @param  Party|null  $party  Local party; null for a party of the legal entity known only to eHealth.
+     * @return Response
+     */
+    public function updateVerification(User $user, ?Party $party): Response
     {
-        if (!$this->partyBelongsToCurrentLegalEntity($party)) {
+        if ($party && !$this->partyBelongsToCurrentLegalEntity($party)) {
             return Response::denyWithStatus(404);
         }
 

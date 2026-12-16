@@ -4,7 +4,7 @@
 <div x-data="{ showUpdateModal: false }" x-effect="showUpdateModal = $wire.showUpdateModal">
     {{-- Breadcrumb Navigation --}}
     <x-header-navigation>
-        <x-slot name="title">{{ __('party_verification.label') }} {{ $party->fullName ?? '' }}</x-slot>
+        <x-slot name="title">{{ __('party_verification.label') }} {{ $partyName }}</x-slot>
     </x-header-navigation>
 
     {{-- Main Content Section --}}

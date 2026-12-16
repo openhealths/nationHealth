@@ -5,19 +5,15 @@ declare(strict_types=1);
 namespace App\Livewire\Party;
 
 use App\Classes\eHealth\EHealth;
-use App\Dto\Employee\Model as EmployeeData;
-use App\Enums\JobStatus;
 use App\Enums\Party\VerificationStatus;
 use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
-use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
-use App\Repositories\Repository;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
@@ -25,7 +21,6 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Throwable;
 
 class PartyVerificationIndex extends Component
 {
@@ -103,70 +98,6 @@ class PartyVerificationIndex extends Component
         }
 
         return $options;
-    }
-
-    /**
-     * Stores one position of the current legal entity and its party from eHealth.
-     *
-     * @param  string  $employeeUuid
-     * @param  string  $partyUuid
-     * @return void
-     */
-    public function syncOne(string $employeeUuid, string $partyUuid): void
-    {
-        try {
-            $employees = EHealth::employee()
-                ->getMany(['legal_entity_id' => $this->legalEntity->uuid, 'party_id' => $partyUuid], withIdentity: true)
-                ->validate();
-            $employees = collect($employees)->where('uuid', $employeeUuid)->values()->all();
-
-            if ($employees === []) {
-                Session::flash('error', __('employees.sync.no_employees_found'));
-
-                return;
-            }
-
-            $details = EHealth::employee()->getDetails($employeeUuid, groupByEntities: true)->validate();
-
-            DB::transaction(function () use ($employees, $details, $employeeUuid): void {
-                Repository::employee()->upsertFromList($employees, $this->legalEntity);
-
-                $employee = Employee::filterByLegalEntityId($this->legalEntity->id)
-                    ->where('uuid', $employeeUuid)
-                    ->firstOrFail();
-
-                Repository::employee()->updateEmployeeData(
-                    $employee,
-                    objectMapper()->map($details['employee'], EmployeeData::class)
-                );
-                Repository::employee()->updateDetails(
-                    $employee,
-                    $details['party'],
-                    $details['documents'],
-                    $details['phones'],
-                    $details['educations'],
-                    $details['specialities'],
-                    $details['qualifications'],
-                    $details['scienceDegree']
-                );
-
-                $employee->legalEntityUuid = $this->legalEntity->uuid;
-                $employee->insertedAt ??= now();
-                $employee->setSyncStatus(JobStatus::COMPLETED);
-            });
-
-            Session::flash('success', __('employees.sync.employee_updated'));
-        } catch (EHealthConnectionException) {
-            Session::flash('error', __('errors.ehealth.messages.no_connection'));
-        } catch (Throwable $exception) {
-            Log::error('Single employee sync from the party verification list failed.', [
-                'error' => $exception->getMessage(),
-                'exception' => $exception::class,
-                'legal_entity_id' => $this->legalEntity->id,
-                'employee_uuid' => $employeeUuid,
-            ]);
-            Session::flash('error', __('employees.sync.error'));
-        }
     }
 
     public function render(): \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\View\View
@@ -249,7 +180,7 @@ class PartyVerificationIndex extends Component
     }
 
     /**
-     * Adds local party data to the validated eHealth items.
+     * Adds party names to the validated eHealth items: local ones first, the missing ones from eHealth.
      *
      * @param  array<int, array<string, mixed>>  $items
      * @return list<array<string, mixed>>
@@ -261,16 +192,47 @@ class PartyVerificationIndex extends Component
             ->whereHas('employees', fn ($query) => $query->where('legal_entity_id', $this->legalEntity->id))
             ->get()
             ->keyBy('uuid');
+        $missingUuids = array_diff(array_column($items, 'party_id'), $parties->keys()->all());
+        $remoteParties = $missingUuids === [] ? collect() : $this->remoteParties($missingUuids);
 
         return collect($items)
             ->map(fn (array $item) => [
                 'employee_id' => $item['employee_id'],
                 'party_id' => $item['party_id'],
-                'party_name' => $parties->get($item['party_id'])?->fullName ?? $item['party_id'],
+                'party_name' => ($parties->get($item['party_id']) ?? $remoteParties->get($item['party_id']))?->fullName,
                 'local_id' => $parties->get($item['party_id'])?->id,
                 'verification_status' => $item['verification_status'],
                 'details' => $item['details'] ?? [],
             ])
             ->all();
+    }
+
+    /**
+     * Requests Get Employees list pages until the given parties are found.
+     *
+     * @param  array<int, string>  $partyUuids
+     * @return Collection<string, Party> Unsaved parties of the legal entity keyed by uuid.
+     */
+    protected function remoteParties(array $partyUuids): Collection
+    {
+        $parties = collect();
+        $page = 1;
+
+        try {
+            do {
+                $response = EHealth::employee()->getMany(['legal_entity_id' => $this->legalEntity->uuid], $page++);
+                $parties = $parties->union(
+                    collect($response->validate())->pluck('party')->mapInto(Party::class)->keyBy('uuid')
+                );
+            } while ($response->isNotLast() && !$parties->has($partyUuids));
+        } catch (EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException $exception) {
+            Log::error('Party names request for the verification list failed.', [
+                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
+                'legal_entity_id' => $this->legalEntity->id,
+            ]);
+        }
+
+        return $parties;
     }
 }
