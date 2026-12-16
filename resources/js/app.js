@@ -1,7 +1,8 @@
-import { DatepickerEngine as Datepicker, initFlowbite } from 'flowbite';
+import { initFlowbite } from 'flowbite';
 import './index';
 import { bindReferralDateRange } from './referral-date-range';
 
+import { Datepicker } from 'flowbite/lib/esm/components/datepicker/engine/main.js';
 import uk from 'flowbite/lib/esm/components/datepicker/engine/i18n/locales/uk.js';
 
 // Date input mask DD.MM.YYYY
