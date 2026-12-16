@@ -5,9 +5,18 @@
         close() {
             this.show = false;
             this.$wire.closeDeactivation();
+        },
+
+        closeOnEscape(event) {
+            if (!this.show || event.target.datepicker?.picker?.active) {
+                return;
+            }
+
+            event.stopPropagation();
+            this.close();
         }
     }"
-     @keydown.escape.window="show && close()"
+     @keydown.escape.window.capture="closeOnEscape($event)"
      wire:ignore.self
      class="relative z-[9999]"
 >

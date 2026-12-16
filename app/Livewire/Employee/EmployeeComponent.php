@@ -638,7 +638,7 @@ abstract class EmployeeComponent extends Component
                 Auth::shouldUse($savedGuard);
             }
 
-            $user->unsetRelation('roles')->unsetRelation('permissions');
+            $user->unsetRelation('roles')->load('permissions');
             $user->syncPermissions(
                 $user->getDirectPermissions()->pluck('name')
                     ->intersect($user->getPermissionsViaRoles()->pluck('name'))
