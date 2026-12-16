@@ -37,6 +37,11 @@ class EmployeeDeactivationForm extends Form
 
     public string $status = Status::STOPPED->value;
 
+    /**
+     * End date of the position in the app date format shown by the datepicker.
+     *
+     * @var string
+     */
     public string $endDate = '';
 
     /**
@@ -55,7 +60,7 @@ class EmployeeDeactivationForm extends Form
         $this->employeeName = $employee->fullName;
         $this->isDoctor = $employee->employeeType === Role::DOCTOR->value;
         $this->startDate = toIsoDate($employee->startDate) ?? '';
-        $this->endDate = $this->startDate > $today ? $this->startDate : $today;
+        $this->endDate = formatDisplayDate($this->startDate > $today ? $this->startDate : $today);
     }
 
     /**
