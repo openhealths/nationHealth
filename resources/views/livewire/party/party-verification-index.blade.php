@@ -1,5 +1,6 @@
 @use(App\Enums\Party\VerificationDirection)
 @use(App\Enums\Party\VerificationStatus)
+@use(App\Models\Employee\Employee)
 
 <div>
     <x-header-navigation class="items-start [&_.breadcrumb]:mb-7">
@@ -119,6 +120,15 @@
                                     <div class="mb-1">
                                         {{ $item['party_name'] }}
                                     </div>
+                                @elsecan('sync', Employee::class)
+                                    <x-buttons.sync
+                                        wire:click="syncOne('{{ $item['employee_id'] }}', '{{ $item['party_id'] }}')"
+                                        wire:loading.attr="disabled"
+                                        wire:target="syncOne"
+                                        class="mb-1 px-2! py-1! text-xs!"
+                                    >
+                                        {{ __('general.sync') }}
+                                    </x-buttons.sync>
                                 @endif
                                 <x-copy-id
                                     :value="$item['party_id']"

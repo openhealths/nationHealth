@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace App\Livewire\Party;
 
 use App\Classes\eHealth\EHealth;
+use App\Dto\Employee\Model as EmployeeData;
+use App\Enums\JobStatus;
 use App\Enums\Party\VerificationStatus;
 use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
+use App\Repositories\Repository;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
@@ -20,6 +25,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Throwable;
 
 class PartyVerificationIndex extends Component
 {
@@ -97,6 +103,70 @@ class PartyVerificationIndex extends Component
         }
 
         return $options;
+    }
+
+    /**
+     * Stores one position of the current legal entity and its party from eHealth.
+     *
+     * @param  string  $employeeUuid
+     * @param  string  $partyUuid
+     * @return void
+     */
+    public function syncOne(string $employeeUuid, string $partyUuid): void
+    {
+        try {
+            $employees = EHealth::employee()
+                ->getMany(['legal_entity_id' => $this->legalEntity->uuid, 'party_id' => $partyUuid], withIdentity: true)
+                ->validate();
+            $employees = collect($employees)->where('uuid', $employeeUuid)->values()->all();
+
+            if ($employees === []) {
+                Session::flash('error', __('employees.sync.no_employees_found'));
+
+                return;
+            }
+
+            $details = EHealth::employee()->getDetails($employeeUuid, groupByEntities: true)->validate();
+
+            DB::transaction(function () use ($employees, $details, $employeeUuid): void {
+                Repository::employee()->upsertFromList($employees, $this->legalEntity);
+
+                $employee = Employee::filterByLegalEntityId($this->legalEntity->id)
+                    ->where('uuid', $employeeUuid)
+                    ->firstOrFail();
+
+                Repository::employee()->updateEmployeeData(
+                    $employee,
+                    objectMapper()->map($details['employee'], EmployeeData::class)
+                );
+                Repository::employee()->updateDetails(
+                    $employee,
+                    $details['party'],
+                    $details['documents'],
+                    $details['phones'],
+                    $details['educations'],
+                    $details['specialities'],
+                    $details['qualifications'],
+                    $details['scienceDegree']
+                );
+
+                $employee->legalEntityUuid = $this->legalEntity->uuid;
+                $employee->insertedAt ??= now();
+                $employee->setSyncStatus(JobStatus::COMPLETED);
+            });
+
+            Session::flash('success', __('employees.sync.employee_updated'));
+        } catch (EHealthConnectionException) {
+            Session::flash('error', __('errors.ehealth.messages.no_connection'));
+        } catch (Throwable $exception) {
+            Log::error('Single employee sync from the party verification list failed.', [
+                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
+                'legal_entity_id' => $this->legalEntity->id,
+                'employee_uuid' => $employeeUuid,
+            ]);
+            Session::flash('error', __('employees.sync.error'));
+        }
     }
 
     public function render(): \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\View\View
