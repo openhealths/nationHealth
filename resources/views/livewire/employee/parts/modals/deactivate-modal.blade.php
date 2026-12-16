@@ -1,8 +1,13 @@
 @use('App\Enums\Status')
 <div x-data="{
-        show: @entangle('showDeactivateModal')
+        show: @entangle('showDeactivateModal'),
+
+        close() {
+            this.show = false;
+            this.$wire.closeDeactivation();
+        }
     }"
-     @keydown.escape.window="show = false"
+     @keydown.escape.window="show && close()"
      wire:ignore.self
      class="relative z-[9999]"
 >
@@ -11,6 +16,7 @@
             @if($showDeactivateModal)
                 <div x-data
                      x-show="show"
+                     data-employee-modal
                      class="fixed inset-0 z-[9999] overflow-y-auto"
                      role="dialog"
                      aria-modal="true"
@@ -21,12 +27,12 @@
 
                     <div x-show="show"
                          x-transition
-                         @click="show = false"
+                         @click="close()"
                          class="relative flex min-h-screen items-center justify-center p-4"
                     >
                         <div @click.stop
                              x-trap.noscroll.inert="show"
-                             class="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white p-6 text-center shadow-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800"
+                             class="relative w-full max-w-lg rounded-2xl bg-white p-6 text-center shadow-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800"
                         >
                             @if($this->deactivation->employeeName !== '')
                                 <h2 class="text-xl font-bold text-gray-900 dark:text-white">
@@ -42,12 +48,12 @@
                                 </div>
 
                                 <div class="mt-4 text-left">
-                                    <label for="deactivation-status" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                    <label for="deactivation-status" class="label-modal">
                                         {{ __('forms.status.label') }}
                                     </label>
                                     <select id="deactivation-status"
                                             wire:model="deactivation.status"
-                                            class="input w-full px-3 py-2 text-sm"
+                                            class="input-modal"
                                     >
                                         <option value="{{ Status::STOPPED->value }}">
                                             {{ __('forms.status.stopped') }}
@@ -61,23 +67,26 @@
                                 <div class="mt-4 text-left"
                                      x-show="$wire.deactivation.status === '{{ Status::STOPPED->value }}'"
                                 >
-                                    <label for="deactivation-end-date" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                        {{ __('forms.end_date') }}
-                                    </label>
-                                    <input type="date"
-                                           id="deactivation-end-date"
-                                           wire:model="deactivation.endDate"
-                                           @if($this->deactivation->startDate !== '') min="{{ $this->deactivation->startDate }}" @endif
-                                           max="{{ now()->toDateString() }}"
-                                           class="input w-full px-3 py-2 text-sm"
+                                    <div wire:ignore
+                                         id="deactivation-datepicker"
+                                         data-employee-datepicker-container
+                                         class="relative"
+                                    ></div>
+                                    <x-forms.date
+                                        modal
+                                        wire:model="deactivation.endDate"
+                                        :value="$this->deactivation->endDate"
+                                        datepicker-min-date="{{ formatDisplayDate($this->deactivation->startDate) }}"
+                                        datepicker-max-date="{{ now()->format(config('app.date_format')) }}"
+                                        name="deactivation-end-date"
+                                        id="deactivation-end-date"
+                                        :label="__('forms.end_date') . ' *'"
+                                        error="deactivation.endDate"
                                     />
-                                    @error('deactivation.endDate')
-                                        <p class="text-error">{{ $message }}</p>
-                                    @enderror
                                 </div>
 
                                 <div class="mt-6 flex justify-center gap-4">
-                                    <button type="button" @click="show = false" class="button-minor">
+                                    <button type="button" @click="close()" class="button-minor">
                                         {{ __('forms.cancel') }}
                                     </button>
 
