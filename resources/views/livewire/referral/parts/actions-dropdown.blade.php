@@ -57,7 +57,7 @@
                             <button
                                 type="button"
                                 class="dropdown-item"
-                                wire:click="process('{{ $referralId }}', '{{ data_get($referral, 'subject.identifier.value', '') }}')"
+                                wire:click="openTakeIntoWorkModal('{{ $referralId }}')"
                             >
                                 @icon('referrals', 'w-5 h-5')
                                 {{ __('referrals.actions.take_in_work') }}

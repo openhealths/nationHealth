@@ -71,8 +71,8 @@
                 . Str::substr($identity['first_name'] ?? '', 0, 1) . (empty($identity['first_name']) ? '' : '.') . ' '
                 . Str::substr($identity['second_name'] ?? '', 0, 1) . (empty($identity['second_name']) ? '' : '.'));
             $patientName = $patientName ?: (data_get($referral, 'subject.display') ?: '—');
-            $programName = data_get($referral, 'program.name')
-                ?? (data_get($referral, 'program.display') ?? (data_get($referral, 'medical_program.name') ?? '—'));
+            $programName = $referral['programName']
+                ?? (data_get($referral, 'program.identifier.value') ?? __('referrals.registry.program_not_specified'));
             $status = str_replace('-', '_', $referral['status'] ?? '');
             $status = $status === 'recalled' ? 'revoked' : $status;
             $programStatus = str_replace('-', '_', $referral['program_processing_status'] ?? '');

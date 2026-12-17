@@ -164,6 +164,7 @@
         </div>
     </div>
 
+    @include('livewire.referral.parts.take-into-work-modal')
     @include('livewire.referral.parts.referral-status-modals')
 
     <!-- Cancel Usage Modal -->

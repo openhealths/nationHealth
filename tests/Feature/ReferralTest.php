@@ -310,15 +310,15 @@ class ReferralTest extends TestCase
     public static function referralMenuActionCases(): array
     {
         return [
-            'own active referral ready for use' => ['active', 'new', true, [], ['process']],
-            'own new referral ready for use' => ['new', 'new', true, [], ['process']],
+            'own active referral ready for use' => ['active', 'new', true, [], ['openTakeIntoWorkModal']],
+            'own new referral ready for use' => ['new', 'new', true, [], ['openTakeIntoWorkModal']],
             'own active referral in progress' => ['active', 'in_progress', true, [], ['openCompleteModal', 'openCancelModal']],
             'own new referral in progress' => ['new', 'in_progress', true, [], ['openCompleteModal', 'openCancelModal']],
             'own referral without take permission' => ['active', 'new', true, ['service_request:makeinprogress'], []],
             'own referral with only complete permission' => ['active', 'in_progress', true, ['service_request:use'], ['openCompleteModal']],
             'own referral with only release permission' => ['active', 'in_progress', true, ['service_request:complete'], ['openCancelModal']],
             'own referral without usage permissions' => ['active', 'in_progress', true, ['service_request:complete', 'service_request:use'], []],
-            'foreign active referral ready for use' => ['active', 'new', false, [], ['process']],
+            'foreign active referral ready for use' => ['active', 'new', false, [], ['openTakeIntoWorkModal']],
             'foreign new referral in progress' => ['new', 'in_progress', false, [], ['openCompleteModal', 'openCancelModal']],
         ];
     }
@@ -359,7 +359,8 @@ class ReferralTest extends TestCase
             }
 
             $component
-                ->call('process', $referralUuid, (string) Str::uuid())
+                ->call('openTakeIntoWorkModal', $referralUuid)
+                ->assertSet('showTakeIntoWorkModal', false)
                 ->call('openCancelModal', $referralUuid)
                 ->assertSet('showCancelModal', false)
                 ->call('openCompleteModal', $referralUuid)
