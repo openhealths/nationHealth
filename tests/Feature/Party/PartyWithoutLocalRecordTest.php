@@ -78,6 +78,17 @@ class PartyWithoutLocalRecordTest extends TestCase
         $this->assertFalse(Party::whereUuid($uuid)->exists());
     }
 
+    public function test_two_positions_of_one_missing_party_take_one_request_by_its_id(): void
+    {
+        $uuid = (string) Str::uuid();
+        $this->fakeEHealth([$uuid, $uuid], fn () => $this->employeesResponse([$uuid => 'Відсутня'], 1, 1));
+
+        $this->listPage()->assertSee('Відсутня Особа Тестівна');
+
+        $this->assertCount(1, $this->employeeRequests());
+        $this->assertSame($uuid, $this->employeeRequests()->first()['party_id']);
+    }
+
     public function test_several_missing_parties_take_one_list_request(): void
     {
         [$first, $second] = [(string) Str::uuid(), (string) Str::uuid()];
@@ -197,6 +208,21 @@ class PartyWithoutLocalRecordTest extends TestCase
             && str_contains($request->url(), $uuid)
             && $request->data() === ['dracs_death' => ['verification_status' => 'VERIFIED', 'verification_reason' => 'MANUAL_NO_DEATH_RECORD']]);
         $this->assertSame($before, Party::count());
+    }
+
+    public function test_update_opened_by_uuid_changes_the_stored_status(): void
+    {
+        $party = $this->localParty($this->legalEntity);
+        $other = $this->localParty($this->legalEntity);
+        $this->fakeEHealth([], fn () => $this->employeesResponse([$party->uuid => 'Відсутня'], 1, 1), 'NOT_VERIFIED');
+
+        $this->detailsPage($party->uuid)
+            ->set('reason', 'MANUAL_NO_DEATH_RECORD')
+            ->call('updateStatus')
+            ->assertHasNoErrors();
+
+        $this->assertSame('NOT_VERIFIED', $party->fresh()->verificationStatus);
+        $this->assertNull($other->fresh()->verificationStatus);
     }
 
     public function test_party_uuid_can_not_be_replaced_from_the_browser(): void

@@ -246,7 +246,7 @@ class PartyVerify extends Component
 
             $overallStatus = data_get($this->verificationDetails, 'verification_status');
             if ($overallStatus) {
-                $this->party?->update(['verification_status' => $overallStatus]);
+                Party::whereUuid($this->partyUuid)->update(['verification_status' => $overallStatus]);
             }
 
             $this->closeUpdateModal();

@@ -192,7 +192,7 @@ class PartyVerificationIndex extends Component
             ->whereHas('employees', fn ($query) => $query->where('legal_entity_id', $this->legalEntity->id))
             ->get()
             ->keyBy('uuid');
-        $missingUuids = array_diff(array_column($items, 'party_id'), $parties->keys()->all());
+        $missingUuids = array_diff(array_unique(array_column($items, 'party_id')), $parties->keys()->all());
         $remoteParties = $missingUuids === [] ? collect() : $this->remoteParties($missingUuids);
 
         return collect($items)
