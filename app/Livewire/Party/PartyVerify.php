@@ -82,27 +82,25 @@ class PartyVerify extends Component
 
         $namedParty = $party ?? $this->remoteParty();
 
-        if (!$namedParty) {
+        if ($namedParty) {
+            $this->partyName = $namedParty->fullName;
+            $this->dictionaries = dictionary()->basics()
+                ->getMultipleFormatted([VerificationStatus::DICTIONARY, VerificationStatus::REASONS_DICTIONARY], onlyActive: false)
+                ->toArray();
+            $this->loadVerificationDetails();
+            $this->status = VerificationStatus::VERIFIED->value;
+
+            $previous = url()->previous();
+            $current = request()->url();
+
+            if ($previous !== $current && (str_contains($previous, '/party-verification') || str_contains($previous, '/employee'))) {
+                $this->backUrl = $previous;
+            } else {
+                $this->backUrl = route('party.verification.index', ['legalEntity' => $legalEntity->id]);
+            }
+        } else {
             Session::flash('error', __('party_verification.messages.load_failed'));
             $this->redirectRoute('party.verification.index', ['legalEntity' => $legalEntity->id]);
-
-            return;
-        }
-
-        $this->partyName = $namedParty->fullName;
-        $this->dictionaries = dictionary()->basics()
-            ->getMultipleFormatted([VerificationStatus::DICTIONARY, VerificationStatus::REASONS_DICTIONARY], onlyActive: false)
-            ->toArray();
-        $this->loadVerificationDetails();
-        $this->status = VerificationStatus::VERIFIED->value;
-
-        $previous = url()->previous();
-        $current = request()->url();
-
-        if ($previous !== $current && (str_contains($previous, '/party-verification') || str_contains($previous, '/employee'))) {
-            $this->backUrl = $previous;
-        } else {
-            $this->backUrl = route('party.verification.index', ['legalEntity' => $legalEntity->id]);
         }
     }
 
