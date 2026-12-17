@@ -200,6 +200,29 @@ class PartyWithoutLocalRecordTest extends TestCase
         $this->assertSame($before, Party::count());
     }
 
+    public function test_update_is_not_sent_when_the_position_is_no_longer_confirmed(): void
+    {
+        $answers = [
+            'no positions' => fn () => $this->employeesResponse([], 1, 1),
+            'server error' => fn () => Http::response(['error' => ['message' => 'down']], 500),
+        ];
+
+        foreach ($answers as $name => $answer) {
+            $uuid = (string) Str::uuid();
+            $isOpened = false;
+            $this->fakeEHealth([], function () use ($uuid, $answer, &$isOpened) {
+                return $isOpened ? $answer() : $this->employeesResponse([$uuid => 'Відсутня'], 1, 1);
+            }, 'NOT_VERIFIED');
+            $page = $this->detailsPage($uuid)->set('reason', 'MANUAL_NO_DEATH_RECORD');
+            $isOpened = true;
+
+            $page->call('updateStatus');
+
+            $this->assertCount(2, $this->employeeRequests(), $name);
+            Http::assertNotSent(static fn (Request $request): bool => $request->method() === 'PATCH');
+        }
+    }
+
     public function test_update_opened_by_uuid_changes_the_stored_status(): void
     {
         $party = $this->localParty($this->legalEntity);

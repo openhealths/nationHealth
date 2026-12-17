@@ -201,6 +201,12 @@ class PartyVerify extends Component
         $this->resetErrorBag();
     }
 
+    /**
+     * Updates the DRACS death verification status in eHealth.
+     * A party without a local record must still have a position in the legal entity.
+     *
+     * @return void
+     */
     public function updateStatus(): void
     {
         $this->authorize('updateVerification', [Party::class, $this->party]);
@@ -223,6 +229,15 @@ class PartyVerify extends Component
         if (!$this->canUpdateVerification) {
             $this->dispatch('flashMessage', [
                 'message' => __('party_verification.update_unavailable_reason'),
+                'type' => 'error',
+            ]);
+
+            return;
+        }
+
+        if (!$this->party && !$this->remoteParty()) {
+            $this->dispatch('flashMessage', [
+                'message' => __('party_verification.messages.update_failed'),
                 'type' => 'error',
             ]);
 
