@@ -208,7 +208,7 @@ class PartyVerificationIndex extends Component
     }
 
     /**
-     * Requests Get Employees list pages until the given parties are found.
+     * Requests Get Employees list: by party_id for a single party, otherwise pages until the given parties are found.
      *
      * @param  array<int, string>  $partyUuids
      * @return Collection<string, Party> Unsaved parties of the legal entity keyed by uuid.
@@ -217,10 +217,15 @@ class PartyVerificationIndex extends Component
     {
         $parties = collect();
         $page = 1;
+        $filters = ['legal_entity_id' => $this->legalEntity->uuid];
+
+        if (count($partyUuids) === 1) {
+            $filters['party_id'] = array_first($partyUuids);
+        }
 
         try {
             do {
-                $response = EHealth::employee()->getMany(['legal_entity_id' => $this->legalEntity->uuid], $page++);
+                $response = EHealth::employee()->getMany($filters, $page++);
                 $parties = $parties->union(
                     collect($response->validate())->pluck('party')->mapInto(Party::class)->keyBy('uuid')
                 );
