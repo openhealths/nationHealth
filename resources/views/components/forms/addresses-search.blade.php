@@ -1087,4 +1087,6 @@
 
         <label for="addressZip{{ $uid }}" class="label z-10 peer-placeholder-shown:-translate-y-6! peer-placeholder-shown:scale-75!"> {{ __('forms.zip_code') }} </label>
     </div>
+
+    {{ $slot }}
 </div>
