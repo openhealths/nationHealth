@@ -16,7 +16,7 @@ module.exports = {
         },
         fontFamily: {
             'body': [
-                'Noto Sans',
+                'Noto Sans Variable',
                 'ui-sans-serif',
                 'system-ui',
                 '-apple-system',
@@ -25,7 +25,7 @@ module.exports = {
                 'Roboto',
                 'Helvetica Neue',
                 'Arial',
-                'Noto Sans',
+                'Noto Sans Variable',
                 'sans-serif',
                 'Apple Color Emoji',
                 'Segoe UI Emoji',
@@ -33,7 +33,7 @@ module.exports = {
                 'Noto Color Emoji'
             ],
             'sans': [
-                'Noto Sans',
+                'Noto Sans Variable',
                 'ui-sans-serif',
                 'system-ui',
                 '-apple-system',
@@ -42,7 +42,7 @@ module.exports = {
                 'Roboto',
                 'Helvetica Neue',
                 'Arial',
-                'Noto Sans',
+                'Noto Sans Variable',
                 'sans-serif',
                 'Apple Color Emoji',
                 'Segoe UI Emoji',

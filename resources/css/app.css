@@ -2,6 +2,8 @@
 @import "flowbite/src/themes/default.css";
 @import "./svg-icons.css";
 @import "./responsive.css";
+@import "@fontsource-variable/noto-sans/wght.css";
+@import "@fontsource-variable/noto-sans/wght-italic.css";
 
 @config "../../tailwind.config.js"; /* imports old configuration from transition form v3 to v4 */
 
