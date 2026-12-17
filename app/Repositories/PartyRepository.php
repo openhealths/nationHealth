@@ -8,12 +8,43 @@ use App\Enums\User\Role;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use App\Models\Employee\Employee;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 
 class PartyRepository
 {
+    /**
+     * Stores only the uuid and name of eHealth parties without a local record; the employee sync completes them.
+     * Skips parties of local employees that already have a party: the employee sync updates the uuid of that party.
+     *
+     * @param  Collection<int, array{uuid: string, party: array<string, mixed>}>  $employees  Validated eHealth employees.
+     * @return void
+     */
+    public function storeNames(Collection $employees): void
+    {
+        $linkedEmployeeUuids = Employee::query()
+            ->whereIn('uuid', $employees->pluck('uuid'))
+            ->whereNotNull('party_id')
+            ->pluck('uuid');
+
+        $parties = $employees
+            ->pluck('party')
+            ->whereNotIn('uuid', $employees->whereIn('uuid', $linkedEmployeeUuids)->pluck('party.uuid'))
+            ->unique('uuid')
+            ->map(static fn (array $party): array => [
+                'uuid' => $party['uuid'],
+                'last_name' => $party['last_name'],
+                'first_name' => $party['first_name'],
+                'second_name' => $party['second_name'] ?? null,
+            ])
+            ->values()
+            ->all();
+
+        Party::query()->insertOrIgnore($parties);
+    }
+
     public function syncUserEmployeesAndRoles(Party $party, LegalEntity $legalEntity): void
     {
         $isLegalEntityCanBeReorganized = $legalEntity->type->name  === LegalEntity::TYPE_PRIMARY_CARE || $legalEntity->type->name === LegalEntity::TYPE_OUTPATIENT;
