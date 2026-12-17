@@ -71,7 +71,7 @@ foreach (['.env', 'app/../.env', 'vendor/Example.php', 'app/private.pem', 'docs/
 }
 requirementsCheck(requirementCodePath('app/Livewire/Example.php'), 'Source path rejected');
 $context = ['head' => ['app/Example.php' => ['lines' => [4 => 'return false;']]], 'base' => []];
-$result = ['status' => 'gap', 'change' => 'unknown', 'explanation' => 'Конкретна невідповідність', 'nextStep' => 'Виправити перевірку та додати regression test.', 'evidence' => [['side' => 'head', 'path' => 'app/Example.php', 'line' => 4]]];
+$result = ['status' => 'gap', 'change' => 'unknown', 'explanation' => 'Concrete gap', 'nextStep' => 'Fix the check and add a regression test.', 'evidence' => [['side' => 'head', 'path' => 'app/Example.php', 'line' => 4]]];
 requirementsCheck(requirementResult($result, $context) === $result, 'Valid citation rejected');
 foreach ([['status' => 'safe'], ['nextStep' => ''], ['change' => 'regressed'], ['evidence' => []], ['evidence' => [['side' => 'head', 'path' => 'app/Example.php', 'line' => 5]]]] as $change) {
     try {
@@ -87,7 +87,7 @@ function simulateRequirements(array $options = []): array
     putenv('PR_NUMBER=123');
     putenv('GITHUB_RUN_ID=456');
     putenv('AZURE_OPENAI_ENDPOINT=https://test-resource.cognitiveservices.azure.com');
-    putenv('AZURE_OPENAI_DEPLOYMENT=gpt-6.2-astra');
+    putenv('AZURE_OPENAI_DEPLOYMENT=gpt-6.3-astra');
     putenv('EXPECTED_HEAD_SHA');
     putenv('AZURE_REVIEW_HEAD_SHA');
     putenv('AZURE_REVIEW_CHECK_ID=42');
@@ -145,7 +145,7 @@ function simulateRequirements(array $options = []): array
                 $selectionData[] = $data;
             }
             $result = $isSelection ? ['paths' => $options['paths'] ?? ['app/Example.php']] :
-                ['status' => 'covered', 'change' => 'unknown', 'nextStep' => '', 'explanation' => 'Поведінка підтверджена кодом',
+                ['status' => 'covered', 'change' => 'unknown', 'nextStep' => '', 'explanation' => 'The behaviour is confirmed by the code',
                     'evidence' => [['side' => 'head', 'path' => 'app/Example.php', 'line' => $options['line'] ?? 2]]];
             if ($isSelection) {
                 $result = $options['selectionResults'][count($selections) - 1] ?? $result;
@@ -179,18 +179,18 @@ function simulateRequirements(array $options = []): array
 }
 $simulation = simulateRequirements();
 requirementsCheck($simulation['error'] === null && $simulation['models'] === 2 && count($simulation['comments']) === 1, 'Full requirements flow failed');
-requirementsCheck(str_contains($simulation['comments'][0], 'PDF стор. 49–50') && str_contains($simulation['comments'][0], '/blob/'.str_repeat('a', 40)), 'Missing verified source pages/code links');
+requirementsCheck(str_contains($simulation['comments'][0], 'PDF pp. 49–50') && str_contains($simulation['comments'][0], '/blob/'.str_repeat('a', 40)), 'Missing verified source pages/code links');
 $repeat = simulateRequirements(['comments' => [['id' => 1, 'user' => ['login' => 'github-actions[bot]'], 'body' => $simulation['comments'][0]]]]);
 requirementsCheck($repeat['models'] === 0 && $repeat['comments'] === [], 'Repeated review spent tokens');
 $group = simulateRequirements(['body' => 'ТВ: 3.5, 3.5.1.3']);
 requirementsCheck($group['error'] === null && $group['models'] === count($plan) * 2
     && $group['selections'] === array_column($plan, 'id'), 'Group did not receive independent complete context selection');
-requirementsCheck(str_contains($group['comments'][0], 'Заявлено: ТВ 3.5.') && str_contains($group['comments'][0], 'Підтверджено: '.count($plan)), 'Group overview is missing');
+requirementsCheck(str_contains($group['comments'][0], 'Declared: 3.5.') && str_contains($group['comments'][0], 'Confirmed: '.count($plan)), 'Group overview is missing');
 requirementsCheck($group['sourceReads'] === 2, 'Repeated source context was not cached');
-$gap = simulateRequirements(['assessment' => ['status' => 'gap', 'nextStep' => 'Додати перевірку та regression test.']]);
-requirementsCheck($gap['error'] === null && str_contains($gap['comments'][0], '**Наступний крок:**') && str_contains($gap['comments'][0], 'невідповідностей: 1'), 'Actionable gap guidance missing');
+$gap = simulateRequirements(['assessment' => ['status' => 'gap', 'nextStep' => 'Add the check and a regression test.']]);
+requirementsCheck($gap['error'] === null && str_contains($gap['comments'][0], '**Next step:**') && str_contains($gap['comments'][0], 'gaps: 1'), 'Actionable gap guidance missing');
 $truncated = simulateRequirements(['truncated' => true]);
-requirementsCheck($truncated['error'] === null && str_contains($truncated['comments'][0], 'потребують перевірки: 1'), 'Incomplete context incorrectly certified');
+requirementsCheck($truncated['error'] === null && str_contains($truncated['comments'][0], 'need verification: 1'), 'Incomplete context incorrectly certified');
 $staleRequirements = simulateRequirements(['staleRequirements' => true]);
 requirementsCheck($staleRequirements['comments'] === [] && $staleRequirements['updates'][count($staleRequirements['updates']) - 1]['conclusion'] === 'neutral', 'Changed requirements result published');
 $none = simulateRequirements(['body' => 'No requirements declared', 'finishStatus' => 'success']);
@@ -226,20 +226,20 @@ foreach ([['paths' => ['app/Example.php', 'app/Example.php']], ['paths' => [7]],
 $incomplete = simulateRequirements(['paths' => ['app/Example.php', '.env']]);
 requirementsCheck($incomplete['error'] === null && $incomplete['models'] === 2 && $incomplete['sourceReads'] === 0
     && count($incomplete['comments']) === 1
-    && str_contains($incomplete['comments'][0], '**Рев’ю неповне.**')
-    && str_contains($incomplete['comments'][0], 'потребують перевірки: 1')
+    && str_contains($incomplete['comments'][0], '**Review incomplete.**')
+    && str_contains($incomplete['comments'][0], 'need verification: 1')
     && !str_contains($incomplete['comments'][0], '<!-- requirements-head:')
     && $incomplete['updates'][count($incomplete['updates']) - 1]['conclusion'] === 'neutral', 'Exhausted selection was fetched, hidden or certified as complete');
 $retried = simulateRequirements(['comments' => [['id' => 1, 'user' => ['login' => 'github-actions[bot]'], 'body' => $incomplete['comments'][0]]]]);
 requirementsCheck($retried['error'] === null && $retried['models'] === 2 && count($retried['comments']) === 1
-    && str_contains($retried['comments'][0], '**Рев’ю завершено.**'), 'Incomplete report suppressed a new review of the same commit');
+    && str_contains($retried['comments'][0], '**Review completed.**'), 'Incomplete report suppressed a new review of the same commit');
 $failedClause = $plan[intdiv(count($plan), 2)]['id'];
 $partialGroup = simulateRequirements(['body' => 'ТВ: 3.5', 'invalidSelectionClause' => $failedClause]);
 requirementsCheck($partialGroup['error'] === null && $partialGroup['models'] === count($plan) * 2
     && array_values(array_unique($partialGroup['selections'])) === array_column($plan, 'id')
-    && str_contains(implode('', $partialGroup['comments']), 'Підтверджено: '.(count($plan) - 1))
-    && str_contains(implode('', $partialGroup['comments']), 'потребують перевірки: 1')
-    && str_contains(implode('', $partialGroup['comments']), 'контексту: ТВ '.$failedClause.'.')
+    && str_contains(implode('', $partialGroup['comments']), 'Confirmed: '.(count($plan) - 1))
+    && str_contains(implode('', $partialGroup['comments']), 'need verification: 1')
+    && str_contains(implode('', $partialGroup['comments']), 'context selection error: '.$failedClause.'.')
     && $partialGroup['updates'][count($partialGroup['updates']) - 1]['conclusion'] === 'neutral', 'One failed clause discarded previous results or stopped later clauses');
 $stalePartial = simulateRequirements(['paths' => ['.env'], 'stale' => true]);
 requirementsCheck($stalePartial['comments'] === [] && $stalePartial['updates'][count($stalePartial['updates']) - 1]['conclusion'] === 'neutral', 'Incomplete results were published for a stale head');

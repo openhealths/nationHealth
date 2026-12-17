@@ -17,7 +17,7 @@ function simulateReview(array $options = []): array
     putenv('GITHUB_REF='.($options['ref'] ?? 'refs/heads/main'));
     putenv('PR_NUMBER='.($options['number'] ?? '123'));
     putenv('AZURE_OPENAI_ENDPOINT=https://test-resource.cognitiveservices.azure.com/');
-    putenv('AZURE_OPENAI_DEPLOYMENT=gpt-6.2-astra');
+    putenv('AZURE_OPENAI_DEPLOYMENT=gpt-6.3-astra');
     putenv('EXPECTED_HEAD_SHA='.($options['expectedSha'] ?? ''));
     putenv('GITHUB_STEP_SUMMARY');
     putenv('GITHUB_RUN_ID=456');
@@ -31,7 +31,7 @@ function simulateReview(array $options = []): array
     $files = $options['files'] ?? [['filename' => 'app/Example.php', 'status' => 'modified',
         'patch' => "@@ -10,2 +10,3 @@\n existing\n+new bug\n existing"]];
     $finding = ['priority' => 'P2', 'path' => 'app/Example.php', 'line' => 11,
-        'title' => 'Перевірити умову', 'explanation' => 'За конкретної умови повертається неправильний результат.'];
+        'title' => 'Check the condition', 'explanation' => 'A specific condition returns the wrong result.'];
     $modelCalls = 0;
     $prReads = 0;
     $published = [];
@@ -140,7 +140,7 @@ $result = simulateReview(['comments' => [['id' => 42, 'user' => ['login' => 'git
 check($result['published'][0]['method'] === 'PATCH', 'A later head should update the bot comment');
 
 $result = simulateReview(['files' => [['filename' => '.env', 'status' => 'modified', 'patch' => '+SECRET=example']]]);
-check($result['modelCalls'] === 0 && str_contains($result['published'][0]['body'], 'Немає доступних'), 'Secret files must not be sent to the model');
+check($result['modelCalls'] === 0 && str_contains($result['published'][0]['body'], 'No reviewable changes'), 'Secret files must not be sent to the model');
 
 $keyPaths = ['id_rsa', '.ssh/id_ed25519', 'keys/id_dsa', 'keys/id_ecdsa', 'keys/id_ed25519_sk',
     'keys/id_rsa.backup', 'private.pem', 'private.KEY', 'client.ppk', 'client.p12', 'client.PFX', 'client.jks', 'client.keystore'];
@@ -181,7 +181,7 @@ $result = simulateReview(['number' => '123/../456']);
 check($result['failure'] !== null && $result['modelCalls'] === 0, 'PR input must not change the API path');
 
 $result = simulateReview(['files' => $files, 'findings' => [], 'pr' => ['changed_files' => 25]]);
-check($result['failure'] === null && str_contains($result['published'][0]['body'], '25 із 25'), 'All 25 eligible files must be reviewed and reported');
+check($result['failure'] === null && str_contains($result['published'][0]['body'], '25 of 25'), 'All 25 eligible files must be reviewed and reported');
 
 $prioritized = reviewDiffs([
     ['filename' => 'resources/view.php', 'status' => 'modified', 'patch' => '+view'],
@@ -218,7 +218,7 @@ check($result['checkUpdates'][0]['payload']['head_sha'] === str_repeat('a', 40)
 $lastCheck = end($result['checkUpdates']);
 check($lastCheck['payload']['conclusion'] === 'success' && $lastCheck['publishedComments'] === 1,
     'A successful check must follow final comment publication');
-check(str_contains($result['published'][0]['body'], '**✅ Рев’ю завершено.**')
+check(str_contains($result['published'][0]['body'], '**✅ Review completed.**')
     && str_contains($result['published'][0]['body'], '/actions/runs/456'), 'The final comment needs an explicit completion status and run link');
 
 foreach ([['findings' => [], 'expected' => 'success'], ['files' => [], 'expected' => 'neutral']] as $case) {
@@ -232,8 +232,8 @@ check($result['checkUpdates'] === [] && $result['modelCalls'] === 0, 'Drafts mus
 
 $result = simulateReview(['checks' => true, 'files' => [['filename' => 'app/Large.php', 'status' => 'added', 'patch' => $largePatch]], 'findings' => []]);
 $progress = array_values(array_filter($result['checkUpdates'], static fn (array $update): bool => $update['payload']['status'] === 'in_progress'));
-check(count($progress) === 2 && str_contains($progress[0]['payload']['output']['title'], '1 із 2')
-    && str_contains($progress[1]['payload']['output']['title'], '2 із 2'), 'Check progress must track both batches');
+check(count($progress) === 2 && str_contains($progress[0]['payload']['output']['title'], '1 of 2')
+    && str_contains($progress[1]['payload']['output']['title'], '2 of 2'), 'Check progress must track both batches');
 
 $result = simulateReview(['checks' => true, 'registeredSha' => str_repeat('c', 40)]);
 check($result['modelCalls'] === 0 && end($result['checkUpdates'])['payload']['conclusion'] === 'neutral',
