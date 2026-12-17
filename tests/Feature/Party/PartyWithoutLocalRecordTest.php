@@ -100,28 +100,17 @@ class PartyWithoutLocalRecordTest extends TestCase
         $this->assertArrayNotHasKey('party_id', $this->employeeRequests()->first());
     }
 
-    public function test_list_pages_are_requested_only_until_every_party_is_found(): void
+    public function test_missing_parties_of_a_large_legal_entity_take_one_request(): void
     {
         [$first, $second] = [(string) Str::uuid(), (string) Str::uuid()];
-        $this->fakeEHealth([$first, $second], fn (array $query) => match ((int) $query['page']) {
-            1 => $this->employeesResponse([$first => 'Перша'], 1, 4),
-            2 => $this->employeesResponse([$second => 'Друга'], 2, 4),
-            default => $this->fail('A page after the last missing party was requested'),
-        });
+        $this->fakeEHealth([$first, $second], fn () => $this->employeesResponse([$first => 'Перша'], 1, 4));
 
-        $this->listPage()->assertSee('Перша Особа Тестівна')->assertSee('Друга Особа Тестівна');
+        $this->listPage()
+            ->assertSee('Перша Особа Тестівна')
+            ->assertSee($second)
+            ->assertSee(route('party.verification.show-by-uuid', [$this->legalEntity->id, $second]));
 
-        $this->assertSame(['1', '2'], $this->employeeRequests()->pluck('page')->all());
-    }
-
-    public function test_requests_stop_at_the_last_page_when_a_party_is_not_found(): void
-    {
-        [$first, $second] = [(string) Str::uuid(), (string) Str::uuid()];
-        $this->fakeEHealth([$first, $second], fn (array $query) => $this->employeesResponse([$first => 'Перша'], (int) $query['page'], 2));
-
-        $this->listPage()->assertSee('Перша Особа Тестівна')->assertSee($second);
-
-        $this->assertCount(2, $this->employeeRequests());
+        $this->assertCount(1, $this->employeeRequests());
     }
 
     public function test_list_stays_available_when_the_names_request_fails(): void
@@ -188,6 +177,7 @@ class PartyWithoutLocalRecordTest extends TestCase
             ->assertRedirect(route('party.verification.index', ['legalEntity' => $this->legalEntity->id]));
 
         $this->assertSame(__('party_verification.messages.load_failed'), session('error'));
+        Http::assertSentCount(1);
     }
 
     public function test_death_status_is_updated_without_a_local_record(): void

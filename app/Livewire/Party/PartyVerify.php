@@ -80,19 +80,16 @@ class PartyVerify extends Component
         $this->party = $party;
         $this->partyUuid = $party?->uuid ?? $partyUuid;
 
-        try {
-            $this->partyName = ($party ?? $this->remoteParty())->fullName;
-        } catch (EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException $exception) {
-            Log::error('Party request for the verification details failed.', [
-                'party_uuid' => $this->partyUuid,
-                'error' => $exception->getMessage(),
-            ]);
+        $namedParty = $party ?? $this->remoteParty();
+
+        if (!$namedParty) {
             Session::flash('error', __('party_verification.messages.load_failed'));
             $this->redirectRoute('party.verification.index', ['legalEntity' => $legalEntity->id]);
 
             return;
         }
 
+        $this->partyName = $namedParty->fullName;
         $this->dictionaries = dictionary()->basics()
             ->getMultipleFormatted([VerificationStatus::DICTIONARY, VerificationStatus::REASONS_DICTIONARY], onlyActive: false)
             ->toArray();
@@ -131,14 +128,22 @@ class PartyVerify extends Component
     /**
      * Requests the party among the positions of the current legal entity; responds with 404 when there are none.
      *
-     * @return Party Unsaved party with the name from Get Employees list.
-     * @throws EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException
+     * @return Party|null Unsaved party with the name from Get Employees list; null when the request or its response validation fails.
      */
-    protected function remoteParty(): Party
+    protected function remoteParty(): ?Party
     {
-        $employees = EHealth::employee()
-            ->getMany(['legal_entity_id' => $this->legalEntity->uuid, 'party_id' => $this->partyUuid])
-            ->validate();
+        try {
+            $employees = EHealth::employee()
+                ->getMany(['legal_entity_id' => $this->legalEntity->uuid, 'party_id' => $this->partyUuid])
+                ->validate();
+        } catch (EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException $exception) {
+            Log::error('Party request for the verification details failed.', [
+                'party_uuid' => $this->partyUuid,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
 
         abort_if($employees === [], 404);
 

@@ -208,15 +208,14 @@ class PartyVerificationIndex extends Component
     }
 
     /**
-     * Requests Get Employees list: by party_id for a single party, otherwise pages until the given parties are found.
+     * Requests party names with one Get Employees list request: by party_id for a single party,
+     * otherwise the first page of the legal entity. A party absent in the response stays without a name.
      *
      * @param  array<int, string>  $partyUuids
      * @return Collection<string, Party> Unsaved parties of the legal entity keyed by uuid.
      */
     protected function remoteParties(array $partyUuids): Collection
     {
-        $parties = collect();
-        $page = 1;
         $filters = ['legal_entity_id' => $this->legalEntity->uuid];
 
         if (count($partyUuids) === 1) {
@@ -224,20 +223,18 @@ class PartyVerificationIndex extends Component
         }
 
         try {
-            do {
-                $response = EHealth::employee()->getMany($filters, $page++);
-                $parties = $parties->union(
-                    collect($response->validate())->pluck('party')->mapInto(Party::class)->keyBy('uuid')
-                );
-            } while ($response->isNotLast() && !$parties->has($partyUuids));
+            return collect(EHealth::employee()->getMany($filters)->validate())
+                ->pluck('party')
+                ->mapInto(Party::class)
+                ->keyBy('uuid');
         } catch (EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException $exception) {
             Log::error('Party names request for the verification list failed.', [
                 'error' => $exception->getMessage(),
                 'exception' => $exception::class,
                 'legal_entity_id' => $this->legalEntity->id,
             ]);
-        }
 
-        return $parties;
+            return collect();
+        }
     }
 }
