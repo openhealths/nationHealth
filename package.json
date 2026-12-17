@@ -25,6 +25,7 @@
     "dependencies": {
         "@alpinejs/focus": "^3.17.6",
         "@alpinejs/ui": "^3.17.6",
+        "@fontsource-variable/noto-sans": "^5.3.1",
         "@tailwindcss/postcss": "^4.3.5",
         "@tailwindcss/vite": "^4.3.5",
         "alpinejs": "^3.17.6",
