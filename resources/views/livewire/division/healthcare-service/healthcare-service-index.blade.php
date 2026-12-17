@@ -123,7 +123,7 @@
                         {{-- A draft has no uuid, and a service found in eHealth has no local id --}}
                         <tr wire:key="healthcare-service-{{ $service->uuid ?? $service->id }}">
                             <td class="index-table-td-primary">{{ $service->uuid ?? '-' }}</td>
-                            <td>{{ $this->dictionaryLabels['SPECIALITY_TYPE'][$service->specialityType] ?? '-' }}</td>
+                            <td>{{ dictionary()->basics()->descriptionAt('SPECIALITY_TYPE', $service->specialityType, $service->ehealthInsertedAt) ?? '-' }}</td>
                             <td>
                                 @if ($division)
                                     {{ $division->name }}
@@ -135,13 +135,13 @@
                                 @endif
                             </td>
                             <td>
-                                {{ $this->dictionaryLabels['PROVIDING_CONDITION'][$service->providingCondition] ?? '-' }}
+                                {{ dictionary()->basics()->descriptionAt('PROVIDING_CONDITION', $service->providingCondition, $service->ehealthInsertedAt) ?? '-' }}
                             </td>
                             <td>
-                                {{ $this->dictionaryLabels['HEALTHCARE_SERVICE_CATEGORIES'][$service->categoryCode] ?? '-' }}
+                                {{ dictionary()->basics()->descriptionAt('HEALTHCARE_SERVICE_CATEGORIES', $service->categoryCode, $service->ehealthInsertedAt) ?? '-' }}
                             </td>
                             <td>
-                                {{ $this->dictionaryLabels['HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES'][$service->typeCode] ?? '-' }}
+                                {{ dictionary()->basics()->descriptionAt('HEALTHCARE_SERVICE_PHARMACY_DRUGS_TYPES', $service->typeCode, $service->ehealthInsertedAt) ?? '-' }}
                             </td>
                             <td>
                                 @if (filled($service->licenseStatus))

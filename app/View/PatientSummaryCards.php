@@ -16,6 +16,7 @@ use App\Enums\Person\ObservationStatus;
 use App\Enums\Person\ProcedureStatus;
 use BackedEnum;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use DateTimeInterface;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
@@ -85,6 +86,13 @@ class PatientSummaryCards
         ], 'ids' => ['uuid' => 'forms.ehealth_id', 'encounter|context' => 'patient-summary.encounter_id']],
     ];
 
+    /**
+     * Creation moment of the record whose card is being formatted, so that its codes are worded as they were then.
+     *
+     * @var CarbonInterface|string|null
+     */
+    private CarbonInterface|string|null $recordInsertedAt = null;
+
     public function __construct(protected readonly array $dictionaries)
     {
     }
@@ -115,6 +123,8 @@ class PatientSummaryCards
 
     private function card(string $section, array $record, ?int $personId, ?int $prepersonId): array
     {
+        // A current diagnosis has no creation moment of its own and is dated by its condition
+        $this->recordInsertedAt = $this->get($record, 'insertedAt|ehealthInsertedAt|conditionInsertedAt');
         $schema = self::SECTIONS[$section];
         $status = $this->get($record, $schema['status'] ?? 'status');
         $status = $status instanceof BackedEnum ? $status->value : $status;
@@ -356,7 +366,7 @@ class PatientSummaryCards
             }
             if (!empty($value['coding'])) {
                 $labels = collect($value['coding'])->map(fn ($coding) => $coding['display']
-                    ?? $this->dictionaries[$coding['system'] ?? ''][$coding['code'] ?? '']
+                    ?? $this->codeDescription($coding['system'] ?? null, $coding['code'] ?? null)
                     ?? $value['text'] ?? $coding['code'] ?? '—');
 
                 $formatted = $labels->filter(fn ($label) => $label !== '')->implode("\n");
@@ -370,7 +380,7 @@ class PatientSummaryCards
                 ));
             }
             if (isset($value['code'], $value['system'])) {
-                return (string) ($value['display'] ?? $this->dictionaries[$value['system']][$value['code']] ?? $value['code']);
+                return (string) ($value['display'] ?? $this->codeDescription($value['system'], $value['code']) ?? $value['code']);
             }
             if (array_key_exists('start', $value) || array_key_exists('end', $value)) {
                 return $this->format($value['start'] ?? null).' — '.$this->format($value['end'] ?? null);
@@ -400,5 +410,23 @@ class PatientSummaryCards
         }
 
         return $this->format($value);
+    }
+
+    /**
+     * Name a code in the wording in force when the record of the card was created, a code withdrawn since included.
+     * Dictionaries kept apart from the basic ones, such as ICD-10-AM from its table, are named by the page.
+     *
+     * @param  string|null  $system  Dictionary of the code
+     * @param  mixed  $code  Code of the record
+     * @return string|null Null when no dictionary names the code
+     */
+    private function codeDescription(?string $system, mixed $code): ?string
+    {
+        if ($system === null || $code === null) {
+            return null;
+        }
+
+        return dictionary()->basics()->descriptionAt($system, (string) $code, $this->recordInsertedAt)
+            ?? ($this->dictionaries[$system][$code] ?? null);
     }
 }

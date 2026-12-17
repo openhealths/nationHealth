@@ -69,7 +69,7 @@ class DetectedIssueView extends BasePatientComponent
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($detectedIssue->ehealthInsertedAt);
 
         $this->detectedIssueId = $detectedIssue->id;
         $this->detectedIssueUuid = $detectedIssue->uuid;

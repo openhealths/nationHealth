@@ -33,7 +33,7 @@ class ClinicalImpressionMapper implements FhirMapperContract
                 ->toIdentifier($uuids['encounter']),
             'assessor' => FhirResource::make()
                 ->coding('eHealth/resources', 'employee')
-                ->toIdentifier($data['assessorEmployeeId'] ?? $uuids['employee'])
+                ->toIdentifier($data['assessorEmployeeId'] ?? $uuids['employee']),
         ];
 
         // An impression is made either at a moment or over a period, whose end may stay open
@@ -41,12 +41,12 @@ class ClinicalImpressionMapper implements FhirMapperContract
             $result['effectiveDateTime'] = convertToEHealthISO8601($data['effectiveDate'] . ' ' . $data['effectiveTime']);
         } else {
             $result['effectivePeriod'] = [
-                'start' => convertToEHealthISO8601($data['effectivePeriodStartDate'] . ' ' . $data['effectivePeriodStartTime'])
+                'start' => convertToEHealthISO8601($data['effectivePeriodStartDate'] . ' ' . $data['effectivePeriodStartTime']),
             ];
 
             if (!empty($data['effectivePeriodEndDate']) && !empty($data['effectivePeriodEndTime'])) {
                 $result['effectivePeriod']['end'] = convertToEHealthISO8601(
-                    $data['effectivePeriodEndDate'] . ' ' . $data['effectivePeriodEndTime']
+                    $data['effectivePeriodEndDate'] . ' ' . $data['effectivePeriodEndTime'],
                 );
             }
         }
@@ -64,9 +64,9 @@ class ClinicalImpressionMapper implements FhirMapperContract
         if (!empty($data['problems'])) {
             $result['problems'] = collect($data['problems'])
                 ->map(
-                    fn (array $problem) => FhirResource::make()
+                    fn(array $problem) => FhirResource::make()
                         ->coding('eHealth/resources', 'condition')
-                        ->toIdentifier($problem['id'])
+                        ->toIdentifier($problem['id']),
                 )
                 ->values()
                 ->toArray();
@@ -82,7 +82,7 @@ class ClinicalImpressionMapper implements FhirMapperContract
                     $fhirFinding = [
                         'itemReference' => FhirResource::make()
                             ->coding('eHealth/resources', $finding['type'])
-                            ->toIdentifier($finding['id'])
+                            ->toIdentifier($finding['id']),
                     ];
 
                     if (!empty($finding['basis'])) {
@@ -134,7 +134,8 @@ class ClinicalImpressionMapper implements FhirMapperContract
                     'type' => $type,
                     'ehealthInsertedAt' => $details['ehealthInsertedAt'] ?? null,
                     'code' => $details['codeCode'] ?? null,
-                    'codeSystem' => $details['codeSystem'] ?? null
+                    'codeSystem' => $details['codeSystem'] ?? null,
+                    'codeInsertedAt' => $details['codeInsertedAt'] ?? null,
                 ];
             })
             ->values()
@@ -159,7 +160,7 @@ class ClinicalImpressionMapper implements FhirMapperContract
                 [
                     'id' => $previousId,
                     'ehealthInsertedAt' => $detailsMap[$previousId]['ehealthInsertedAt'] ?? null,
-                    'codeCode' => $detailsMap[$previousId]['codeCode'] ?? null
+                    'codeCode' => $detailsMap[$previousId]['codeCode'] ?? null,
                 ],
             ] : [],
             'problems' => collect(data_get($data, 'problems', []))
@@ -171,7 +172,7 @@ class ClinicalImpressionMapper implements FhirMapperContract
                         'id' => $uuid,
                         'ehealthInsertedAt' => $details['ehealthInsertedAt'] ?? null,
                         'codeCode' => $details['codeCode'] ?? null,
-                        'codeSystem' => $details['codeSystem'] ?? null
+                        'codeSystem' => $details['codeSystem'] ?? null,
                     ];
                 })
                 ->toArray(),
@@ -187,11 +188,11 @@ class ClinicalImpressionMapper implements FhirMapperContract
                         'ehealthInsertedAt' => $details['ehealthInsertedAt'] ?? null,
                         'codeCode' => $details['codeCode'] ?? null,
                         'codeSystem' => $details['codeSystem'] ?? null,
-                        'basis' => data_get($finding, 'basis', '')
+                        'basis' => data_get($finding, 'basis', ''),
                     ];
                 })
                 ->toArray(),
-            'supportingInfo' => $supportingInfo
+            'supportingInfo' => $supportingInfo,
         ];
     }
 
@@ -210,9 +211,9 @@ class ClinicalImpressionMapper implements FhirMapperContract
 
         return collect($data['supportingInfo'])
             ->map(
-                fn (array $info) => FhirResource::make()
+                fn(array $info) => FhirResource::make()
                     ->coding('eHealth/resources', $info['type'] === 'episode' ? 'episode_of_care' : $info['type'])
-                    ->toIdentifier($info['uuid'])
+                    ->toIdentifier($info['uuid']),
             )
             ->values()
             ->toArray();

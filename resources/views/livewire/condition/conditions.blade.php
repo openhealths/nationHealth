@@ -300,13 +300,12 @@
                             </div>
 
                             @php
-                                $conditionCodeSystem = data_get($condition, 'code.coding.0.system');
                                 $conditionCode = data_get($condition, 'code.coding.0.code');
                             @endphp
                             <div class="record-inner-column flex-1">
                                 <div class="record-inner-label">{{ __('medical-events.code_and_name') }}</div>
                                 <div class="record-inner-value text-[16px]">
-                                    {{ $conditionCode }} - {{ $this->dictionaries[$conditionCodeSystem][$conditionCode] }}
+                                    {{ $conditionCode }} - {{ $this->dictionaryLabel($condition, 'code') }}
                                 </div>
                             </div>
 
@@ -416,7 +415,9 @@
                                         <div class="record-inner-label">{{ __('conditions.body_sites') }}</div>
                                         <div class="record-inner-value wrap-break-word">
                                             @forelse (data_get($condition, 'bodySites', []) as $bodySite)
-                                                <div>{{ $this->dictionaryLabel($bodySite, 'coding.0') }}</div>
+                                                <div>
+                                                    {{ $this->dictionaryLabel($bodySite, 'coding.0', $condition) }}
+                                                </div>
                                             @empty
                                                 -
                                             @endforelse
@@ -448,7 +449,7 @@
                                                 @forelse (data_get($condition, 'evidences', []) as $evidence)
                                                     @forelse (data_get($evidence, 'codes', []) as $code)
                                                         <p>
-                                                            {{ data_get($code, 'coding.0.code', '—') }} - {{ $this->dictionaryLabel($code, 'coding.0') }}
+                                                            {{ data_get($code, 'coding.0.code', '—') }} - {{ $this->dictionaryLabel($code, 'coding.0', $condition) }}
                                                         </p>
                                                     @empty
                                                         <p>—</p>

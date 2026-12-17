@@ -53,6 +53,7 @@ DOMAIN_PATHS=(
   tests/Unit/Services/MedicalEvents/DeviceRequestMapperTest.php
   tests/Unit/Services/MedicalEvents/DeviceRequestPrescribingTest.php
   tests/Unit/Services/MedicalEvents/EncounterReferralDisplayTest.php
+  tests/Unit/Services/Dictionary/BasicDictionaryVersionTest.php
   tests/Unit/eHealth/Api/Patient/MedicationRequestRejectPayloadTest.php
   tests/Unit/eHealth/Api/ConfigurationQueryTest.php
   tests/Feature/Employee
@@ -64,6 +65,7 @@ DOMAIN_PATHS=(
   tests/Feature/Encounter/EncounterReferralStateTest.php
   tests/Feature/Encounter/EncounterDocumentPagesTest.php
   tests/Feature/Encounter/EncounterTransferDivisionLookupTest.php
+  tests/Feature/Condition/ConditionCodeWordingTest.php
   tests/Feature/MedicationRequest
   tests/Feature/DeviceRequest
   tests/Feature/MedicationRequestTest.php

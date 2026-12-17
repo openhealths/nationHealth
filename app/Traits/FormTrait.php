@@ -6,8 +6,9 @@ namespace App\Traits;
 
 use App\Models\Icd10;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 trait FormTrait
 {
@@ -45,12 +46,17 @@ trait FormTrait
 
     /**
      * Retrieves and sets the dictionaries by searching for the value of 'DICTIONARIES_PATH' in the dictionaries field.
+     * A page of a stored record passes the moment the record was created, so its codes keep the wording they had then,
+     * and a code withdrawn since is named as well. Such a page only shows the record, so it offers no codes to choose.
      *
+     * @param  CarbonInterface|string|null  $at  Creation moment of the record shown on the page
      * @return void
      */
-    protected function getDictionary(): void
+    protected function getDictionary(CarbonInterface|string|null $at = null): void
     {
-        $this->dictionaries = dictionary()->basics()->getMultipleFormatted($this->dictionaryNames ?? [])->toArray();
+        $this->dictionaries = dictionary()->basics()
+            ->getMultipleFormatted($this->dictionaryNames ?? [], onlyActive: blank($at), at: $at)
+            ->toArray();
     }
 
     /**
@@ -174,7 +180,7 @@ trait FormTrait
     {
         return collect([
             config("ehealth.$configPath"),
-            config("ehealth.$additionalConfigPath", [])
+            config("ehealth.$additionalConfigPath", []),
         ])
             ->flatten()
             ->unique()
@@ -211,7 +217,9 @@ trait FormTrait
     }
 
     /**
-     * Format date fields for display using app date format
+     * Format date fields for display using app date format.
+     * The creation moment stays as received: the dictionary labels of a row are read by it to the second,
+     * so the view formats it when showing it.
      *
      * @param  array  $items
      * @param  string  $format
@@ -219,7 +227,7 @@ trait FormTrait
      */
     protected function formatDatesForDisplay(array $items, string $format = 'd.m.Y'): array
     {
-        return array_map(fn (array $item) => $this->formatDateValues($item, $format), $items);
+        return array_map(fn(array $item) => $this->formatDateValues($item, $format), $items);
     }
 
     private function formatDateValues(array $data, string $format): array
@@ -227,7 +235,7 @@ trait FormTrait
         foreach ($data as $key => $value) {
             if (is_array($value)) {
                 $data[$key] = $this->formatDateValues($value, $format);
-            } elseif (is_string($value) && $this->isDate($value)) {
+            } elseif ($key !== 'ehealth_inserted_at' && is_string($value) && $this->isDate($value)) {
                 $data[$key] = CarbonImmutable::parse($value)->format($format);
             }
         }
@@ -237,13 +245,13 @@ trait FormTrait
 
     private function isDate(string $value): bool
     {
-        return (bool)preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/', $value);
+        return (bool) preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/', $value);
     }
 
     protected function loadIcd10Descriptions(array $results): void
     {
         $icd10Codes = collect($results)
-            ->filter(fn (array $item) => ($item['codeSystem'] ?? null) === 'eHealth/ICD10_AM/condition_codes')
+            ->filter(fn(array $item) => ($item['codeSystem'] ?? null) === 'eHealth/ICD10_AM/condition_codes')
             ->pluck('codeCode')
             ->filter()
             ->unique()
@@ -256,7 +264,7 @@ trait FormTrait
 
         $this->dictionaries['eHealth/ICD10_AM/condition_codes'] = array_merge(
             $this->dictionaries['eHealth/ICD10_AM/condition_codes'] ?? [],
-            Icd10::whereIn('code', $icd10Codes)->pluck('description', 'code')->toArray()
+            Icd10::whereIn('code', $icd10Codes)->pluck('description', 'code')->toArray(),
         );
     }
 }

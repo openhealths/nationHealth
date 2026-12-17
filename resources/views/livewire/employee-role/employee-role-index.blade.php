@@ -112,7 +112,7 @@
                                 $endDate = formatDisplayDate($employeeRole->endDate);
                             }
 
-                            $specialityLabel = $this->dictionaryLabels['SPECIALITY_TYPE'][$healthcareService->specialityType ?? ''] ?? '-';
+                            $specialityLabel = dictionary()->basics()->descriptionAt('SPECIALITY_TYPE', $healthcareService?->specialityType, $healthcareService?->ehealthInsertedAt) ?? '-';
                         @endphp
 
                         <tr wire:key="{{ $employeeRole->uuid }}">
@@ -120,7 +120,7 @@
                             <td>{{ $specialityLabel }}</td>
                             <td>{{ $healthcareService?->division?->name ?? '-' }}</td>
                             <td>
-                                {{ $this->dictionaryLabels['PROVIDING_CONDITION'][$healthcareService->providingCondition ?? ''] ?? '-' }}
+                                {{ dictionary()->basics()->descriptionAt('PROVIDING_CONDITION', $healthcareService?->providingCondition, $healthcareService?->ehealthInsertedAt) ?? '-' }}
                             </td>
                             <td>{{ $startDate }}</td>
                             <td>{{ $endDate ?: '-' }}</td>

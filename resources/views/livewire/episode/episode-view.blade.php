@@ -271,7 +271,7 @@
                 <div class="form-row-2">
                     <div class="form-group group">
                         <input
-                            value="{{ $currentMainDiagnosis->role ? (data_get($dictionaries, 'eHealth/diagnosis_roles.' . $currentMainDiagnosis->role->coding->first()?->code) ?? '-') : '-' }}"
+                            value="{{ $this->getDiagnosisRoleDisplay($currentMainDiagnosis) }}"
                             type="text"
                             name="currentDiagnosisRole"
                             id="currentDiagnosisRole"
@@ -356,7 +356,7 @@
                         <div class="form-row-2">
                             <div class="form-group group">
                                 <input
-                                    value="{{ $diagnose->role ? (data_get($dictionaries, 'eHealth/diagnosis_roles.' . $diagnose->role->coding->first()?->code) ?? '-') : '-' }}"
+                                    value="{{ $this->getDiagnosisRoleDisplay($diagnose) }}"
                                     type="text"
                                     name="diagnosisRole[]"
                                     id="diagnosisRole-{{ $suffix }}"

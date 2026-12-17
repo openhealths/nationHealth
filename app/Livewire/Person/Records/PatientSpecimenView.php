@@ -71,7 +71,7 @@ class PatientSpecimenView extends BasePatientComponent
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($specimen->ehealthInsertedAt);
 
         $this->specimenId = $specimen->id;
         $this->specimenUuid = $specimen->uuid;

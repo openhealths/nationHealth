@@ -1,7 +1,11 @@
 @use(App\Enums\EmployeeRole\Status)
 
 @php
-    $specialityLabel = $this->dictionaryLabels['SPECIALITY_TYPE'][$employeeRole->healthcareService->specialityType ?? ''] ?? '-';
+    $specialityLabel = dictionary()->basics()->descriptionAt(
+        'SPECIALITY_TYPE',
+        $employeeRole->healthcareService?->specialityType,
+        $employeeRole->healthcareService?->ehealthInsertedAt,
+    ) ?? '-';
 @endphp
 
 <section class="shift-content section-form w-full max-w-7xl">

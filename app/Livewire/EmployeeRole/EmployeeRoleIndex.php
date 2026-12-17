@@ -226,7 +226,7 @@ class EmployeeRoleIndex extends EmployeeRoleComponent
         return HealthcareService::whereLegalEntityId(legalEntity()->id)
             ->whereIn('uuid', $this->employeeRoles->pluck('healthcareServiceUuid')->unique())
             ->with('division:id,name')
-            ->get(['id', 'uuid', 'division_id', 'speciality_type', 'providing_condition'])
+            ->get(['id', 'uuid', 'division_id', 'speciality_type', 'providing_condition', 'ehealth_inserted_at'])
             ->keyBy('uuid');
     }
 
