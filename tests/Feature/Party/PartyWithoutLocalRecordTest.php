@@ -231,7 +231,7 @@ class PartyWithoutLocalRecordTest extends TestCase
 
     protected function localParty(LegalEntity $legalEntity): Party
     {
-        $party = Party::factory()->create(['last_name' => 'Локальна' . Str::random(6)]);
+        $party = Party::factory()->create(['last_name' => 'Локальна' . Str::random(6), 'first_name' => 'Особа']);
         Employee::factory()->for($party)->for(Division::factory()->for($legalEntity))->create();
 
         return $party;
