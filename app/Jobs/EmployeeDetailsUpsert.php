@@ -6,8 +6,6 @@ namespace App\Jobs;
 
 use Throwable;
 use App\Core\Arr;
-use Carbon\Carbon;
-use App\Models\User;
 use App\Models\Division;
 use App\Core\EHealthJob;
 use App\Enums\JobStatus;
@@ -36,13 +34,19 @@ class EmployeeDetailsUpsert extends EHealthJob
 
     public const string ENTITY = LegalEntity::ENTITY_EMPLOYEE;
 
+    /** @var array<int, int> */
+    protected array $pendingEmployeeIds = [];
+
     public function __construct(
         public Employee $employee,
         public ?LegalEntity $legalEntity,
         protected ?EHealthJob $nextEntity = null,
         public bool $standalone = false,
+        array $pendingEmployeeIds = [],
     ) {
         parent::__construct(legalEntity: $legalEntity, nextEntity: $nextEntity, standalone: $standalone);
+
+        $this->pendingEmployeeIds = $pendingEmployeeIds;
     }
 
     // Get data from EHealth API
@@ -60,6 +64,7 @@ class EmployeeDetailsUpsert extends EHealthJob
     /**
      * Stores Get Employee details and links the employee request found by requestForEmployeeDetails().
      * An empty party_id of the request is filled from the employee.
+     * On first login, linking and role synchronization wait until employee and pending request details are stored.
      *
      * @throws Throwable
      */
@@ -101,25 +106,15 @@ class EmployeeDetailsUpsert extends EHealthJob
 
         setPermissionsTeamId($legalEntityId);
 
-        $startDate = $validatedData['employee']['start_date'] ?? null;
-
-        $employeeRequest = Repository::employee()->requestForEmployeeDetails($this->employee, $divisionUuid, $startDate);
-
-        $userId = $employeeRequest?->email ? User::whereEmail($employeeRequest->email)->toBase()->value('id') : null;
-
-        $employeeRequest?->update([
-            'employee_id' => $this->employee->id,
-            'party_id' => $employeeRequest->partyId ?? $this->employee->partyId,
-        ]);
-
         $this->employee->update([
             'division_uuid' => $divisionUuid,
-            'inserted_at' => $employeeRequest?->appliedAt ?? $this->employee->insertedAt ?? Carbon::now(),
             'division_id' => $divisionId,
-            'user_id' => $this->employee->userId ?? $userId
         ]);
 
-        Repository::party()->syncUserEmployeesAndRoles($this->employee->party, $this->legalEntity);
+        if (!$this->isFirstLogin) {
+            Repository::employee()->linkEmployeeRequest($this->employee);
+            Repository::party()->syncUserEmployeesAndRoles($this->employee->party, $this->legalEntity);
+        }
     }
 
     /**
@@ -134,11 +129,28 @@ class EmployeeDetailsUpsert extends EHealthJob
         ];
     }
 
-    // Get next entity job if needed
+    /**
+     * Get next entity job if needed
+     * Carry first-login employees to the final account reconciliation, including those with completed requests.
+     *
+     * @throws Throwable
+     */
     protected function getNextEntityJob(): ?EHealthJob
     {
-        return $this->standalone || !$this->nextEntity
-            ? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin)
-            : $this->nextEntity;
+        $nextEntity = $this->standalone ? null : $this->nextEntity;
+
+        if ($this->isFirstLogin) {
+            $this->pendingEmployeeIds[$this->employee->id] = $this->employee->id;
+
+            if ($nextEntity instanceof self) {
+                $nextEntity->pendingEmployeeIds += $this->pendingEmployeeIds;
+            } elseif ($nextEntity instanceof EmployeeRequestDetailsUpsert) {
+                $nextEntity->addPendingEmployeeIds($this->pendingEmployeeIds);
+            } else {
+                Repository::employee()->syncEmployeeAccounts($this->pendingEmployeeIds, $this->legalEntity);
+            }
+        }
+
+        return $nextEntity ?? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin);
     }
 }

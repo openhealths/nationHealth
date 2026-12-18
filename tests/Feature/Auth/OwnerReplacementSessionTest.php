@@ -104,6 +104,10 @@ class OwnerReplacementSessionTest extends TestCase
     public function test_new_owner_login_replaces_the_old_employee_and_keeps_the_new_session(string $scenario): void
     {
         [$entity, $oldUser, $newUser, $oldEmployee, $details] = $this->fixture($scenario);
+        $permission = Permission::findByName('employee:read', 'ehealth');
+        $oldUser->syncPermissions($permission);
+        $this->assertTrue($oldUser->fresh()->hasDirectPermission($permission));
+        $details['position'] = 'P2';
         $this->mockEmployees($entity, $details);
 
         $response = $this->completeLogin($entity, $newUser);
@@ -114,10 +118,17 @@ class OwnerReplacementSessionTest extends TestCase
         $this->assertTrue(app(TokenStorage::class)->hasBearerToken());
         $this->assertFalse(session()->has('error'));
         $this->assertSame('STOPPED', $oldEmployee->fresh()->status->value);
+        $this->assertDatabaseHas('employees', [
+            'id' => $oldEmployee->id, 'uuid' => $oldEmployee->uuid, 'user_id' => $oldUser->id,
+            'position' => 'P1', 'status' => 'STOPPED',
+        ]);
         $newEmployee = Employee::whereUuid($details['uuid'])->sole();
+        $this->assertNotSame($oldEmployee->id, $newEmployee->id);
+        $this->assertSame('P2', $newEmployee->position);
         $this->assertSame($newUser->id, $newEmployee->userId);
         $this->assertDatabaseHas('employee_users', ['employee_id' => $newEmployee->id, 'user_id' => $newUser->id]);
         $this->assertDatabaseMissing('employee_users', ['employee_id' => $oldEmployee->id, 'user_id' => $oldUser->id]);
+        $this->assertSame($oldUser->is($newUser), $oldUser->fresh()->hasPermissionTo('employee:read'));
         foreach (['web', 'ehealth'] as $guard) {
             $this->assertTrue($newUser->fresh()->hasRole('OWNER', $guard));
             $this->assertTrue($newUser->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
@@ -398,6 +409,14 @@ class OwnerReplacementSessionTest extends TestCase
             $preparedUser = new \ReflectionMethod(LegalEntityComponent::class, 'createUser')->invoke($component);
             $this->assertSame($target->id, $preparedUser->id);
 
+            // The replacement invitation is stored before its new OWNER position is available locally.
+            EmployeeRequest::create([
+                'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id,
+                'email' => $target->email, 'employee_type' => 'OWNER', 'status' => 'NEW',
+            ]);
+            // A background sync between submitting the replacement and the first login must keep its scopes.
+            Repository::party()->syncUserEmployeesAndRoles($target->party, $entity);
+
             $login = new \App\Livewire\Auth\Login();
             $login->legalEntityUuid = $entity->uuid;
             $url = new \ReflectionMethod($login, 'buildEHealthLoginUrl')->invoke($login, $preparedUser);
@@ -410,6 +429,10 @@ class OwnerReplacementSessionTest extends TestCase
             $this->mockEmployees($entity, $details);
             $response = $this->completeLogin($entity, $target, null, $scopes);
             $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl());
+            $this->app->instance('legalEntity', $entity);
+            $this->assertTrue(Auth::user()->hasAllowedRole('OWNER'));
+            $this->assertContains('connection:write', app(TokenStorage::class)->getTokenScopes());
+            $this->assertTrue(Gate::forUser(Auth::user())->allows('edit', $entity));
             foreach ($historicalOwners as $employee) {
                 $this->assertSame('STOPPED', $employee->fresh()->status->value);
                 $this->assertSame($employee->userId, $employee->fresh()->userId);
@@ -466,6 +489,157 @@ class OwnerReplacementSessionTest extends TestCase
             $this->assertFalse($hrUser->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
         }
         $this->assertDatabaseMissing('employee_users', ['employee_id' => Employee::whereUuid($details['uuid'])->sole()->id, 'user_id' => $hrUser->id]);
+    }
+
+    /**
+     * Verify that synchronization revokes OWNER access when only a stopped position links the account.
+     *
+     * @param  bool  $hasDirectLink
+     * @param  bool  $hasPivot
+     * @param  bool  $hasPendingInvitation
+     * @param  bool  $hasActivePartyPosition
+     * @param  bool  $isActive
+     * @return void
+     */
+    #[DataProvider('stoppedOwnerLinks')]
+    public function test_role_sync_revokes_access_to_a_stopped_owner_position(
+        bool $hasDirectLink,
+        bool $hasPivot,
+        bool $hasPendingInvitation,
+        bool $hasActivePartyPosition = true,
+        bool $isActive = false
+    ): void {
+        [$entity, $user, , $owner] = $this->fixture('different_party');
+        [$otherEntity, $otherOwner] = $this->employInAnotherEntity($entity, $user, $owner);
+        $permission = Permission::findByName('employee:read', 'ehealth');
+        $user->syncPermissions($permission);
+        $this->assertTrue($user->fresh()->hasDirectPermission($permission));
+
+        $userId = $hasDirectLink ? $user->id : null;
+        $owner->update(['status' => 'STOPPED', 'is_active' => $isActive, 'user_id' => $userId]);
+        if (!$hasPivot) {
+            $owner->users()->detach($user->id);
+        }
+
+        // The other account's active HR position is newer than the stopped owner's registration.
+        if ($hasActivePartyPosition) {
+            $hrUser = $this->user($user->party);
+            $hr = $this->additionalEmployee($entity, $hrUser, 'HR');
+        }
+
+        Auth::guard('ehealth')->setUser($user);
+        Session::put('single_role_login', 'OWNER');
+
+        if ($hasPendingInvitation) {
+            $invitation = EmployeeRequest::create([
+                'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id,
+                'email' => $user->email, 'employee_type' => 'OWNER', 'status' => 'NEW',
+            ]);
+
+            Repository::employee()->syncEmployeeAccounts([$owner->id], $entity);
+
+            $this->assertTrue($user->fresh()->hasRole('OWNER', 'ehealth'));
+            $this->assertDatabaseHas('employee_users', ['employee_id' => $owner->id, 'user_id' => $user->id]);
+            $invitation->update(['status' => 'REJECTED']);
+        }
+
+        Repository::employee()->syncEmployeeAccounts([$owner->id], $entity);
+
+        $this->assertSame($userId, $owner->fresh()->userId);
+        $this->assertDatabaseMissing('employee_users', ['employee_id' => $owner->id, 'user_id' => $user->id]);
+        if ($hasActivePartyPosition) {
+            $this->assertDatabaseMissing('employee_users', ['employee_id' => $hr->id, 'user_id' => $user->id]);
+            $this->assertDatabaseHas('employee_users', ['employee_id' => $hr->id, 'user_id' => $hrUser->id]);
+        }
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertFalse($user->fresh()->hasRole('OWNER', $guard));
+            $this->assertFalse($user->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+            $this->assertFalse($user->fresh()->hasRole('HR', $guard));
+        }
+        $this->assertFalse($user->fresh()->hasDirectPermission($permission));
+
+        setPermissionsTeamId($otherEntity->id);
+        $this->assertDatabaseHas('employee_users', ['employee_id' => $otherOwner->id, 'user_id' => $user->id]);
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertTrue($user->fresh()->hasRole('OWNER', $guard));
+        }
+    }
+
+    /**
+     * Cover historical links, pending invitations, and parties with no remaining active positions.
+     *
+     * @return array<string, array{bool, bool, bool, 3?: bool, 4?: bool}>
+     */
+    public static function stoppedOwnerLinks(): array
+    {
+        return [
+            'direct link only' => [true, false, false],
+            'pivot link only' => [false, true, false],
+            'direct and pivot links' => [true, true, false],
+            'pivot only with pending invitation' => [false, true, true],
+            'direct link without active party positions' => [true, false, false, false],
+            'pivot link without active party positions' => [false, true, false, false],
+            'stopped position still marked active' => [true, true, false, false, true],
+        ];
+    }
+
+    #[DataProvider('ownerInvitationStates')]
+    public function test_role_sync_keeps_prepared_owner_access_only_for_an_unfinished_invitation(string $scenario, bool $keepOwner): void
+    {
+        [$entity, $user, , $oldOwner] = $this->fixture('different_party');
+        $oldOwner->update(['status' => 'STOPPED']);
+        $doctor = $this->additionalEmployee($entity, $user, 'DOCTOR');
+        $attributes = [
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id,
+            'email' => $user->email, 'employee_type' => 'OWNER', 'status' => 'NEW',
+        ];
+
+        if ($scenario === 'another legal entity') {
+            $otherEntity = $entity->replicate();
+            $otherEntity->uuid = (string) Str::uuid();
+            $otherEntity->save();
+            $attributes['legal_entity_id'] = $otherEntity->id;
+        } elseif ($scenario === 'another email') {
+            $attributes['email'] = 'another-'.$user->email;
+        } elseif ($scenario === 'another employee type') {
+            $attributes['employee_type'] = 'DOCTOR';
+        } elseif ($scenario === 'unsigned draft') {
+            $attributes['uuid'] = null;
+        } elseif ($scenario === 'SIGNED') {
+            $attributes['status'] = 'SIGNED';
+        } elseif (in_array($scenario, ['REJECTED', 'EXPIRED'], true)) {
+            $attributes['status'] = $scenario;
+        } elseif (in_array($scenario, ['unresolved approval', 'completed approval'], true)) {
+            $attributes['status'] = 'APPROVED';
+            $attributes['sync_status'] = $scenario === 'unresolved approval' ? 'PARTIAL' : 'COMPLETED';
+        }
+
+        $request = EmployeeRequest::create($attributes);
+        if ($scenario === 'outdated invitation') {
+            $request->revision()->create(['status' => 'OUTDATED', 'data' => []]);
+        } elseif ($scenario === 'newer rejected invitation') {
+            EmployeeRequest::create(array_replace($attributes, ['uuid' => (string) Str::uuid(), 'status' => 'REJECTED']));
+        }
+
+        Repository::party()->syncUserEmployeesAndRoles($user->party, $entity);
+
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertSame($keepOwner, $user->fresh()->hasRole('OWNER', $guard));
+            $this->assertSame($keepOwner, $user->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+            $this->assertTrue($user->fresh()->hasRole('DOCTOR', $guard));
+        }
+        $this->assertSame('STOPPED', $oldOwner->fresh()->status->value);
+        $this->assertDatabaseHas('employee_users', ['employee_id' => $doctor->id, 'user_id' => $user->id]);
+    }
+
+    public static function ownerInvitationStates(): array
+    {
+        return [
+            ['NEW', true], ['SIGNED', true], ['unresolved approval', true],
+            ['completed approval', false], ['REJECTED', false], ['EXPIRED', false],
+            ['unsigned draft', false], ['another legal entity', false], ['another email', false],
+            ['another employee type', false], ['outdated invitation', false], ['newer rejected invitation', false],
+        ];
     }
 
     #[DataProvider('otherEmploymentStates')]
@@ -661,7 +835,11 @@ class OwnerReplacementSessionTest extends TestCase
             $request->revision()->create(['status' => 'SENT', 'data' => ['party' => $details['party']]]);
         }
         $api = Mockery::mock(EmployeeApi::class);
-        $api->shouldReceive('getMany')->once()->with(['legal_entity_id' => $entity->uuid, 'tax_id' => '1234567890'], 1, true)
+        $api->shouldReceive('getMany')->once()->with([
+            'legal_entity_id' => $entity->uuid,
+            'tax_id' => '1234567890',
+            'page_size' => config('ehealth.api.page_size'),
+        ], 1, true)
             ->andReturn($this->response([$details]));
         $api->shouldReceive('getMany')->once()->with(['legal_entity_id' => $entity->uuid, 'status' => 'APPROVED', 'employee_type' => 'OWNER'])
             ->andReturn($this->response([['uuid' => $details['uuid']]]));

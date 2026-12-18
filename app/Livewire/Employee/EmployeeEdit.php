@@ -63,9 +63,19 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         }
     }
 
+    /**
+     * Save the edit draft using the position's assigned account and its immutable position data.
+     *
+     * @return EmployeeRequest
+     */
     protected function handleDraftPersistence(): EmployeeRequest
     {
         $preparedData = $this->form->getPreparedData();
+        $positionUser = $this->employee->user;
+
+        if ($positionUser) {
+            $preparedData['email'] = $positionUser->email;
+        }
 
         // Backend enforcement: immutable fields per 3.23.1.7
         if ($this->employee && $this->employee->id) {
@@ -119,7 +129,8 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         // We reuse the logic to update it.
 
         $employeeRequestData = Arr::only($preparedData, ['position', 'start_date', 'end_date', 'employee_type', 'division_id', 'email']);
-        $employeeRequestData['user_id'] = $this->employee->party?->users()->first()?->id;
+        $employeeRequestData['user_id'] = $positionUser?->id
+            ?? (filled($preparedData['email'] ?? null) ? Repository::user()->findByEmail($preparedData['email'])?->id : null);
         $employeeRequestData['party_id'] = $this->employee->party->id;
         $employeeRequestData['employee_id'] = $this->employee->id;
 

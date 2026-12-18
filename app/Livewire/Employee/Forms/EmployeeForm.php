@@ -658,15 +658,19 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Fills the form from the position. An empty party e-mail is taken from the latest request of the position.
+     * Fill the form from the position and prefer the account assigned to it for its email.
+     * Without an assigned account, fall back to the party email or the position's latest request.
+     *
+     * @param  Employee  $employee
+     * @return void
      */
     private function hydrateFromEmployee(Employee $employee): void
     {
-        $employee->loadMissing(['party.phones', 'party.documents', 'educations', 'specialities', 'qualifications', 'scienceDegree']);
+        $employee->loadMissing(['user', 'party.phones', 'party.documents', 'educations', 'specialities', 'qualifications', 'scienceDegree']);
         if ($employee->party) {
             $this->populatePartyData($employee->party);
-            $this->party['email'] = $this->party['email']
-                ?: EmployeeRequest::whereEmployeeId($employee->id)->whereNotNull('email')->latest('id')->value('email');
+            $this->party['email'] = $employee->user?->email ?? ($this->party['email']
+                ?: EmployeeRequest::whereEmployeeId($employee->id)->whereNotNull('email')->latest('id')->value('email'));
         }
         $this->position = $employee->position;
         $this->employeeType = $employee->employeeType;

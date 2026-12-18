@@ -718,14 +718,31 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
+     * Find the position behind the form when its current account supplies a locked email.
+     *
+     * @return Employee|null
+     */
+    protected function positionForLockedEmail(): ?Employee
+    {
+        if ($this->employee instanceof Employee) {
+            return $this->employee;
+        }
+
+        return $this->employeeRequest instanceof EmployeeRequest
+            ? Repository::employee()->employeeForRequest($this->employeeRequest)
+            : null;
+    }
+
+    /**
      * Locks the personal data and documents shown in the form, which replace the submitted ones on save.
-     * The e-mail may be entered when the shown data has none.
+     * Use the position account's email when available. The e-mail may be entered when the shown data has none.
      *
      * @return void
      */
     protected function lockPersonalData(): void
     {
         $this->isPersonalDataLocked = true;
+        $this->form->party['email'] = $this->positionForLockedEmail()?->user?->email ?? ($this->form->party['email'] ?? null);
         $this->lockedPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
         $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
@@ -733,7 +750,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
     /**
      * Replaces the submitted personal data with the stored data of a party that is a current owner, otherwise
-     * with the locked data. The e-mail is the locked one or, when it may be entered, the submitted one.
+     * with the locked data. Prefer the position account's current email, then the locked or submitted email.
      *
      * @return void
      */
@@ -744,13 +761,14 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
         if ($party?->employees()->currentOwners(legalEntity()->id)->exists()) {
             $this->form->restorePersonalData($party);
-            $this->form->party['email'] = $this->lockedEmail ?? $this->form->party['email'];
+            $this->form->party['email'] = $this->positionForLockedEmail()?->user?->email
+                ?? $this->lockedEmail ?? $this->form->party['email'];
 
             return;
         }
 
         if ($this->lockedPersonalData !== []) {
-            $email = $this->lockedEmail ?? ($this->form->party['email'] ?? null);
+            $email = $this->positionForLockedEmail()?->user?->email ?? $this->lockedEmail ?? ($this->form->party['email'] ?? null);
             $this->form->fill($this->lockedPersonalData);
             $this->form->party['email'] = $email;
         }

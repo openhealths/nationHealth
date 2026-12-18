@@ -15,6 +15,7 @@ use App\Models\Person\Person;
 use App\Models\Relations\Party;
 use App\Models\Role as ModelsRole;
 use BackedEnum;
+use Closure;
 use Database\Factories\UserFactory;
 use Eloquence\Behaviours\HasCamelCasing;
 use Exception;
@@ -314,14 +315,23 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     }
 
     /**
-     * Retrieves the scopes assigned to a specific user.
+     * Retrieve current role scopes allowed for the selected legal entity type.
      *
      * @return string The concatenated string of user's scopes
      */
     public function getScopes(): string
     {
-        // Collect all permissions (direct + via roles)
-        return $this->getAllPermissions()->pluck('name')->unique()->join(' ');
+        // Scopes saved from an older token must not restore permissions removed from the user's roles.
+        // The first guard filter checks roles. After flatMap, the second checks permissions.
+        // Both are needed because legacy links can connect roles and permissions from different guards.
+        // These filters operate on loaded collections and do not issue additional SQL queries.
+        $roleScopes = $this->loadMissing('roles.permissions')->roles
+            ->whereIn('guard_name', activeGuards())
+            ->flatMap(fn (ModelsRole $role) => $role->permissions)
+            ->whereIn('guard_name', activeGuards())
+            ->pluck('name');
+
+        return $this->getAllPermissions()->pluck('name')->intersect($roleScopes)->unique()->join(' ');
     }
 
     /**
@@ -850,28 +860,88 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     /**
      * Serialize permission replacement for the same user across login requests and queued jobs.
+     *
+     * @param mixed ...$permissions
+     * @return static
      */
-    protected function syncPermissionsAtomically(...$permissions)
+    protected function syncPermissionsAtomically(...$permissions): static
     {
         if (!$this->exists) {
             return $this->syncPermissionsParent(...$permissions);
         }
 
+        return $this->withPermissionLock(function () use ($permissions): static {
+            // Read current roles after locking so a pending sync cannot reuse roles already revoked.
+            $this->unsetRelation('roles')->unsetRelation('permissions');
+
+            return $this->syncPermissionsParent(...$permissions);
+        });
+    }
+
+    /**
+     * Revoke the owner roles and remove direct permissions unsupported by the remaining roles in the current team.
+     * Read the current team roles under the same lock used for role assignment.
+     *
+     * @return void
+     */
+    public function revokeOwnerAccess(): void
+    {
+        if (!$this->exists) {
+            return;
+        }
+
+        $this->withPermissionLock(function (): void {
+            $ownerRoles = $this->load('roles')->roles
+                ->whereIn('guard_name', activeGuards())
+                ->whereIn('name', [Role::OWNER->value, Role::REORGANIZATION_OWNER->value]);
+
+            if ($ownerRoles->isEmpty()) {
+                return;
+            }
+
+            $this->removeRole($ownerRoles);
+            $this->load('roles.permissions', 'permissions');
+
+            $supportedPermissionIds = $this->roles
+                ->flatMap(fn (ModelsRole $role) => $role->permissions->where('guard_name', $role->guard_name))
+                ->pluck('id');
+
+            $unsupportedPermissionIds = $this->permissions->whereNotIn('id', $supportedPermissionIds)->modelKeys();
+
+            if ($unsupportedPermissionIds !== []) {
+                $this->permissions()->detach($unsupportedPermissionIds);
+                $this->unsetRelation('permissions');
+                $this->forgetWildcardPermissionIndex();
+            }
+
+            $this->allowedRolesCache = [];
+        });
+    }
+
+    /**
+     * Serialize changes to roles and direct permissions for the same user.
+     *
+     * @template TResult
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    protected function withPermissionLock(Closure $callback): mixed
+    {
         // Spatie replaces permissions by deleting existing pivot rows and then inserting new ones.
         // Login requests and queued synchronization jobs can otherwise interleave these operations
         // for the same user and attempt to insert duplicate model_has_permissions keys.
         //
-        // Every synchronization through this helper locks the same user row before changing the
-        // permissions pivot. Another synchronization for this user waits until the transaction
-        // commits or rolls back. Locking the user also works when no permission rows exist yet.
+        // Every synchronization through this helper locks the same user row before changing
+        // role or permission links. Another synchronization for this user waits until the transaction
+        // commits or rolls back. Locking the user also works when no role or permission links exist yet.
         // The transaction restores the previous permissions if replacement fails; a transaction
         // without this shared row lock would not prevent concurrent replacements.
-        return DB::transaction(function () use ($permissions) {
+        return DB::transaction(function () use ($callback) {
             // Execute the query to acquire the lock; its result is intentionally unused.
             // Avoid eager loading relationships and fail if the user no longer exists.
             $this->newModelQuery()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
 
-            return $this->syncPermissionsParent(...$permissions);
+            return $callback();
         });
     }
 
@@ -950,12 +1020,13 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
      * Falls back to original behavior when teams are disabled.
      *
      * @param  mixed  ...$roles  role names or Role models (variadic or arrays)
+     * @return static
      */
     public function assignRole(...$roles): static
     {
         if (!config('permission.teams')) {
             // Teams are disabled: fallback to original behavior
-            return $this->assignRoleParent(...$roles);
+            return $this->assignRolesAtomically(...$roles);
         }
 
         $teamId = getPermissionsTeamId();
@@ -1034,11 +1105,30 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
         }
 
         // Delegate to trait with filtered and valid roles
-        $result = $this->assignRoleParent($roleModels);
+        $result = $this->assignRolesAtomically($roleModels);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         return $result;
+    }
+
+    /**
+     * Assign roles under the user lock when the user already exists.
+     *
+     * @param  mixed  ...$roles
+     * @return static
+     */
+    protected function assignRolesAtomically(...$roles): static
+    {
+        if (!$this->exists) {
+            return $this->assignRoleParent(...$roles);
+        }
+
+        return $this->withPermissionLock(function () use ($roles): static {
+            $this->unsetRelation('roles');
+
+            return $this->assignRoleParent(...$roles);
+        });
     }
 
     /**

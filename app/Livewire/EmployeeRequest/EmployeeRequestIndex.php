@@ -206,6 +206,10 @@ class EmployeeRequestIndex extends EmployeeComponent
     /**
      * Mass synchronization.
      * Process 1st page synchronously, dispatch Job for the rest.
+     *
+     * @param  EmployeeRequestProcessor  $processor
+     * @return void
+     * @throws \Throwable
      */
     public function sync(EmployeeRequestProcessor $processor): void
     {
@@ -269,48 +273,42 @@ class EmployeeRequestIndex extends EmployeeComponent
             return;
         }
 
-        // 2. Process Page 1 immediately
-        $validatedData = $response->validate();
-        $processor->processBatch($validatedData, legalEntity());
-        // Store result for dispatched jobs
-        $batch = null;
+        try {
+            $processor->processBatch($response->validate(), $this->legalEntity);
 
-        // 3. Check if there are more pages
-        if ($response->isNotLast()) {
-            $batch = Bus::batch([
-                new EmployeeRequestsSyncAll(
-                    legalEntity: $this->legalEntity,
-                    page: 2,
-                    nextEntity: null
-                ),
-            ])
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE_REQUEST)
-                ->catch(callback: function (Batch $batch, Throwable $e) use ($user) {
-                    $message = __('employees.sync.failed');
-                    Log::error('EmployeeRequest sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
-                    $user->notify(new EmployeeRequestSyncCompleted($message, 'error'));
-                })
-                ->onQueue('sync')
-                ->name(self::BATCH_NAME)
-                ->dispatch();
-        } else {
-            $employeeDetails = $this->getEmployeeDetailsStartJob($this->legalEntity, null);
-            $batch = Bus::batch($this->getEmployeeRequestDetailsStartJob($this->legalEntity, $employeeDetails) ?? $employeeDetails)
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE_REQUEST)
-                ->catch(callback: function (Batch $batch, Throwable $e) use ($user) {
-                    $message = __('employees.sync.failed');
-                    Log::error('Employee sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
-                    $user->notify(new EmployeeRequestSyncCompleted($message, 'error'));
-                })
-                ->onQueue('sync')
-                ->name(self::DEPENDENT_BATCH_NAME)
-                ->dispatch();
+            $hasMorePages = $response->isNotLast();
+
+            $nextJob = $hasMorePages
+                ? new EmployeeRequestsSyncAll(legalEntity: $this->legalEntity, page: 2, nextEntity: null)
+                : $this->finishEmployeeRequestListSync($this->legalEntity, null);
+
+            $batch = null;
+            if ($nextJob !== null) {
+                $batch = Bus::batch([$nextJob])
+                    ->withOption('legal_entity_id', $this->legalEntity->id)
+                    ->withOption('token', Crypt::encryptString($token))
+                    ->withOption('user', $user)
+                    ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE_REQUEST)
+                    ->catch(callback: function (Batch $batch, Throwable $e) use ($user) {
+                        $message = __('employees.sync.failed');
+                        Log::error('EmployeeRequest sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
+                        $user->notify(new EmployeeRequestSyncCompleted($message, 'error'));
+                    })
+                    ->onQueue('sync')
+                    ->name($hasMorePages ? self::BATCH_NAME : self::DEPENDENT_BATCH_NAME)
+                    ->dispatch();
+            }
+        } catch (Throwable $e) {
+            Log::error('Employee request sync failed while processing the first page.', [
+                'legal_entity_id' => $this->legalEntity->id,
+                'exception_type' => $e::class,
+                'error_code' => $e->getCode(),
+            ]);
+            $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
+
+            $this->dispatch('flashMessage', ['message' => __('employees.sync.failed'), 'type' => 'error']);
+
+            return;
         }
 
         if ($batch?->totalJobs > 0) {
@@ -321,6 +319,8 @@ class EmployeeRequestIndex extends EmployeeComponent
             // Force refresh of the table
             $this->resetPage();
         } else {
+            $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
+
             $message = __('Немає нових заявок для синхронізації');
         }
 

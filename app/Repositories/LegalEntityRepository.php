@@ -20,7 +20,6 @@ use App\Models\Employee\Employee;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Lang;
-use Illuminate\Support\Facades\Auth;
 use App\Enums\License\Type as LicenseType;
 use Illuminate\Database\Eloquent\Builder;
 use App\Enums\LegalEntity\ConnectionStatus;
@@ -246,17 +245,9 @@ class LegalEntityRepository
             ->where('id', '!=', $newUserId)
             ->get();
 
-        // Switch guards to remove both sets of roles, then restore the original guard even on failure.
-        $savedGuard = Auth::getDefaultDriver();
-        try {
-            foreach (['web', 'ehealth'] as $guard) {
-                Auth::shouldUse($guard);
-                // Remove only OWNER and its derived access role; preserve all other roles.
-                $oldUsers->each->removeRole([Role::OWNER, Role::REORGANIZATION_OWNER]);
-            }
-        } finally {
-            Auth::shouldUse($savedGuard);
-        }
+        // Revoke OWNER access for all active guards without switching the current guard.
+        // Remove only OWNER and its derived access role; preserve all other roles.
+        $oldUsers->each->revokeOwnerAccess();
 
         // Remove only the old OWNER's employee_users links, even when the new owner is the same user.
         // Leave links to other employees, including the new OWNER, unchanged.

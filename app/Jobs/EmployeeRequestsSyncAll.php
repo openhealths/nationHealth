@@ -13,6 +13,7 @@ use App\Traits\BatchLegalEntityQueries;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class EmployeeRequestsSyncAll extends EHealthJob
 {
@@ -60,15 +61,20 @@ class EmployeeRequestsSyncAll extends EHealthJob
      * Get the next entity job to be scheduled after EmployeeRequestSync completes.
      *
      * If the job is standalone, returns a CompleteSync job for the current legal entity.
-     * Otherwise, returns a chain of EmployeeRequestDetailsUpsert jobs for employee requests with PARTIAL sync status,
-     * followed by EmployeeDetailsUpsert jobs that store is_active of the positions created from applied requests.
+     * On first login, EmployeeSync runs request details after employee details have been stored.
+     * Otherwise, returns a chain of EmployeeRequestDetailsUpsert jobs for employee requests with PARTIAL sync status.
+     * When no request details are pending, recover account links from stored completed approvals.
      *
      * @return EHealthJob|null
+     * @throws Throwable
      */
     protected function getNextEntityJob(): ?EHealthJob
     {
-        $employeeDetails = $this->getEmployeeDetailsStartJob($this->legalEntity, $this->nextEntity) ?? $this->nextEntity;
-        $nextEntity = $this->getEmployeeRequestDetailsStartJob($this->legalEntity, $employeeDetails) ?? $employeeDetails;
+        if ($this->isFirstLogin && !$this->standalone && $this->nextEntity instanceof EmployeeSync) {
+            return $this->nextEntity;
+        }
+
+        $nextEntity = $this->finishEmployeeRequestListSync($this->legalEntity, $this->nextEntity);
 
         return $this->standalone || !$nextEntity
             ? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin)

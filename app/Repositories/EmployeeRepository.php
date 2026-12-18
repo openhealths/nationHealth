@@ -4,32 +4,59 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Arr;
+use App\Dto\Employee\Model as EmployeeData;
+use App\Enums\Employee\RequestStatus;
+use App\Enums\Employee\RevisionStatus;
+use App\Enums\JobStatus;
+use App\Enums\Status;
+use App\Enums\User\Role;
+use App\Exceptions\MedicalEvents\ApprovalVerificationException;
+use App\Models\Division;
+use App\Models\Employee\Employee;
+use App\Models\Employee\EmployeeRequest;
+use App\Models\LegalEntity;
+use App\Models\MedicalEvents\Sql\Approval;
+use App\Models\Relations\Party;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Log;
 use Throwable;
 use UnexpectedValueException;
-use App\Core\Arr;
-use App\Dto\Employee\Model as EmployeeData;
-use App\Enums\JobStatus;
-use App\Enums\Status;
-use App\Models\Division;
-use App\Models\LegalEntity;
-use App\Models\User;
-use App\Models\Relations\Party;
-use App\Models\Employee\Employee;
-use App\Models\MedicalEvents\Sql\Approval;
-use App\Exceptions\MedicalEvents\ApprovalVerificationException;
-use Illuminate\Support\Facades\DB;
-use App\Enums\Employee\RequestStatus;
-use App\Models\Employee\EmployeeRequest;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Collection;
 
 readonly class EmployeeRepository
 {
     public function hasPartyInLegalEntity(int $partyId, int $legalEntityId): bool
     {
         return Employee::wherePartyId($partyId)->whereLegalEntityId($legalEntityId)->exists();
+    }
+
+    /**
+     * Check whether the user's latest submitted (sended to eHealth) OWNER request in the legal entity
+     * is current and either pending in eHealth or approved but not yet synchronized.
+     *
+     * @param  User  $user
+     * @param  int  $legalEntityId
+     * @return bool
+     */
+    public function isPendingOwnerRequest(User $user, int $legalEntityId): bool
+    {
+        // Check if the user has a pending OWNER request in the given legal entity.
+        $request = EmployeeRequest::submittedOwnerByEmail($legalEntityId, $user->email)
+            ->with('revision')
+            ->latest('id')
+            ->first();
+
+        if (!$request || $request->revision?->status === RevisionStatus::OUTDATED) {
+            return false;
+        }
+
+        return $request->isPendingEhealth()
+            || ($request->status === RequestStatus::APPROVED && $request->syncStatus !== JobStatus::COMPLETED->value);
     }
 
     public function requestMatchesEmployee(EmployeeRequest $request, Employee $employee): bool
@@ -88,28 +115,306 @@ readonly class EmployeeRepository
             ->latest()
             ->latest('id')
             ->get()
-            ->first(fn (EmployeeRequest $request): bool => $this->requestMatchesEmployee($request, $employee));
+            ->first(fn(EmployeeRequest $request): bool => $this->requestMatchesEmployee($request, $employee));
     }
 
     public function requestForEmployeeDetails(Employee $employee, ?string $divisionUuid, ?string $startDate): ?EmployeeRequest
     {
         $requests = EmployeeRequest::whereLegalEntityId($employee->legalEntityId)
-            ->whereEmployeeType($employee->employeeType)
-            ->wherePosition($employee->position)
             ->whereNotNull('uuid')
-            ->where(fn (Builder $query) => $query->whereEmployeeId($employee->id)->orWhereNull('employee_id'))
-            ->where(fn (Builder $query) => $query->wherePartyId($employee->partyId)->orWhereNull('party_id'))
-            ->where('division_uuid', $divisionUuid)
-            ->where('start_date', $startDate)
+            ->whereDoesntHave('revision', fn (Builder $query) => $query->whereStatus(RevisionStatus::OUTDATED))
+            ->where(fn(Builder $query) => $query->whereEmployeeId($employee->id)
+                ->orWhere(fn(Builder $unlinked) => $unlinked->whereNull('employee_id')
+                    ->whereEmployeeType($employee->employeeType)
+                    ->wherePosition($employee->position)
+                    ->where('division_uuid', $divisionUuid)
+                    ->where('start_date', $startDate)))
+            ->where(fn(Builder $query) => $query->wherePartyId($employee->partyId)->orWhereNull('party_id'))
             ->with('revision')
             ->latest('applied_at')
             ->latest('id')
             ->get()
-            ->filter(fn (EmployeeRequest $request): bool => $this->requestMatchesEmployee($request, $employee));
+            ->filter(fn(EmployeeRequest $request): bool => $this->requestMatchesEmployee($request, $employee));
 
-        $linked = $requests->first(fn (EmployeeRequest $request): bool => (int) $request->employeeId === (int) $employee->id);
+        $linked = $requests->first(fn(EmployeeRequest $request): bool => (int) $request->employeeId === (int) $employee->id);
 
-        return $linked ?? ($requests->count() === 1 ? $requests->first() : null);
+        // Find the latest linked approval even when the employee's editable fields are outdated.
+        $approved = $requests->first(fn(EmployeeRequest $request): bool => (int) $request->employeeId === (int) $employee->id
+            && $request->status === RequestStatus::APPROVED
+            && $request->appliedAt !== null);
+
+        return $approved ?? $linked ?? ($requests->count() === 1 ? $requests->first() : null);
+    }
+
+    /**
+     * Link the matching request and use only a completed approval to update the position's account.
+     * A completed approval replaces the account link only once the new user exists locally.
+     * The creation date comes from the approved creation request.
+     *
+     * @param  Employee  $employee
+     * @return void
+     * @throws Throwable
+     */
+    public function linkEmployeeRequest(Employee $employee): void
+    {
+        try {
+            DB::transaction(function () use ($employee): void {
+                $employee->refreshForUpdate();
+
+                $request = $this->requestForEmployeeDetails($employee, $employee->divisionUuid, $employee->getRawOriginal('start_date'));
+
+                $hasApprovedRequest = $request?->status === RequestStatus::APPROVED
+                    && $request->syncStatus === JobStatus::COMPLETED->value
+                    && $request->appliedAt !== null;
+
+                // An unresolved approval can keep an existing account link but cannot establish a new one.
+                if ($request?->status === RequestStatus::APPROVED && !$hasApprovedRequest && $request->employeeId === null) {
+                    return;
+                }
+
+                $request?->update([
+                    'employee_id' => $employee->id,
+                    'party_id' => $request->partyId ?? $employee->partyId,
+                ]);
+
+                $userId = $employee->userId;
+
+                if ($hasApprovedRequest) {
+                    if ($request->email) {
+                        $userId = User::whereEmail($request->email)->toBase()->value('id') ?? $userId;
+                    }
+
+                    $creationRequest = $this->approvedCreationRequest($employee);
+
+                    // Recover an older creation date without moving an existing position date forward.
+                    if ($creationRequest && ($employee->insertedAt === null || $creationRequest->appliedAt->lt($employee->insertedAt))) {
+                        $employee->insertedAt = $creationRequest->getRawOriginal('applied_at');
+                    }
+                }
+
+                $this->updateEmployeeAccount($employee, $userId);
+            });
+        } catch (Throwable $exception) {
+            Log::error('[EmployeeRepository] Failed to link employee request to position', [
+                'employee_id' => $employee->id,
+                'legal_entity_id' => $employee->legalEntityId,
+                'exception_type' => $exception::class,
+                'error_code' => $exception->getCode(),
+                'error' => $exception instanceof QueryException ? null : $exception->getMessage(),
+            ]);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Update the employee's account with the new user ID and revoke access from the previous owner if necessary.
+     *
+     * @param  Employee  $employee
+     * @param  int|null  $userId
+     * @return void
+     */
+    private function updateEmployeeAccount(Employee $employee, ?int $userId): void
+    {
+        $previousUserId = $employee->userId;
+        $employee->update(['user_id' => $userId]);
+
+        // Replacing the only direct link can exclude the previous account from User::allRelated().
+        if ($previousUserId !== null && $previousUserId !== $userId) {
+            $this->revokePreviousOwnerAccessIfNeeded($employee, $previousUserId);
+        }
+    }
+
+    /**
+     * Find the request that relies on the employee's original creation date.
+     *
+     * @param  Employee  $employee
+     * @return EmployeeRequest|null The earliest synchronized creation approval, or null if none is available.
+     */
+    protected function approvedCreationRequest(Employee $employee): ?EmployeeRequest
+    {
+        return EmployeeRequest::forCreationDate($employee)
+            ->with('revision')
+            ->oldest('applied_at')
+            ->oldest('id')
+            ->get()
+            ->first(fn(EmployeeRequest $request): bool => $request->isCreationRequest());
+    }
+
+    /**
+     * Revoke the former account's owner access unless it has an active OWNER position or a pending invitation in this legal entity.
+     * Called inside the account-link transaction so a failed revocation also rolls back the transfer.
+     * Explicitly load the position's legal entity when the caller has not loaded that relation.
+     *
+     * @param  Employee  $employee
+     * @param  int  $previousUserId
+     * @return void
+     */
+    protected function revokePreviousOwnerAccessIfNeeded(Employee $employee, int $previousUserId): void
+    {
+        $legalEntityId = $employee->legalEntityId;
+        $previousUser = User::whereKey($previousUserId)->lockForUpdate()->first();
+
+        if (!$previousUser) {
+            return;
+        }
+
+        if (Employee::activeOwnerForUser($previousUserId, $employee->loadMissing('legalEntity')->legalEntity)
+            ->exists()) {
+            return;
+        }
+
+        if ($legalEntityId !== null && $this->isPendingOwnerRequest($previousUser, $legalEntityId)) {
+            return;
+        }
+
+        $savedTeamId = getPermissionsTeamId();
+
+        try {
+            setPermissionsTeamId($legalEntityId);
+            $previousUser->revokeOwnerAccess();
+        } finally {
+            setPermissionsTeamId($savedTeamId);
+        }
+    }
+
+    /**
+     * Update employee account links after details are available, then synchronize roles once per party.
+     * Include employees from stored completed approvals to recover work lost with an interrupted request chain.
+     *
+     * @param  array<int, int>  $employeeIds
+     * @param  LegalEntity  $legalEntity
+     * @return void
+     * @throws Throwable
+     */
+    public function syncEmployeeAccounts(array $employeeIds, LegalEntity $legalEntity): void
+    {
+        $employees = Employee::whereLegalEntityId($legalEntity->id)
+            ->where(fn(Builder $query) => $query->whereKey($employeeIds)
+                ->orWhereIn('id', EmployeeRequest::whereLegalEntityId($legalEntity->id)
+                    ->whereNotNull('uuid')
+                    ->whereStatus(RequestStatus::APPROVED)
+                    ->where('sync_status', JobStatus::COMPLETED->value)
+                    ->whereNotNull('applied_at')
+                    ->whereNotNull('employee_id')
+                    ->select('employee_id')))
+            ->whereNotNull('party_id')
+            ->orderBy('id')
+            ->with('party')
+            ->get();
+
+        $firstFailure = null;
+
+        foreach ($employees->groupBy('party_id') as $partyId => $positions) {
+            try {
+                DB::transaction(function () use ($positions, $legalEntity): void {
+                    foreach ($positions as $employee) {
+                        $this->linkEmployeeRequest($employee);
+                    }
+
+                    Repository::party()->syncUserEmployeesAndRoles($positions->first()->party, $legalEntity);
+                });
+            } catch (Throwable $exception) {
+                $firstFailure ??= $exception;
+                Log::error('[EmployeeRepository] Party account sync failed', [
+                    'legal_entity_id' => $legalEntity->id,
+                    'party_id' => $partyId,
+                    'exception_type' => $exception::class,
+                    'error_code' => $exception->getCode(),
+                ]);
+            }
+        }
+
+        // Let the caller retry failed work without rolling back successful parties.
+        if ($firstFailure !== null) {
+            throw $firstFailure;
+        }
+    }
+
+    /**
+     * Recover an account and its party from the latest synchronized approval for the position.
+     * Approved edits without a start date do not need to be applied again during login.
+     *
+     * @throws Throwable
+     */
+    public function linkAccountFromApprovedEdit(User $user, LegalEntity $legalEntity): void
+    {
+        try {
+            DB::transaction(function () use ($user, $legalEntity): void {
+                $approvedRequests = EmployeeRequest::whereLegalEntityId($legalEntity->id)
+                    ->whereStatus(RequestStatus::APPROVED)
+                    ->whereDoesntHave('revision', fn (Builder $query) => $query->whereStatus(RevisionStatus::OUTDATED))
+                    ->whereNotNull(['uuid', 'applied_at']);
+
+                $employees = Employee::forApprovedEditLogin($user, $legalEntity, $approvedRequests)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($employees->isEmpty()) {
+                    return;
+                }
+
+                $currentUser = $user->newModelQuery()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+                // Check the latest approval across all email addresses, including approvals still awaiting synchronization.
+                $latestRequests = $approvedRequests->whereIn('employee_id', $employees->modelKeys())
+                    ->with('revision')
+                    ->latest('applied_at')
+                    ->latest('id')
+                    ->get()
+                    ->unique('employee_id')
+                    ->keyBy('employee_id');
+
+                $employees = $employees->filter(function (Employee $employee) use ($currentUser, $latestRequests): bool {
+                    $request = $latestRequests->get($employee->id);
+
+                    return $request
+                        && $request->email === $currentUser->email
+                        && $request->startDate === null
+                        && $request->syncStatus === JobStatus::COMPLETED->value
+                        && ($request->userId === null || $request->userId === $currentUser->id)
+                        && ($currentUser->partyId === null || $currentUser->partyId === $employee->partyId)
+                        && ($employee->userId === $currentUser->id || $request->partyId === $employee->partyId)
+                        && $this->requestMatchesEmployee($request, $employee);
+                });
+
+                $partyIds = $employees->pluck('party_id')->unique();
+
+                if ($partyIds->count() !== 1) {
+                    return;
+                }
+
+                if ($currentUser->partyId === null) {
+                    $currentUser->party()->associate($partyIds->first());
+                    $currentUser->save();
+                }
+
+                foreach ($employees as $employee) {
+                    if ($employee->userId !== $currentUser->id) {
+                        $this->updateEmployeeAccount($employee, $currentUser->id);
+                    }
+                }
+
+                $user->refresh();
+
+                Repository::party()->syncUserEmployeesAndRoles($user->party, $legalEntity);
+
+                Log::info('[EmployeeRepository] Recovered employee account from approved edit.', [
+                    'user_id' => $user->id, 'party_id' => $user->partyId, 'employee_ids' => $employees->modelKeys(),
+                ]);
+            });
+        } catch (Throwable $exception) {
+            Log::error('[EmployeeRepository] Failed to recover employee account from approved edit', [
+                'user_id' => $user->id,
+                'legal_entity_id' => $legalEntity->id,
+                'exception_type' => $exception::class,
+                'error_code' => $exception->getCode(),
+                'error' => $exception instanceof QueryException ? null : $exception->getMessage(),
+            ]);
+
+            throw $exception;
+        }
     }
 
     /** @return list<array<string, mixed>> */
@@ -133,7 +438,7 @@ readonly class EmployeeRepository
     public function activeForLegalEntity(User $user, LegalEntity $legalEntity, array $employeeTypes, ?string $employeeUuid = null): ?Employee
     {
         return Employee::forUserInLegalEntity($user, $legalEntity)->whereIn('employee_type', $employeeTypes)
-            ->when($employeeUuid !== null, fn (Builder $query) => $query->whereUuid($employeeUuid))
+            ->when($employeeUuid !== null, fn(Builder $query) => $query->whereUuid($employeeUuid))
             ->orderBy('id')->first();
     }
 
@@ -158,7 +463,7 @@ readonly class EmployeeRepository
             ->orderByRaw("CASE employee_type WHEN 'DOCTOR' THEN 0 WHEN 'SPECIALIST' THEN 1 ELSE 2 END")
             ->orderBy('employees.id')
             ->get()
-            ->first(static fn (Employee $employee): bool => $user->can('createForEmployee', [Approval::class, $employee]));
+            ->first(static fn(Employee $employee): bool => $user->can('createForEmployee', [Approval::class, $employee]));
 
         if ($employee === null) {
             throw new ApprovalVerificationException(ApprovalVerificationException::EMPLOYEE_UNAVAILABLE);
@@ -204,7 +509,7 @@ readonly class EmployeeRepository
      */
     public function upsertFromList(array $employees, LegalEntity $legalEntity): void
     {
-        $divisionUuidOf = static fn (array $employee): mixed => Arr::get($employee, 'division.uuid')
+        $divisionUuidOf = static fn(array $employee): mixed => Arr::get($employee, 'division.uuid')
             ?? ($employee['division_id'] ?? null);
 
         $divisionIds = Division::whereIn('uuid', collect($employees)->map($divisionUuidOf)->filter()->unique())
@@ -228,8 +533,8 @@ readonly class EmployeeRepository
         }, $employees);
 
         collect($rows)
-            ->groupBy(static fn (array $row): string => implode(',', array_keys($row)))
-            ->each(static fn (Collection $group) => Employee::upsert($group->all(), uniqueBy: ['uuid']));
+            ->groupBy(static fn(array $row): string => implode(',', array_keys($row)))
+            ->each(static fn(Collection $group) => Employee::upsert($group->all(), uniqueBy: ['uuid']));
     }
 
     /**
@@ -330,7 +635,7 @@ readonly class EmployeeRepository
             ->leftJoinSub($employeesQuery, 'emp_stat', 'parties.id', '=', 'emp_stat.party_id')
             ->with([
                 'phones',
-                'employees' => fn ($q) => $q
+                'employees' => fn($q) => $q
                     ->where('legal_entity_id', $legalEntityId)
                     ->orderByDesc('updated_at')
                     ->with(['division']),

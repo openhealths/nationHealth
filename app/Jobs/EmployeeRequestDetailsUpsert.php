@@ -21,9 +21,11 @@ use App\Models\User;
 use App\Repositories\Repository;
 use Carbon\Carbon;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -42,13 +44,26 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
 
     protected const int RATE_LIMIT_DELAY = 3;
 
+    /** @var array<int, int> Employee IDs carried between jobs. Older queue payloads omit this field. */
+    protected array $pendingEmployeeIds = [];
+
+    /**
+     * @param  EmployeeRequest  $employeeRequest
+     * @param  LegalEntity|null  $legalEntity
+     * @param  EHealthJob|null  $nextEntity
+     * @param  bool  $standalone
+     * @param  array<int, int>  $pendingEmployeeIds
+     */
     public function __construct(
         public EmployeeRequest $employeeRequest,
         public ?LegalEntity $legalEntity,
         protected ?EHealthJob $nextEntity = null,
         public bool $standalone = false,
+        array $pendingEmployeeIds = [],
     ) {
         parent::__construct(legalEntity: $legalEntity, nextEntity: $nextEntity, standalone: $standalone);
+
+        $this->pendingEmployeeIds = $pendingEmployeeIds;
     }
 
     /**
@@ -65,9 +80,13 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
      * Store or update data in the database
      *
      * For an APPROVED request, employee_id and party_id are taken from the position returned by
-     * Get Employee ID by Employee Request ID. On a failed lookup the stored link is kept.
+     * Get Employee ID by Employee Request ID. If no UUID is returned, validate the stored link instead.
+     * An unresolved APPROVED request remains PARTIAL so the next sync retries the lookup.
      * A returned position that is not stored yet clears the link and leaves the request PARTIAL for the next sync.
+     * A refresh retains an OUTDATED revision status so a superseded request stays excluded from account linking.
      *
+     * @param  EHealthResponse|null  $response
+     * @return void
      * @throws Throwable
      */
     protected function processResponse(?EHealthResponse $response): void
@@ -111,6 +130,10 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
             ? Employee::whereUuid($employeeUuid)->whereLegalEntityId($this->legalEntity?->id)->first()
             : null;
 
+        if ($remoteStatus === RequestStatus::APPROVED && !$employeeUuid) {
+            $employee = Repository::employee()->employeeForRequest($this->employeeRequest);
+        }
+
         $fillData = array_merge(
             $response->map(
                 $validatedData,
@@ -120,7 +143,9 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
             ),
             [
                 'employee_id' => $employeeUuid ? $employee?->id : $this->employeeRequest->employeeId,
-                'sync_status' => ($employeeUuid && !$employee) ? JobStatus::PARTIAL->value : JobStatus::COMPLETED->value,
+                'sync_status' => $remoteStatus === RequestStatus::APPROVED && !$employee
+                    ? JobStatus::PARTIAL->value
+                    : JobStatus::COMPLETED->value,
                 'inserted_at' => Carbon::parse($validatedData['inserted_at'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s') ?? Carbon::now(),
             ],
         );
@@ -132,15 +157,84 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
                 ->format('Y-m-d H:i:s');
         }
 
-        $this->employeeRequest->fill($fillData);
+        try {
+            DB::transaction(function () use ($fillData, $response): void {
+                $this->employeeRequest->fill($fillData);
 
-        $this->employeeRequest->save();
+                $this->employeeRequest->save();
 
-        $revisionData['data'] = EHealth::employeeRequest()->mapRevisionData($response);
-        $revisionData['ehealth_response'] = [ 'data' => $response->getData()];
-        $revisionData['status'] = RevisionStatus::APPLIED->value;
+                $revisionData['data'] = EHealth::employeeRequest()->mapRevisionData($response);
 
-        Repository::revision()->saveRevision($this->employeeRequest, $revisionData);
+                // A batch may have superseded this revision while the details were being fetched.
+                $revision = $this->employeeRequest->revision()->lockForUpdate()->first();
+                $targetEmployeeUuid = data_get($revision?->data, 'employee_uuid');
+
+                if (filled($targetEmployeeUuid)) {
+                    $revisionData['data']['employee_uuid'] = $targetEmployeeUuid;
+                }
+
+                $revisionData['ehealth_response'] = [ 'data' => $response->getData()];
+                if ($revision?->status !== RevisionStatus::OUTDATED) {
+                    $revisionData['status'] = RevisionStatus::APPLIED->value;
+                }
+
+                Repository::revision()->saveRevision($this->employeeRequest, $revisionData);
+            });
+        } catch (Throwable $exception) {
+            Log::error('[EmployeeRequestDetailsUpsert] Failed to save employee request details', [
+                'employee_request_id' => $this->employeeRequest->id,
+                'legal_entity_id' => $this->legalEntity?->id,
+                'exception_type' => $exception::class,
+                'error_code' => $exception->getCode(),
+                'error' => $exception instanceof QueryException ? null : $exception->getMessage(),
+            ]);
+
+            throw $exception;
+        }
+
+        // Commit the details before reconciling each party in its own transaction.
+        $this->linkEmployeesAfterLastRequest($employee);
+    }
+
+    /**
+     * Postpone employee account linking until the request chain finishes, including regular sync retries.
+     *
+     * Pass the accumulated employee IDs to the next request job. After the last request,
+     * include stored completed approvals, link each position and synchronize roles once per party.
+     *
+     * @param  Employee|null  $employee  The position resolved for the current approved request, if any.
+     * @return void
+     * @throws Throwable
+     */
+    protected function linkEmployeesAfterLastRequest(?Employee $employee): void
+    {
+        // If the employee exists and has a party ID, queue its ID for account linking after the last request.
+        if ($employee?->partyId) {
+            $this->pendingEmployeeIds[$employee->id] = $employee->id;
+        }
+
+        // Another request may change the email for the same position, even on a different page.
+        if (!$this->standalone && $this->nextEntity instanceof self) {
+            $this->nextEntity->addPendingEmployeeIds($this->pendingEmployeeIds);
+
+            return;
+        }
+
+        // Stored completed approvals may still need account updates even when the current list is empty.
+        Repository::employee()->syncEmployeeAccounts($this->pendingEmployeeIds, $this->legalEntity);
+    }
+
+    /**
+     * Include employees processed by earlier details jobs, even when their requests are already completed.
+     *
+     * @param  array<int, int>  $employeeIds
+     * @return void
+     */
+    public function addPendingEmployeeIds(array $employeeIds): void
+    {
+        foreach ($employeeIds as $employeeId) {
+            $this->pendingEmployeeIds[$employeeId] = $employeeId;
+        }
     }
 
     /**

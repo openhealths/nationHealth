@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models\Employee;
 
 use App\Casts\EHealthDateCast;
+use App\Enums\JobStatus;
 use App\Enums\Status;
 use App\Enums\User\Role;
 use App\Models\Declaration;
@@ -20,6 +21,7 @@ use Database\Factories\Employee\EmployeeFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -54,8 +56,8 @@ class Employee extends BaseEmployee
     public function specialityLabels(): array
     {
         return $this->specialities->where('specialityOfficio', true)->map(
-            fn ($speciality): ?string =>
-            $this->employeeDictionaryLabel('SPECIALITY_TYPE', $speciality->speciality)
+            fn($speciality): ?string
+            => $this->employeeDictionaryLabel('SPECIALITY_TYPE', $speciality->speciality),
         )->filter()->unique()->values()->all();
     }
 
@@ -66,7 +68,7 @@ class Employee extends BaseEmployee
         }
         try {
             $basics = app(\App\Services\Dictionary\DictionaryManager::class)->basics();
-            $dictionary = $basics->firstWhere('name', $name) ?? $basics->firstWhere('name', 'eHealth/'.$name);
+            $dictionary = $basics->firstWhere('name', $name) ?? $basics->firstWhere('name', 'eHealth/' . $name);
 
             // Historical employees may still use a deactivated dictionary value.
             return collect($dictionary['values'] ?? [])->firstWhere('code', $code)['description'] ?? null;
@@ -76,6 +78,16 @@ class Employee extends BaseEmployee
     }
 
     // --- EMPLOYEE-SPECIFIC RELATIONS ---
+
+    /**
+     * The account assigned directly to this position.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     /**
      * The users that belong to the employee
@@ -124,7 +136,7 @@ class Employee extends BaseEmployee
     {
         return $this->belongsToMany(
             Declaration::class,
-            'reorganization_employee_declarations'
+            'reorganization_employee_declarations',
         )
             ->using(ReorganizationEmployeeDeclaration::class)
             ->withPivot([
@@ -133,7 +145,7 @@ class Employee extends BaseEmployee
                 'declaration_uuid',
                 'person_uuid',
                 'declaration_number',
-                'authorize_with'
+                'authorize_with',
             ]);
     }
 
@@ -157,7 +169,7 @@ class Employee extends BaseEmployee
      * exception does not make reorganized employees eligible for those operations.
      *
      * @param  Builder  $query
-     * @param  LegalEntity|null  $legalEntity Target entity for declaration listing or synchronization; omit for APPROVED-only selection.
+     * @param  LegalEntity|null  $legalEntity  Target entity for declaration listing or synchronization; omit for APPROVED-only selection.
      * @return Builder
      */
     #[Scope]
@@ -169,6 +181,22 @@ class Employee extends BaseEmployee
             ? [Status::APPROVED, Status::REORGANIZED]
             : [Status::APPROVED])
             ->whereIsActive(true);
+    }
+
+    /**
+     * Select the user's active OWNER positions across all parties in the legal entity.
+     * Match employees.user_id directly; employee_users links do not grant OWNER access.
+     * Require is_active = true and APPROVED status, also allowing REORGANIZED when the legal entity is reorganized.
+     *
+     * @param  Builder  $query
+     * @param  int  $userId
+     * @param  LegalEntity|null  $legalEntity  Null selects positions without a legal entity and requires APPROVED status.
+     * @return Builder
+     */
+    #[Scope]
+    protected function activeOwnerForUser(Builder $query, int $userId, ?LegalEntity $legalEntity): Builder
+    {
+        return $query->activeOwners($legalEntity)->whereUserId($userId);
     }
 
     /**
@@ -223,14 +251,41 @@ class Employee extends BaseEmployee
         return $query->forParty($user->partyId)->whereLegalEntityId($legalEntity->id)->active();
     }
 
+    /**
+     * Positions eligible for account recovery from synchronized approved edits during login.
+     *
+     * @param  User  $user
+     * @param  LegalEntity  $legalEntity
+     * @param  Builder<Employee>  $query
+     * @param  Builder<EmployeeRequest>  $approvedRequests
+     * @return Builder<Employee>
+     */
+    #[Scope]
+    protected function forApprovedEditLogin(Builder $query, User $user, LegalEntity $legalEntity, Builder $approvedRequests): Builder
+    {
+        return $query->whereLegalEntityId($legalEntity->id)
+            ->active($legalEntity)
+            ->whereNotNull('party_id')
+            ->whereIn('id', (clone $approvedRequests)
+                ->whereEmail($user->email)
+                ->whereNull('start_date')
+                ->where('sync_status', JobStatus::COMPLETED->value)
+                ->select('employee_id'))
+            ->where(fn(Builder $query) => $query->whereNull('user_id')
+                // Sync may have retained the previous account until the new email's first login.
+                ->orWhereHas('user', fn(Builder $account) => $account->whereKeyNot($user->id)
+                    ->whereColumn('users.party_id', 'employees.party_id'))
+                ->when($user->partyId === null, fn(Builder $query) => $query->orWhere('user_id', $user->id)));
+    }
+
     public function scopeEmployeeInstance(Builder $query, int $userId, string $legalEntityUUID, array $roles, bool $isInclude = false): void
     {
-        $query->whereHas('party.users', fn ($q) => $q->where('users.id', $userId))
+        $query->whereHas('party.users', fn($q) => $q->where('users.id', $userId))
             ->where('legal_entity_uuid', $legalEntityUUID)
             ->when(
                 $isInclude,
-                fn ($q) => $q->whereIn('employee_type', $roles),
-                fn ($q) => $q->whereNotIn('employee_type', $roles)
+                fn($q) => $q->whereIn('employee_type', $roles),
+                fn($q) => $q->whereNotIn('employee_type', $roles),
             );
     }
 
@@ -249,7 +304,7 @@ class Employee extends BaseEmployee
     {
         $query->whereIn('employee_type', $employeeTypes)
             ->where('status', $status)
-            ->whereHas('party.users', fn ($q) => $q->where('users.id', $userId))
+            ->whereHas('party.users', fn($q) => $q->where('users.id', $userId))
             ->where('legal_entity_id', $legalEntityId)
             ->forParty($partyId);
     }
@@ -305,15 +360,23 @@ class Employee extends BaseEmployee
     }
 
     /**
-     * Scope to find active OWNERS for a specific legal entity.
+     * Select active OWNER positions with a directly assigned user, newest first, across all parties in the legal entity.
+     * Passing an ID keeps APPROVED-only selection; passing a reorganized LegalEntity also includes REORGANIZED positions.
+     * Null selects APPROVED positions without a legal entity.
+     *
+     * @param  Builder  $query
+     * @param  int|LegalEntity|null  $legalEntityId  An ID for APPROVED-only selection, or the model to use its reorganization status.
+     * @return Builder
      */
     #[Scope]
-    protected function activeOwners(Builder $query, int $legalEntityId): Builder
+    protected function activeOwners(Builder $query, int|LegalEntity|null $legalEntityId): Builder
     {
+        $legalEntity = $legalEntityId instanceof LegalEntity ? $legalEntityId : null;
+        $legalEntityId = $legalEntity instanceof LegalEntity ? $legalEntity->id : $legalEntityId;
+
         return $query->where('legal_entity_id', $legalEntityId)
             ->where('employee_type', Role::OWNER)
-            ->where('status', Status::APPROVED)
-            ->where('is_active', true)
+            ->active($legalEntity)
             ->whereNotNull('user_id')
             ->orderBy('inserted_at', 'desc');
     }
@@ -393,13 +456,15 @@ class Employee extends BaseEmployee
      * Check if the employee was created at or after the given time.
      *
      * Used to determine employees that should be available to a user based on their effective creation time.
+     * Returns false when the employee's creation date is unknown.
      *
      * @param  string  $time  The reference time to compare against
      * @return bool
      */
     public function isCreatedAtOrAfter(string $time): bool
     {
-        return Carbon::parse($this->insertedAt)->greaterThanOrEqualTo(Carbon::parse($time));
+        return $this->insertedAt !== null
+            && Carbon::parse($this->insertedAt)->greaterThanOrEqualTo(Carbon::parse($time));
     }
 
     /**
@@ -451,7 +516,7 @@ class Employee extends BaseEmployee
             ->where('status', Status::APPROVED->value)
             ->where(function (Builder $query) use ($userId) {
                 $query->where('user_id', $userId)
-                    ->orWhereHas('users', static fn (Builder $users) => $users->where('users.id', $userId));
+                    ->orWhereHas('users', static fn(Builder $users) => $users->where('users.id', $userId));
             })
             ->exists();
     }
@@ -472,7 +537,7 @@ class Employee extends BaseEmployee
 
         return [
             'eHealth/ICD10_AM/condition_codes' => $employeeTypeRestrictions['eHealth/ICD10_AM/condition_codes'] ?? [],
-            'eHealth/ICPC2/condition_codes' => $employeeTypeRestrictions['eHealth/ICPC2/condition_codes'] ?? []
+            'eHealth/ICPC2/condition_codes' => $employeeTypeRestrictions['eHealth/ICPC2/condition_codes'] ?? [],
         ];
     }
 

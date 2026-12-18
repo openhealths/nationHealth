@@ -170,10 +170,13 @@ class EmployeeRequestProcessor
      * The request gets applied_at in the application timezone and the COMPLETED sync status;
      * its inserted_at keeps the creation time.
      * A party without UUID in the revision gets the party UUID of the matched eHealth employee.
+     * New positions use the eHealth activity flag, or their APPROVED status when the response omits the flag.
+     * Applying a request to an existing position preserves its activity.
      *
      * @param  EmployeeRequest  $request  The local request entity.
      * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation);
      *                              party_uuid is the party UUID of the validated eHealth employee.
+     * @return void
      * @throws \Throwable
      */
     public function applyApprovedRequest(EmployeeRequest $request, array $eHealthData): void
@@ -184,6 +187,8 @@ class EmployeeRequestProcessor
         ]);
 
         DB::transaction(function () use ($request, $eHealthData) {
+            $isCreationRequest = $request->employeeId === null && $request->isCreationRequest();
+
             // 1. Prepare Local Data (Source of Truth for content)
             $revisionData = $request->revision->data;
             $mappedLocalData = EHealth::employeeRequest()->mapCreate($revisionData);
@@ -202,11 +207,13 @@ class EmployeeRequestProcessor
             // 2. Resolve Employee and Party UUIDs (from eHealth request details or Tax ID search)
             $employeeUuid = $eHealthData['employee_id'] ?? $eHealthData['employee_uuid'] ?? null;
             $partyUuid = $eHealthData['party_uuid'] ?? null;
+            $isActive = $eHealthData['is_active'] ?? null;
 
             if (!$employeeUuid) {
                 $remoteEmployee = $this->resolveRemoteEmployee($request, $taxId);
                 $employeeUuid = $remoteEmployee['uuid'] ?? null;
                 $partyUuid = data_get($remoteEmployee, 'party.uuid') ?? $partyUuid;
+                $isActive = $remoteEmployee['is_active'] ?? $isActive;
             }
 
             if (!$employeeUuid) {
@@ -259,7 +266,7 @@ class EmployeeRequestProcessor
 
             // 5. Merge Data: Revision (Base) + System Overrides
             $finalEmployeeData = array_merge(
-                $mappedLocalData['employee'],
+                Arr::except($mappedLocalData['employee'], ['is_active']),
                 $systemOverrides
             );
 
@@ -271,6 +278,7 @@ class EmployeeRequestProcessor
                 $employee->legalEntityId = $request->legalEntityId;
                 $employee->userId = $request->userId;
                 $employee->status = $systemOverrides['status'] ?? Status::APPROVED->value;
+                $employee->isActive = $isActive ?? ($employee->status === Status::APPROVED);
 
                 if ($request->partyId) {
                     $employee->partyId = $request->partyId;
@@ -317,7 +325,7 @@ class EmployeeRequestProcessor
 
             // 11. Finalize Request Status (applied_at = remote updated_at; inserted_at keeps the creation time)
             $appliedAt = $this->remoteAppliedAt($eHealthData);
-            if (blank($employee->insertedAt)) {
+            if ($isCreationRequest && $employee->insertedAt === null) {
                 $employee->insertedAt = $appliedAt;
                 $employee->save();
             }
@@ -568,9 +576,10 @@ class EmployeeRequestProcessor
             }
         }
 
-        // Logic to insert missing requests from eHealth that don't exist locally
+        // Insert missing requests from this eHealth page that don't exist locally.
         $localEmployeeRequestUuids = EmployeeRequest::query()
             ->filterByLegalEntityId($legalEntity->id)
+            ->whereIn('uuid', $eHealthRequests->keys())
             ->pluck('uuid')
             ->toArray();
 
@@ -601,9 +610,16 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * Assigns the employee type role to the users of the employee party for every guard of the user model that has
+     * Links the request user to the party. For an active position, assigns the employee type role
+     * to the users of the employee party for every guard of the user model that has
      * this role globally or in the legal entity of the request
-     * and restores the default guard and the permissions team afterwards.
+     * and restores the default guard and the permissions team afterwards. Explicitly reloads roles in the request's
+     * legal entity context so role assignment also works when lazy loading is disabled.
+     *
+     * @param  Employee  $employee
+     * @param  int  $legalEntityId
+     * @param  int|null  $requestUserId
+     * @return void
      */
     protected function assignUserRoles(Employee $employee, int $legalEntityId, ?int $requestUserId = null): void
     {
@@ -614,6 +630,10 @@ class EmployeeRequestProcessor
                 $user->partyId = $employee->partyId;
                 $user->save();
             }
+        }
+
+        if (!$employee->isActive) {
+            return;
         }
 
         $users = $employee->party->users()->get();
@@ -658,7 +678,7 @@ class EmployeeRequestProcessor
                 setPermissionsTeamId($legalEntityId);
 
                 foreach (array_intersect($guards, Guard::getNames($user)->all()) as $guard) {
-                    if ($user->unsetRelation('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
+                    if ($user->unsetRelation('roles')->loadMissing('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
                         continue;
                     }
 

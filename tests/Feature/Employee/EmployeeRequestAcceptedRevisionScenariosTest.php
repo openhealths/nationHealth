@@ -104,9 +104,14 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
     }
 
     /**
+     * Create a revision with synthetic party, document, and phone data.
+     *
+     * @param  LegalEntity  $legalEntity
      * @param  array<string, mixed>  $partyOverrides
      * @param  array<string, mixed>  $employeeOverrides
      * @param  array<string, mixed>  $requestOverrides
+     * @param  string|null  $createdAt
+     * @return EmployeeRequest
      */
     private function makeRequestWithRevision(
         LegalEntity $legalEntity,
@@ -140,7 +145,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
                     'last_name' => 'Тестовий',
                     'second_name' => null,
                     'phones' => [
-                        ['type' => 'MOBILE', 'number' => '+380501111111'],
+                        ['type' => 'MOBILE', 'number' => '+380000000001'],
                     ],
                     'documents' => [
                         ['type' => 'PASSPORT', 'number' => 'AA111111'],
@@ -155,7 +160,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
                     ['type' => 'PASSPORT', 'number' => 'AA111111'],
                 ],
                 'phones' => $partyOverrides['phones'] ?? [
-                    ['type' => 'MOBILE', 'number' => '+380501111111'],
+                    ['type' => 'MOBILE', 'number' => '+380000000001'],
                 ],
             ],
         ]);
@@ -198,7 +203,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         $processor->processBatch($remoteBatch, $legalEntity);
     }
 
-    /** @return array{LegalEntity, Employee, EmployeeRequest, EmployeeRequest} */
+    /**
+     * Create older and newer revisions with distinct synthetic contact details.
+     *
+     * @return array{LegalEntity, Employee, EmployeeRequest, EmployeeRequest}
+     */
     private function makeBatchEditPair(): array
     {
         $legalEntity = $this->makeLegalEntity();
@@ -218,7 +227,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
             $legalEntity,
             partyOverrides: [
                 'first_name' => 'Новий',
-                'phones' => [['type' => 'MOBILE', 'number' => '+380509999999']],
+                'phones' => [['type' => 'MOBILE', 'number' => '+380000000002']],
                 'documents' => [['type' => 'PASSPORT', 'number' => 'BB222222']],
             ],
             requestOverrides: ['employee_id' => $employee->id],
@@ -228,6 +237,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         return [$legalEntity, $employee, $older, $newer];
     }
 
+    /**
+     * Apply the latest revision's synthetic contact details and close superseded revisions.
+     *
+     * @return void
+     */
     #[Test]
     public function batchAppliesLatestContentAndClosesOlderEdits(): void
     {
@@ -244,9 +258,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         ], $legalEntity);
 
         $this->assertSame('Новий', $employee->party->fresh()->firstName);
-        $this->assertSame(['+380509999999'], $employee->party->phones()->pluck('number')->all());
+        $this->assertSame(['+380000000002'], $employee->party->phones()->pluck('number')->all());
         $this->assertSame(['BB222222'], $employee->party->documents()->pluck('number')->all());
         $this->assertSame(RequestStatus::APPROVED, $newer->fresh()->status);
+        $this->assertNotNull($newer->fresh()->appliedAt);
+        $this->assertNull($employee->fresh()->insertedAt);
         $this->assertSame(RevisionStatus::APPLIED, $newer->revision->fresh()->status);
         $this->assertSame(RequestStatus::APPROVED, $older->fresh()->status);
         $this->assertSame(RevisionStatus::OUTDATED, $older->revision->fresh()->status);
@@ -420,6 +436,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         $this->assertSame(EmployeeRequestProcessor::OUTCOME_APPROVED, $result['outcome']);
     }
 
+    /**
+     * Select only the latest approved party edit when synthetic contact details differ.
+     *
+     * @return void
+     */
     #[Test]
     public function consecutive_party_edits_apply_only_latest_approved_in_batch(): void
     {
@@ -432,7 +453,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
             $legalEntity,
             partyOverrides: [
                 'first_name' => 'Старий',
-                'phones' => [['type' => 'MOBILE', 'number' => '+380501111111']],
+                'phones' => [['type' => 'MOBILE', 'number' => '+380000000001']],
                 'documents' => [['type' => 'PASSPORT', 'number' => 'AA111111']],
             ],
             requestOverrides: ['employee_id' => $employee->id, 'email' => $user->email],
@@ -442,7 +463,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
             $legalEntity,
             partyOverrides: [
                 'first_name' => 'Новий',
-                'phones' => [['type' => 'MOBILE', 'number' => '+380509999999']],
+                'phones' => [['type' => 'MOBILE', 'number' => '+380000000002']],
                 'documents' => [['type' => 'PASSPORT', 'number' => 'BB222222']],
             ],
             requestOverrides: ['employee_id' => $employee->id, 'email' => $user->email],
