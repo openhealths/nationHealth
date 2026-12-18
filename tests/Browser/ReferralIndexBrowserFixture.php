@@ -76,7 +76,7 @@ class ReferralIndexBrowserFixture extends ReferralTest
         $component->call('openTakeIntoWorkModal', 'ready')->assertSet('showTakeIntoWorkModal', true);
         $fixtures['program'] = $this->capture($component);
         $component->set('takeIntoWorkForm.programId', 'program-id')->call('process')
-            ->assertSet('searchResults.9.status', 'in_progress');
+            ->assertSet('searchResults.9.program_processing_status', 'in_progress');
         $fixtures['process'] = $this->capture($component);
 
         // Also exercise the short table where a dropdown cannot fit inside its scroll container.

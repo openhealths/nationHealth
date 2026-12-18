@@ -773,7 +773,17 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
                     ->orWhereDate('end_date', '>', today())
             )
             ->whereIn('employee_type', $roleValues)
-            ->get(['id', 'uuid', 'party_id', 'employee_type', 'position', 'division_id'])
+            ->get([
+                'id',
+                'uuid',
+                'party_id',
+                'employee_type',
+                'position',
+                'division_id',
+                'division_uuid',
+                'legal_entity_id',
+                'legal_entity_uuid',
+            ])
             ->each(fn (Employee $employee) => $employee->setRelation('party', $this->party));
 
         return ($employees ?? collect())->sortBy(

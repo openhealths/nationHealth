@@ -17,6 +17,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 use App\Classes\eHealth\EHealth;
 use App\Enums\JobStatus;
+use App\Enums\Person\ServiceRequestProgramStatus;
 use App\Enums\Person\ServiceRequestStatus;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Exceptions\MedicalEvents\ReferralQualificationException;
@@ -195,7 +196,7 @@ class ReferralIndex extends Component
 
                 return;
             }
-            $this->markTakenIntoWork($uuid, $programId, $response);
+            $this->markTakenIntoWork($uuid, $programId);
         } catch (ReferralQualificationException $e) {
             $this->addError('takeIntoWorkForm.programId', $e->getMessage());
             $this->flashOperationError($e);
@@ -229,7 +230,7 @@ class ReferralIndex extends Component
             if ($response['submissionPending']) {
                 $this->pendingUsages[$uuid] = $usage;
             } else {
-                $this->markTakenIntoWork($uuid, $usage['programId'], $response);
+                $this->markTakenIntoWork($uuid, $usage['programId']);
             }
         } catch (EHealthValidationException $exception) {
             $this->flashOperationError($exception);
@@ -531,12 +532,13 @@ class ReferralIndex extends Component
      *
      * @param  string  $uuid
      * @param  string  $programId
-     * @param  array  $response
      * @return void
      */
-    private function markTakenIntoWork(string $uuid, string $programId, array $response): void
+    private function markTakenIntoWork(string $uuid, string $programId): void
     {
-        $this->updateSearchResult($uuid, ServiceRequestStatus::IN_PROGRESS->value, $response);
+        $this->updateSearchResult($uuid, ServiceRequestStatus::ACTIVE->value, [
+            'program_processing_status' => ServiceRequestProgramStatus::IN_PROGRESS->value,
+        ]);
         $this->updateSearchResultProgram($uuid, $programId);
 
         Session::flash('success', __('referrals.messages.taken_into_work'));
