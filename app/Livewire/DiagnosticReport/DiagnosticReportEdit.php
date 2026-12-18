@@ -167,7 +167,7 @@ class DiagnosticReportEdit extends DiagnosticReportComponent
 
         $referral->loadMissing('category');
         $category = strtolower((string) ($referral->category?->text ?? ''));
-        $services = collect($this->dictionaries['custom/services'] ?? []);
+        $services = dictionary()->services()->flattened();
         $diagnosticReportCategories = array_keys(
             $this->dictionaries['eHealth/diagnostic_report_categories'] ?? []
         );

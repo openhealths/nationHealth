@@ -205,7 +205,7 @@ class PatientReferralsPhase6Test extends TestCase
         }
 
         $edit = new DiagnosticReportEdit();
-        $edit->dictionaries = [...$component->dictionaries, 'custom/services' => $services];
+        $edit->dictionaries = $component->dictionaries;
         foreach ($component->availableReferrals as $referral) {
             [$category, , $reportAllowed] = $expected[$referral['id']];
             $this->assertSame($category === null
