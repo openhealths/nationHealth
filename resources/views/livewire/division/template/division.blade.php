@@ -501,7 +501,9 @@
                                     :streets="$streets"
                                     :readonly="$readonly"
                                     class="form-row-3 mt-8"
-                                />
+                                >
+                                    <x-forms.mountain-group />
+                                </x-forms.addresses-search>
 
                                 @if (legalEntity()->type->name === LegalEntity::TYPE_OUTPATIENT)
                                     <div class="form-row-3">
@@ -530,35 +532,11 @@
                                             :streets="$receptionStreets"
                                             :readonly="$readonly"
                                             class="form-row-3 mt-8"
-                                        />
-                                    </div>
-
-                                @endif
-
-                                <div class="form-row-3">
-                                    <div
-                                        class="form-group checkbox-group"
-                                        x-data="{ isMountainGroup: @js($this->divisionForm->division['mountainGroup'] ?? false) }"
-                                    >
-                                        <input
-                                            id="mountain_group"
-                                            type="checkbox"
-                                            :checked="isMountainGroup"
-                                            class="default-checkbox text-blue-500 focus:ring-blue-300"
-                                            disabled
-                                        />
-
-                                        <label
-                                            for="mountain_group"
-                                            class="ms-2 text-sm font-medium"
-                                            :class="isMountainGroup
-                                                ? 'text-black dark:text-gray-300'
-                                                : 'text-gray-400 dark:text-gray-500'"
                                         >
-                                            {{ __('forms.mountainous_status') }}
-                                        </label>
+                                            <x-forms.mountain-group />
+                                        </x-forms.addresses-reception>
                                     </div>
-                                </div>
+                                @endif
 
                                 @if (!$readonly)
                                     <div class="mt-auto pt-6">
