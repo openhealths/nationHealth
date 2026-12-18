@@ -4,8 +4,8 @@
     <legend class="legend">{{ __('equipments.additional_data') }}</legend>
 
     <div class="form-row-2">
-        <div class="form-group group">
-            @if ($context === 'view')
+        @if ($context === 'view')
+            <div class="form-group group">
                 <input
                     value="{{ $this->equipment->division?->name }}"
                     type="text"
@@ -16,22 +16,20 @@
                     disabled
                     readonly
                 />
-            @else
-                <select wire:model="form.divisionId" name="divisionId" id="divisionId" class="peer input-select">
-                    <option value="" selected>{{ __('forms.select') }}</option>
-                    @foreach ($divisions as $key => $division)
-                        <option value="{{ $division['uuid'] }}">{{ $division['name'] }}</option>
-                    @endforeach
-                </select>
-            @endif
-            <label for="divisionId" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
-                {{ __('forms.division_name') }}
-            </label>
-
-            @error('form.divisionId')
-                <p class="text-error">{{ $message }}</p>
-            @enderror
-        </div>
+                <label for="divisionId" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
+                    {{ __('forms.division_name') }}
+                </label>
+            </div>
+        @else
+            <x-forms.combobox
+                :options="$divisions"
+                bind="form.divisionId"
+                bindValue="uuid"
+                bindParam="name"
+                :label="__('forms.division_name')"
+                :is-clearable="true"
+            />
+        @endif
 
         <div class="form-group group">
             <input
@@ -95,7 +93,7 @@
                 type="text"
                 name="manufactureDate"
                 id="manufactureDate"
-                class="peer input datepicker-input pl-10"
+                class="peer datepicker-input input pl-10"
                 datepicker-max-date="{{ now()->format(config('app.date_format')) }}"
                 placeholder=" "
                 @disabled($context === 'view')
@@ -113,7 +111,7 @@
                 type="text"
                 name="expirationDate"
                 id="expirationDate"
-                class="peer input datepicker-input pl-10"
+                class="peer datepicker-input input pl-10"
                 placeholder=" "
                 @disabled($context === 'view')
             />
@@ -197,20 +195,13 @@
     </div>
 
     @if ($context === 'view')
-        <div class="form-group group">
-            <input
-                value="{{ data_get(collect($this->deviceDefinitions)->firstWhere('id', $form->deviceDefinitionId), 'name', $form->deviceDefinitionId) }}"
-                type="text"
-                name="deviceDefinitionId"
-                id="deviceDefinitionId"
-                placeholder=" "
-                class="peer input"
-                disabled
-                readonly
-            />
-
-            <label for="deviceDefinitionId" class="label"> {{ __('devices.definition_full') }} </label>
-        </div>
+        <x-forms.listbox
+            :options="filled($form->deviceDefinitionId) ? [$form->deviceDefinitionId => data_get(collect($this->deviceDefinitions)->firstWhere('id', $form->deviceDefinitionId), 'name', $form->deviceDefinitionId)] : []"
+            bind="form.deviceDefinitionId"
+            :label="__('devices.definition_full')"
+            placeholder=""
+            is-disabled="true"
+        />
     @else
         <x-forms.combobox
             :options="$this->deviceDefinitions"

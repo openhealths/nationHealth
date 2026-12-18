@@ -91,7 +91,7 @@ class EmployeeRole extends Model
         return $query->with([
             'employee:id,party_id',
             'employee.party:id,first_name,last_name,second_name',
-            'healthcareService:id,legal_entity_id,division_id,speciality_type,providing_condition',
+            'healthcareService:id,legal_entity_id,division_id,speciality_type,providing_condition,ehealth_inserted_at',
             'healthcareService.legalEntity:id',
             'healthcareService.division:id,name',
         ])

@@ -68,7 +68,7 @@ class ConditionView extends BasePatientComponent
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($condition->ehealthInsertedAt);
 
         $this->conditionId = $condition->id;
         $this->conditionUuid = $condition->uuid;

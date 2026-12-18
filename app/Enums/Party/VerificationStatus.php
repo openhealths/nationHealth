@@ -22,7 +22,6 @@ enum VerificationStatus: string
     case VERIFICATION_NEEDED = 'VERIFICATION_NEEDED';
     case VERIFICATION_NOT_NEEDED = 'VERIFICATION_NOT_NEEDED';
     case IN_REVIEW = 'IN_REVIEW';
-    case CHANGES_NEEDED = 'CHANGES_NEEDED';
 
     /**
      * eHealth dictionary of party verification status labels.
@@ -44,16 +43,6 @@ enum VerificationStatus: string
     ];
 
     /**
-     * Statuses offered by the verification status filter of GET /api/parties/verifications.
-     */
-    public const array LIST_FILTER_OPTIONS = [
-        self::VERIFICATION_NEEDED,
-        self::CHANGES_NEEDED,
-        self::NOT_VERIFIED,
-        self::VERIFIED,
-    ];
-
-    /**
      * Returns the translated label for status.
      */
     public function label(): string
@@ -68,7 +57,7 @@ enum VerificationStatus: string
     {
         return match ($this) {
             self::VERIFIED => 'badge-green',
-            self::VERIFICATION_NEEDED, self::IN_REVIEW, self::CHANGES_NEEDED => 'badge-yellow',
+            self::VERIFICATION_NEEDED, self::IN_REVIEW => 'badge-yellow',
             self::NOT_VERIFIED => 'badge-red',
             self::VERIFICATION_NOT_NEEDED => 'badge-dark',
         };

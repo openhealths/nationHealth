@@ -7,7 +7,7 @@
 
     // Resolve only divisions of the legal entity authorized for this request.
     $division = legalEntity()->divisions()->findOrFail($divisionId);
-    $divisionType = dictionary()->basics()->byName('DIVISION_TYPE')->where('code', $divisionForm->division['type'])->value('description');
+    $divisionType = $dictionaries['DIVISION_TYPE'][$divisionForm->division['type']] ?? '';
 @endphp
 
 @extends('livewire.division.template.division')
@@ -17,14 +17,19 @@
 @endsection
 
 @section('additional-buttons')
-    <div wire:key="division-actions-{{ $divisionForm->division['id'] }}-{{ $statusLabel }}" class="flex items-center gap-2">
-
+    <div
+        wire:key="division-actions-{{ $divisionForm->division['id'] }}-{{ $statusLabel }}"
+        class="flex items-center gap-2"
+    >
         @can('update', $division)
-            <a role="button" class="default-button cursor-pointer inline-flex items-center leading-none" href="{{ route('division.edit', [legalEntity(), $divisionForm->division['id']]) }}">
+            <a
+                role="button"
+                class="default-button inline-flex cursor-pointer items-center leading-none"
+                href="{{ route('division.edit', [legalEntity(), $divisionForm->division['id']]) }}"
+            >
                 {{ __('forms.edit') }}
             </a>
         @endcan
-
 
         @can('activate', $division)
             <button
@@ -35,7 +40,7 @@
                     actionTitle=@js(__('divisions.modals.activate.title'));
                     actionButtonText=@js(__('forms.activate'));
                 "
-                class="alternative-button cursor-pointer inline-flex items-center leading-none"
+                class="alternative-button inline-flex cursor-pointer items-center leading-none"
             >
                 {{ __('forms.activate') }}
             </button>
@@ -50,7 +55,7 @@
                     actionTitle=@js(__('divisions.modals.deactivate.title'));
                     actionButtonText=@js(__('forms.deactivate'));
                 "
-                class="alternative-button cursor-pointer inline-flex items-center leading-none"
+                class="alternative-button inline-flex cursor-pointer items-center leading-none"
             >
                 {{ __('forms.deactivate') }}
             </button>
@@ -65,7 +70,7 @@
                     actionTitle=@js(__('divisions.modals.delete.title'));
                     actionButtonText=@js(__('forms.delete'));
                 "
-                class="alternative-button cursor-pointer inline-flex items-center leading-none"
+                class="alternative-button inline-flex cursor-pointer items-center leading-none"
             >
                 {{ __('forms.delete') }}
             </button>

@@ -91,6 +91,9 @@
         ['label' => $patientName]
     ]"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
 
     <x-slot name="headerActions">

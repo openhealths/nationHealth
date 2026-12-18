@@ -5,6 +5,9 @@
     :hideNavigation="true"
     :title="__('episodes.edit_title', ['name' => $form->name])"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker />
+    </x-slot>
     <x-slot name="headerActions"></x-slot>
 
     <div class="breadcrumb-form shift-content max-w-4xl p-4 sm:p-8">

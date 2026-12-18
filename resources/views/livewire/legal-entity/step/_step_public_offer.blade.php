@@ -1,5 +1,5 @@
 <fieldset
-    class="mt-6 mb-16 max-w-7xl rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
+    class="fieldset mt-6"
     xmlns="http://www.w3.org/1999/html"
     x-data="{ title: '{{ __('forms.complete') }}', index: 8 }"
     x-init="typeof addHeader !== 'undefined' && addHeader(title, index)"
@@ -22,7 +22,7 @@
                 class="input peer"
                 readonly
             />
-            <label for="legalEntityRedirectUri" class="label z-10">
+            <label for="legalEntityRedirectUri" class="label z-10" title="{{ __('ehealth-marking.label') }}">
                 {{ __('legal-entity.security.redirect_uri') }}
             </label>
         </div>

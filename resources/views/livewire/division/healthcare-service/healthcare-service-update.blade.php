@@ -9,7 +9,11 @@
             ['label' => __('forms.services'), 'url' => route('healthcare-services.index', [legalEntity()])],
             ['label' => __('forms.medical_service')],
         ]"
-    ></x-header-navigation>
+    >
+        <x-slot name="titleMarker">
+            <x-ehealth-marker />
+        </x-slot>
+    </x-header-navigation>
 
     <div class="form shift-content">
         <fieldset class="fieldset">

@@ -563,13 +563,16 @@ class EncounterRepository extends BaseRepository
 
         return $encounters
             ->mapWithKeys(function (EncounterSql $encounter) use ($conditions): array {
-                $coding = $conditions->get($this->primaryConditionUuid($encounter))?->code?->coding->first();
+                $condition = $conditions->get($this->primaryConditionUuid($encounter));
+                $coding = $condition?->code?->coding->first();
 
+                // The date shown is the start of the encounter, while the code is worded as it was when the diagnosis was created
                 return [
                     $encounter->uuid => [
                         'ehealthInsertedAt' => convertToAppDateFormat($encounter->period?->start),
                         'codeCode' => $coding?->code,
                         'codeSystem' => $coding?->system,
+                        'codeInsertedAt' => $condition?->ehealthInsertedAt,
                         'type' => 'encounter',
                     ],
                 ];

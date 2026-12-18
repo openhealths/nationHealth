@@ -1,6 +1,16 @@
 <section class="section-form">
-    <x-header-navigation class="breadcrumb-form">
-        <x-slot name="title">{{ __('employee-roles.label') }}</x-slot>
+    <x-header-navigation
+        class="breadcrumb-form"
+        :title="__('employee-roles.new')"
+        :breadcrumbs="[
+            ['label' => __('forms.home'), 'url' => route('dashboard', [legalEntity()])],
+            ['label' => __('employee-roles.label'), 'url' => route('employee-role.index', [legalEntity()])],
+            ['label' => __('employee-roles.new')],
+        ]"
+    >
+        <x-slot name="titleMarker">
+            <x-ehealth-marker />
+        </x-slot>
     </x-header-navigation>
 
     <form class="form shift-content">

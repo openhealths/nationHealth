@@ -60,13 +60,15 @@ class EmployeeRequestsSyncAll extends EHealthJob
      * Get the next entity job to be scheduled after EmployeeRequestSync completes.
      *
      * If the job is standalone, returns a CompleteSync job for the current legal entity.
-     * Otherwise, returns a chain of EmployeeRequestDetailsUpsert jobs for employee requests with PARTIAL sync status.
+     * Otherwise, returns a chain of EmployeeRequestDetailsUpsert jobs for employee requests with PARTIAL sync status,
+     * followed by EmployeeDetailsUpsert jobs that store is_active of the positions created from applied requests.
      *
      * @return EHealthJob|null
      */
     protected function getNextEntityJob(): ?EHealthJob
     {
-        $nextEntity = $this->getEmployeeRequestDetailsStartJob($this->legalEntity, $this->nextEntity) ?? $this->nextEntity;
+        $employeeDetails = $this->getEmployeeDetailsStartJob($this->legalEntity, $this->nextEntity) ?? $this->nextEntity;
+        $nextEntity = $this->getEmployeeRequestDetailsStartJob($this->legalEntity, $employeeDetails) ?? $employeeDetails;
 
         return $this->standalone || !$nextEntity
             ? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin)

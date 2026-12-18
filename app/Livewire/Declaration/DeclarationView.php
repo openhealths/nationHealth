@@ -6,6 +6,7 @@ namespace App\Livewire\Declaration;
 
 use App\Models\Declaration;
 use App\Models\LegalEntity;
+use Carbon\CarbonImmutable;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -36,8 +37,18 @@ class DeclarationView extends Component
 
     public function mount(LegalEntity $legalEntity, Declaration $declaration): void
     {
-        $this->dictionary = dictionary()->basics()->byName('POSITION')->asCodeDescription()->toArray();
-        $this->declarationReasons = dictionary()->basics()->byName('DECLARATION_REASONS')->asCodeDescription()->toArray();
+        // The page only names stored values, in the wording they had when the declaration was created.
+        // The creation moment is stored in UTC without an offset and the model has no cast for it.
+        $insertedAt = CarbonImmutable::parse($declaration->insertedAt, 'UTC');
+
+        $this->dictionary = dictionary()->basics()
+            ->byName('POSITION', onlyActive: false)
+            ->asCodeDescription($insertedAt)
+            ->toArray();
+        $this->declarationReasons = dictionary()->basics()
+            ->byName('DECLARATION_REASONS', onlyActive: false)
+            ->asCodeDescription($insertedAt)
+            ->toArray();
 
         $this->declaration = $declaration->load([
             'declarationRequest:id,data_to_be_signed,parent_declaration_uuid',
@@ -45,7 +56,7 @@ class DeclarationView extends Component
             'person:id,birth_date',
             'person.names',
             'employee.party:id,last_name,first_name,second_name',
-            'division:id,name'
+            'division:id,name',
         ]);
 
         $this->printableContent = $this->declaration->declarationRequest->dataToBeSigned['content'] ?? '';

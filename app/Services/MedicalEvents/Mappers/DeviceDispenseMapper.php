@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\MedicalEvents\Mappers;
 
-use App\Core\Arr;
 use App\Contracts\FhirMapperContract;
+use App\Core\Arr;
 use App\Enums\DeviceDispense\Status;
 use App\Services\MedicalEvents\FhirResource;
 use Carbon\CarbonImmutable;
@@ -23,8 +23,8 @@ class DeviceDispenseMapper implements FhirMapperContract
                     'quantity' => [
                         'value' => (int) $detail['quantity'],
                         'system' => 'device_unit',
-                        'code' => $detail['quantityCode'] ?? 'piece'
-                    ]
+                        'code' => $detail['quantityCode'] ?? 'piece',
+                    ],
                 ];
 
                 if ($detail['deviceSelectionType'] === 'model') {
@@ -33,7 +33,10 @@ class DeviceDispenseMapper implements FhirMapperContract
                         ->toIdentifier($detail['deviceDefinitionId']);
                 } else {
                     $result['deviceCode'] = FhirResource::make()
-                        ->coding('device_definition_classification_type', $detail['deviceCode'])
+                        ->coding(
+                            ($detail['deviceCodeSystem'] ?? '') ?: 'eHealth/assistive_devices',
+                            $detail['deviceCode'],
+                        )
                         ->toCodeableConcept();
                 }
 
@@ -56,7 +59,7 @@ class DeviceDispenseMapper implements FhirMapperContract
             'details' => $details,
             'encounter' => FhirResource::make()
                 ->coding('eHealth/resources', 'encounter')
-                ->toIdentifier($uuids['encounter'])
+                ->toIdentifier($uuids['encounter']),
         ];
 
         if (!$result['primarySource']) {
@@ -68,7 +71,7 @@ class DeviceDispenseMapper implements FhirMapperContract
         if (!empty($data['externalProviderName']) && !empty($data['externalProviderEdrpou'])) {
             $result['externalProvider'] = [
                 'providerLegalEntityName' => $data['externalProviderName'],
-                'providerLegalEntityEdrpou' => $data['externalProviderEdrpou']
+                'providerLegalEntityEdrpou' => $data['externalProviderEdrpou'],
             ];
         }
 
@@ -87,9 +90,12 @@ class DeviceDispenseMapper implements FhirMapperContract
         if (!empty($data['supportingInfo'])) {
             $result['supportingInfo'] = collect($data['supportingInfo'])
                 ->map(
-                    fn (array $info) => FhirResource::make()
-                        ->coding('eHealth/resources', $info['type'])
-                        ->toIdentifier($info['uuid'])
+                    fn(array $info) => FhirResource::make()
+                        ->coding(
+                            'eHealth/resources',
+                            $info['type'] === 'episode' ? 'episode_of_care' : $info['type'],
+                        )
+                        ->toIdentifier($info['uuid']),
                 )
                 ->values()
                 ->toArray();
@@ -117,8 +123,8 @@ class DeviceDispenseMapper implements FhirMapperContract
                 return [
                     'uuid' => $uuid,
                     'type' => $type,
-                    'ehealthInsertedAt' => $details['ehealthInsertedAt'] ?? null,
-                    'code' => $details['codeCode'] ?? null
+                    'ehealthInsertedAt' => convertToAppDateFormat($details['ehealthInsertedAt'] ?? null),
+                    'code' => $details['codeCode'] ?? null,
                 ];
             })
             ->values()
@@ -137,12 +143,13 @@ class DeviceDispenseMapper implements FhirMapperContract
             'whenHandedOverDate' => convertToAppDateFormat($whenHandedOver),
             'whenHandedOverTime' => $whenHandedOver ? CarbonImmutable::parse($whenHandedOver)->format('H:i') : '',
             'details' => collect(data_get($data, 'details', []))
-                ->map(static fn (array $detail): array => [
+                ->map(static fn(array $detail): array => [
                     'quantity' => (int) data_get($detail, 'quantity.value', 1),
                     'quantityCode' => data_get($detail, 'quantity.code', 'piece'),
                     'deviceSelectionType' => data_get($detail, 'device.identifier.value') ? 'model' : 'type',
                     'deviceCode' => data_get($detail, 'deviceCode.coding.0.code', ''),
-                    'deviceDefinitionId' => data_get($detail, 'device.identifier.value', '')
+                    'deviceCodeSystem' => data_get($detail, 'deviceCode.coding.0.system', ''),
+                    'deviceDefinitionId' => data_get($detail, 'device.identifier.value', ''),
                 ])
                 ->values()
                 ->toArray(),
@@ -153,7 +160,7 @@ class DeviceDispenseMapper implements FhirMapperContract
             'contextEpisodeId' => data_get($data, 'contextEpisodeId', ''),
             'legalEntityName' => data_get($data, 'performerLegalEntity.displayValue', ''),
             'performerName' => data_get($data, 'performer.displayValue', ''),
-            'createdDate' => convertToAppDateFormat(data_get($data, 'ehealthInsertedAt'))
+            'createdDate' => convertToAppDateFormat(data_get($data, 'ehealthInsertedAt')),
         ];
     }
 }

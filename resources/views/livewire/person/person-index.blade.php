@@ -17,24 +17,23 @@
                     @endcan
                 </div>
 
-                <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
-                    @icon('search-outline', 'w-4.5 h-4.5')
-                    <p>{{ __('patients.patient_search') }}</p>
-                </div>
+                <form wire:submit="searchForPerson">
+                    <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
+                        @icon('search-outline', 'w-4.5 h-4.5')
+                        <p>{{ __('patients.patient_search') }}</p>
+                    </div>
 
-                @include('livewire.person.parts.search-filter', ['context' => 'index'])
+                    @include('livewire.person.parts.search-filter', ['context' => 'index'])
 
-                <div class="mt-6 mb-9 flex gap-2">
-                    @can('viewAny', Person::class)
-                        <button wire:click.prevent="searchForPerson" class="button-primary flex items-center gap-2">
-                            @icon('search', 'w-4 h-4')
-                            <span>{{ __('forms.search') }}</span>
+                    <div class="mt-6 mb-9 flex gap-2">
+                        @can('viewAny', Person::class)
+                            <x-buttons.search />
+                        @endcan
+                        <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
+                            {{ __('forms.reset_all_filters') }}
                         </button>
-                    @endcan
-                    <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
-                        {{ __('forms.reset_all_filters') }}
-                    </button>
-                </div>
+                    </div>
+                </form>
             </x-slot>
         </x-header-navigation>
 

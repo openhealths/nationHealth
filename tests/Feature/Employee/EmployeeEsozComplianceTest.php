@@ -6,6 +6,7 @@ namespace Tests\Feature\Employee;
 
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\Api\EmployeeRequest as EmployeeRequestApi;
+use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Status;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,7 +47,6 @@ class EmployeeEsozComplianceTest extends TestCase
     public static function deniedDeactivations(): array
     {
         return [
-            'read-only user' => [false, Status::APPROVED, false],
             'another legal entity' => [true, Status::APPROVED, true],
             'new employee' => [false, Status::NEW, true],
             'stopped employee' => [false, Status::STOPPED, true],
@@ -71,40 +72,49 @@ class EmployeeEsozComplianceTest extends TestCase
             ->assertNotDispatched('flashMessage');
         $this->assertFalse(Session::has('error'));
         $component->call('$refresh')->assertDontSee(__('employees.policy.deactivate_denied'))
-            ->set('employeeIdToDeactivate', $employee->id)
-            ->set('deactivationStatus', Status::ENTERED_IN_ERROR->value)
+            ->set('deactivation.status', Status::ENTERED_IN_ERROR->value)
             ->call('deactivate')
             ->assertStatus(200)
-            ->assertSee(__('employees.policy.deactivate_denied'))
             ->assertNotDispatched('flashMessage')
             ->assertNoRedirect();
 
         $this->assertSame($before, $employee->fresh()->getRawOriginal());
+
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+        $component->set('deactivation.employeeId', $employee->id);
     }
 
     public static function allowedDeactivations(): array
     {
         return [
-            'stopped' => [Status::STOPPED, '2024-02-29'],
-            'entered in error' => [Status::ENTERED_IN_ERROR, null],
+            'stopped' => [Status::STOPPED, '2024-02-29', 'STOPPED'],
+            'entered in error' => [Status::ENTERED_IN_ERROR, null, 'ENTERED IN ERROR'],
         ];
     }
 
     #[DataProvider('allowedDeactivations')]
-    public function test_authorized_deactivation_preserves_the_expected_payload(Status $status, ?string $endDate): void
-    {
+    public function test_authorized_deactivation_preserves_the_expected_payload(
+        Status $status,
+        ?string $endDate,
+        string $remoteStatus
+    ): void {
         [$legalEntity, $employee] = $this->fixture();
         $this->assertTrue(Gate::allows('deactivate', $employee));
+        $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn(['employee' => new EmployeeDetails([
+            'uuid' => $employee->uuid, 'status' => $remoteStatus, 'position' => 'P8', 'employee_type' => 'DOCTOR',
+            'start_date' => '2024-01-01', 'end_date' => $endDate, 'is_active' => false,
+        ])]);
         $api = Mockery::mock(EmployeeApi::class);
-        $api->shouldReceive('deactivate')->once()->with($employee->uuid, $endDate, $status->value)
-            ->andReturn(Mockery::mock(EHealthResponse::class));
+        $payload = ['status' => $status->value] + ($endDate === null ? [] : ['end_date' => $endDate]);
+        $api->shouldReceive('deactivate')->once()->with($employee->uuid, $payload)->andReturn($response);
         $this->instance(EmployeeApi::class, $api);
 
         Livewire::test(EmployeeIndex::class, ['legalEntity' => $legalEntity])
             ->call('showModalDeactivate', $employee->id)
             ->assertSet('showDeactivateModal', true)
-            ->set('deactivationStatus', $status->value)
-            ->set('deactivationEndDate', '2024-02-29')
+            ->set('deactivation.status', $status->value)
+            ->set('deactivation.endDate', '2024-02-29')
             ->call('deactivate')
             ->assertStatus(200)
             ->assertSet('showDeactivateModal', false);

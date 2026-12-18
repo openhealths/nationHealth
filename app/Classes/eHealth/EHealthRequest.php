@@ -102,13 +102,14 @@ abstract class EHealthRequest extends PendingRequest
             throw new EHealthValidationException($response->json(), $this->errorTranslator());
         }
 
+        $exception = new EHealthResponseException($response, $this->errorTranslator());
         Log::error('eHealth request failed', [
             'status' => $response->status(),
             'url' => $url,
-            'body' => $response->body()
+            ...$exception->responseLogContext(),
         ]);
 
-        throw new EHealthResponseException($response, $this->errorTranslator());
+        throw $exception;
     }
 
     /**

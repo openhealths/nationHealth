@@ -50,8 +50,8 @@ class EmployeeRolePolicy
             return Response::denyWithStatus(404);
         }
 
-        // Legal entity can view only its own employee roles
-        if (!$employeeRole->healthcareService()->whereLegalEntityId(legalEntity()->id)->exists()) {
+        // Legal entity can view only its own employee roles. The loaded service is compared, as the list loads it per row
+        if ($employeeRole->healthcareService->legalEntityId !== legalEntity()->id) {
             return Response::denyWithStatus(404);
         }
 
@@ -73,7 +73,7 @@ class EmployeeRolePolicy
         }
 
         // Legal entity can synchronize only its own employee roles
-        if (!$employeeRole->healthcareService()->whereLegalEntityId(legalEntity()->id)->exists()) {
+        if ($employeeRole->healthcareService->legalEntityId !== legalEntity()->id) {
             return Response::denyWithStatus(404);
         }
 
@@ -130,7 +130,7 @@ class EmployeeRolePolicy
             return Response::denyWithStatus(404);
         }
 
-        // Can be created for legal entities with the following statuses.
+        // Can be deactivated for legal entities with the following statuses.
         if (!in_array(legalEntity()->status, ['ACTIVE', 'SUSPENDED'], true)) {
             return Response::denyWithStatus(404);
         }

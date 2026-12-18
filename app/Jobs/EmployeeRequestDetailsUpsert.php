@@ -4,30 +4,30 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealthResponse;
+use App\Core\Arr;
+use App\Core\EHealthJob;
+use App\Enums\Employee\RequestStatus;
+use App\Enums\Employee\RevisionStatus;
+use App\Enums\JobStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
-use RuntimeException;
-use Throwable;
-use App\Core\Arr;
-use Carbon\Carbon;
-use App\Models\User;
-use App\Core\EHealthJob;
-use App\Enums\JobStatus;
-use App\Models\LegalEntity;
-use App\Repositories\Repository;
-use App\Classes\eHealth\EHealth;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Queue\SerializesModels;
-use App\Classes\eHealth\EHealthResponse;
-use App\Enums\Employee\RequestStatus;
-use App\Enums\Employee\RevisionStatus;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
+use App\Models\LegalEntity;
+use App\Models\User;
+use App\Repositories\Repository;
+use Carbon\Carbon;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Middleware\RateLimited;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 class EmployeeRequestDetailsUpsert extends EHealthJob
 {
@@ -95,10 +95,14 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
                 $employeeUuid = EHealth::employeeRequest()
                     ->getEmployeeIdWithMisToken($this->employeeRequest->uuid)
                     ->validate()['employee_id'] ?? null;
-            } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException|ValidationException $e) {
+            } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException|RuntimeException|ValidationException $err) {
+                if ($err instanceof EHealthResponseException && $err->isCloudflareBlock()) {
+                    throw $err;
+                }
+
                 Log::warning('[EmployeeRequestDetailsUpsert] Employee id lookup failed', [
                     'employee_request_id' => $this->employeeRequest->id,
-                    'error' => $e->getMessage(),
+                    'error' => $err->getMessage(),
                 ]);
             }
         }
@@ -112,13 +116,13 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
                 $validatedData,
                 $this->legalEntity,
                 $employeeRequestUser?->id ?? null,
-                ($employee?->partyId ?? $employeeRequestPartyId) ?? $this->employeeRequest->partyId
+                ($employee?->partyId ?? $employeeRequestPartyId) ?? $this->employeeRequest->partyId,
             ),
             [
                 'employee_id' => $employeeUuid ? $employee?->id : $this->employeeRequest->employeeId,
                 'sync_status' => ($employeeUuid && !$employee) ? JobStatus::PARTIAL->value : JobStatus::COMPLETED->value,
                 'inserted_at' => Carbon::parse($validatedData['inserted_at'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s') ?? Carbon::now(),
-            ]
+            ],
         );
 
         // Only terminal eHealth decisions get applied_at — not details refresh of still-NEW rows.
@@ -132,7 +136,7 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
 
         $this->employeeRequest->save();
 
-        $revisionData['data'] = Ehealth::employeeRequest()->mapRevisionData($response);
+        $revisionData['data'] = EHealth::employeeRequest()->mapRevisionData($response);
         $revisionData['ehealth_response'] = [ 'data' => $response->getData()];
         $revisionData['status'] = RevisionStatus::APPLIED->value;
 
@@ -147,7 +151,7 @@ class EmployeeRequestDetailsUpsert extends EHealthJob
     protected function getAdditionalMiddleware(): array
     {
         return [
-            new RateLimited('ehealth-employee-request-get')
+            new RateLimited('ehealth-employee-request-get'),
         ];
     }
 

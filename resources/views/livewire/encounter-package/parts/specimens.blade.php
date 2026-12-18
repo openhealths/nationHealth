@@ -295,6 +295,7 @@
 
     <x-dialog-drawer x-model="openSpecimenDrawer" maxWidth="4/5" wire:ignore>
         <x-slot name="title">
+            <x-ehealth-marker />
             <span x-text="newSpecimen ? '{{ __('specimens.new_specimen') }}' : '{{ __('specimens.edit_specimen') }}'"></span>
         </x-slot>
 

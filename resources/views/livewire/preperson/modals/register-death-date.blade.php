@@ -16,6 +16,7 @@
             >
                 <div class="flex flex-col gap-6">
                     <h3 class="text-xl font-bold text-gray-900 dark:text-white">
+                        <x-ehealth-marker />
                         {{ __('preperson.register_death_title') }}
                     </h3>
 

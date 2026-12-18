@@ -42,7 +42,7 @@ class Condition extends Model
         'explanatory_letter',
         'ehealth_inserted_at',
         'ehealth_updated_at',
-        'stage_summary_id'
+        'stage_summary_id',
     ];
 
     protected $casts = [
@@ -51,7 +51,7 @@ class Condition extends Model
         'onset_date' => EHealthTimestampCast::class,
         'asserted_date' => EHealthTimestampCast::class,
         'ehealth_inserted_at' => EHealthTimestampCast::class,
-        'ehealth_updated_at' => EHealthTimestampCast::class
+        'ehealth_updated_at' => EHealthTimestampCast::class,
     ];
 
     protected $hidden = [
@@ -65,12 +65,12 @@ class Condition extends Model
         'severity_id',
         'stage_summary_id',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $appends = [
         'evidences',
-        'stage'
+        'stage',
     ];
 
     public function preperson(): BelongsTo
@@ -121,9 +121,9 @@ class Condition extends Model
     public function stage(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->stageSummary ? [
-                'summary' => $this->stageSummary->toArray()
-            ] : null
+            get: fn() => $this->stageSummary ? [
+                'summary' => $this->stageSummary->toArray(),
+            ] : null,
         );
     }
 
@@ -136,44 +136,50 @@ class Condition extends Model
                 return [
                     [
                         'codes' => $evidences
-                            ->filter(static fn (ConditionEvidence $evidence): bool => $evidence->codes !== null)
+                            ->filter(static fn(ConditionEvidence $evidence): bool => $evidence->codes !== null)
                             ->values()
-                            ->map(static fn (ConditionEvidence $evidence): array => $evidence->codes->toArray())
+                            ->map(static fn(ConditionEvidence $evidence): array => $evidence->codes->toArray())
                             ->toArray(),
                         'details' => $evidences
-                            ->filter(static fn (ConditionEvidence $evidence): bool => $evidence->details !== null)
+                            ->filter(static fn(ConditionEvidence $evidence): bool => $evidence->details !== null)
                             ->values()
-                            ->map(static fn (ConditionEvidence $evidence): array => $evidence->details->toArray())
-                            ->toArray()
-                    ]
+                            ->map(static fn(ConditionEvidence $evidence): array => $evidence->details->toArray())
+                            ->toArray(),
+                    ],
                 ];
-            }
+            },
         );
     }
 
-    public function getCodeDisplayAttribute(): ?string
+    /**
+     * Description of the condition's code, worded as it was when the condition was created, a code withdrawn since
+     * included, so that every page shows the same wording. ICD-10-AM codes are kept in their own table.
+     *
+     * @return Attribute
+     */
+    public function codeDisplay(): Attribute
     {
-        $coding = $this->code?->coding?->first();
-        if ($coding) {
-            $code = $coding->code;
+        return Attribute::make(
+            get: function (): ?string {
+                $coding = $this->code?->coding?->first();
 
-            if ($coding->system === 'eHealth/ICD10_AM/condition_codes') {
-                return Icd10::where('code', $code)->value('description') ?? $code;
-            }
-
-            try {
-                $dict = dictionary()->basics()->byName($coding->system);
-                if ($dict) {
-                    return $dict->asCodeDescription()->get($code) ?? $code;
+                if ($coding === null) {
+                    return null;
                 }
-            } catch (\Throwable $e) {
-                // ignore
-            }
 
-            return $code;
-        }
+                if ($coding->system === 'eHealth/ICD10_AM/condition_codes') {
+                    return Icd10::where('code', $coding->code)->value('description') ?? $coding->code;
+                }
 
-        return null;
+                $description = $coding->system === null ? null : dictionary()->basics()->descriptionAt(
+                    $coding->system,
+                    $coding->code,
+                    $this->ehealthInsertedAt,
+                );
+
+                return $description ?? $coding->code;
+            },
+        );
     }
 
     public function getCodeStringAttribute(): ?string
@@ -223,10 +229,10 @@ class Condition extends Model
     {
         return $query->forPatient($patient)->whereHas(
             'context',
-            static fn (Builder $identifier): Builder => $identifier->whereIn(
+            static fn(Builder $identifier): Builder => $identifier->whereIn(
                 'value',
-                Encounter::forLegalEntity($patient)->pluck('uuid')
-            )
+                Encounter::forLegalEntity($patient)->pluck('uuid'),
+            ),
         );
     }
 
@@ -244,10 +250,10 @@ class Condition extends Model
     {
         return $query->forPatient($patient)->whereHas(
             'context',
-            static fn (Builder $identifier): Builder => $identifier->whereIn(
+            static fn(Builder $identifier): Builder => $identifier->whereIn(
                 'value',
-                Encounter::inEpisodeOfLegalEntity($patient)->pluck('uuid')
-            )
+                Encounter::inEpisodeOfLegalEntity($patient)->pluck('uuid'),
+            ),
         );
     }
 
@@ -266,10 +272,10 @@ class Condition extends Model
     {
         return $query->forPatient($patient)->whereHas(
             'context',
-            static fn (Builder $identifier): Builder => $identifier->whereIn(
+            static fn(Builder $identifier): Builder => $identifier->whereIn(
                 'value',
-                Encounter::originatedInLegalEntity($patient)->pluck('uuid')
-            )
+                Encounter::originatedInLegalEntity($patient)->pluck('uuid'),
+            ),
         );
     }
 
@@ -293,10 +299,10 @@ class Condition extends Model
         }
 
         return $query->where(
-            static fn (Builder $condition): Builder => $condition->forLegalEntity($patient)
+            static fn(Builder $condition): Builder => $condition->forLegalEntity($patient)
                 ->orWhere(
-                    static fn (Builder $originated): Builder => $originated->inEncounterOriginatedInLegalEntity($patient)
-                )
+                    static fn(Builder $originated): Builder => $originated->inEncounterOriginatedInLegalEntity($patient),
+                ),
         );
     }
 
@@ -313,10 +319,10 @@ class Condition extends Model
     {
         return $query->whereDoesntHave(
             'context',
-            static fn (Builder $identifier): Builder => $identifier->whereIn(
+            static fn(Builder $identifier): Builder => $identifier->whereIn(
                 'value',
-                Encounter::readableFor($patient, true)->whereStatus(EncounterStatus::DRAFT)->pluck('uuid')
-            )
+                Encounter::readableFor($patient, true)->whereStatus(EncounterStatus::DRAFT)->pluck('uuid'),
+            ),
         );
     }
 
@@ -332,7 +338,7 @@ class Condition extends Model
     {
         return $query->whereHas(
             'context',
-            static fn (Builder $identifier): Builder => $identifier->whereValue($encounterId)
+            static fn(Builder $identifier): Builder => $identifier->whereValue($encounterId),
         );
     }
 
@@ -383,10 +389,10 @@ class Condition extends Model
     {
         return $query->whereHas(
             'code.coding',
-            static fn (Builder $coding): Builder => $coding->whereIn(
+            static fn(Builder $coding): Builder => $coding->whereIn(
                 'code',
-                config('ehealth.condition.summary_conditions_allowed')
-            )
+                config('ehealth.condition.summary_conditions_allowed'),
+            ),
         );
     }
 

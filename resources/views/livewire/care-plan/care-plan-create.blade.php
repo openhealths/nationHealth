@@ -1,13 +1,18 @@
-<x-layouts.patient :showLegacyMessages="false"
+<x-layouts.patient
+    :showLegacyMessages="false"
     :personId="$personId"
     :uuid="$uuid"
     :patientFullName="$patientFullName"
+    :title="__(isset($carePlan) ? 'care-plan.edit_care_plan' : 'care-plan.new_care_plan')"
     :hideNavigation="true"
     :breadcrumbs="[
         ['label' => __('general.home'), 'url' => route('dashboard', [legalEntity()])],
         ['label' => $patientFullName ?? __('care-plan.patient')]
     ]"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
 
     <x-slot name="headerActions"></x-slot>

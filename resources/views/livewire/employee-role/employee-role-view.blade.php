@@ -1,10 +1,27 @@
 @use(App\Enums\EmployeeRole\Status)
 
+@php
+    $specialityLabel = dictionary()->basics()->descriptionAt(
+        'SPECIALITY_TYPE',
+        $employeeRole->healthcareService?->specialityType,
+        $employeeRole->healthcareService?->ehealthInsertedAt,
+    ) ?? '-';
+@endphp
+
 <section class="shift-content section-form w-full max-w-7xl">
     <div class="flex flex-wrap items-center justify-between gap-4">
-        <x-header-navigation class="breadcrumb-form min-w-0 flex-1">
-            <x-slot name="title">{{ __('employee-roles.role') }}</x-slot>
-
+        <x-header-navigation
+            class="breadcrumb-form min-w-0 flex-1"
+            :title="$employeeRole->employee->fullName . ' - ' . $specialityLabel"
+            :breadcrumbs="[
+                ['label' => __('forms.home'), 'url' => route('dashboard', [legalEntity()])],
+                ['label' => __('employee-roles.label'), 'url' => route('employee-role.index', [legalEntity()])],
+                ['label' => __('employee-roles.details')],
+            ]"
+        >
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
             <x-slot name="actions">
                 @can('sync', $employeeRole)
                     <x-buttons.sync wire:click.prevent="sync" wire:loading.attr="disabled" />
@@ -15,13 +32,9 @@
 
     <div class="shift-content mt-8 pl-3.5">
         <fieldset class="fieldset">
-            <legend class="legend">
-                {{ $employeeRole->employee->fullName }} - {{ $dictionaries['SPECIALITY_TYPE'][$employeeRole->healthcareService->specialityType] }}
-            </legend>
-
             <div class="form-row-2">
                 <div class="form-group group">
-                    <label for="uuid" class="label">{{ __('employee-roles.id') }}</label>
+                    <label for="uuid" class="label">{{ __('forms.ehealth_id') }}</label>
                     <input
                         value="{{ $employeeRole->uuid }}"
                         type="text"
@@ -37,7 +50,7 @@
                 <div class="form-group group">
                     <label for="specialityType" class="label">{{ __('employee-roles.speciality_type') }}</label>
                     <input
-                        value="{{ $dictionaries['SPECIALITY_TYPE'][$employeeRole->healthcareService->specialityType] }}"
+                        value="{{ $specialityLabel }}"
                         type="text"
                         name="specialityType"
                         id="specialityType"

@@ -271,7 +271,10 @@
                 onCloseClick="showSummaryDetails = false"
                 zIndex="50"
             >
-                <x-slot name="title">{{ __('forms.view_details') }}</x-slot>
+                <x-slot name="title">
+                    <x-ehealth-marker />
+                    {{ __('forms.view_details') }}
+                </x-slot>
                 <button type="button" @click="showSummaryDetails = false" class="button-primary-outline mb-4">
                     {{ __('forms.close') }}
                 </button>

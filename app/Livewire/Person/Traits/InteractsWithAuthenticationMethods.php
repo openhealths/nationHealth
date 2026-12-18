@@ -16,7 +16,6 @@ use App\Models\Person\Person;
 use App\Models\Relations\AuthenticationMethod as AuthenticationMethodModel;
 use App\Repositories\Repository;
 use App\Rules\PhoneNumber;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
@@ -108,8 +107,8 @@ trait InteractsWithAuthenticationMethods
                 'action' => AuthenticationMethodAction::INSERT->value,
                 'authenticationMethod' => [
                     'type' => AuthenticationMethod::OTP->value,
-                    'phoneNumber' => $this->newPhoneNumber
-                ]
+                    'phoneNumber' => $this->newPhoneNumber,
+                ],
             ], $this->rulesForInsert())->validate();
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -131,7 +130,7 @@ trait InteractsWithAuthenticationMethods
         try {
             Validator::make([
                 'action' => AuthenticationMethodAction::INSERT->value,
-                'authenticationMethod' => ['type' => AuthenticationMethod::OFFLINE->value]
+                'authenticationMethod' => ['type' => AuthenticationMethod::OFFLINE->value],
             ], $this->rulesForInsert())->validate();
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -270,7 +269,7 @@ trait InteractsWithAuthenticationMethods
             EHealth::person()->approveAuthMethod(
                 $this->uuid,
                 $this->requestId,
-                ['verification_code' => (int) $validated['verificationCode']]
+                ['verification_code' => (int) $validated['verificationCode']],
             );
 
             if (!$this->refreshAuthenticationMethods($this->form->phoneNumber)) {
@@ -332,8 +331,8 @@ trait InteractsWithAuthenticationMethods
                 'action' => AuthenticationMethodAction::UPDATE->value,
                 'authenticationMethod' => [
                     'uuid' => $this->selectedAuthMethodUuid,
-                    'alias' => $this->alias
-                ]
+                    'alias' => $this->alias,
+                ],
             ], $this->rulesForUpdate())->validate();
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -346,7 +345,7 @@ trait InteractsWithAuthenticationMethods
             $response = EHealth::person()->updateAuthMethod(
                 $this->uuid,
                 $validated['authenticationMethod']['uuid'],
-                $validated['authenticationMethod']['alias']
+                $validated['authenticationMethod']['alias'],
             );
 
             $this->requestId = $response->validate()['id'];
@@ -381,7 +380,7 @@ trait InteractsWithAuthenticationMethods
                 EHealth::person()->approveAuthMethod(
                     $this->uuid,
                     $this->requestId,
-                    ['verification_code' => (int) $validated['verificationCode']]
+                    ['verification_code' => (int) $validated['verificationCode']],
                 );
             }
 
@@ -417,7 +416,7 @@ trait InteractsWithAuthenticationMethods
         try {
             $validated = Validator::make([
                 'action' => AuthenticationMethodAction::DEACTIVATE->value,
-                'authenticationMethod' => ['uuid' => $authMethodUuid]
+                'authenticationMethod' => ['uuid' => $authMethodUuid],
             ], $this->rulesForDeactivate())->validate();
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -459,7 +458,7 @@ trait InteractsWithAuthenticationMethods
             EHealth::person()->approveAuthMethod(
                 $this->uuid,
                 $this->requestId,
-                ['verification_code' => (int) $validated['verificationCode']]
+                ['verification_code' => (int) $validated['verificationCode']],
             );
 
             try {
@@ -494,7 +493,7 @@ trait InteractsWithAuthenticationMethods
             EHealth::person()->approveAuthMethod(
                 $this->uuid,
                 $this->requestId,
-                ['verification_code' => (int) $validated['verificationCode']]
+                ['verification_code' => (int) $validated['verificationCode']],
             );
 
             if (!$this->refreshAuthenticationMethods()) {
@@ -526,8 +525,8 @@ trait InteractsWithAuthenticationMethods
                 'authenticationMethod' => [
                     'type' => AuthenticationMethod::THIRD_PERSON->value,
                     'value' => $this->confidantPersonId,
-                    'alias' => $alias
-                ]
+                    'alias' => $alias,
+                ],
             ], $this->rulesForInsert())->validate();
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -563,7 +562,7 @@ trait InteractsWithAuthenticationMethods
                 $this->uuid,
                 AuthenticationMethod::THIRD_PERSON,
                 value: $this->confidantPersonId,
-                alias: $alias
+                alias: $alias,
             );
             $this->requestId = $response->validate()['id'];
             $this->authStep = AuthStep::APPROVE_ADDING_NEW_METHOD;
@@ -599,7 +598,7 @@ trait InteractsWithAuthenticationMethods
             'authenticationMethods',
             'confidantPersons.person.names',
             'confidantPersons.person.documents',
-            'confidantPersons.person.phones'
+            'confidantPersons.person.phones',
         ]);
 
         $confidantPersons = collect($this->loadConfidantPersons($person))->keyBy('person.uuid');
@@ -626,7 +625,7 @@ trait InteractsWithAuthenticationMethods
                     'unzr' => $confidant['unzr'],
                     'documentsPerson' => $confidant['documents'],
                     'phones' => $confidant['phones'][0] ?? null,
-                    'relationshipIsActive' => $relationship['isActive']
+                    'relationshipIsActive' => $relationship['isActive'],
                 ];
 
                 return $method;
@@ -728,29 +727,29 @@ trait InteractsWithAuthenticationMethods
                     }
 
                     if ($person->age <= config('ehealth.system_global_parameters.no_self_auth_age') && in_array($value, [
-                            AuthenticationMethod::OTP->value,
-                            AuthenticationMethod::OFFLINE->value
-                        ], true)) {
+                        AuthenticationMethod::OTP->value,
+                        AuthenticationMethod::OFFLINE->value,
+                    ], true)) {
                         $fail(__('patients.errors.cannot_have_self_auth_method'));
                     }
-                }
+                },
             ],
             'authenticationMethod.phoneNumber' => [
                 'required_if:authenticationMethod.type,' . AuthenticationMethod::OTP->value,
                 'prohibited_if:authenticationMethod.type,' . AuthenticationMethod::OFFLINE->value,
-                new PhoneNumber()
+                new PhoneNumber(),
             ],
             'authenticationMethod.value' => [
                 'required_if:authenticationMethod.type,' . AuthenticationMethod::THIRD_PERSON->value,
                 'prohibited_if:authenticationMethod.type,' . AuthenticationMethod::OTP->value . ',' . AuthenticationMethod::OFFLINE->value,
-                'uuid'
+                'uuid',
             ],
             'authenticationMethod.alias' => [
                 'nullable',
                 'required_if:authenticationMethod.type,' . AuthenticationMethod::THIRD_PERSON->value,
                 'string',
-                'max:255'
-            ]
+                'max:255',
+            ],
         ];
     }
 
@@ -762,14 +761,14 @@ trait InteractsWithAuthenticationMethods
 
         $validated = Validator::make(
             ['newPhoneNumber' => $phoneNumber],
-            ['newPhoneNumber' => ['required', new PhoneNumber()]]
+            ['newPhoneNumber' => ['required', new PhoneNumber()]],
         )->validate();
 
         try {
             $response = EHealth::person()->insertAuthMethod(
                 $this->uuid,
                 AuthenticationMethod::OTP,
-                $validated['newPhoneNumber']
+                $validated['newPhoneNumber'],
             );
             $this->requestId = $response->validate()['id'];
             $urgent = $response->getUrgent();
@@ -796,7 +795,7 @@ trait InteractsWithAuthenticationMethods
             'action' => ['required', 'string', 'in:UPDATE'],
             'authenticationMethod' => ['required', 'array'],
             'authenticationMethod.uuid' => ['required', 'uuid'],
-            'authenticationMethod.alias' => ['required', 'string', 'max:255']
+            'authenticationMethod.alias' => ['required', 'string', 'max:255'],
         ];
     }
 
@@ -822,17 +821,25 @@ trait InteractsWithAuthenticationMethods
                         return;
                     }
 
+                    // A method through the current legal representative of the patient may not be removed
+                    if ($this->hasActiveConfidantRelationship($value)) {
+                        $fail(__('patients.errors.authMethod.cannot_deactivate_legal_representative'));
+
+                        return;
+                    }
+
                     if (count($this->authenticationMethods) <= 1) {
                         $fail(__('patients.errors.authMethod.cannot_deactivate_last'));
 
                         return;
                     }
 
-                    if (!CarbonImmutable::parse($authenticationMethod['ehealthEndedAt'])->isFuture()) {
+                    // A method without an end date is active, the same way the model decides it
+                    if (!$authenticationMethod['isActive']) {
                         $fail(__('patients.errors.authMethod.cannot_deactivate_inactive'));
                     }
-                }
-            ]
+                },
+            ],
         ];
     }
 

@@ -57,6 +57,7 @@ class PrepersonMerge extends Component
      *
      * @var int
      */
+    #[Locked]
     public int $prepersonId;
 
     /**
@@ -64,6 +65,7 @@ class PrepersonMerge extends Component
      *
      * @var string
      */
+    #[Locked]
     public string $prepersonUuid;
 
     /**
@@ -71,6 +73,7 @@ class PrepersonMerge extends Component
      *
      * @var array
      */
+    #[Locked]
     public array $mergeSearchPatients = [];
 
     /**
@@ -78,6 +81,7 @@ class PrepersonMerge extends Component
      *
      * @var string|null
      */
+    #[Locked]
     public ?string $selectedPersonId = null;
 
     /**
@@ -85,6 +89,7 @@ class PrepersonMerge extends Component
      *
      * @var array
      */
+    #[Locked]
     public array $authMethods = [];
 
     /**
@@ -92,6 +97,7 @@ class PrepersonMerge extends Component
      *
      * @var array
      */
+    #[Locked]
     public array $mergeRequest = [];
 
     /**
@@ -99,6 +105,7 @@ class PrepersonMerge extends Component
      *
      * @var string|null
      */
+    #[Locked]
     public ?string $selectedAuthMethodId = null;
 
     /**
@@ -121,15 +128,8 @@ class PrepersonMerge extends Component
      *
      * @var array
      */
+    #[Locked]
     public array $dataToBeSigned = [];
-
-    /**
-     * Whether the doctor confirmed that the patient signed the printed consent form; sent to eHealth as
-     * patient_signed when signing the merge request.
-     *
-     * @var bool
-     */
-    public bool $patientSigned = false;
 
     /**
      * Initialize the merge search drawer for the given preperson.
@@ -481,7 +481,8 @@ class PrepersonMerge extends Component
         }
 
         try {
-            $validated = $this->form->validate($this->form->signingRules());
+            // The patient has to sign the printed consent form before the doctor signs the merge request
+            $validated = $this->form->validate($this->form->rulesForSignPersonRequest());
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
@@ -491,7 +492,7 @@ class PrepersonMerge extends Component
 
         // The object to sign is the consent document returned by approve; the patient re-reads it and confirms signing.
         $dataToSign = $this->dataToBeSigned;
-        $dataToSign['patient_signed'] = $this->patientSigned;
+        $dataToSign['patient_signed'] = $validated['patientSigned'];
 
         try {
             $signedContent = signatureService()->signData(
@@ -559,7 +560,7 @@ class PrepersonMerge extends Component
         $this->uploadedDocuments = [];
         $this->mergeDocuments = [];
         $this->dataToBeSigned = [];
-        $this->patientSigned = false;
+        $this->form->patientSigned = false;
     }
 
     /**

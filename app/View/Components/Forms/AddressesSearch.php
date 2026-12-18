@@ -28,6 +28,12 @@ class AddressesSearch extends Addresses
         parent::__construct($address, $districts, $settlements, $streets, $class, $readonly, $property, $enableType, $enableCountry);
     }
 
+    /**
+     * Get the validation rules for the main address.
+     *
+     * @param array $address
+     * @return array
+     */
     public static function getAddressRules(array $address): array
     {
         return [
@@ -40,12 +46,17 @@ class AddressesSearch extends Addresses
             'address.settlementId' => ['required', 'string'],
             'address.streetType' => ['nullable', 'string'],
             'address.street' => ['required_with:address.building', 'nullable', 'string'],
-            'address.building' => ['required_with:address.apartment', 'nullable', 'string'],
+            'address.building' => ['required_with:address.apartment', 'nullable', 'string', self::BUILDING_RULE],
             'address.apartment' => ['nullable', 'string'],
             'address.zip' => ['nullable', 'string', new Zip()],
         ];
     }
 
+    /**
+     * Get the validation messages for the main address.
+     *
+     * @return array<string, string>
+     */
     public static function getAddressMessages(): array
     {
         return [

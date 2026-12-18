@@ -6,16 +6,41 @@ namespace App\Livewire\EncounterPackage\Forms;
 
 use App\Enums\DeviceDispense\Status;
 use App\Enums\Person\DeviceRequestStatus;
+use App\Enums\Person\ProcedureStatus;
 use App\Enums\User\Role;
+use App\Models\Employee\Employee;
 use App\Rules\InDictionary;
+use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
+use Throwable;
 
 class DeviceDispenseForm extends Form
 {
+    public const int MAX_QUANTITY = 99_999_999_999_999;
+
     public array $deviceDispenses = [];
+
+    /**
+     * Get the records the device dispenses refer to as supporting info.
+     *
+     * @return array
+     */
+    public function referencedRecords(): array
+    {
+        return collect($this->deviceDispenses)
+            ->flatMap(static fn(array $dispense): array => array_map(
+                static fn(array $supportingInfo): array => [
+                    'id' => $supportingInfo['uuid'],
+                    'type' => $supportingInfo['type'],
+                ],
+                $dispense['supportingInfo'] ?? [],
+            ))
+            ->all();
+    }
 
     protected function rules(): array
     {
@@ -34,21 +59,21 @@ class DeviceDispenseForm extends Form
                         Rule::prohibitedIf($primarySource),
                         'nullable',
                         'string',
-                        new InDictionary('eHealth/report_origins')
+                        new InDictionary('eHealth/report_origins'),
                     ];
-                }
+                },
             ),
             'deviceDispenses.*.externalProviderName' => [
                 'required_with:deviceDispenses.*.externalProviderEdrpou',
                 'nullable',
                 'string',
-                'max:255'
+                'max:255',
             ],
             'deviceDispenses.*.externalProviderEdrpou' => [
                 'required_with:deviceDispenses.*.externalProviderName',
                 'nullable',
                 'string',
-                'regex:/^[0-9]{8}$/'
+                'regex:/^[0-9]{8}$/',
             ],
             'deviceDispenses.*.basedOnId' => [
                 'nullable',
@@ -103,17 +128,36 @@ class DeviceDispenseForm extends Form
                         return;
                     }
 
-                    if (!collect($this->component->procedureForm->procedures)->contains('uuid', $value)) {
+                    $procedure = collect($this->component->procedureForm->procedures)
+                        ->firstWhere('uuid', $value);
+
+                    if (!$procedure) {
                         $fail(__('device-dispenses.validation.procedure_not_found'));
+
+                        return;
+                    }
+
+                    if (($procedure['status'] ?? null) !== ProcedureStatus::COMPLETED->value) {
+                        $fail(__('device-dispenses.validation.procedure_not_completed'));
                     }
                 },
             ],
             'deviceDispenses.*.performerId' => [
+                'bail',
                 'required_with:deviceDispenses',
                 'uuid',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    if (($this->component->deviceDispenseEmployee['uuid'] ?? null) !== $value) {
-                        $fail(__('device-dispenses.validation.employee_not_found'));
+                    $employeeExists = Employee::forUserInLegalEntity(Auth::user(), legalEntity())
+                        ->whereUuid($value)
+                        ->where(
+                            static fn($query) => $query
+                                ->whereNull('end_date')
+                                ->orWhereDate('end_date', '>', today()),
+                        )
+                        ->exists();
+
+                    if (!$employeeExists) {
+                        $fail(__('device-dispenses.validation.employee_not_allowed'));
                     }
                 },
             ],
@@ -131,7 +175,56 @@ class DeviceDispenseForm extends Form
                 'date',
                 'date_equals:' . (($this->component->form->encounter['periodDate'] ?? '') ?: 'today'),
             ],
-            'deviceDispenses.*.whenHandedOverTime' => ['required_with:deviceDispenses', 'date_format:H:i'],
+            'deviceDispenses.*.whenHandedOverTime' => [
+                'bail',
+                'required_with:deviceDispenses',
+                'date_format:H:i',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $index = (int) explode('.', Str::after($attribute, 'deviceDispenses.'))[0];
+                    $deviceDispense = $this->deviceDispenses[$index] ?? [];
+                    $encounter = $this->component->form->encounter;
+
+                    $date = toIsoDate($deviceDispense['whenHandedOverDate'] ?? null);
+                    $periodDate = toIsoDate($encounter['periodDate'] ?? null);
+                    $periodStart = $encounter['periodStart'] ?? null;
+                    $periodEnd = $encounter['periodEnd'] ?? null;
+
+                    if (!$date || !$periodDate || !$periodStart || !$periodEnd) {
+                        return;
+                    }
+
+                    try {
+                        $timezone = config('app.timezone');
+
+                        $whenHandedOver = CarbonImmutable::parse($date . ' ' . $value, $timezone);
+                        $encounterStart = CarbonImmutable::parse($periodDate . ' ' . $periodStart, $timezone);
+                        $encounterEnd = CarbonImmutable::parse($periodDate . ' ' . $periodEnd, $timezone);
+                    } catch (Throwable) {
+                        return;
+                    }
+
+                    if ($whenHandedOver->lessThan($encounterStart) || $whenHandedOver->greaterThan($encounterEnd)) {
+                        $fail(__('device-dispenses.validation.when_handed_over_outside_encounter_period'));
+
+                        return;
+                    }
+
+                    $basedOnId = $deviceDispense['basedOnId'] ?? null;
+
+                    if (!$basedOnId) {
+                        return;
+                    }
+
+                    $deviceRequest = collect($this->component->deviceRequests)
+                        ->firstWhere('uuid', $basedOnId);
+
+                    $authoredOn = $deviceRequest['authoredOn'] ?? null;
+
+                    if ($authoredOn && $whenHandedOver->lessThan(CarbonImmutable::parse($authoredOn, 'UTC'))) {
+                        $fail(__('device-dispenses.validation.when_handed_over_before_request'));
+                    }
+                },
+            ],
             'deviceDispenses.*.details.*.quantity' => Rule::forEach(
                 function (mixed $value, string $attribute): array {
                     $index = (int) explode('.', Str::after($attribute, 'deviceDispenses.'))[0];
@@ -142,6 +235,7 @@ class DeviceDispenseForm extends Form
                         'required',
                         'integer',
                         'min:1',
+                        'max:' . self::MAX_QUANTITY,
                         function (string $attribute, mixed $value, Closure $fail) use ($index, $detailIndex): void {
                             $detail = $this->deviceDispenses[$index]['details'][$detailIndex] ?? [];
 
@@ -191,70 +285,88 @@ class DeviceDispenseForm extends Form
                             }
 
                             $totalQuantity = collect($this->deviceDispenses)
-                                ->filter(static fn (mixed $deviceDispense): bool => is_array($deviceDispense))
+                                ->filter(static fn(mixed $deviceDispense): bool => is_array($deviceDispense))
                                 ->where('basedOnId', $basedOnId)
                                 ->flatMap(
-                                    static fn (array $deviceDispense): array =>
-                                        is_array($deviceDispense['details'] ?? null)
+                                    static fn(array $deviceDispense): array
+                                        => is_array($deviceDispense['details'] ?? null)
                                             ? array_values($deviceDispense['details'])
-                                            : []
+                                            : [],
                                 )
                                 ->filter(
-                                    static fn (mixed $detail): bool =>
-                                        is_array($detail)
+                                    static fn(mixed $detail): bool
+                                        => is_array($detail)
                                         && filter_var(
                                             $detail['quantity'] ?? null,
                                             FILTER_VALIDATE_INT,
-                                            ['options' => ['min_range' => 1]]
-                                        ) !== false
+                                            ['options' => ['min_range' => 1]],
+                                        ) !== false,
                                 )
-                                ->sum(static fn (array $detail): int => (int) $detail['quantity']);
+                                ->sum(static fn(array $detail): int => (int) $detail['quantity']);
 
                             if ($totalQuantity > (int) $remainingQuantity) {
                                 $fail(__('device-dispenses.validation.quantity_exceeds_remaining'));
                             }
                         },
                     ];
-                }
+                },
             ),
             'deviceDispenses.*.details.*.deviceSelectionType' => [
                 'required',
                 Rule::in(['type', 'model']),
             ],
-            'deviceDispenses.*.details.*.deviceCode' => Rule::forEach(function (mixed $value, string $attribute): array {
-                $index = explode('.', Str::after($attribute, 'deviceDispenses.'))[0];
-                $detailIndex = (int) explode('.', Str::after($attribute, 'deviceDispenses.'))[2];
-                $type = $this->deviceDispenses[$index]['details'][$detailIndex]['deviceSelectionType'] ?? '';
+            'deviceDispenses.*.details.*.deviceCodeSystem' => [
+                'nullable',
+                'string',
+                Rule::in([
+                    'eHealth/assistive_devices',
+                    'device_definition_classification_type',
+                ]),
+            ],
+            'deviceDispenses.*.details.*.deviceCode' => Rule::forEach(
+                function (mixed $value, string $attribute): array {
+                    $parts = explode('.', Str::after($attribute, 'deviceDispenses.'));
+                    $index = (int) $parts[0];
+                    $detailIndex = (int) $parts[2];
 
-                return [
-                    Rule::requiredIf($type === 'type'),
-                    $type === 'model' ? 'prohibited' : 'nullable',
-                    'string',
-                    new InDictionary('device_definition_classification_type'),
-                    function (string $attribute, mixed $value, Closure $fail) use ($index): void {
-                        if (!$value) {
-                            return;
-                        }
+                    $dispense = $this->deviceDispenses[$index];
+                    $detail = $dispense['details'][$detailIndex] ?? [];
+                    $type = $detail['deviceSelectionType'] ?? '';
 
-                        $basedOnId = $this->deviceDispenses[$index]['basedOnId'] ?? null;
+                    $deviceRequest = collect($this->component->deviceRequests)
+                        ->firstWhere('uuid', $dispense['basedOnId'] ?? null);
 
-                        if (!$basedOnId) {
-                            return;
-                        }
+                    $system = ($deviceRequest['deviceCodeSystem'] ?? null) === 'device_definition_classification_type'
+                        ? 'device_definition_classification_type'
+                        : 'eHealth/assistive_devices';
 
-                        $deviceRequest = collect($this->component->deviceRequests)
-                            ->firstWhere('uuid', $basedOnId);
+                    return [
+                        Rule::requiredIf($type === 'type'),
+                        $type === 'model' ? 'prohibited' : 'nullable',
+                        'string',
+                        new InDictionary($system),
+                        function (string $attribute, mixed $value, Closure $fail) use ($dispense, $detail, $deviceRequest, $system): void {
+                            if (!$value) {
+                                return;
+                            }
 
-                        if (
-                            !$deviceRequest
-                            || ($deviceRequest['deviceSelectionType'] ?? '') !== 'type'
-                            || ($deviceRequest['deviceId'] ?? null) !== $value
-                        ) {
-                            $fail(__('device-dispenses.validation.device_not_matching_request'));
-                        }
-                    },
-                ];
-            }),
+                            if (($detail['deviceCodeSystem'] ?? null) !== $system) {
+                                $fail(__('device-dispenses.validation.device_not_matching_request'));
+
+                                return;
+                            }
+
+                            if (empty($dispense['basedOnId'])) {
+                                return;
+                            }
+
+                            if (!$deviceRequest || ($deviceRequest['deviceSelectionType'] ?? null) !== 'type' || ($deviceRequest['deviceId'] ?? null) !== $value || ($deviceRequest['deviceCodeSystem'] ?? null) !== $system) {
+                                $fail(__('device-dispenses.validation.device_not_matching_request'));
+                            }
+                        },
+                    ];
+                },
+            ),
             'deviceDispenses.*.details.*.deviceDefinitionId' => Rule::forEach(
                 function (mixed $value, string $attribute): array {
                     $index = (int) explode('.', Str::after($attribute, 'deviceDispenses.'))[0];
@@ -306,15 +418,14 @@ class DeviceDispenseForm extends Form
                             $deviceDefinition = collect($this->component->dictionaries['custom/device_definitions'])
                                 ->firstWhere('id', $value);
 
-                            if (
-                                !$deviceDefinition
-                                || !in_array($deviceRequest['deviceId'] ?? '', $deviceDefinition['typeCodes'] ?? [], true)
-                            ) {
+                            $system = $deviceRequest['deviceCodeSystem'] ?? 'eHealth/assistive_devices';
+
+                            if (!$deviceDefinition || !in_array($deviceRequest['deviceId'] ?? '', $deviceDefinition['typeCodesBySystem'][$system] ?? [], true)) {
                                 $fail(__('device-dispenses.validation.device_not_matching_request'));
                             }
                         },
                     ];
-                }
+                },
             ),
             'deviceDispenses.*.note' => ['nullable', 'string', 'max:3000'],
             'deviceDispenses.*.supportingInfo' => ['nullable', 'array'],
@@ -328,6 +439,7 @@ class DeviceDispenseForm extends Form
                     'procedure',
                     'encounter',
                     'episode',
+                    'episode_of_care',
                 ]),
             ],
             'deviceDispenses.*.status' => [

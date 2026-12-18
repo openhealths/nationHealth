@@ -1,5 +1,8 @@
 <div>
     <x-header-navigation class="breadcrumb-form" title="{{ __('contracts.new') }}">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
     </x-header-navigation>
 
     <livewire:components.x-message :key="time()" />

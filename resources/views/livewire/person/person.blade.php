@@ -3,6 +3,9 @@
 
 <div x-data="{ patientType: $wire.entangle('patientType') }">
     <x-header-navigation class="breadcrumb-form">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">
             {{ $this instanceof PersonUpdate ? __('patients.update_patient') : __('patients.add_patient') }}
         </x-slot>

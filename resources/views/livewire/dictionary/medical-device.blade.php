@@ -112,8 +112,11 @@
 
     <section class="shift-content mt-6 max-w-[1280px] pl-3.5">
         <template x-if="selectedProgram">
-            <fieldset class="fieldset p-6 sm:p-8">
-                <legend class="legend" x-text="selectedProgram.name"></legend>
+            <section class="fieldset p-6 sm:p-8">
+                <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
+                    <x-ehealth-marker />
+                    <span x-text="selectedProgram.name"></span>
+                </h2>
 
                 <div class="space-y-2 text-gray-900 dark:text-gray-100">
                     <p>
@@ -182,7 +185,7 @@
                         <span x-text="selectedProgram.medical_program_settings.skip_request_legal_entity_declaration_verify ? '{{ __('forms.yes') }}' : '{{ __('forms.no') }}'"></span>
                     </p>
                 </div>
-            </fieldset>
+            </section>
         </template>
     </section>
 

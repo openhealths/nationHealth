@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Repositories\MedicalEvents;
 
-use App\Models\MedicalEvents\Sql\Procedure;
-use App\Models\MedicalEvents\Sql\FocalDevice;
+use App\Enums\Person\ProcedureStatus;
 use App\Models\Employee\Employee;
+use App\Models\MedicalEvents\Sql\FocalDevice;
+use App\Models\MedicalEvents\Sql\Procedure;
 use App\Models\Person\Person;
 use App\Models\Preperson;
-use App\Enums\Person\ProcedureStatus;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -90,7 +90,7 @@ class ProcedureRepository extends BaseRepository
 
                 $code = Repository::identifier()->store(
                     $codeValue,
-                    $this->getServiceDisplayValue($codeValue)
+                    $this->getServiceDisplayValue($codeValue),
                 );
 
                 Repository::codeableConcept()->attach($code, $datum['code']);
@@ -105,7 +105,7 @@ class ProcedureRepository extends BaseRepository
 
                 $recordedBy = Repository::identifier()->store(
                     $recordedByValue,
-                    $this->getEmployeeDisplayValue($recordedByValue)
+                    $this->getEmployeeDisplayValue($recordedByValue),
                 );
 
                 Repository::codeableConcept()->attach($recordedBy, $datum['recordedBy']);
@@ -118,7 +118,7 @@ class ProcedureRepository extends BaseRepository
 
                     $performer = Repository::identifier()->store(
                         $performerValue,
-                        $this->getEmployeeDisplayValue($performerValue)
+                        $this->getEmployeeDisplayValue($performerValue),
                     );
 
                     Repository::codeableConcept()->attach($performer, $performerData);
@@ -132,7 +132,7 @@ class ProcedureRepository extends BaseRepository
 
                 $managingOrganization = Repository::identifier()->store(
                     $datum['managingOrganization']['identifier']['value'],
-                    legalEntity()->name
+                    legalEntity()->name,
                 );
                 Repository::codeableConcept()->attach($managingOrganization, $datum['managingOrganization']);
 
@@ -158,7 +158,7 @@ class ProcedureRepository extends BaseRepository
                         ? Repository::codeableConcept()->store($datum['outcome'])->id
                         : null,
                     'note' => $datum['note'] ?? null,
-                    'category_id' => $category->id
+                    'category_id' => $category->id,
                 ]);
 
                 if (isset($datum['performedPeriod'])) {
@@ -180,7 +180,7 @@ class ProcedureRepository extends BaseRepository
                 if (isset($datum['complicationDetails'])) {
                     foreach ($datum['complicationDetails'] as $complicationDetail) {
                         $identifier = Repository::identifier()->store(
-                            $complicationDetail['identifier']['value']
+                            $complicationDetail['identifier']['value'],
                         );
                         Repository::codeableConcept()->attach($identifier, $complicationDetail);
 
@@ -261,12 +261,12 @@ class ProcedureRepository extends BaseRepository
             'focalDevices.action.coding',
             'focalDevices.manipulated.type.coding',
         ])
-            ->whereHas('encounter', fn (Builder $query) => $query->where('value', $encounterUuid))
+            ->whereHas('encounter', fn(Builder $query) => $query->where('value', $encounterUuid))
             ->get()
             ->toArray();
 
         // Hide array of relationship data, accessories are used
-        return array_map(static fn (array $item) => Arr::except($item, ['performedPeriod']), $results);
+        return array_map(static fn(array $item) => Arr::except($item, ['performedPeriod']), $results);
     }
 
     /**
@@ -314,7 +314,7 @@ class ProcedureRepository extends BaseRepository
     public function markAsEnteredInError(
         Procedure $procedure,
         array $statusReason,
-        ?string $explanatoryLetter = null
+        ?string $explanatoryLetter = null,
     ): void {
         DB::transaction(static function () use ($procedure, $statusReason, $explanatoryLetter): void {
             $procedure->loadMissing(['statusReason.coding']);
@@ -405,7 +405,7 @@ class ProcedureRepository extends BaseRepository
                     'division_id' => $division?->id,
                     'managing_organization_id' => $managingOrganization->id,
                     'outcome_id' => $outcome?->id,
-                    'category_id' => $category->id
+                    'category_id' => $category->id,
                 ];
 
                 if ($existing) {
@@ -413,7 +413,7 @@ class ProcedureRepository extends BaseRepository
                     $procedure = $existing;
                 } else {
                     $procedure = $this->model->create(
-                        array_merge(['uuid' => $data['uuid']], $procedureData)
+                        array_merge(['uuid' => $data['uuid']], $procedureData),
                     );
                 }
 
@@ -426,30 +426,30 @@ class ProcedureRepository extends BaseRepository
                 $this->syncPivot(
                     $procedure,
                     'reasonReferences',
-                    $this->syncIdentifiers($existing, $data['reason_references'] ?? [], 'reasonReferences')
+                    $this->syncIdentifiers($existing, $data['reason_references'] ?? [], 'reasonReferences'),
                 );
 
                 $this->syncPivot(
                     $procedure,
                     'complicationDetails',
-                    $this->syncIdentifiers($existing, $data['complication_details'] ?? [], 'complicationDetails')
+                    $this->syncIdentifiers($existing, $data['complication_details'] ?? [], 'complicationDetails'),
                 );
 
                 $this->syncPivot(
                     $procedure,
                     'usedReferences',
-                    $this->syncIdentifiers($existing, $data['used_references'] ?? [], 'usedReferences')
+                    $this->syncIdentifiers($existing, $data['used_references'] ?? [], 'usedReferences'),
                 );
 
                 $this->syncPivot(
                     $procedure,
                     'usedCodes',
-                    $this->syncCodeableConcepts($existing, $data['used_codes'] ?? [], 'usedCodes')
+                    $this->syncCodeableConcepts($existing, $data['used_codes'] ?? [], 'usedCodes'),
                 );
 
                 $this->syncFocalDevices(
                     $procedure,
-                    $data['focal_device'] ?? []
+                    $data['focal_device'] ?? [],
                 );
             }
         });
@@ -466,10 +466,11 @@ class ProcedureRepository extends BaseRepository
         return $this->model->whereIn('uuid', $uuids)
             ->with(['code', 'performedPeriod'])
             ->get()
-            ->mapWithKeys(fn (Procedure $procedure) => [
+            ->mapWithKeys(fn(Procedure $procedure) => [
                 $procedure->uuid => [
                     'ehealthInsertedAt' => convertToAppDateFormat($procedure->performedDateTime ?? $procedure->performedPeriod?->start),
                     'codeCode' => $procedure->code?->value,
+                    'codeDisplayValue' => $procedure->code?->displayValue,
                     'type' => 'procedure',
                 ],
             ])
@@ -484,7 +485,7 @@ class ProcedureRepository extends BaseRepository
             $action = isset($focalDevice['action']) ? Repository::codeableConcept()->store($focalDevice['action']) : null;
             $procedure->focalDevices()->create([
                 'action_id' => $action?->id,
-                'manipulated_id' => $manipulated->id
+                'manipulated_id' => $manipulated->id,
             ]);
         }
     }
@@ -494,7 +495,7 @@ class ProcedureRepository extends BaseRepository
         $existingFocalDevices = $procedure->relationLoaded('focalDevices') ? $procedure->focalDevices : collect();
 
         if (empty($focalDevices)) {
-            $existingFocalDevices->each(fn (FocalDevice $focalDevice) => $focalDevice->delete());
+            $existingFocalDevices->each(fn(FocalDevice $focalDevice) => $focalDevice->delete());
 
             return;
         }
@@ -506,14 +507,14 @@ class ProcedureRepository extends BaseRepository
                 $manipulated = $this->syncIdentifier(
                     $existingFocalDevice,
                     $focalDevice['manipulated'],
-                    'manipulated'
+                    'manipulated',
                 );
 
                 $action = isset($focalDevice['action']) ? $this->syncCodeableConcept($existingFocalDevice, $focalDevice['action'], 'action') : null;
 
                 $existingFocalDevice->update([
                     'action_id' => $action?->id,
-                    'manipulated_id' => $manipulated->id
+                    'manipulated_id' => $manipulated->id,
                 ]);
 
                 continue;

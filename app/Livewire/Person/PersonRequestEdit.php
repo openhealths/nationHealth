@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Person;
 
 use App\Core\Arr;
+use App\Enums\Person\Status;
 use App\Models\LegalEntity;
 use App\Models\Person\PersonRequest;
 use Illuminate\View\View;
@@ -27,7 +28,7 @@ class PersonRequestEdit extends PersonComponent
             // Shaped like a person search result, which names the person by their eHealth ID
             $this->selectedConfidantPersonId = $confidant->uuid;
             $this->confidantPerson = [
-                [...Arr::toCamelCase(Arr::except($confidant->toArray(), ['id', 'uuid'])), 'id' => $confidant->uuid]
+                [...Arr::toCamelCase(Arr::except($confidant->toArray(), ['id', 'uuid'])), 'id' => $confidant->uuid],
             ];
         }
 
@@ -38,8 +39,8 @@ class PersonRequestEdit extends PersonComponent
                 'documents',
                 'phones',
                 'authenticationMethods',
-                'confidantPersons.documentsRelationship'
-            ])->toArray()
+                'confidantPersons.documentsRelationship',
+            ])->toArray(),
         );
 
         $this->addresses = $this->form->person['addresses'] ?: $this->addresses;
@@ -64,13 +65,18 @@ class PersonRequestEdit extends PersonComponent
             // Merge person data into newConfidantPerson for the blade template
             $this->newConfidantPerson = array_merge($personData, [
                 'personId' => $personData['uuid'],
-                'documentsRelationship' => $confidantPersonRelation['documentsRelationship'] ?? []
+                'documentsRelationship' => $confidantPersonRelation['documentsRelationship'] ?? [],
             ]);
 
             $this->form->person['confidantPerson']['personId'] = $personData['uuid'];
         } else {
             $this->form->person['confidantPerson']['documentsRelationship'] = [];
             $this->newConfidantPerson = ['documentsRelationship' => []];
+        }
+
+        // A request already sent to eHealth is continued, so that another user can confirm or sign it
+        if (in_array($personRequest->status, [Status::NEW, Status::APPROVED], true)) {
+            $this->continuePersonRequest($personRequest);
         }
     }
 

@@ -121,7 +121,9 @@
                     required
                 />
 
-                <label for="patient" class="label"> {{ __('care-plan.patient') }} </label>
+                <label for="patient" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('care-plan.patient') }}
+                </label>
 
                 @error('form.patient')
                     <p class="text-error" id="error-form-patient">{{ $message }}</p>
@@ -141,7 +143,7 @@
                     required
                 />
 
-                <label for="medical_number" class="label">
+                <label for="medical_number" class="label" title="{{ __('ehealth-marking.local') }}">
                     {{ __('care-plan.medical_number') ?? 'Медичний запис №' }}
                 </label>
                 @error('form.medical_number')
@@ -177,7 +179,9 @@
                         <option value="{{ $enc['uuid'] }}">{{ $enc['label'] }}</option>
                     @endforeach
                 </select>
-                <label for="encounter_select" class="label"> {{ __('care-plan.encounter') ?? 'Взаємодія' }} </label>
+                <label for="encounter_select" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('care-plan.encounter') ?? 'Взаємодія' }}
+                </label>
                 @if (empty($availableEncounters))
                     <p class="mt-1 text-sm text-amber-600">
                         ⚠️ {{ __('care-plan.no_ehealth_encounters') ?? 'У пацієнта немає підтверджених ЕСОЗ взаємодій. Спочатку створіть та підпишіть взаємодію.' }}

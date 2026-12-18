@@ -38,7 +38,7 @@
         </div>
 
         <x-slot name="navigation">
-            <div class="-my-4 flex max-w-2xl flex-col gap-4">
+            <form wire:submit="applyFilters" class="-my-4 flex max-w-2xl flex-col gap-4">
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div class="form-group group relative col-span-1 w-full">
                         @icon('search-outline', 'svg-input')
@@ -49,7 +49,6 @@
                             placeholder=" "
                             class="input peer"
                             autocomplete="off"
-                            wire:keydown.enter="applyFilters"
                         />
                         <label for="contractRequestSearch" class="label"> {{ __('contracts.search_contract') }} </label>
                         <button
@@ -82,24 +81,17 @@
                 </div>
 
                 <div class="mt-2 flex w-full flex-col gap-2 sm:flex-row">
-                    <button
-                        type="button"
-                        wire:click="applyFilters"
-                        class="button-primary flex w-full items-center justify-center gap-2 sm:w-auto"
-                    >
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
+                    <x-buttons.search class="w-full sm:w-auto" />
                     <button type="button" wire:click="resetFilters" class="button-primary-outline-red w-full sm:w-auto">
                         {{ __('forms.reset_all_filters') }}
                     </button>
                 </div>
-            </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 
     <div class="shift-content mt-8 flow-root pl-3.5">
-        <div class="max-w-screen-xl">
+        <div class="max-w-7xl">
             @if ($contracts->isNotEmpty())
                 <x-tables.index
                     :paginator="$contracts"

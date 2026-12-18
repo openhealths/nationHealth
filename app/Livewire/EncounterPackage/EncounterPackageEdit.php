@@ -42,7 +42,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -126,14 +128,14 @@ class EncounterPackageEdit extends EncounterPackageComponent
                 return route('prepersons.compositions.newborn.create', [
                     legalEntity(),
                     'preperson' => $this->prepersonId,
-                ]).'?'.$query;
+                ]) . '?' . $query;
             }
 
             if (Auth::user()->can('createTempDisability', Composition::class)) {
                 return route('prepersons.compositions.temp-disability.create', [
                     legalEntity(),
                     'preperson' => $this->prepersonId,
-                ]).'?'.$query;
+                ]) . '?' . $query;
             }
 
             return null;
@@ -146,7 +148,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
         return route('persons.compositions.temp-disability.create', [
             legalEntity(),
             'person' => $this->personId,
-        ]).'?'.$query;
+        ]) . '?' . $query;
     }
 
     public function openDeviceRequest(): void
@@ -205,7 +207,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
             $this->episodeType = 'new';
             $this->form->episode = array_merge(
                 $this->form->episode,
-                ['typeCode' => $draftEpisode->type->code, 'name' => $draftEpisode->name]
+                ['typeCode' => $draftEpisode->type->code, 'name' => $draftEpisode->name],
             );
         } else {
             $this->episodeType = 'existing';
@@ -244,6 +246,8 @@ class EncounterPackageEdit extends EncounterPackageComponent
                 ...$package['diagnosticReports'],
             ]);
 
+            $this->loadSelectedDeviceRequestsForView($package['deviceDispenses']);
+
             $basedOnIds = collect($package['detectedIssues'])
                 ->pluck('basedOnId')
                 ->filter()
@@ -257,34 +261,34 @@ class EncounterPackageEdit extends EncounterPackageComponent
 
         $this->loadIcd10Descriptions(
             collect([...$package['procedures'], ...$package['clinicalImpressions'], ...$package['conditions']])
-                ->flatMap(static fn (array $record) => array_merge(
+                ->flatMap(static fn(array $record) => array_merge(
                     $record['reasonReferences'] ?? [],
                     $record['complicationDetails'] ?? [],
                     $record['problems'] ?? [],
                     $record['findings'] ?? [],
-                    $record['evidenceDetails'] ?? []
+                    $record['evidenceDetails'] ?? [],
                 ))
                 ->concat(
                     collect($package['diagnosticReports'])
-                        ->filter(static fn (array $report): bool => !empty($report['conclusionCode']))
-                        ->map(static fn (array $report): array => [
+                        ->filter(static fn(array $report): bool => !empty($report['conclusionCode']))
+                        ->map(static fn(array $report): array => [
                             'codeSystem' => 'eHealth/ICD10_AM/condition_codes',
                             'codeCode' => $report['conclusionCode'],
                         ])
-                        ->all()
+                        ->all(),
                 )
                 ->concat(
                     collect($package['encounter']['supportingInfo'])
                         ->concat(collect($package['clinicalImpressions'])->flatMap(
-                            static fn (array $impression): array => $impression['supportingInfo'] ?? []
+                            static fn(array $impression): array => $impression['supportingInfo'] ?? [],
                         )->all())
-                        ->map(static fn (array $reference): array => [
+                        ->map(static fn(array $reference): array => [
                             'codeSystem' => $reference['codeSystem'],
-                            'codeCode' => $reference['code']
+                            'codeCode' => $reference['code'],
                         ])
-                        ->all()
+                        ->all(),
                 )
-                ->toArray()
+                ->toArray(),
         );
 
         $this->promptReferralCompletion();
@@ -378,7 +382,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
             try {
                 Repository::episode()->updateDraft(
                     Episode::whereUuid($this->draftEpisodeId)->firstOrFail(),
-                    $formattedData['episode']
+                    $formattedData['episode'],
                 );
             } catch (Throwable $exception) {
                 $this->handleDatabaseErrors($exception, 'Failed to store created episode');
@@ -391,7 +395,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
             $this->episodeType = 'existing';
             $this->form->episode = array_merge(
                 $this->form->episode,
-                ['id' => $this->draftEpisodeId, 'typeCode' => '', 'name' => '']
+                ['id' => $this->draftEpisodeId, 'typeCode' => '', 'name' => ''],
             );
             $this->draftEpisodeId = null;
         }
@@ -415,7 +419,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
             $this->prepersonId !== null
                 ? [legalEntity(), 'preperson' => $this->prepersonId, 'encounter' => $this->encounterId]
                 : [legalEntity(), 'person' => $this->personId, 'encounter' => $this->encounterId],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -509,7 +513,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
             'encounter' => $encounter['uuid'],
             'visit' => data_get($encounter, 'visit.identifier.value'),
             'employee' => Auth::user()->getEncounterWriterEmployee($validated['encounter']['classCode'])->uuid,
-            'episode' => $this->episodeType === 'new' ? $this->draftEpisodeId : $validated['episode']['id']
+            'episode' => $this->episodeType === 'new' ? $this->draftEpisodeId : $validated['episode']['id'],
         ];
 
         $fhirEpisode = $this->episodeType === 'new' && $this->draftEpisodeId !== null
@@ -518,7 +522,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
                 $uuids,
                 $validated['encounter']['periodDate'],
                 $validated['encounter']['periodStart'],
-                EpisodeStatus::DRAFT
+                EpisodeStatus::DRAFT,
             )
             : null;
 
@@ -551,40 +555,40 @@ class EncounterPackageEdit extends EncounterPackageComponent
                 Repository::immunization()->sync($this->patient(), array_map($this->fhirToSync(...), $fhir['immunizations']));
                 Repository::diagnosticReport()->sync(
                     $this->patient(),
-                    array_map($this->fhirToSync(...), $fhir['diagnosticReports'])
+                    array_map($this->fhirToSync(...), $fhir['diagnosticReports']),
                 );
                 Repository::observation()->sync(
                     $this->patient(),
                     array_map($this->fhirToSync(...), $fhir['observations']),
-                    $uuids['encounter']
+                    $uuids['encounter'],
                 );
                 Repository::procedure()->sync($this->patient(), array_map($this->fhirToSync(...), $fhir['procedures']));
                 Repository::device()->sync($this->patient(), array_map($this->fhirToSync(...), $fhir['devices']));
                 Repository::deviceAssociation()->sync(
                     $this->patient(),
-                    array_map($this->fhirToSync(...), $fhir['deviceAssociations'])
+                    array_map($this->fhirToSync(...), $fhir['deviceAssociations']),
                 );
                 Repository::detectedIssue()->sync(
                     $this->patient(),
-                    array_map($this->fhirToSync(...), $fhir['detectedIssues'])
+                    array_map($this->fhirToSync(...), $fhir['detectedIssues']),
                 );
                 Repository::deviceDispense()->sync(
                     $this->patient(),
                     array_map(
-                        fn (array $deviceDispense): array => array_merge(
+                        fn(array $deviceDispense): array => array_merge(
                             [
                                 'report_origin' => null,
-                                'external_provider' => null
+                                'external_provider' => null,
                             ],
-                            $this->fhirToSync($deviceDispense)
+                            $this->fhirToSync($deviceDispense),
                         ),
-                        $fhir['deviceDispenses']
-                    )
+                        $fhir['deviceDispenses'],
+                    ),
                 );
                 Repository::specimen()->sync($this->patient(), array_map($this->fhirToSync(...), $fhir['specimens']));
                 Repository::clinicalImpression()->sync(
                     $this->patient(),
-                    array_map($this->fhirToSync(...), $fhir['clinicalImpressions'])
+                    array_map($this->fhirToSync(...), $fhir['clinicalImpressions']),
                 );
             });
         } catch (Throwable $exception) {
@@ -607,7 +611,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
             'devices' => $fhirDevices,
             'deviceAssociations' => $fhirDeviceAssociations,
             'detectedIssues' => $fhirDetectedIssues,
-            'clinicalImpressions' => $fhirClinicalImpressions
+            'clinicalImpressions' => $fhirClinicalImpressions,
         ]);
     }
 
@@ -627,7 +631,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
         // The picks arrive from the browser, so only known sections holding record ids survive
         return collect($this->selectedRecords)
             ->intersectByKeys(self::NO_RECORDS_SELECTED)
-            ->map(static fn (mixed $recordIds): array => array_filter((array)$recordIds, 'is_string'))
+            ->map(static fn(mixed $recordIds): array => array_filter((array) $recordIds, 'is_string'))
             ->filter()
             ->all();
     }
@@ -644,7 +648,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
                 $this->prepersonId !== null
                     ? [legalEntity(), 'preperson' => $this->prepersonId, 'encounter' => $this->encounterId]
                     : [legalEntity(), $this->personId, $this->encounterId],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -654,7 +658,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
             $this->redirectRoute(
                 'prepersons.encounters.index',
                 [legalEntity(), 'preperson' => $this->prepersonId],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -672,8 +676,53 @@ class EncounterPackageEdit extends EncounterPackageComponent
     private function fhirToSync(array $fhirItem): array
     {
         return Arr::toSnakeCase(
-            collect($fhirItem)->put('uuid', $fhirItem['id'])->forget(['id'])->all()
+            collect($fhirItem)->put('uuid', $fhirItem['id'])->forget(['id'])->all(),
         );
+    }
+
+    private function loadSelectedDeviceRequestsForView(array $records): void
+    {
+        if ($this->personId === null) {
+            return;
+        }
+
+        $uuids = collect($records)
+            ->pluck('basedOnId')
+            ->filter(static fn(mixed $uuid): bool => is_string($uuid) && Str::isUuid($uuid))
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($uuids === []) {
+            return;
+        }
+
+        $this->savedDeviceRequestNumbers = Repository::deviceRequest()
+            ->requestNumbersByUuids($this->personId, $uuids);
+
+        if ($this->patientUuid === null) {
+            return;
+        }
+
+        foreach ($uuids as $uuid) {
+            if (filled($this->savedDeviceRequestNumbers[$uuid] ?? null)) {
+                continue;
+            }
+
+            try {
+                $request = EHealth::deviceRequest()
+                    ->getById($this->patientUuid, $uuid)
+                    ->getData();
+
+                if (filled($request['requisition'] ?? null)) {
+                    $this->savedDeviceRequestNumbers[$uuid] = $request['requisition'];
+                }
+            } catch (EHealthException|EHealthConnectionException $exception) {
+                Log::warning('Unable to load saved Device Request number', [
+                    'exceptionType' => $exception::class,
+                ]);
+            }
+        }
     }
 
     /**
@@ -699,11 +748,11 @@ class EncounterPackageEdit extends EncounterPackageComponent
             'detectedIssues' => DetectedIssue::forPatient($patient)->forEncounter($encounterUuid)->withAllRelations(),
             'deviceDispenses' => DeviceDispense::forPatient($patient)->forEncounter($encounterUuid)->withAllRelations(),
             'specimens' => Specimen::forPatient($patient)->forEncounter($encounterUuid)->withAllRelations(),
-            'clinicalImpressions' => ClinicalImpression::forPatient($patient)->forEncounter($encounterUuid)->withAllRelations()
+            'clinicalImpressions' => ClinicalImpression::forPatient($patient)->forEncounter($encounterUuid)->withAllRelations(),
         ];
 
         $removedRecords = collect($queries)
-            ->map(static fn (Builder $query, string $section): Collection => $query
+            ->map(static fn(Builder $query, string $section): Collection => $query
                 ->whereNotIn('uuid', array_column($fhir[$section], 'id'))
                 ->get())
             ->collapse();

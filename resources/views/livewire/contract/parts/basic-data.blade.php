@@ -1,3 +1,4 @@
+@use('App\Livewire\Contract\CapitationContractCreate')
 @use('App\Enums\Contract\IdForm')
 @use('App\Enums\Contract\Type')
 @if(isset($contract) && isset($data))
@@ -22,7 +23,9 @@
 
         <div class="form-row-2">
             <div class="form-group group">
-                <label for="contract-type" class="label">{{ __('contracts.type') }}</label>
+                <label for="contract-type" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.type') }}
+                </label>
                 <input id="contract-type"
                        type="text"
                        value="{{ Type::resolveLabel($contract->type) }}"
@@ -33,7 +36,9 @@
                 />
             </div>
             <div class="form-group group">
-                <label for="contract-form" class="label">{{ __('contracts.id_form_label') }}</label>
+                <label for="contract-form" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.id_form_label') }}
+                </label>
                 <input id="contract-form"
                        type="text"
                        value="{{ $idFormDisplay ?: '-' }}"
@@ -47,7 +52,9 @@
 
         <div class="form-row-2">
             <div class="form-group group">
-                <label for="contract-uuid" class="label">{{ __('contracts.id') }}</label>
+                <label for="contract-uuid" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.id') }}
+                </label>
                 <input id="contract-uuid"
                        type="text"
                        value="{{ $contract->uuid ?: data_get($data, 'id') ?: '-' }}"
@@ -58,7 +65,9 @@
                 />
             </div>
             <div class="form-group group">
-                <label for="contract-number" class="label">{{ __('contracts.number_label') }}</label>
+                <label for="contract-number" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.number_label') }}
+                </label>
                 <input id="contract-number"
                        type="text"
                        value="{{ $contractNumber ?: '-' }}"
@@ -72,7 +81,9 @@
 
         <div class="form-row-2">
             <div class="form-group group">
-                <label for="contract-period" class="label">{{ __('contracts.period_label') }}</label>
+                <label for="contract-period" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.period_label') }}
+                </label>
                 <input id="contract-period"
                        type="text"
                        value="{{ $periodStart && $periodEnd ? "{$periodStart} – {$periodEnd}" : ($periodStart ?: $periodEnd ?: '-') }}"
@@ -83,7 +94,9 @@
                 />
             </div>
             <div class="form-group group">
-                <label for="contract-created-at" class="label">{{ __('contracts.created_at_label') }}</label>
+                <label for="contract-created-at" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.created_at_label') }}
+                </label>
                 <input id="contract-created-at"
                        type="text"
                        value="{{ $createdAt ?: '-' }}"
@@ -97,7 +110,9 @@
 
         <div class="form-row-2">
             <div class="form-group group">
-                <label for="contract-updated-at" class="label">{{ __('contracts.updated_at_label') }}</label>
+                <label for="contract-updated-at" class="label" title="{{ ((bool) data_get($data, 'updated_at')) ? __('ehealth-marking.label') : '' }}">
+                    {{ __('contracts.updated_at_label') }}
+                </label>
                 <input id="contract-updated-at"
                        type="text"
                        value="{{ $updatedAt ?: '-' }}"
@@ -108,7 +123,9 @@
                 />
             </div>
             <div class="form-group group">
-                <label for="contract-status-reason" class="label">{{ __('contracts.status_reason_label') }}</label>
+                <label for="contract-status-reason" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.status_reason_label') }}
+                </label>
                 <input id="contract-status-reason"
                        type="text"
                        value="{{ $statusReason ?: '-' }}"
@@ -122,7 +139,9 @@
 
         <div class="form-row-2">
             <div class="form-group group">
-                <label for="contract-parent" class="label">{{ __('contracts.parent_contract') }}</label>
+                <label for="contract-parent" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.parent_contract') }}
+                </label>
                 <input id="contract-parent"
                        type="text"
                        value="{{ $parentContractId ?: '-' }}"
@@ -133,7 +152,9 @@
                 />
             </div>
             <div class="form-group group">
-                <label for="contract-previous-request" class="label">{{ __('contracts.previous_request') }}</label>
+                <label for="contract-previous-request" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.previous_request') }}
+                </label>
                 <input id="contract-previous-request"
                        type="text"
                        value="{{ $previousRequestId ?: '-' }}"
@@ -147,7 +168,9 @@
 
         <div class="form-row-2">
             <div class="form-group group">
-                <label for="contract-issue-city" class="label">{{ __('contracts.issue_city') }}</label>
+                <label for="contract-issue-city" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('contracts.issue_city') }}
+                </label>
                 <input id="contract-issue-city"
                        type="text"
                        value="{{ $issueCity ?: '-' }}"
@@ -159,7 +182,9 @@
             </div>
             @if($rmspAmount !== null && $rmspAmount !== '')
                 <div class="form-group group">
-                    <label for="contract-rmsp" class="label">{{ __('contracts.contractor_rmsp_amount') }}</label>
+                    <label for="contract-rmsp" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('contracts.contractor_rmsp_amount') }}
+                    </label>
                     <input id="contract-rmsp"
                            type="text"
                            value="{{ $rmspAmount }}"
@@ -174,7 +199,7 @@
     </fieldset>
 @else
     @php
-        $dictionary = $this instanceof \App\Livewire\Contract\CapitationContractCreate
+        $dictionary = $this instanceof CapitationContractCreate
             ? ($this->dictionaries['CONTRACT_TYPE'] ?? [])
             : ($this->dictionaries['REIMBURSEMENT_CONTRACT_TYPE'] ?? []);
     @endphp

@@ -1,3 +1,5 @@
+@use(App\Enums\Person\DeviceRequestStatus)
+
 <x-layouts.patient
     :personId="$personId"
     :patientFullName="$person->fullName"
@@ -5,6 +7,9 @@
     :showLegacyMessages="false"
     :title="__('device-requests.patient.request').' '.($selected['requisition'] ?? '')"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <x-slot name="headerActions"></x-slot>
     @assets
         <script src="{{ asset('js/print-sandboxed.js') }}"></script>
@@ -21,7 +26,7 @@
                 <div class="form-row-2">
                     <x-device-request-field
                         :label="__('forms.status.label')"
-                        :value="\App\Enums\Person\DeviceRequestStatus::tryFrom($selected['status'])?->label() ?? $selected['status']"
+                        :value="DeviceRequestStatus::tryFrom($selected['status'])?->label() ?? $selected['status']"
                     />
                     <x-device-request-field :label="__('device-requests.patient.status_reason')">
                         <x-device-request-value :value="$selected['status_reason'] ?? '-'" />

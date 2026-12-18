@@ -28,7 +28,7 @@ class HealthcareServiceView extends HealthcareServiceComponent
     public function mount(LegalEntity $legalEntity, Division $division, HealthcareService $healthcareService): void
     {
         $this->isDisabled = true;
-        $this->baseMount($legalEntity, $division);
+        $this->baseMount($legalEntity, $division, $healthcareService->ehealthInsertedAt);
 
         $this->healthcareServiceId = $healthcareService->id;
 

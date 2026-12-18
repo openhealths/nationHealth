@@ -409,7 +409,10 @@
     @endunless
 
     <x-dialog-drawer x-model="openDiagnosticReportDrawer" maxWidth="4/5" wire:ignore>
-        <x-slot name="title">{{ __('diagnostic-reports.label') }}</x-slot>
+        <x-slot name="title">
+            <x-ehealth-marker />
+            {{ __('diagnostic-reports.label') }}
+        </x-slot>
 
         <form>
             <fieldset @disabled($isReadonly) @class(['pointer-event-none' => $isReadonly])>
@@ -499,6 +502,7 @@
             };
             const timeOptions = { hour: '2-digit', minute: '2-digit', hour12: false };
 
+            this.uuid = crypto.randomUUID();
             this.categoryCode = '';
             this.codeValue = '';
             this.isReferralAvailable = false;

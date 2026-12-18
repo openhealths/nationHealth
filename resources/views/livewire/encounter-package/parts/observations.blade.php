@@ -367,7 +367,10 @@
                 >
                     <div x-trap.noscroll.inert="openModal" class="modal-content h-fit w-full lg:max-w-7xl">
                         {{-- Title --}}
-                        <h3 class="modal-header" :id="$id('modal-title')">{{ __('observations.label') }}</h3>
+                        <h3 class="modal-header" :id="$id('modal-title')">
+                            <x-ehealth-marker />
+                            {{ __('observations.label') }}
+                        </h3>
 
                         {{-- Content --}}
                         <form>
@@ -463,6 +466,7 @@
      * Representation of the user's personal observation
      */
     class Observation {
+        uuid = crypto.randomUUID();
         codingSystem = 'loinc';
         categorySystem = 'eHealth/observation_categories';
         codeSystem = 'eHealth/LOINC/observation_codes';

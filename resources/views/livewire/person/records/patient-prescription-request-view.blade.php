@@ -11,6 +11,9 @@
     :hideNavigation="true"
     title="{{ __('medication-requests.zaiavky_na_retsiepty') }}"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker />
+    </x-slot>
     <x-slot name="headerActions"></x-slot>
     <div class="shift-content mt-8 max-w-6xl pl-3.5">
         <fieldset class="fieldset">

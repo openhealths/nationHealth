@@ -57,7 +57,7 @@ class EHealthValidationException extends EHealthException
             'class' => $caller['class'] ?? 'unknown_class',
             'method' => $caller['function'] ?? 'unknown_method',
             'exception_type' => static::class,
-            'error_message' => $this->getDetails()
+            'error_message' => $this->getDetails(),
         ]);
 
         Session::flash('error', $flashMessage ?? $this->getFormattedMessage());
@@ -86,7 +86,7 @@ class EHealthValidationException extends EHealthException
         $translated = match (true) {
             $type === ErrorType::VALIDATION_FAILED => '',
             is_string($errorMessage) => $this->translateTopLevelMessage($errorMessage),
-            default => $this->getMessage()
+            default => $this->getMessage(),
         };
 
         // Prefer a Ukrainian platform message over raw English internals from eHealth.
@@ -105,7 +105,7 @@ class EHealthValidationException extends EHealthException
 
             // An entry that names neither the field nor the reason only repeats the message above
             $errors = collect($invalids)
-                ->filter(static fn (array $item): bool => isset($item['entry']) || isset($item['rules'][0]['description']))
+                ->filter(static fn(array $item): bool => isset($item['entry']) || isset($item['rules'][0]['description']))
                 ->map(function ($item) {
                     $entry = $item['entry'] ?? 'unknow field';
                     $description = $item['rules'][0]['description'] ?? 'no description';
@@ -253,25 +253,25 @@ class EHealthValidationException extends EHealthException
                 // Known eHealth rule text is already Ukrainian.
             } elseif (str_contains($message, 'employee doesn\'t have speciality with active speciality_officio')) {
                 $translatedMessage = __(
-                    'errors.ehealth.messages.employee doesn\'t have speciality with active speciality_officio'
+                    'errors.ehealth.messages.employee doesn\'t have speciality with active speciality_officio',
                 );
             } elseif (str_contains($message, 'employee have more than one speciality with active speciality_officio')) {
                 $translatedMessage = __(
-                    'errors.ehealth.messages.multiple_primary_specialities'
+                    'errors.ehealth.messages.multiple_primary_specialities',
                 );
             } elseif (str_contains($message, 'speciality') && str_contains(
                 $message,
-                ' with active speciality_officio is not allowed for doctor'
+                ' with active speciality_officio is not allowed for doctor',
             )) {
                 preg_match(
                     '/speciality (.+?) with active speciality_officio is not allowed for doctor/',
                     $message,
-                    $matches
+                    $matches,
                 );
                 $specialityName = $matches[1] ?? '';
                 $translatedMessage = __(
                     'errors.ehealth.messages.speciality_officio_not_allowed',
-                    ['speciality' => $specialityName]
+                    ['speciality' => $specialityName],
                 );
             } elseif (str_contains($message, 'speciality') && str_contains($message, 'not allowed for doctor')) {
                 $translatedMessage = __('errors.ehealth.messages.speciality not allowed for doctor');
@@ -465,7 +465,7 @@ class EHealthValidationException extends EHealthException
             'Limit of confidant persons with this person is exhausted' => 'confidant_persons_limit_exhausted',
         ];
         if (isset($exactMessages[$message])) {
-            return __('errors.ehealth.messages.'.$exactMessages[$message]);
+            return __('errors.ehealth.messages.' . $exactMessages[$message]);
         }
 
         $partialMessages = [
@@ -474,7 +474,7 @@ class EHealthValidationException extends EHealthException
         ];
         foreach ($partialMessages as $fragment => $key) {
             if (str_contains($message, $fragment)) {
-                return __('errors.ehealth.messages.'.$key);
+                return __('errors.ehealth.messages.' . $key);
             }
         }
 
@@ -495,10 +495,9 @@ class EHealthValidationException extends EHealthException
         // Only the statuses the enum knows match, so any other one falls through to the original message
         $verificationStatuses = implode('|', VerificationStatus::values());
 
-        if (preg_match("/^Person with cumulative verification status ($verificationStatuses) can not be submitted as confidant\.?$/", $message, $matches) === 1) {
-            return __('patients.confidant_person_not_verified', [
-                'status' => VerificationStatus::from($matches[1])->label()
-            ]);
+        // The overall verification status the message names is never shown to the user
+        if (preg_match("/^Person with cumulative verification status ($verificationStatuses) can not be submitted as confidant\.?$/", $message) === 1) {
+            return __('patients.confidant_person_not_verified');
         }
 
         if (preg_match('/^Care plan in status (\S+) cannot be completed$/i', $message, $matches) === 1) {
@@ -523,7 +522,7 @@ class EHealthValidationException extends EHealthException
     {
         if ($rule === 'oneOf') {
             return __('errors.ehealth.messages.one_of', [
-                'fields' => collect($params)->map($this->translateEntry(...))->implode(', ')
+                'fields' => collect($params)->map($this->translateEntry(...))->implode(', '),
             ]);
         }
 
@@ -532,7 +531,7 @@ class EHealthValidationException extends EHealthException
             'email' => 'validation.email',
             'uuid' => 'validation.uuid',
             'date' => 'validation.date',
-            default => null
+            default => null,
         };
 
         if ($validationKey === null) {
@@ -564,7 +563,7 @@ class EHealthValidationException extends EHealthException
         }
 
         $key = collect(explode('.', preg_replace(['/^\$\./', '/\[\d+]/'], ['', '.*'], $entry)))
-            ->map(static fn (string $segment): string => Str::camel($segment))
+            ->map(static fn(string $segment): string => Str::camel($segment))
             ->implode('.');
 
         $attribute = Arr::get(__('validation.attributes'), $key);

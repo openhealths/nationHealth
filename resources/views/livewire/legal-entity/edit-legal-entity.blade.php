@@ -1,5 +1,8 @@
 <div>
     <x-header-navigation x-data="{ showFilter: false }">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ __('forms.edit') }}</x-slot>
     </x-header-navigation>
 
@@ -32,10 +35,7 @@
         }"
     >
         <div class="form-row">
-            <form
-                id="edit_legal_entity_form"
-                class="grid-cols-1 w-3/4"
-            >
+            <form id="edit_legal_entity_form" class="form-width">
                 <div class="p-5">
                     @include('livewire.legal-entity.step._step_edrpou')
                     @include('livewire.legal-entity.step._step_owner')

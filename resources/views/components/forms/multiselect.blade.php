@@ -10,6 +10,8 @@
     'initial' => null,
     'searchable' => false,
     'allowCustom' => false,
+    'customValuePattern' => null,
+    'customValueError' => null,
 ])
 
 @php
@@ -33,12 +35,23 @@
         options: @js($options),
         searchValue: '',
         @if ($allowCustom)
+        @if ($customValuePattern)
+        invalidCustomValue: false,
+        @endif
         addCustomValue() {
             const value = this.searchValue.trim();
 
             if (! value) {
                 return;
             }
+
+            @if ($customValuePattern)
+            this.invalidCustomValue = ! new RegExp(@js($customValuePattern), 'i').test(value);
+
+            if (this.invalidCustomValue) {
+                return;
+            }
+            @endif
 
             const key = Object.keys(this.options).find(option => option.toLowerCase() === value.toLowerCase()) ?? value;
             this.options = { ...this.options, [key]: this.options[key] ?? value };
@@ -136,9 +149,25 @@
                         @if ($allowCustom)
                             @keydown.enter.prevent="addCustomValue()"
                         @endif
+                        @if ($allowCustom && $customValuePattern)
+                            @input="invalidCustomValue = false"
+                            :aria-invalid="invalidCustomValue"
+                            aria-describedby="{{ $elementId }}-custom-error"
+                        @endif
                         class="input w-full placeholder:text-gray-400 dark:placeholder:text-gray-500"
                         placeholder="{{ $allowCustom ? ($placeholder ?? __('forms.search')) : __('forms.search') }}"
                     />
+                    @if ($allowCustom && $customValuePattern)
+                        <p
+                            id="{{ $elementId }}-custom-error"
+                            x-show="invalidCustomValue"
+                            x-cloak
+                            role="alert"
+                            class="mt-1 text-sm text-red-600 dark:text-red-400"
+                        >
+                            {{ $customValueError }}
+                        </p>
+                    @endif
                     @if ($allowCustom)
                         <button
                             type="button"

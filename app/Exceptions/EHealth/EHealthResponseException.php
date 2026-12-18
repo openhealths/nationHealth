@@ -22,9 +22,51 @@ class EHealthResponseException extends EHealthException
     {
         $this->errorTranslator = $errorTranslator ?? new BaseErrorTranslator();
 
-        $message = $this->extractErrorMessage($this->response);
+        $message = $this->isCloudflareBlock()
+            ? __('errors.ehealth.messages.temporarily_unavailable')
+            : $this->extractErrorMessage($this->response);
         $code = $this->response->status();
         parent::__construct($message, $code);
+    }
+
+    /**
+     * A CF-Ray header alone can also accompany an ordinary eHealth JSON denial.
+     *
+     * @return bool
+     */
+    public function isCloudflareBlock(): bool
+    {
+        if ($this->response->status() !== 403) {
+            return false;
+        }
+
+        $body = ltrim($this->response->body());
+
+        return str_starts_with($body, '<') && (
+            str_contains($body, 'Cloudflare Ray ID:')
+            || str_contains($body, 'cf-error-details')
+            || $this->response->header('cf-mitigated') === 'challenge'
+        );
+    }
+
+    /**
+     * Keep the Ray ID instead of recording the block page and the caller's IP address.
+     *
+     * @return array<string, string|null>
+     */
+    public function responseLogContext(): array
+    {
+        if (!$this->isCloudflareBlock()) {
+            return ['body' => $this->response->body()];
+        }
+
+        $rayId = $this->response->header('CF-Ray');
+        if (!$rayId) {
+            preg_match('/Cloudflare Ray ID:\s*([a-f0-9]+)/i', strip_tags($this->response->body()), $matches);
+            $rayId = $matches[1] ?? null;
+        }
+
+        return ['cloudflare_ray_id' => $rayId];
     }
 
     /**
@@ -54,6 +96,12 @@ class EHealthResponseException extends EHealthException
             'exception_type' => static::class,
             'error_message' => $this->getDetails(),
         ]);
+
+        if ($this->isCloudflareBlock()) {
+            Session::flash('error', $this->getMessage());
+
+            return;
+        }
 
         // Always show the official informational message (section 3.1.1.4)
         // when the API returns 403 "Party is not verified", even if the caller
@@ -158,7 +206,7 @@ class EHealthResponseException extends EHealthException
             'status' => $this->response->status(),
             'reason' => $this->response->reason(),
             'url' => $this->response->effectiveUri()?->__toString(),
-            'body' => $this->response->body(),
+            ...$this->responseLogContext(),
         ]);
     }
 

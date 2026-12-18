@@ -19,6 +19,8 @@ abstract class Addresses extends Component
     use CachesAddressRegions;
     use FormTrait;
 
+    protected const BUILDING_RULE = 'regex:~^[1-9](?:(?![ЫЪЭЁыъэё])[А-ЯҐЇІЄа-яґїіє /\'0-9-]){0,20}$~u';
+
     public bool $readonly;
 
     public array $address = [];

@@ -6,6 +6,7 @@ namespace App\Core;
 
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\JobStatus;
+use App\Exceptions\EHealth\EHealthResponseException;
 use App\Jobs\CompleteSync;
 use App\Models\LegalEntity;
 use App\Models\User;
@@ -19,6 +20,7 @@ use Illuminate\Bus\BatchRepository;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\FailOnException;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -99,7 +101,10 @@ abstract class EHealthJob implements ShouldQueue
         // Ensure the job has a user with an active session
         $this->user ??= $this->batch()->options['user'];
 
-        return $this->getAdditionalMiddleware();
+        return [
+            ...$this->getAdditionalMiddleware(),
+            new FailOnException(static fn (Throwable $e): bool => $e instanceof EHealthResponseException && $e->isCloudflareBlock()),
+        ];
     }
 
     public function __construct(
@@ -172,7 +177,12 @@ abstract class EHealthJob implements ShouldQueue
         }
     }
 
-    // Handle job failure
+    /**
+     * Handle job failure and keep a blocked synchronization available for resumption.
+     *
+     * @param  Throwable|null  $exception
+     * @return void
+     */
     public function failed(?Throwable $exception): void
     {
         // An exhausted job may fail before handle() or middleware(), including jobs queued before this fix.
@@ -180,6 +190,7 @@ abstract class EHealthJob implements ShouldQueue
 
         // It is need because if job is failed the middleware doesn't called
         $olduser = $this->user ?? ($this->batch()->options['user'] ?? null);
+        $blocked = $exception instanceof EHealthResponseException && $exception->isCloudflareBlock();
 
         Log::channel('e_health_errors')->error('Sync job failed: ', [
             'EXCEPTION' => $exception::class,
@@ -188,9 +199,21 @@ abstract class EHealthJob implements ShouldQueue
             'batch_id' => $this->batch()?->id,
             'batch_name' => static::BATCH_NAME,
             'user_id' => $olduser?->id,
+            ...($blocked ? $exception->responseLogContext() : []),
         ]);
 
         echo "Job FAILED: " . static::BATCH_NAME . " Exception type: " . $exception::class . " Code: " . $exception->getCode() . " Error: " . $exception->getMessage() . PHP_EOL;
+
+        // Changing the user cannot resolve a Cloudflare block.
+        if ($blocked) {
+            $this->setEntityStatus(JobStatus::PAUSED);
+
+            echo 'Job PAUSED due to Cloudflare block' . PHP_EOL;
+
+            $olduser?->notify(new SyncNotification('legal_entity', 'paused', $exception->getMessage()));
+
+            return;
+        }
 
         // Set entity status based on error code
         if (!in_array($exception->getCode(), static::ERR_TO_RETRY, true)) {

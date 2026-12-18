@@ -2,9 +2,10 @@
 @import "flowbite/src/themes/default.css";
 @import "./svg-icons.css";
 @import "./responsive.css";
+@import "@fontsource-variable/noto-sans/wght.css";
+@import "@fontsource-variable/noto-sans/wght-italic.css";
 
 @config "../../tailwind.config.js"; /* imports old configuration from transition form v3 to v4 */
-@source "../../node_modules/flowbite-datepicker/js";
 
 /* Keep the app font, border radius and teal that the Flowbite theme overrides */
 @theme {
@@ -68,8 +69,12 @@ input[required] ~ label:after {
     @apply text-blue-600;
 }
 
-.breadcrumb-form {
-    @apply md:max-w-6xl
+.steps,
+.form-width,
+.breadcrumb-form,
+.form,
+.fieldset {
+    @apply min-w-0 max-w-7xl;
 }
 
 .section-form {
@@ -77,11 +82,11 @@ input[required] ~ label:after {
 }
 
 .form {
-    @apply py-6 px-4 md:max-w-6xl lg:py-10
+    @apply py-6 px-4 lg:py-10
 }
 
 .fieldset {
-    @apply p-4 sm:p-8 sm:pb-10 mb-16 border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 max-w-280;
+    @apply p-4 sm:p-8 sm:pb-10 mb-16 border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700;
 }
 
 .fieldset-card {

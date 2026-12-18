@@ -28,6 +28,9 @@
         }"
     >
         <x-header-navigation x-data="{ showFilter: false }" class="items-start">
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
             <x-slot name="title">
                 @yield('title')
             </x-slot>
@@ -105,7 +108,7 @@
                         @endif
 
                         @if ($action === 'show')
-                            <fieldset class="mt-6 mb-16 max-w-[1280px] rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
+                            <fieldset class="fieldset mt-6">
                                 <legend class="legend">{{ __('forms.status_division') }}</legend>
                                 <div class="{{ $statusStyle }} status-alert-full mb-6">
                                     <span class="flex-shrink-0">
@@ -498,7 +501,9 @@
                                     :streets="$streets"
                                     :readonly="$readonly"
                                     class="form-row-3 mt-8"
-                                />
+                                >
+                                    <x-forms.mountain-group />
+                                </x-forms.addresses-search>
 
                                 @if (legalEntity()->type->name === LegalEntity::TYPE_OUTPATIENT)
                                     <div class="form-row-3">
@@ -527,35 +532,11 @@
                                             :streets="$receptionStreets"
                                             :readonly="$readonly"
                                             class="form-row-3 mt-8"
-                                        />
-                                    </div>
-
-                                @endif
-
-                                <div class="form-row-3">
-                                    <div
-                                        class="form-group checkbox-group"
-                                        x-data="{ isMountainGroup: @js($this->divisionForm->division['mountainGroup'] ?? false) }"
-                                    >
-                                        <input
-                                            id="mountain_group"
-                                            type="checkbox"
-                                            :checked="isMountainGroup"
-                                            class="default-checkbox text-blue-500 focus:ring-blue-300"
-                                            disabled
-                                        />
-
-                                        <label
-                                            for="mountain_group"
-                                            class="ms-2 text-sm font-medium"
-                                            :class="isMountainGroup
-                                                ? 'text-black dark:text-gray-300'
-                                                : 'text-gray-400 dark:text-gray-500'"
                                         >
-                                            {{ __('forms.mountainous_status') }}
-                                        </label>
+                                            <x-forms.mountain-group />
+                                        </x-forms.addresses-reception>
                                     </div>
-                                </div>
+                                @endif
 
                                 @if (!$readonly)
                                     <div class="mt-auto pt-6">

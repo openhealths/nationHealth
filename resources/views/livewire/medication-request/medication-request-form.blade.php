@@ -1,15 +1,24 @@
 <div>
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
 
+    <h1 class="page-title">
+        <x-ehealth-marker scope="mixed" />
+        {{ __('encounters.add_prescription') }}
+    </h1>
+
     <form wire:submit.prevent="createDraft">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Пацієнт</label>
+                <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white" title="{{ __('ehealth-marking.label') }}">
+                    Пацієнт
+                </label>
                 <input type="text" wire:model.defer="patientId" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="UUID пацієнта">
             </div>
 
             <div>
-                <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Препарат (Мед. програма)</label>
+                <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white" title="{{ __('ehealth-marking.label') }}">
+                    Препарат (Мед. програма)
+                </label>
                 <select wire:model.defer="medicalProgram" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500">
                     <option value="">Оберіть програму...</option>
                     <option value="dostupni-liky">Доступні ліки</option>
@@ -18,12 +27,16 @@
             </div>
             
             <div>
-                <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Інструкція з дозування</label>
+                <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white" title="{{ __('ehealth-marking.label') }}">
+                    Інструкція з дозування
+                </label>
                 <input type="text" wire:model.defer="dosageInstruction" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="По 1 таблетці 3 рази на день">
             </div>
 
             <div>
-                <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Тривалість курсу (дні)</label>
+                <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white" title="{{ __('ehealth-marking.label') }}">
+                    Тривалість курсу (дні)
+                </label>
                 <input type="number" wire:model.defer="duration" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="30">
             </div>
         </div>
