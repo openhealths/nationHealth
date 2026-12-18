@@ -74,13 +74,17 @@ class EquipmentForm extends Form
                 'nullable',
                 'string',
                 'max:255',
+                // Uniqueness is required only among active equipment of the legal entity, as eHealth checks it
                 Rule::unique('equipments', 'inventory_number')
-                    ->where(fn(Builder $query) => $query->where('legal_entity_id', legalEntity()->id)
-                        ->whereNot('status', Status::INACTIVE))
+                    ->where(static fn(Builder $query) => $query->where('legal_entity_id', legalEntity()->id)
+                        ->where('status', Status::ACTIVE))
                     ->ignore($this->component->equipmentId),
             ],
             'manufacturer' => ['nullable', 'string', 'max:255'],
-            'manufactureDate' => ['nullable', Rule::date()->beforeOrEqual(today())],
+            'manufactureDate' => [
+                'nullable',
+                Rule::date()->beforeOrEqual(today()->format(config('app.date_format'))),
+            ],
             'expirationDate' => ['nullable', 'date_format:' . config('app.date_format')],
             'modelNumber' => ['nullable', 'string', 'max:255'],
             'lotNumber' => ['nullable', 'string', 'max:255'],

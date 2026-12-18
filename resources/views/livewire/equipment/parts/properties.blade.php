@@ -127,7 +127,7 @@
                         <div class="form-group group">
                             <template x-if="valueType(property) === 'valueInteger'">
                                 <input
-                                    x-model.number="property.valueInteger"
+                                    x-model.number.lazy="property.valueInteger"
                                     type="number"
                                     step="1"
                                     :id="`equipment-property-value-${index}`"
@@ -138,7 +138,7 @@
 
                             <template x-if="valueType(property) === 'valueDecimal'">
                                 <input
-                                    x-model.number="property.valueDecimal"
+                                    x-model.number.lazy="property.valueDecimal"
                                     type="number"
                                     step="any"
                                     :id="`equipment-property-value-${index}`"

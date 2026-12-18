@@ -109,6 +109,8 @@ class HealthcareServiceForm extends Form
                 $isProvidingConditionRequiredForCategory ? 'required' : 'prohibited',
             ],
             'typeCode' => [
+                // A category without types has no dictionary to check the prohibited value against
+                'bail',
                 'nullable',
                 'string',
                 $isTypeRequiredForCategory ? 'required' : 'prohibited',
@@ -178,6 +180,8 @@ class HealthcareServiceForm extends Form
             'divisionIds.*' => __('forms.division_name'),
             'categoryCode' => mb_lcfirst(__('healthcare-services.category')),
             'typeCode' => mb_lcfirst(__('healthcare-services.type')),
+            'availableTime.*.daysOfWeek' => __('healthcare-services.available_time_attributes.days_of_week'),
+            'availableTime.*.allDay' => mb_lcfirst(__('healthcare-services.all_day')),
             'availableTime.*.availableStartTime' => __('healthcare-services.available_time_attributes.start_time'),
             'availableTime.*.availableEndTime' => __('healthcare-services.available_time_attributes.end_time'),
             'notAvailable.*.during.startDate' => __('healthcare-services.not_available_attributes.start_date'),
@@ -207,6 +211,8 @@ class HealthcareServiceForm extends Form
             'availableTime.*.availableStartTime.required_unless' => __('healthcare-services.validation.available_time.time_required'),
             'availableTime.*.availableEndTime.required_unless' => __('healthcare-services.validation.available_time.time_required'),
             'availableTime.*.availableEndTime.after' => __('healthcare-services.validation.available_time.end_after_start'),
+            'availableTime.*.availableStartTime.prohibited_if' => __('healthcare-services.api_errors.time_not_allowed_for_all_day'),
+            'availableTime.*.availableEndTime.prohibited_if' => __('healthcare-services.api_errors.time_not_allowed_for_all_day'),
             'availableTime.*.availableStartTime.date_format' => __('healthcare-services.validation.time_format'),
             'availableTime.*.availableEndTime.date_format' => __('healthcare-services.validation.time_format'),
             'notAvailable.*.during.endDate.after_or_equal' => __('healthcare-services.validation.not_available.end_date_after_start_date'),

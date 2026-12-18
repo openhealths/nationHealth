@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Exceptions;
 
+use App\Exceptions\MedicalEvents\ClinicalStorageException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +20,7 @@ class Handler extends ExceptionHandler
     public function register(): void
     {
         // The frontend's API calls get JSON errors whatever they accept, a redirect or an HTML page would break them
-        $this->shouldRenderJsonWhen(static fn (Request $request): bool => $request->is('api/*') || $request->expectsJson());
+        $this->shouldRenderJsonWhen(static fn(Request $request): bool => $request->is('api/*') || $request->expectsJson());
 
         // Unknown URLs, missing records and policies denying with 404 all answer the API with the same message
         $this->renderable(static function (HttpExceptionInterface $exception, Request $request): ?JsonResponse {
@@ -29,14 +31,16 @@ class Handler extends ExceptionHandler
             return response()->json(['message' => __('errors.not_found')], Response::HTTP_NOT_FOUND);
         });
 
-        $this->reportable(function (\Illuminate\Database\QueryException $exception) {
-            \App\Exceptions\MedicalEvents\ClinicalStorageException::fromQueryException($exception, 'unhandledQuery');
+        $this->reportable(static function (QueryException $exception): bool {
+            ClinicalStorageException::fromQueryException($exception, 'unhandledQuery');
 
             return false;
         });
-        $this->renderable(function (\Illuminate\Database\QueryException|\App\Exceptions\MedicalEvents\ClinicalStorageException $exception, $request) {
-            $message = $exception instanceof \App\Exceptions\MedicalEvents\ClinicalStorageException
-                ? $exception->getMessage() : __('clinical-storage.write_failed');
+
+        // A clinical storage failure has its own message; any other database error may come from any module, so it gets the general one
+        $this->renderable(function (QueryException|ClinicalStorageException $exception, Request $request): Response {
+            $message = $exception instanceof ClinicalStorageException
+                ? $exception->getMessage() : __('messages.database_error');
 
             return $this->shouldReturnJson($request, $exception)
                 ? response()->json(['message' => $message], 503)
