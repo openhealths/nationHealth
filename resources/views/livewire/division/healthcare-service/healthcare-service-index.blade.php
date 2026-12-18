@@ -23,7 +23,7 @@
 
     {{-- Filters --}}
     <div class="shift-content mt-12 flex flex-wrap items-end justify-between pl-2.5">
-        <div class="ml-3.5 flex max-w-7xl grow flex-col gap-4">
+        <form wire:submit="search" class="ml-3.5 flex max-w-7xl grow flex-col gap-4">
             <div class="form-row-3 items-end">
                 <x-forms.combobox
                     :options="$specialityTypes"
@@ -74,10 +74,7 @@
 
             <div class="mb-9 flex gap-2">
                 @can('viewAny', HealthcareService::class)
-                    <button type="button" wire:click="search" class="button-primary flex items-center gap-2">
-                        @icon('search', 'w-4 h-4')
-                        <span> {{ __('forms.search') }} </span>
-                    </button>
+                    <x-buttons.search />
                     <button
                         type="button"
                         wire:click="resetFilters"
@@ -88,7 +85,7 @@
                     </button>
                 @endcan
             </div>
-        </div>
+        </form>
     </div>
 
     <div class="shift-content mt-8 min-w-0 pl-3.5">
@@ -123,7 +120,9 @@
                         {{-- A draft has no uuid, and a service found in eHealth has no local id --}}
                         <tr wire:key="healthcare-service-{{ $service->uuid ?? $service->id }}">
                             <td class="index-table-td-primary">{{ $service->uuid ?? '-' }}</td>
-                            <td>{{ dictionary()->basics()->descriptionAt('SPECIALITY_TYPE', $service->specialityType, $service->ehealthInsertedAt) ?? '-' }}</td>
+                            <td>
+                                {{ dictionary()->basics()->descriptionAt('SPECIALITY_TYPE', $service->specialityType, $service->ehealthInsertedAt) ?? '-' }}
+                            </td>
                             <td>
                                 @if ($division)
                                     {{ $division->name }}

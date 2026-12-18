@@ -23,7 +23,7 @@ class EquipmentPolicy
         Role::DOCTOR,
         Role::SPECIALIST,
         Role::ASSISTANT,
-        Role::LABORANT
+        Role::LABORANT,
     ];
 
     /**
@@ -136,6 +136,33 @@ class EquipmentPolicy
         }
 
         // Only draft can be edited
+        if ($equipment->status !== Status::DRAFT) {
+            return Response::denyWithStatus(404);
+        }
+
+        return Response::allow();
+    }
+
+    /**
+     * Determine whether the user can delete the draft.
+     */
+    public function delete(User $user, Equipment $equipment): Response
+    {
+        // Should belong to the same legal entity
+        if ($equipment->legalEntityId !== legalEntity()->id) {
+            return Response::denyWithStatus(404);
+        }
+
+        if ($user->cannot('equipment:write')) {
+            return Response::denyWithStatus(404);
+        }
+
+        // Only OWNER and ADMIN are allowed to delete equipment drafts
+        if (!$user->hasAllowedRole([Role::OWNER, Role::ADMIN])) {
+            return Response::denyWithStatus(404);
+        }
+
+        // Only draft can be deleted
         if ($equipment->status !== Status::DRAFT) {
             return Response::denyWithStatus(404);
         }

@@ -125,7 +125,7 @@
 
         <div x-cloak x-show="! isDisabled" class="mb-4 rounded-lg bg-blue-100 p-4 dark:bg-blue-950">
             <div class="flex items-center gap-2">
-                @icon('alert-circle', 'w-5 h-5 text-blue-700 dark:text-blue-300')
+                @icon('alert-circle', 'size-5 text-blue-700 dark:text-blue-300')
                 <p class="font-semibold text-blue-700 dark:text-blue-300">{{ __('forms.important') }}</p>
             </div>
             <p class="mt-1.5 text-sm text-blue-700 dark:text-blue-300">

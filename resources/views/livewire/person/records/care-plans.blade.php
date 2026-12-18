@@ -36,140 +36,135 @@
 
     <div class="breadcrumb-form shift-content p-4">
         <div class="mt-6 w-full" x-data="{ showAdditionalParams: $wire.entangle('showAdditionalParams') }">
-            <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
-                @icon('search-outline', 'w-4.5 h-4.5')
-                <p>Пошук плану лікування</p>
-            </div>
-
-            <div class="form-row-3 mb-6">
-                <div class="form-group group">
-                    <div class="relative">
-                        <input
-                            wire:model="filterName"
-                            type="text"
-                            name="filterName"
-                            id="filterName"
-                            class="input peer w-full"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label for="filterName" class="label"> Назва </label>
-                        <button
-                            type="button"
-                            wire:click="$set('filterName', '')"
-                            class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            x-show="$wire.filterName"
-                        >
-                            @icon('close', 'w-4 h-4')
-                        </button>
-                    </div>
+            <form wire:submit="search">
+                <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
+                    @icon('search-outline', 'w-4.5 h-4.5')
+                    <p>Пошук плану лікування</p>
                 </div>
 
-                <div class="form-group group">
-                    <div class="relative">
-                        <input
-                            wire:model="filterEncounterId"
-                            type="text"
-                            name="filterEncounterId"
-                            id="filterEncounterId"
-                            class="input peer w-full"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label for="filterEncounterId" class="label"> ID взаємодії </label>
-                        <button
-                            type="button"
-                            wire:click="$set('filterEncounterId', '')"
-                            class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            x-show="$wire.filterEncounterId"
-                        >
-                            @icon('close', 'w-4 h-4')
-                        </button>
-                    </div>
-                </div>
-
-                <div class="form-group group">
-                    <select
-                        wire:model="filterStatus"
-                        name="filterStatus"
-                        id="filterStatus"
-                        class="input-select peer w-full"
-                    >
-                        <option value="{{ CarePlanStatusFilter::CURRENT->value }}">
-                            {{ __('care-plan.current_and_drafts') }}
-                        </option>
-                        <option value="{{ CarePlanStatusFilter::ALL->value }}">
-                            {{ __('care-plan.all_statuses') }}
-                        </option>
-                        @foreach (CarePlanStatus::filterOptions() as $status)
-                            <option value="{{ $status->value }}">{{ $status->label() }}</option>
-                        @endforeach
-                    </select>
-                    <label for="filterStatus" class="label"> Статус </label>
-                </div>
-            </div>
-
-            <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        wire:click="search"
-                        class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                    >
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
-                    <button
-                        type="button"
-                        wire:click="resetFilters"
-                        class="button-primary-outline-red px-5 py-2.5 text-sm"
-                    >
-                        {{ __('forms.reset_all_filters') }}
-                    </button>
-                    <button
-                        type="button"
-                        class="button-minor flex items-center gap-2 px-5 py-2.5 text-sm whitespace-nowrap"
-                        @click.prevent="showAdditionalParams = ! showAdditionalParams"
-                    >
-                        @icon('adjustments', 'w-4 h-4 text-gray-500')
-                        <span>Додаткові параметри пошуку</span>
-                    </button>
-                </div>
-            </div>
-
-            <div x-show="showAdditionalParams" x-transition x-cloak wire:key="care-plans-search-filters">
                 <div class="form-row-3 mb-6">
                     <div class="form-group group">
-                        <div class="datepicker-wrapper">
+                        <div class="relative">
                             <input
-                                wire:model="filterStartDateRange"
+                                wire:model="filterName"
                                 type="text"
-                                name="filterStartDateRange"
-                                id="filterStartDateRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                name="filterName"
+                                id="filterName"
+                                class="input peer w-full"
                                 placeholder=" "
                                 autocomplete="off"
                             />
-                            <label for="filterStartDateRange" class="wrapped-label"> Дата початку від - до </label>
+                            <label for="filterName" class="label"> Назва </label>
+                            <button
+                                type="button"
+                                wire:click="$set('filterName', '')"
+                                class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                x-show="$wire.filterName"
+                            >
+                                @icon('close', 'w-4 h-4')
+                            </button>
                         </div>
                     </div>
 
                     <div class="form-group group">
-                        <div class="datepicker-wrapper">
+                        <div class="relative">
                             <input
-                                wire:model="filterEndDateRange"
+                                wire:model="filterEncounterId"
                                 type="text"
-                                name="filterEndDateRange"
-                                id="filterEndDateRange"
-                                class="daterangepicker-uk with-leading-icon input peer w-full"
+                                name="filterEncounterId"
+                                id="filterEncounterId"
+                                class="input peer w-full"
                                 placeholder=" "
                                 autocomplete="off"
                             />
-                            <label for="filterEndDateRange" class="wrapped-label"> Дата завершення від - до </label>
+                            <label for="filterEncounterId" class="label"> ID взаємодії </label>
+                            <button
+                                type="button"
+                                wire:click="$set('filterEncounterId', '')"
+                                class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                x-show="$wire.filterEncounterId"
+                            >
+                                @icon('close', 'w-4 h-4')
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group group">
+                        <select
+                            wire:model="filterStatus"
+                            name="filterStatus"
+                            id="filterStatus"
+                            class="input-select peer w-full"
+                        >
+                            <option value="{{ CarePlanStatusFilter::CURRENT->value }}">
+                                {{ __('care-plan.current_and_drafts') }}
+                            </option>
+                            <option value="{{ CarePlanStatusFilter::ALL->value }}">
+                                {{ __('care-plan.all_statuses') }}
+                            </option>
+                            @foreach (CarePlanStatus::filterOptions() as $status)
+                                <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                            @endforeach
+                        </select>
+                        <label for="filterStatus" class="label"> Статус </label>
+                    </div>
+                </div>
+
+                <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex flex-wrap gap-2">
+                        <x-buttons.search />
+                        <button
+                            type="button"
+                            wire:click="resetFilters"
+                            class="button-primary-outline-red px-5 py-2.5 text-sm"
+                        >
+                            {{ __('forms.reset_all_filters') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="button-minor flex items-center gap-2 px-5 py-2.5 text-sm whitespace-nowrap"
+                            @click.prevent="showAdditionalParams = ! showAdditionalParams"
+                        >
+                            @icon('adjustments', 'w-4 h-4 text-gray-500')
+                            <span>Додаткові параметри пошуку</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div x-show="showAdditionalParams" x-transition x-cloak wire:key="care-plans-search-filters">
+                    <div class="form-row-3 mb-6">
+                        <div class="form-group group">
+                            <div class="datepicker-wrapper">
+                                <input
+                                    wire:model="filterStartDateRange"
+                                    type="text"
+                                    name="filterStartDateRange"
+                                    id="filterStartDateRange"
+                                    class="daterangepicker-uk with-leading-icon input peer w-full"
+                                    placeholder=" "
+                                    autocomplete="off"
+                                />
+                                <label for="filterStartDateRange" class="wrapped-label"> Дата початку від - до </label>
+                            </div>
+                        </div>
+
+                        <div class="form-group group">
+                            <div class="datepicker-wrapper">
+                                <input
+                                    wire:model="filterEndDateRange"
+                                    type="text"
+                                    name="filterEndDateRange"
+                                    id="filterEndDateRange"
+                                    class="daterangepicker-uk with-leading-icon input peer w-full"
+                                    placeholder=" "
+                                    autocomplete="off"
+                                />
+                                <label for="filterEndDateRange" class="wrapped-label"> Дата завершення від - до </label>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </form>
 
             <div class="form-group group mb-6">
                 <select wire:model.live="filterCompleteness" id="filterCompleteness" class="input-select peer w-full">

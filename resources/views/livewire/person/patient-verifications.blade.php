@@ -29,69 +29,68 @@
                     @endcan
                 </div>
 
-                <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
-                    @icon('search-outline', 'w-4.5 h-4.5')
-                    <p>{{ __('patients.patient_search') }}</p>
-                </div>
-
-                <div class="form-row-3">
-                    <div class="form-group">
-                        <select wire:model="filterEmployeeId" id="filterEmployeeId" class="input-select peer">
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($employees as $employee)
-                                <option value="{{ $employee['uuid'] }}">
-                                    {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <label for="filterEmployeeId" class="label"> {{ __('forms.employee_id') }} </label>
-                        @error('filterEmployeeId')
-                            <p class="text-error">{{ $message }}</p>
-                        @enderror
+                <form wire:submit="search">
+                    <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
+                        @icon('search-outline', 'w-4.5 h-4.5')
+                        <p>{{ __('patients.patient_search') }}</p>
                     </div>
 
-                    <div class="form-group">
-                        <select wire:model="filterStatus" id="filterStatus" class="input-select peer">
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['PERSON_STATUSES'] as $code => $label)
-                                <option value="{{ $code }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
-                        @error('filterStatus')
-                            <p class="text-error">{{ $message }}</p>
-                        @enderror
+                    <div class="form-row-3">
+                        <div class="form-group">
+                            <select wire:model="filterEmployeeId" id="filterEmployeeId" class="input-select peer">
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($employees as $employee)
+                                    <option value="{{ $employee['uuid'] }}">
+                                        {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <label for="filterEmployeeId" class="label"> {{ __('forms.employee_id') }} </label>
+                            @error('filterEmployeeId')
+                                <p class="text-error">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="form-group">
+                            <select wire:model="filterStatus" id="filterStatus" class="input-select peer">
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['PERSON_STATUSES'] as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
+                            @error('filterStatus')
+                                <p class="text-error">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="form-group">
+                            <select
+                                wire:model="filterDracsDeathStatus"
+                                id="filterDracsDeathStatus"
+                                class="input-select peer"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($this->dictionaries['PERSON_VERIFICATION_STATUSES'] as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <label for="filterDracsDeathStatus" class="label">
+                                {{ __('patient-verifications.dracs_death_status') }}
+                            </label>
+                            @error('filterDracsDeathStatus')
+                                <p class="text-error">{{ $message }}</p>
+                            @enderror
+                        </div>
                     </div>
 
-                    <div class="form-group">
-                        <select
-                            wire:model="filterDracsDeathStatus"
-                            id="filterDracsDeathStatus"
-                            class="input-select peer"
-                        >
-                            <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($this->dictionaries['PERSON_VERIFICATION_STATUSES'] as $code => $label)
-                                <option value="{{ $code }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <label for="filterDracsDeathStatus" class="label">
-                            {{ __('patient-verifications.dracs_death_status') }}
-                        </label>
-                        @error('filterDracsDeathStatus')
-                            <p class="text-error">{{ $message }}</p>
-                        @enderror
+                    <div class="mt-6 mb-9 flex gap-2">
+                        <x-buttons.search />
+                        <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
+                            {{ __('forms.reset_all_filters') }}
+                        </button>
                     </div>
-                </div>
-
-                <div class="mt-6 mb-9 flex gap-2">
-                    <button type="button" wire:click.prevent="search" class="button-primary flex items-center gap-2">
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
-                    <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
-                        {{ __('forms.reset_all_filters') }}
-                    </button>
-                </div>
+                </form>
             </x-slot>
         </x-header-navigation>
 

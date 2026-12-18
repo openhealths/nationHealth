@@ -94,12 +94,12 @@
                     datepicker-max-date="{{ now()->format(config('app.date_format')) }}"
                     type="text"
                     name="birthDate"
-                    id="birthDate"
+                    id="prepersonBirthDate"
                     class="datepicker-input with-leading-icon input peer @error('form.person.birthDate') input-error @enderror"
                     placeholder=" "
                     autocomplete="off"
                 />
-                <label for="birthDate" class="wrapped-label">
+                <label for="prepersonBirthDate" class="wrapped-label">
                     {{ __('forms.birth_date') }}
                 </label>
             </div>
@@ -113,7 +113,7 @@
             <select
                 wire:model="form.person.gender"
                 name="patientGender"
-                id="patientGender"
+                id="prepersonGender"
                 class="input-select peer @error('form.person.gender') input-error @enderror"
                 required
             >
@@ -122,7 +122,7 @@
                     <option value="{{ $key }}">{{ $gender }}</option>
                 @endforeach
             </select>
-            <label for="patientGender" class="label">
+            <label for="prepersonGender" class="label">
                 {{ __('forms.gender') }}
             </label>
 

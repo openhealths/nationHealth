@@ -109,13 +109,7 @@
 
                 <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
                     <div class="flex flex-wrap gap-2">
-                        <button
-                            type="submit"
-                            class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                        >
-                            @icon('search', 'w-4 h-4')
-                            <span>{{ __('forms.search') }}</span>
-                        </button>
+                        <x-buttons.search />
                         <button
                             wire:click.prevent="resetFilters"
                             type="button"

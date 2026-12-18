@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-4" x-data="{ showFilter: false }">
+<form wire:submit="search" class="flex flex-col gap-4" x-data="{ showFilter: false }">
     <div class="flex max-w-sm flex-col gap-4">
         {{-- Program --}}
         <div class="form-group group">
@@ -40,10 +40,7 @@
 
     {{-- Actions --}}
     <div class="flex flex-wrap gap-2">
-        <button type="button" class="button-primary flex items-center gap-2" wire:click="search">
-            @icon('search', 'w-4 h-4')
-            <span>{{ __('forms.search') }}</span>
-        </button>
+        <x-buttons.search />
 
         <button type="button" class="button-primary-outline-red" wire:click="resetFilters">
             {{ __('forms.reset_all_filters') }}
@@ -78,4 +75,4 @@
             </label>
         </div>
     </div>
-</div>
+</form>

@@ -36,196 +36,191 @@
 
     <div class="breadcrumb-form shift-content p-4">
         <div class="mt-6 w-full" x-data="{ showAdditionalParams: $wire.entangle('showAdditionalParams') }">
-            <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
-                @icon('search-outline', 'w-4.5 h-4.5')
-                <p>{{ __('specimens.search_specimens') }}</p>
-            </div>
-
-            <div class="form-row-3 mb-6">
-                <div class="form-group group">
-                    <select
-                        id="filterStatus"
-                        wire:model="filterStatus"
-                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach (SpecimenStatus::cases() as $specimenStatus)
-                            @continue($specimenStatus === SpecimenStatus::DRAFT)
-                            <option value="{{ $specimenStatus->value }}">{{ $specimenStatus->label() }}</option>
-                        @endforeach
-                    </select>
-                    <label class="label" for="filterStatus">{{ __('forms.status.label') }}</label>
-
-                    @error('filterStatus')
-                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                    @enderror
+            <form wire:submit="search">
+                <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
+                    @icon('search-outline', 'w-4.5 h-4.5')
+                    <p>{{ __('specimens.search_specimens') }}</p>
                 </div>
 
-                <div class="form-group group">
-                    <select
-                        id="filterType"
-                        wire:model="filterType"
-                        class="input-select peer w-full @error('filterType') input-error @enderror"
-                    >
-                        <option value="" selected>{{ __('forms.select') }}</option>
-                        @foreach ($dictionaries['specimen_types'] as $code => $name)
-                            <option value="{{ $code }}">{{ $name }}</option>
-                        @endforeach
-                    </select>
-                    <label class="label" for="filterType">{{ __('specimens.specimen_type') }}</label>
-
-                    @error('filterType')
-                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div class="form-group group">
-                    <div class="datepicker-wrapper">
-                        <input
-                            id="filterCollectedRange"
-                            type="text"
-                            class="daterangepicker-uk with-leading-icon input peer w-full @error('filterCollectedRange') input-error @enderror"
-                            placeholder=" "
-                            autocomplete="off"
-                            wire:model="filterCollectedRange"
-                        />
-                        <label class="wrapped-label" for="filterCollectedRange">
-                            {{ __('specimens.collection_date_range') }}
-                        </label>
-
-                        @error('filterCollectedRange')
-                            <p class="text-error text-xs">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-            </div>
-
-            <div class="mb-9 flex flex-wrap justify-between gap-4">
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        wire:click.prevent="search"
-                        type="button"
-                        class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                    >
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
-                    <button
-                        wire:click.prevent="resetFilters"
-                        type="button"
-                        class="button-primary-outline-red px-5 py-2.5 text-sm"
-                    >
-                        {{ __('forms.reset_all_filters') }}
-                    </button>
-                    <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
-                </div>
-                <div
-                    class="relative"
-                    x-data="{ openGroupActions: false }"
-                    @keydown.escape.prevent.stop="openGroupActions = false"
-                    @click.outside="openGroupActions = false"
-                >
-                    <button
-                        type="button"
-                        @click="openGroupActions = ! openGroupActions"
-                        class="button-primary-outline px-5 py-2.5 text-sm"
-                    >
-                        {{ __('forms.group_actions') }}
-                    </button>
-
-                    <div
-                        x-show="openGroupActions"
-                        x-transition
-                        x-cloak
-                        class="absolute top-full right-0 z-10 mt-2 w-60 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
-                    >
-                        <div class="py-1">
-                            <button
-                                type="button"
-                                @click="openGroupActions = false"
-                                class="dropdown-button flex! w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                            >
-                                <span class="text-gray-500">
-                                    @icon('close', 'w-4 h-4')
-                                </span>
-                                {{ __('patients.revoke_access') }}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div x-show="showAdditionalParams" x-transition x-cloak>
                 <div class="form-row-3 mb-6">
-                    <x-forms.combobox
-                        :options="$employees"
-                        bind="filterRegisteredBy"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('specimens.employee_created_record')"
-                    />
                     <div class="form-group group">
-                        <input
-                            id="filterContainerIdentifier"
-                            type="text"
-                            class="input peer @error('filterContainerIdentifier') input-error @enderror"
-                            wire:model="filterContainerIdentifier"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label class="label" for="filterContainerIdentifier">{{ __('specimens.container_id') }}</label>
+                        <select
+                            id="filterStatus"
+                            wire:model="filterStatus"
+                            class="input-select peer w-full @error('filterStatus') input-error @enderror"
+                        >
+                            <option value="" selected>{{ __('forms.select') }}</option>
+                            @foreach (SpecimenStatus::cases() as $specimenStatus)
+                                @continue($specimenStatus === SpecimenStatus::DRAFT)
+                                <option value="{{ $specimenStatus->value }}">{{ $specimenStatus->label() }}</option>
+                            @endforeach
+                        </select>
+                        <label class="label" for="filterStatus">{{ __('forms.status.label') }}</label>
 
-                        @error('filterContainerIdentifier')
+                        @error('filterStatus')
                             <p class="text-error mt-1 text-xs">{{ $message }}</p>
                         @enderror
                     </div>
+
                     <div class="form-group group">
                         <select
-                            id="filterContainerType"
-                            wire:model="filterContainerType"
-                            class="input-select peer w-full @error('filterContainerType') input-error @enderror"
+                            id="filterType"
+                            wire:model="filterType"
+                            class="input-select peer w-full @error('filterType') input-error @enderror"
                         >
                             <option value="" selected>{{ __('forms.select') }}</option>
-                            @foreach ($dictionaries['specimen_container_types'] as $code => $name)
+                            @foreach ($dictionaries['specimen_types'] as $code => $name)
                                 <option value="{{ $code }}">{{ $name }}</option>
                             @endforeach
                         </select>
-                        <label class="label" for="filterContainerType">{{ __('specimens.container_type') }}</label>
+                        <label class="label" for="filterType">{{ __('specimens.specimen_type') }}</label>
 
-                        @error('filterContainerType')
+                        @error('filterType')
                             <p class="text-error mt-1 text-xs">{{ $message }}</p>
                         @enderror
                     </div>
+
+                    <div class="form-group group">
+                        <div class="datepicker-wrapper">
+                            <input
+                                id="filterCollectedRange"
+                                type="text"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterCollectedRange') input-error @enderror"
+                                placeholder=" "
+                                autocomplete="off"
+                                wire:model="filterCollectedRange"
+                            />
+                            <label class="wrapped-label" for="filterCollectedRange">
+                                {{ __('specimens.collection_date_range') }}
+                            </label>
+
+                            @error('filterCollectedRange')
+                                <p class="text-error text-xs">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
                 </div>
 
-                <div class="form-row-3 mb-6">
-                    <x-forms.combobox
-                        :options="$parentSpecimens"
-                        bind="filterParent"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('specimens.parent_specimen')"
-                    />
-                    <x-forms.combobox
-                        :options="$referrals"
-                        bind="filterRequest"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('specimens.electronic_referral')"
-                    />
-                    <x-forms.combobox
-                        :options="$encounters"
-                        bind="filterEncounter"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('specimens.encounter')"
-                    />
+                <div class="mb-9 flex flex-wrap justify-between gap-4">
+                    <div class="flex flex-wrap gap-2">
+                        <x-buttons.search />
+                        <button
+                            wire:click.prevent="resetFilters"
+                            type="button"
+                            class="button-primary-outline-red px-5 py-2.5 text-sm"
+                        >
+                            {{ __('forms.reset_all_filters') }}
+                        </button>
+                        <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
+                    </div>
+                    <div
+                        class="relative"
+                        x-data="{ openGroupActions: false }"
+                        @keydown.escape.prevent.stop="openGroupActions = false"
+                        @click.outside="openGroupActions = false"
+                    >
+                        <button
+                            type="button"
+                            @click="openGroupActions = ! openGroupActions"
+                            class="button-primary-outline px-5 py-2.5 text-sm"
+                        >
+                            {{ __('forms.group_actions') }}
+                        </button>
+
+                        <div
+                            x-show="openGroupActions"
+                            x-transition
+                            x-cloak
+                            class="absolute top-full right-0 z-10 mt-2 w-60 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                        >
+                            <div class="py-1">
+                                <button
+                                    type="button"
+                                    @click="openGroupActions = false"
+                                    class="dropdown-button flex! w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                >
+                                    <span class="text-gray-500">
+                                        @icon('close', 'w-4 h-4')
+                                    </span>
+                                    {{ __('patients.revoke_access') }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </div>
+
+                <div x-show="showAdditionalParams" x-transition x-cloak>
+                    <div class="form-row-3 mb-6">
+                        <x-forms.combobox
+                            :options="$employees"
+                            bind="filterRegisteredBy"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('specimens.employee_created_record')"
+                        />
+                        <div class="form-group group">
+                            <input
+                                id="filterContainerIdentifier"
+                                type="text"
+                                class="input peer @error('filterContainerIdentifier') input-error @enderror"
+                                wire:model="filterContainerIdentifier"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label class="label" for="filterContainerIdentifier">{{ __('specimens.container_id') }}</label>
+
+                            @error('filterContainerIdentifier')
+                                <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                            @enderror
+                        </div>
+                        <div class="form-group group">
+                            <select
+                                id="filterContainerType"
+                                wire:model="filterContainerType"
+                                class="input-select peer w-full @error('filterContainerType') input-error @enderror"
+                            >
+                                <option value="" selected>{{ __('forms.select') }}</option>
+                                @foreach ($dictionaries['specimen_container_types'] as $code => $name)
+                                    <option value="{{ $code }}">{{ $name }}</option>
+                                @endforeach
+                            </select>
+                            <label class="label" for="filterContainerType">{{ __('specimens.container_type') }}</label>
+
+                            @error('filterContainerType')
+                                <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <div class="form-row-3 mb-6">
+                        <x-forms.combobox
+                            :options="$parentSpecimens"
+                            bind="filterParent"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('specimens.parent_specimen')"
+                        />
+                        <x-forms.combobox
+                            :options="$referrals"
+                            bind="filterRequest"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('specimens.electronic_referral')"
+                        />
+                        <x-forms.combobox
+                            :options="$encounters"
+                            bind="filterEncounter"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('specimens.encounter')"
+                        />
+                    </div>
+                </div>
+            </form>
 
             <div class="mt-6 space-y-4">
                 @forelse ($this->paginatedSpecimens as $specimen)

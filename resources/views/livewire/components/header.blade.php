@@ -46,7 +46,7 @@
                     class="mr-3 h-8 max-lg:shrink-0 max-sm:mr-0"
                     alt="Nation Health logo"
                 />
-                <span class="text-l text-teal self-center font-bold whitespace-nowrap uppercase max-sm:hidden dark:text-white">
+                <span class="text-l self-center font-bold whitespace-nowrap text-teal uppercase max-sm:hidden dark:text-white">
                     Nation Health
                 </span>
             </a>
@@ -148,9 +148,13 @@
                             <form method="POST" action="{{ route('logout') }}" x-data>
                                 @csrf
 
-                                <x-dropdown-link href="{{ route('logout') }}" @click.prevent="$root.submit()">
-                                    {{ __('Вийти') }}
-                                </x-dropdown-link>
+                                <a
+                                    href="{{ route('logout') }}"
+                                    @click.prevent="$root.submit()"
+                                    class="block w-full px-4 py-2 text-left text-sm leading-5 text-gray-700 transition duration-150 ease-in-out hover:bg-gray-100 focus:bg-gray-100 focus:outline-none dark:text-gray-300 dark:hover:bg-gray-800 dark:focus:bg-gray-800"
+                                >
+                                    {{ __('forms.logout') }}
+                                </a>
                             </form>
                         </li>
                     </ul>

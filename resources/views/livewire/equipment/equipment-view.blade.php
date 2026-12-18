@@ -2,11 +2,18 @@
 @use('App\Models\Equipment')
 
 <section class="section-form">
-    <x-header-navigation class="breadcrumb-form">
+    <x-header-navigation
+        class="breadcrumb-form"
+        :title="$this->equipment->names->first()->name"
+        :breadcrumbs="[
+            ['label' => __('forms.home'), 'url' => route('dashboard', [legalEntity()])],
+            ['label' => __('equipments.label'), 'url' => route('equipment.index', [legalEntity()])],
+            ['label' => $this->equipment->names->first()->name],
+        ]"
+    >
         <x-slot name="titleMarker">
             <x-ehealth-marker scope="mixed" />
         </x-slot>
-        <x-slot name="title">{{ $this->equipment->names()->first()->name }}</x-slot>
 
         <x-slot name="actions">
             @can('sync', Equipment::class)
@@ -53,29 +60,21 @@
                                 <option value="{{ $key }}">{{ $nameType }}</option>
                             @endforeach
                         </select>
-                        <label for="typeName" class="label peer-valid:text-blue-600 peer-focus:text-blue-600" title="{{ __('ehealth-marking.label') }}">
+                        <label for="typeName" class="label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('equipments.name_type') }}
                         </label>
                     </div>
                 </div>
             @endforeach
 
-            <div class="form-row-2">
-                <div class="form-group group">
-                    <input
-                        value="{{ $this->dictionaryLabels['device_definition_classification_type'][$form->type] ?? $form->type }}"
-                        type="text"
-                        name="typeMedicalDevice"
-                        id="typeMedicalDevice"
-                        placeholder=" "
-                        class="peer input"
-                        disabled
-                        readonly
-                    />
-                    <label for="typeMedicalDevice" class="label peer-valid:text-blue-600 peer-focus:text-blue-600" title="{{ __('ehealth-marking.label') }}">
-                        {{ __('equipments.type_medical_device') }}
-                    </label>
-                </div>
+            <div class="form-row-2 items-end">
+                <x-forms.listbox
+                    :options="[$form->type => $this->dictionaryLabels['device_definition_classification_type'][$form->type] ?? $form->type]"
+                    bind="form.type"
+                    :label="__('equipments.type_medical_device')"
+                    is-disabled="true"
+                    title="{{ __('ehealth-marking.label') }}"
+                />
 
                 <div class="form-group group">
                     <input
@@ -113,7 +112,7 @@
                 <div class="form-group group">
                     <input
                         type="text"
-                        value="{{ $this->equipment->errorReason ? ($this->dictionaries['equipment_status_reasons'][$this->equipment->errorReason] ?? $this->equipment->errorReason) : '' }}"
+                        value="{{ $this->equipment->errorReason ? ($this->dictionaryLabels['equipment_status_reasons'][$this->equipment->errorReason] ?? $this->equipment->errorReason) : '' }}"
                         name="errorReason"
                         id="errorReason"
                         placeholder=" "
@@ -183,17 +182,24 @@
 
         <div class="mt-6 flex flex-row items-center gap-4 pt-6">
             <div class="flex items-center space-x-3">
-                <a href="{{ url()->previous() }}" class="button-minor"> {{ __('forms.back') }} </a>
+                <a href="{{ route('equipment.index', legalEntity()) }}" class="button-minor">
+                    {{ __('forms.back') }}
+                </a>
 
                 @can('updateStatus', $this->equipment)
                     @if ($this->equipment->status !== Status::ENTERED_IN_ERROR)
                         <button
                             type="button"
-                            @click.prevent="$dispatch('open-update-status-modal', {
-                                uuid: '{{ $this->equipment->uuid }}',
-                                name: '{{ $this->equipment->names->first()->name }}',
-                                status: '{{ $this->equipment->status }}'
-                            })"
+                            data-uuid="{{ $this->equipment->uuid }}"
+                            data-name="{{ $this->equipment->names->first()->name }}"
+                            data-status="{{ $this->equipment->status }}"
+                            @click.prevent="
+                                $dispatch('open-update-status-modal', {
+                                    uuid: $el.dataset.uuid,
+                                    name: $el.dataset.name,
+                                    status: $el.dataset.status,
+                                })
+                            "
                             class="button-primary"
                         >
                             {{ __('equipments.update_status') }}
@@ -205,11 +211,16 @@
                     @if ($this->equipment->status === Status::ACTIVE)
                         <button
                             type="button"
-                            @click.prevent="$dispatch('open-update-availability-status-modal', {
-                                uuid: '{{ $this->equipment->uuid }}',
-                                name: '{{ $this->equipment->names->first()->name }}',
-                                status: '{{ $this->equipment->availabilityStatus }}'
-                            })"
+                            data-uuid="{{ $this->equipment->uuid }}"
+                            data-name="{{ $this->equipment->names->first()->name }}"
+                            data-status="{{ $this->equipment->availabilityStatus }}"
+                            @click.prevent="
+                                $dispatch('open-update-availability-status-modal', {
+                                    uuid: $el.dataset.uuid,
+                                    name: $el.dataset.name,
+                                    status: $el.dataset.status,
+                                })
+                            "
                             class="button-primary"
                         >
                             {{ __('equipments.update_availability_status') }}

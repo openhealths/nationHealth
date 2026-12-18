@@ -58,15 +58,7 @@
             </div>
             <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
                 <div class="flex flex-wrap gap-2">
-                    <button
-                        type="submit"
-                        class="button-primary flex items-center gap-2"
-                        @click="selectedRecords = []"
-                        @disabled(!$canReadRequests)
-                    >
-                        @icon('search', 'w-4 h-4')
-                        {{ __('forms.search') }}
-                    </button>
+                    <x-buttons.search @click="selectedRecords = []" :disabled="!$canReadRequests" />
                     <button
                         type="button"
                         class="button-primary-outline-red"
