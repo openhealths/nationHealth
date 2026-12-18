@@ -162,6 +162,9 @@ class PartyVerify extends Component
             'status' => ['required', 'string', Rule::in([VerificationStatus::VERIFIED->value])],
             'reason' => ['required', 'string', Rule::enum(DracsDeathVerificationReason::class)],
             'comment' => 'nullable|string|max:3000',
+        ], attributes: [
+            'reason' => __('forms.reason_code'),
+            'comment' => __('forms.comment'),
         ]);
 
         if (!$this->canUpdateVerification) {

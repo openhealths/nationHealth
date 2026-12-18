@@ -163,6 +163,7 @@ class EmployeeRequestProcessor
 
     /**
      * Applies data from an APPROVED eHealth request to the local Employee entity.
+     * The revision science degree replaces the stored one; an absent degree removes it.
      * Since the User Token response does not contain the created 'employee_id',
      * this method resolves the UUID by searching eHealth via Tax ID.
      * party_id of the request is filled from the employee.
@@ -309,7 +310,7 @@ class EmployeeRequestProcessor
                 $mappedLocalData['educations'] ?? null,
                 $mappedLocalData['specialities'] ?? null,
                 $mappedLocalData['qualifications'] ?? null,
-                $mappedLocalData['scienceDegree'] ?? null
+                $mappedLocalData['science_degree'] ?? []
             );
 
             // 10. Assign Roles to User

@@ -18,7 +18,7 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
 {
     /**
      * Loads the request into the form. Personal data is locked and restored from the party
-     * when updatePersonalData is denied.
+     * when the party holds a current OWNER position in the legal entity.
      */
     public function mount(LegalEntity $legalEntity, EmployeeRequest $employee_request): void
     {

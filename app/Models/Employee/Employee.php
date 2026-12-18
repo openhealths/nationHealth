@@ -110,6 +110,16 @@ class Employee extends BaseEmployee
         return $this->morphMany(Speciality::class, 'specialityable');
     }
 
+    /**
+     * Speciality marked as the main one of the position (speciality_officio).
+     *
+     * @return Speciality|null
+     */
+    public function primarySpeciality(): ?Speciality
+    {
+        return $this->specialities->firstWhere('speciality_officio', true);
+    }
+
     public function reorganizedEmployeeDeclarations(): HasMany
     {
         return $this->hasMany(ReorganizationEmployeeDeclaration::class, 'employee_id');

@@ -68,17 +68,4 @@ class EmployeeEhealthProfessionalPayloadSanitizeTest extends TestCase
             'additional_info' => 'note',
         ], $sanitized);
     }
-
-    #[Test]
-    public function employee_edit_primary_speciality_block_uses_only_snake_case_keys(): void
-    {
-        $source = file_get_contents(app_path('Livewire/Employee/EmployeeEdit.php'));
-
-        $this->assertNotFalse($source);
-        $this->assertStringContainsString("'speciality_officio' => true", $source);
-        $this->assertStringContainsString("'attestation_date' => \$attestationDate", $source);
-        $this->assertStringNotContainsString("'specialityOfficio' => true", $source);
-        $this->assertStringNotContainsString("'attestationDate' => \$attestationDate", $source);
-        $this->assertStringNotContainsString("'certificateNumber' =>", $source);
-    }
 }

@@ -60,7 +60,7 @@
                         <thead class="thead-input">
                         <tr>
                             <th class="th-input">{{ __('forms.position') }}</th>
-                            <th class="th-input">{{ __('forms.role') }}</th>
+                            <th class="th-input">{{ __('forms.employee_type') }}</th>
                             <th class="th-input">{{ __('forms.division') }}</th>
                             <th class="th-input">{{ __('forms.status.label') }}</th>
                             <th class="th-input text-center">{{ __('forms.actions') }}</th>

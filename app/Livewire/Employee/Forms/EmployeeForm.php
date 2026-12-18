@@ -27,6 +27,7 @@ use App\Rules\BirthDate;
 use App\Rules\PhoneNumber;
 use App\Rules\PhoneDuplicates;
 use App\Models\Relations\Party;
+use App\Models\Relations\Speciality;
 use App\Models\User;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -127,7 +128,12 @@ class EmployeeForm extends BaseForm
         return [
             'position' => $positionRules,
             'employeeType' => ['required', 'string', Rule::in(array_keys($this->employeeTypes()))],
-            'startDate' => ['required', new DateFormat()],
+            'startDate' => [
+                'bail',
+                'required',
+                new DateFormat(),
+                'before_or_equal:' . now()->addYear()->format(config('app.date_format')),
+            ],
             'endDate' => [
                 'nullable',
                 Rule::when(
@@ -154,33 +160,34 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Custom attributes for validation errors.
+     * Field names for validation errors, keyed by the unprefixed rule keys the form object validates.
+     *
+     * @return array<string, string>
      */
     public function validationAttributes(): array
     {
         return [
-            'form.position' => __('forms.position'),
-            'form.employeeType' => __('employees.employee_type'),
-            'form.startDate' => __('forms.start_date'),
-            'form.endDate' => __('forms.end_date'),
-            'form.divisionId' => __('forms.division'),
-            'form.party.lastName' => __('forms.party.lastName'),
-            'form.party.firstName' => __('forms.party.firstName'),
-            'form.party.secondName' => __('forms.party.secondName'),
-            'form.party.gender' => __('forms.party.gender'),
-            'form.party.birthDate' => __('forms.party.birthDate'),
-            'form.party.taxId' => __('forms.party.taxId'),
-            'form.party.noTaxId' => __('forms.party.noTaxId'),
-            'form.party.email' => __('forms.party.email'),
-            'form.party.workingExperience' => __('forms.working_experience'),
-            'form.party.aboutMyself' => __('forms.about_myself'),
-            'form.party.phones.*.number' => __('forms.phone_number'),
-            'form.party.phones.*.type' => __('forms.phone_type'),
-            'form.documents.*.number' => __('forms.document_number'),
-            'form.documents.*.type' => __('forms.document_type'),
-            'form.documents.*.issuedAt' => __('forms.document_issued_at'),
-            'form.documents.*.expirationDate' => __('forms.document_expiration_date'),
-            'form.documents.*.issuedBy' => __('forms.document_issued_by'),
+            'position' => __('forms.position'),
+            'employeeType' => __('forms.employee_type'),
+            'startDate' => __('forms.start_date_work'),
+            'endDate' => __('forms.end_date'),
+            'divisionId' => __('forms.division'),
+            'party.lastName' => __('forms.last_name'),
+            'party.firstName' => __('forms.first_name'),
+            'party.secondName' => __('forms.second_name'),
+            'party.gender' => __('forms.party.gender'),
+            'party.birthDate' => __('forms.birth_date'),
+            'party.taxId' => __('forms.tax_id'),
+            'party.noTaxId' => __('forms.no_tax_id'),
+            'party.email' => __('forms.party.email'),
+            'party.workingExperience' => __('forms.working_experience'),
+            'party.aboutMyself' => __('forms.about_myself'),
+            'party.phones.*.number' => __('forms.phone_number'),
+            'party.phones.*.type' => __('forms.phone_type'),
+            'documents.*.number' => __('forms.document_number'),
+            'documents.*.type' => __('forms.document_type'),
+            'documents.*.issuedAt' => __('forms.document_issued_at'),
+            'documents.*.issuedBy' => __('forms.document_issued_by'),
             'doctor.specialities' => __('forms.specialities'),
             'doctor.specialities.*.speciality' => __('forms.speciality'),
             'doctor.specialities.*.specialityOfficio' => __('forms.speciality_officio'),
@@ -190,15 +197,6 @@ class EmployeeForm extends BaseForm
             'doctor.specialities.*.attestationDate' => __('forms.attestation_date'),
             'doctor.specialities.*.validToDate' => __('forms.valid_until'),
             'doctor.specialities.*.certificateNumber' => __('forms.certificate_number'),
-            'form.doctor.specialities' => __('forms.specialities'),
-            'form.doctor.specialities.*.speciality' => __('forms.speciality'),
-            'form.doctor.specialities.*.specialityOfficio' => __('forms.speciality_officio'),
-            'form.doctor.specialities.*.level' => __('forms.speciality_level'),
-            'form.doctor.specialities.*.qualificationType' => __('forms.qualificationType'),
-            'form.doctor.specialities.*.attestationName' => __('forms.attestationName'),
-            'form.doctor.specialities.*.attestationDate' => __('forms.attestation_date'),
-            'form.doctor.specialities.*.validToDate' => __('forms.valid_until'),
-            'form.doctor.specialities.*.certificateNumber' => __('forms.certificate_number'),
         ];
     }
 
@@ -238,6 +236,12 @@ class EmployeeForm extends BaseForm
         ];
     }
 
+    /**
+     * Document rules (TV 3.23.1.2.3). The issue date may stay empty only in locked personal data, where it cannot be
+     * entered.
+     *
+     * @return array<string, array<int, mixed>>
+     */
     protected function documentsRules(): array
     {
         $allowedDocumentTypes = config('ehealth.employee_identity_document_types', []);
@@ -273,7 +277,7 @@ class EmployeeForm extends BaseForm
             ],
             'documents.*.issuedBy' => ['bail', 'required', 'string', 'regex:/\S/u'],
             'documents.*.issuedAt' => [
-                'nullable',
+                ($this->component->isPersonalDataLocked ?? false) ? 'nullable' : 'required',
                 new DateFormat(),
                 'before_or_equal:today',
                 new DocumentIssuedAfterBirthDate($this->party['birthDate'] ?? null),
@@ -581,6 +585,77 @@ class EmployeeForm extends BaseForm
     }
 
     /**
+     * Restores the values that an update of an existing position may not change (TV 3.23.1.7.1): position, employee
+     * type, start date, tax ID, birth date and primary speciality. An empty stored value keeps the submitted one.
+     *
+     * @param  Employee  $employee
+     * @return void
+     */
+    public function restoreImmutableData(Employee $employee): void
+    {
+        $this->position = $employee->position;
+        $this->employeeType = $employee->employeeType;
+        $this->startDate = convertToAppDateFormat($employee->startDate) ?: $this->startDate;
+        $this->syncPositionEntryMode();
+
+        $party = $employee->party;
+
+        if ($party) {
+            $this->party['birthDate'] = convertToAppDateFormat($party->birthDate) ?: $this->party['birthDate'];
+        }
+
+        if ($party && ($party->taxId || $party->noTaxId)) {
+            $this->party['taxId'] = $party->taxId ?: $this->party['taxId'];
+            $this->party['noTaxId'] = (bool) $party->noTaxId;
+        }
+
+        $this->restorePrimarySpeciality($employee);
+    }
+
+    /**
+     * Keeps the submitted primary speciality only when it has the stored speciality code, otherwise replaces it with
+     * the stored one. Its category, certificate and dates may be updated.
+     *
+     * @param  Employee  $employee
+     * @return void
+     */
+    protected function restorePrimarySpeciality(Employee $employee): void
+    {
+        $stored = $employee->primarySpeciality();
+
+        if ($stored === null) {
+            return;
+        }
+
+        [$primary, $additional] = collect($this->doctor['specialities'] ?? [])
+            ->filter(fn (mixed $speciality): bool => is_array($speciality))
+            ->partition(fn (array $speciality): bool => filter_var(
+                $speciality['specialityOfficio'] ?? ($speciality['speciality_officio'] ?? false),
+                FILTER_VALIDATE_BOOLEAN
+            ));
+
+        $this->doctor['specialities'] = $additional
+            ->prepend($primary->firstWhere('speciality', $stored->speciality) ?? $this->specialityData($stored))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Stored speciality in the form format.
+     *
+     * @param  Speciality  $speciality
+     * @return array<string, mixed>
+     */
+    protected function specialityData(Speciality $speciality): array
+    {
+        $data = Arr::toCamelCase($speciality->toArray());
+        $data['attestationDate'] = convertToAppDateFormat($speciality->attestationDate) ?: null;
+        $data['validToDate'] = convertToAppDateFormat($speciality->validToDate) ?: null;
+
+        return $data;
+    }
+
+    /**
      * This eliminates all code duplication.
      */
     private function populatePartyData(Party $party): void
@@ -682,13 +757,9 @@ class EmployeeForm extends BaseForm
             return $data;
         })->toArray();
 
-        $this->doctor['specialities'] = $employee->specialities->map(function ($spec) {
-            $data = Arr::toCamelCase($spec->toArray());
-            $data['attestationDate'] = convertToAppDateFormat($spec->attestationDate) ?: null;
-            $data['validToDate'] = convertToAppDateFormat($spec->validToDate) ?: null;
-
-            return $data;
-        })->toArray();
+        $this->doctor['specialities'] = $employee->specialities
+            ->map(fn (Speciality $speciality): array => $this->specialityData($speciality))
+            ->toArray();
 
         $this->doctor['qualifications'] = $employee->qualifications->map(function ($qual) {
             $data = Arr::toCamelCase($qual->toArray());

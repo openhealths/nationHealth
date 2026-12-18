@@ -57,6 +57,26 @@ class EmployeeRequestPolicy
             : Response::deny(__('employees.policy.req.create_denied'));
     }
 
+    /**
+     * Allows a request for another position of a party that has a position in the current legal entity.
+     *
+     * @param  User  $user
+     * @param  Party  $party
+     * @return Response
+     */
+    public function addPosition(User $user, Party $party): Response
+    {
+        $response = $this->create($user, $party);
+
+        if ($response->denied()) {
+            return $response;
+        }
+
+        return $party->employees()->where('legal_entity_id', legalEntity()->id)->exists()
+            ? $response
+            : Response::denyWithStatus(404);
+    }
+
     public function update(User $user, EmployeeRequest $employeeRequest): Response
     {
         if ((int) $employeeRequest->legal_entity_id !== (int) legalEntity()->id) {

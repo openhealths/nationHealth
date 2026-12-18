@@ -103,7 +103,7 @@
                     class="peer input text-gray-500 @error('form.party.workingExperience') input-error @enderror"
                 />
                 <label for="workingExperience" class="label">{{ __('forms.working_experience') }}</label>
-                <p class="mt-1 text-xs text-gray-500">{{ __('forms.workingExperience_hint') }}</p>
+                <p class="mt-1 text-xs text-gray-500" data-edit-hint>{{ __('forms.workingExperience_hint') }}</p>
                 @error('form.party.workingExperience')
                     <p class="text-error">{{ $message }}</p>
                 @enderror
@@ -200,9 +200,6 @@
                             @endforeach
                         </select>
                         <label class="label">{{ __('forms.phone_type') }}</label>
-                        @error('form.party.phones.*.type')
-                            <p class="text-error">{{ $message }}</p>
-                        @enderror
                     </div>
 
                     {{-- Phone Number Input --}}
@@ -216,9 +213,6 @@
                             x-mask="+380999999999"
                         />
                         <label class="wrapped-label">{{ __('forms.phone') }}</label>
-                        @error('form.party.phones.*.number')
-                            <p class="text-error">{{ $message }}</p>
-                        @enderror
                     </div>
 
                     <div class="flex items-center justify-start space-x-4">
@@ -241,6 +235,12 @@
                 </div>
             </template>
         </div>
+
+        @foreach (['form.party.phones', 'form.party.phones.*.type', 'form.party.phones.*.number'] as $phoneField)
+            @error($phoneField)
+                <p class="text-error">{{ $message }}</p>
+            @enderror
+        @endforeach
 
         </fieldset>
 

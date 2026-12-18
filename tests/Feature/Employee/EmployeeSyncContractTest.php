@@ -7,15 +7,19 @@ namespace Tests\Feature\Employee;
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\EHealthResponse;
 use App\Dto\Employee\Model as EmployeeData;
+use App\Enums\Employee\RequestStatus;
+use App\Enums\Employee\RevisionStatus;
 use App\Enums\JobStatus;
 use App\Enums\Status;
 use App\Jobs\EmployeeSync;
 use App\Models\Division;
 use App\Models\Employee\Employee;
+use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\LegalEntityType;
 use App\Models\Relations\Party;
 use App\Repositories\Repository;
+use App\Services\Employee\EmployeeRequestProcessor;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -196,6 +200,60 @@ class EmployeeSyncContractTest extends TestCase
         $this->assertSame(Status::ENTERED_IN_ERROR, $employee->status);
         $this->assertSame($division->id, $employee->divisionId);
         $this->assertSame($legalEntity->id, $employee->legalEntityId);
+    }
+
+    public function test_applied_request_keeps_the_revision_science_degree(): void
+    {
+        $legalEntity = $this->legalEntity();
+        $employee = $this->employee($legalEntity);
+        $employee->scienceDegree()->create($this->scienceDegree('OLD-DIPLOMA'));
+        $request = $this->approvedRequest($employee, ['science_degree' => $this->scienceDegree('NEW-DIPLOMA')]);
+
+        app(EmployeeRequestProcessor::class)->applyApprovedRequest($request, ['employee_id' => $employee->uuid, 'status' => 'APPROVED']);
+
+        $this->assertSame('NEW-DIPLOMA', $employee->fresh()->scienceDegree?->diplomaNumber);
+    }
+
+    public function test_applied_request_without_a_science_degree_clears_it(): void
+    {
+        $legalEntity = $this->legalEntity();
+        $employee = $this->employee($legalEntity);
+        $employee->scienceDegree()->create($this->scienceDegree('OLD-DIPLOMA'));
+        $request = $this->approvedRequest($employee, []);
+
+        app(EmployeeRequestProcessor::class)->applyApprovedRequest($request, ['employee_id' => $employee->uuid, 'status' => 'APPROVED']);
+
+        $this->assertNull($employee->fresh()->scienceDegree);
+    }
+
+    private function approvedRequest(Employee $employee, array $doctor): EmployeeRequest
+    {
+        $request = EmployeeRequest::create([
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $employee->legalEntityId,
+            'employee_id' => $employee->id, 'party_id' => $employee->partyId, 'status' => RequestStatus::NEW,
+            'employee_type' => $employee->employeeType, 'position' => $employee->position, 'start_date' => '2017-03-02',
+        ]);
+        $request->revision()->create([
+            'status' => RevisionStatus::PENDING,
+            'data' => [
+                'employee_uuid' => $employee->uuid,
+                'party' => ['tax_id' => '3126509816', 'first_name' => 'Петро', 'last_name' => 'Іванов'],
+                'employee_request_data' => ['employee_type' => $employee->employeeType, 'position' => $employee->position, 'start_date' => '2017-03-02'],
+                'documents' => [['type' => 'PASSPORT', 'number' => 'АА000001']],
+                'phones' => [['type' => 'MOBILE', 'number' => '+380500000001']],
+                'doctor' => $doctor,
+            ],
+        ]);
+
+        return $request->fresh(['revision']);
+    }
+
+    private function scienceDegree(string $diplomaNumber): array
+    {
+        return [
+            'country' => 'UA', 'city' => 'Київ', 'degree' => 'PhD', 'institution_name' => 'Академія Богомольця',
+            'diploma_number' => $diplomaNumber, 'speciality' => 'Терапія', 'issued_date' => '2015-06-01',
+        ];
     }
 
     private function validateList(array $items): array

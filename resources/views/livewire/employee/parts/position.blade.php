@@ -35,7 +35,7 @@
                     <option value="{{ $employeeTypes }}">{{ $employeeTypeOption }}</option>
                 @endforeach
             </select>
-            <label for="employeeType" class="label">{{ __('forms.role') }}</label>
+            <label for="employeeType" class="label">{{ __('forms.employee_type') }}</label>
             @error('form.employeeType')
                 <p class="text-error">{{ $message }}</p>
             @enderror

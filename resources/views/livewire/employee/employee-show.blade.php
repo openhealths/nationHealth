@@ -48,8 +48,10 @@
                     {{ __('forms.status.label') }}
                 </dt>
                 <dd>
-                    @if ($employee instanceof EmployeeRequest && $employee->isPendingEhealth())
-                        Підписано в ЄСОЗ
+                    @if ($employee instanceof EmployeeRequest && $employee->isLocalDraft())
+                        {{ __('forms.status.draft') }}
+                    @elseif ($employee instanceof EmployeeRequest && $employee->isPendingEhealth())
+                        {{ __('forms.status.new') }}
                     @elseif ($employee instanceof Employee)
                         {{ $employee->status?->employmentLabel() }}
                     @else
@@ -99,7 +101,7 @@
             @endcan
         @endif
         {{-- Fieldset is always disabled in a "show" view --}}
-        <fieldset disabled class="space-y-8">
+        <fieldset disabled class="space-y-8 [&_.item-add]:hidden! [&_.item-remove]:hidden! [&_[data-edit-hint]]:hidden">
             @include('livewire.employee.parts.party')
             @include('livewire.employee.parts.documents')
             @include('livewire.employee.parts.position')

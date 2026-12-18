@@ -194,7 +194,9 @@ Route::middleware(['auth:ehealth', 'verified'])->group(function () {
             Route::prefix('employee-request')->name('employee-request.')->middleware('auth')->group(function () {
                 Route::get('/', EmployeeRequestIndex::class)->name('index')->can('viewAny', EmployeeRequest::class);
                 Route::get('/create', EmployeeCreate::class)->name('create')->can('create', EmployeeRequest::class);
-                Route::get('/party/{party}/position-add', EmployeePositionAdd::class)->name('position-add');
+                Route::get('/party/{party}/position-add', EmployeePositionAdd::class)
+                    ->name('position-add')
+                    ->can('addPosition', [EmployeeRequest::class, 'party']);
 
                 Route::get('/{employee_request}', EmployeeRequestShow::class)
                     ->whereNumber('employee_request')

@@ -279,15 +279,14 @@
                                     />
                                 </div>
                                 <div>
-                                    <label
-                                        for="scienceDegreeDiplomaNumber"
-                                        class="label-modal"
-                                    >{{ __('forms.diplomaNumber') }}</label>
+                                    <label for="scienceDegreeDiplomaNumber" class="label-modal"
+                                        >{{ __('forms.diplomaNumber') }} <span class="text-red-600"> *</span></label>
                                     <input
                                         x-model="modalScienceDegree.diplomaNumber"
                                         type="text"
                                         id="scienceDegreeDiplomaNumber"
                                         class="input-modal"
+                                        required
                                     />
                                 </div>
                             </div>

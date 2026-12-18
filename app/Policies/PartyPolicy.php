@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Enums\Status;
 use App\Enums\User\Role;
+use App\Models\Employee\Employee;
 use App\Models\Relations\Party;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -35,13 +36,30 @@ class PartyPolicy
     }
 
     /**
-     * Denies personal data editing for a party with a current OWNER position in the legal entity.
+     * Allows personal data editing to the TV 3.23 roles for a party with an APPROVED position and without a current
+     * OWNER position in the legal entity.
+     *
+     * @param  User  $user
+     * @param  Party  $party
+     * @return Response
      */
     public function updatePersonalData(User $user, Party $party): Response
     {
-        return $party->employees()->currentOwners(legalEntity()->id)->exists()
-            ? Response::deny(__('employees.policy.owner_personal_data'))
-            : Response::allow();
+        if (!$this->userHasTv323Role($user)) {
+            return Response::denyWithStatus(404);
+        }
+
+        if ($party->employees()->currentOwners(legalEntity()->id)->exists()) {
+            return Response::deny(__('employees.policy.owner_personal_data'));
+        }
+
+        if (Employee::getEmployeesForParty(legalEntityId: legalEntity()->id, partyId: $party->id)->exists()) {
+            return Response::allow();
+        }
+
+        return $this->partyBelongsToCurrentLegalEntity($party)
+            ? Response::deny(__('employees.policy.not_approved_no_edit'))
+            : Response::denyWithStatus(404);
     }
 
     public function updateVerification(User $user, Party $party): Response

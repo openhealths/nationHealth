@@ -17,6 +17,7 @@
             newSpeciality: false,
             item: null,
             primaryConflict: false,
+            primaryLocked: @js($this->isPrimarySpecialityLocked),
             additionalSpecialitiesOpen: false,
             specDict: @js($this->dictionaries['SPECIALITY_TYPE']),
             levelDict: @js($this->dictionaries['SPECIALITY_LEVEL']),
@@ -92,6 +93,14 @@
             isPrimary(speciality) {
                 const value = speciality.specialityOfficio ?? speciality.speciality_officio;
                 return value === true || value === 1 || value === '1';
+            },
+
+            isPrimaryLocked(speciality) {
+                return this.primaryLocked && Boolean(speciality) && this.isPrimary(speciality);
+            },
+
+            isModalPrimaryLocked() {
+                return ! this.newSpeciality && this.isPrimaryLocked(this.specialities[this.item]);
             },
 
             specialityEntries(primary) {
@@ -276,6 +285,7 @@
 
                                         <button
                                             type="button"
+                                            x-show="! isPrimaryLocked(speciality)"
                                             @click.prevent="
                                                 specialities.splice(index, 1);
                                                 openDropdown = false;
@@ -368,6 +378,7 @@
                                             dictionaryName="SPECIALITY_TYPE"
                                             options="availableSpecialities()"
                                             id="specialitySpeciality"
+                                            x-bind:disabled="isModalPrimaryLocked()"
                                             x-effect="if (! openModal) hideOptions();"
                                         />
                                         <p
@@ -383,13 +394,17 @@
                                             class="mt-6 inline-flex items-center"
                                             :class="{
                                                 'opacity-50 cursor-not-allowed':
-                                                    ! canMarkAsPrimary() && ! modalSpeciality.specialityOfficio,
+                                                    isModalPrimaryLocked() ||
+                                                    (! canMarkAsPrimary() && ! modalSpeciality.specialityOfficio),
                                             }"
                                         >
                                             <input
                                                 type="checkbox"
                                                 x-model="modalSpeciality.specialityOfficio"
-                                                :disabled="! canMarkAsPrimary() && ! modalSpeciality.specialityOfficio"
+                                                :disabled="
+                                                    isModalPrimaryLocked() ||
+                                                    (! canMarkAsPrimary() && ! modalSpeciality.specialityOfficio)
+                                                "
                                                 @change="handlePrimaryToggle()"
                                                 class="h-4 w-4 rounded border-gray-300 bg-gray-100 text-blue-600 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-blue-500"
                                             />

@@ -70,6 +70,11 @@ abstract class EmployeeComponent extends Component
     // Locks only IMMUTABLE fields (Position, Type, StartDate)
     // Allows editing: Division
     public bool $isCorePositionDataLocked = false;
+
+    /** Forbids replacing, deleting and unmarking the stored primary speciality (TV 3.23.1.7.1). */
+    #[Locked]
+    public bool $isPrimarySpecialityLocked = false;
+
     #[Locked]
     public ?int $employeeRequestId = null;
     public array $divisions = [];

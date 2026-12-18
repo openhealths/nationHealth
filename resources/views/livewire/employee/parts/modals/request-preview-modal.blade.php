@@ -118,7 +118,7 @@
                         </div>
                         <div>
                             <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
-                                {{ __('forms.role') }}
+                                {{ __('forms.employee_type') }}
                             </dt>
                             <dd>
                                 {{ $this->dictionaries['EMPLOYEE_TYPE'][$this->form->employeeType] ?? ($this->form->employeeType ?: '—') }}
