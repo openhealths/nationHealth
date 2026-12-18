@@ -170,6 +170,22 @@ class Episode extends Model implements SubmittedToEHealth
     }
 
     /**
+     * Filter the episodes a care plan may refer to: the active ones and the episode of the encounter it is based on,
+     * with the period shown in the episode picker.
+     *
+     * @param  Builder  $query
+     * @param  string|null  $encounterEpisodeUuid  UUID of the episode of the encounter
+     * @return Builder
+     */
+    #[Scope]
+    protected function attachableToCarePlan(Builder $query, ?string $encounterEpisodeUuid): Builder
+    {
+        return $query->where(
+            static fn (Builder $episode): Builder => $episode->whereStatus(Status::ACTIVE)->orWhere('uuid', $encounterEpisodeUuid)
+        )->with('period');
+    }
+
+    /**
      * Filter out the episodes known to be managed by another legal entity. An episode without a managing organization
      * came from a short (summary) response that does not return one, so it is kept: there is nothing to tell it apart.
      *

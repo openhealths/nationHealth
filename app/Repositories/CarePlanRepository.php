@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Repositories\Repository;
+use App\Dto\CarePlan\Model as CarePlanData;
+use App\Dto\Reference\Model as ReferenceData;
 use App\Enums\CarePlanStatusFilter;
 use App\Enums\CarePlanCompletenessFilter;
 use Illuminate\Validation\ValidationException;
@@ -65,6 +67,51 @@ class CarePlanRepository extends MedicalEventsBaseRepository
     private function uiRelations(): array
     {
         return [...self::FHIR_RELATIONS, 'person.names', 'author.party', 'encounter.episode', 'encounter.diagnoses.condition.type.coding', 'approvals.grantedTo.type.coding', ...array_map(static fn (string $relation): string => 'activities.'.$relation, CarePlanActivityRepository::FHIR_RELATIONS), 'activities.author.party'];
+    }
+
+    /**
+     * Store a new care plan mapped from the form with its concepts, references and period.
+     * The care plan is stored with all its details, so it is marked as synced, unlike a summary from an eHealth list.
+     *
+     * @param  CarePlanData  $data
+     * @param  CarePlan  $carePlan
+     * @return CarePlan
+     * @throws Throwable
+     */
+    public function save(CarePlanData $data, CarePlan $carePlan): CarePlan
+    {
+        return $this->storageTransaction(function () use ($data, $carePlan): CarePlan {
+            objectMapper()->map($data, $carePlan);
+
+            $carePlan->categoryConcept()->associate(MedicalEventsRepository::codeableConcept()->store($data->categoryConcept));
+            $carePlan->termsOfServiceConcept()->associate(MedicalEventsRepository::codeableConcept()->store($data->termsOfServiceConcept));
+            $carePlan->authorReference()->associate(MedicalEventsRepository::identifier()->store($data->authorReference->identifier));
+            $carePlan->subjectReference()->associate(MedicalEventsRepository::identifier()->store($data->subjectReference->identifier));
+            $carePlan->encounterIdentifier()->associate(MedicalEventsRepository::identifier()->store($data->encounterIdentifier->identifier));
+            $carePlan->managingOrganization()->associate(MedicalEventsRepository::identifier()->store($data->managingOrganization->identifier));
+            $carePlan->touch('details_synced_at');
+
+            $carePlan->effectivePeriod()->create(['start' => $data->periodStart, 'end' => $data->periodEnd]);
+
+            $this->syncPivot($carePlan, 'supportingInfoReferences', $this->storeReferences($data->supportingInfoReferences));
+            $this->syncPivot($carePlan, 'contributors', $this->storeReferences($data->contributors));
+
+            return $carePlan;
+        });
+    }
+
+    /**
+     * Store the identifiers of the references a care plan has several of, such as its co-authors.
+     *
+     * @param  list<ReferenceData>  $references
+     * @return list<int>
+     */
+    protected function storeReferences(array $references): array
+    {
+        return array_map(
+            static fn (ReferenceData $reference): int => MedicalEventsRepository::identifier()->store($reference->identifier)->id,
+            $references
+        );
     }
 
     public function formContext(array $form, ?int $localId = null): array

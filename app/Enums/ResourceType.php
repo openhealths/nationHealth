@@ -11,4 +11,7 @@ enum ResourceType: string
 {
     case EMPLOYEE = 'employee';
     case LEGAL_ENTITY = 'legal_entity';
+    case PATIENT = 'patient';
+    case ENCOUNTER = 'encounter';
+    case EPISODE_OF_CARE = 'episode_of_care';
 }
