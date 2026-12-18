@@ -152,7 +152,7 @@ class OwnerReplacementSessionTest extends TestCase
         Http::fake(['*' => Http::response(['data' => []])]);
         $expiredResponse = $middleware->handle($request, fn () => $this->fail('An expired session reached the protected action.'));
 
-        $this->assertSame(route('login'), $expiredResponse->getTargetUrl());
+        $this->assertStringStartsWith(route('login') . '?notice=', $expiredResponse->getTargetUrl());
         $this->assertSame(__('auth.session_expired'), session('error'));
         $this->assertGuest('ehealth');
     }
@@ -796,7 +796,7 @@ class OwnerReplacementSessionTest extends TestCase
         $response = $component->updateLegalEntity();
 
         $this->assertNotNull($response);
-        $this->assertSame(route('login'), $response->getTargetUrl());
+        $this->assertStringStartsWith(route('login') . '?notice=', $response->getTargetUrl());
         $this->assertSame(__('forms.replace_successful'), session('success'));
         $this->assertFalse(session()->has('error'));
         $this->assertGuest('ehealth');

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Livewire\Actions;
 
+use App\Auth\LogoutNotice;
 use App\Auth\SessionBinder;
 use App\Classes\eHealth\EHealth;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Http\Middleware\ClearSiteDataOnLogout;
 use App\Models\User;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +21,7 @@ class Logout
     /**
      * Log the current user out of the application.
      */
-    public function __invoke(bool $redirect = true, ?string $message = null)
+    public function __invoke(bool $redirect = true, ?string $message = null, bool $isError = false)
     {
         $accessToken = Session::get(config('ehealth.api.oauth.bearer_token'));
 
@@ -52,12 +54,21 @@ class Logout
         Session::invalidate();
         Session::regenerateToken();
 
+        ClearSiteDataOnLogout::mark(request());
+
+        $messageType = $isError ? 'error' : 'success';
+
         if ($message) {
-            Session::put('success', $message);
+            Session::flash($messageType, $message);
         }
 
-        $redirectRoute = redirect()->route(App::isLocal() ? 'dev.login' : 'login');
+        if (!$redirect) {
+            return true;
+        }
 
-        return $redirect ? $redirectRoute : true;
+        return redirect()->route(
+            App::isLocal() ? 'dev.login' : 'login',
+            $message ? LogoutNotice::parameters($messageType, $message) : [],
+        );
     }
 }

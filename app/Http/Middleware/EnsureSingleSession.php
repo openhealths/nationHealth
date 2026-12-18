@@ -50,7 +50,7 @@ class EnsureSingleSession
             'user_agent' => $request->userAgent()
         ]);
 
-        return $logout()->with('error', __('auth.session_terminated'));
+        return $logout(message: __('auth.session_terminated'), isError: true);
     }
 
     /**

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Classes\eHealth\Middleware;
 
+use App\Auth\LogoutNotice;
 use App\Auth\SessionBinder;
 use App\Classes\eHealth\EHealth;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Http\Middleware\ClearSiteDataOnLogout;
 use App\Models\User;
 use Closure;
 use App\Auth\EHealth\Services\TokenStorage;
@@ -110,11 +112,13 @@ class CheckSessionToken
      */
     private function sessionEndedResponse(Request $request, string $message): Response
     {
+        ClearSiteDataOnLogout::mark($request);
+
         if ($request->is('api/*')) {
             return response()->json(['message' => $message], Response::HTTP_UNAUTHORIZED);
         }
 
-        return Redirect::route('login')->with('error', $message);
+        return Redirect::route('login', LogoutNotice::parameters('error', $message))->with('error', $message);
     }
 
     /**
