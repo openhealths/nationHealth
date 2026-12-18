@@ -544,7 +544,10 @@
                 >
                     <div x-trap.noscroll.inert="openModal" class="modal-content h-fit w-full lg:max-w-7xl">
                         {{-- Title --}}
-                        <h3 class="modal-header" :id="$id('modal-title')">{{ __('immunizations.label') }}</h3>
+                        <h3 class="modal-header" :id="$id('modal-title')">
+                            <x-ehealth-marker />
+                            {{ __('immunizations.label') }}
+                        </h3>
 
                         {{-- Content --}}
                         <form>

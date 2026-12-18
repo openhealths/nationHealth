@@ -329,6 +329,7 @@
             @if ($selected)
                 <section class="fieldset-card space-y-6 p-4 md:p-6">
                     <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                        <x-ehealth-marker scope="mixed" />
                         {{ __('device-requests.labels.request') }} {{ $selected['requisition'] ?? '' }}
                     </h2>
                     @include('livewire.device-request.record-details', ['record' => $selected])

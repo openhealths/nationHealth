@@ -46,8 +46,11 @@
 
     @nonempty($forbiddenDetails)
         <section class="shift-content mt-6 max-w-[1280px] pl-3.5">
-            <fieldset class="fieldset p-6 sm:p-8">
-                <legend class="legend">{{ $forbiddenDetails['name'] }}</legend>
+            <section class="fieldset p-6 sm:p-8">
+                <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
+                    <x-ehealth-marker />
+                    {{ $forbiddenDetails['name'] }}
+                </h2>
 
                 <div class="space-y-2 text-gray-900 dark:text-gray-100">
                     @foreach ($forbiddenDetails['forbidden_group_codes'] as $code)
@@ -70,7 +73,7 @@
                         @endforeach
                     </div>
                 </div>
-            </fieldset>
+            </section>
         </section>
     @endnonempty
 

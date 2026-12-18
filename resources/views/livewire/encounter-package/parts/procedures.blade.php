@@ -410,7 +410,10 @@
         @endunless
 
         <x-dialog-drawer x-model="openProcedureDrawer" maxWidth="4/5" wire:ignore>
-            <x-slot name="title">{{ __('procedures.label') }}</x-slot>
+            <x-slot name="title">
+                <x-ehealth-marker />
+                {{ __('procedures.label') }}
+            </x-slot>
 
             {{-- Content --}}
             <form>

@@ -127,6 +127,7 @@
 >
     <x-dialog-drawer x-model="documentsOpen" maxWidth="4/5" topClass="top-[57px]" overlayWidth="100%" zIndex="44">
         <x-slot name="title">
+            <x-ehealth-marker />
             <span x-show="! hasChanges">{{ __('patients.representative_preview.update') }}</span>
             <span x-show="hasChanges"
                 >{{ __('patients.document_preview.review') }} <span x-text="patientName"></span

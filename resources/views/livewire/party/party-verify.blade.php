@@ -4,6 +4,9 @@
 <div x-data="{ showUpdateModal: false }" x-effect="showUpdateModal = $wire.showUpdateModal">
     {{-- Breadcrumb Navigation --}}
     <x-header-navigation>
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ __('party_verification.label') }} {{ $party->fullName ?? '' }}</x-slot>
     </x-header-navigation>
 
@@ -20,6 +23,9 @@
         @endif
 
         {{-- 1. Verification Details Table --}}
+        <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
+            {{ __('ehealth-marking.verification') }}
+        </p>
         <x-tables.index
             :columns="[
                 ['label' => __('party_verification.label'), 'class' => 'w-1/5'],
@@ -140,7 +146,10 @@
             <form wire:submit.prevent="updateStatus">
                 {{-- Modal Header --}}
                 <div class="flex items-center justify-between rounded-t border-b border-gray-200 p-4 dark:border-gray-600">
-                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('forms.update_data') }}</h3>
+                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white">
+                        <x-ehealth-marker />
+                        {{ __('forms.update_data') }}
+                    </h3>
 
                     <button
                         type="button"
@@ -164,7 +173,10 @@
                         <label
                             for="verificationStream"
                             class="label"
-                        >{{ __('party_verification.subject_verification') }}</label>
+                            title="{{ __('ehealth-marking.label') }}"
+                        >
+                            {{ __('party_verification.subject_verification') }}
+                        </label>
                     </div>
 
                     {{-- 2. Status (read-only; API allows VERIFIED only — never bind disabled wire:model) --}}
@@ -177,7 +189,9 @@
                             readonly
                             tabindex="-1"
                         />
-                        <label for="status" class="label">{{ __('party_verification.status') }}</label>
+                        <label for="status" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('party_verification.status') }}
+                        </label>
                     </div>
 
                     {{-- 3. Reason (live IL enum: MANUAL_DECEASED / MANUAL_NO_DEATH_RECORD) --}}
@@ -191,7 +205,9 @@
                                 {{ __('party_verification.reasons.MANUAL_NO_DEATH_RECORD') }}
                             </option>
                         </select>
-                        <label for="reason" class="label">{{ __('forms.reason_code') }}</label>
+                        <label for="reason" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('forms.reason_code') }}
+                        </label>
                         @error('reason')
                             <span class="mt-1 text-sm text-red-500">{{ $message }}</span>
                         @enderror
@@ -199,7 +215,7 @@
 
                     {{-- 4. Comment (required by product / Apiary sample) --}}
                     <div class="form-group">
-                        <label for="comment" class="mb-1 block text-sm font-medium text-gray-500 dark:text-gray-400">
+                        <label for="comment" class="mb-1 block text-sm font-medium text-gray-500 dark:text-gray-400" title="{{ __('ehealth-marking.label') }}">
                             {{ __('forms.comment') }}
                         </label>
                         <textarea

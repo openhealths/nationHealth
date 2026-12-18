@@ -28,6 +28,9 @@
         }"
     >
         <x-header-navigation x-data="{ showFilter: false }" class="items-start">
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
             <x-slot name="title">
                 @yield('title')
             </x-slot>

@@ -44,6 +44,9 @@
         @endif
 
         {{-- Verification Details Table --}}
+        <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
+            {{ __('ehealth-marking.verification') }}
+        </p>
         <x-tables.index
             :columns="[
                 ['label' => __('patient-verifications.direction'), 'class' => 'w-[20%] uppercase'],
@@ -141,6 +144,7 @@
                 >
                     {{-- Title --}}
                     <h3 class="mb-8 text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white" id="modal-title">
+                        <x-ehealth-marker />
                         {{ __('patient-verifications.update_dracs_title') }}
                     </h3>
 

@@ -3,6 +3,9 @@
 
     <div class="flex items-center justify-between gap-4 flex-wrap w-full">
         <x-header-navigation class="breadcrumb-form flex-1 min-w-0">
+            <x-slot name="titleMarker">
+                <x-ehealth-marker scope="mixed" />
+            </x-slot>
             <x-slot name="title">
                 {{ __('contracts.contract_requests') }}
                 @if($contractRequest->contract_number)

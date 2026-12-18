@@ -1,7 +1,10 @@
 @use(Carbon\CarbonImmutable)
 
 <x-dialog-drawer x-model="drawerOpen" maxWidth="4/5" topClass="top-[57px]" overlayWidth="100%" zIndex="44">
-    <x-slot name="title">{{ __('patients.patient_legal_representative') }}</x-slot>
+    <x-slot name="title">
+        <x-ehealth-marker />
+        {{ __('patients.patient_legal_representative') }}
+    </x-slot>
 
     <div class="max-w-280">
         @foreach ($confidantPersons as $key => $relationship)

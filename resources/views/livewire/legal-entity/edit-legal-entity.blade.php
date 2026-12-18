@@ -1,5 +1,8 @@
 <div>
     <x-header-navigation x-data="{ showFilter: false }">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ __('forms.edit') }}</x-slot>
     </x-header-navigation>
 

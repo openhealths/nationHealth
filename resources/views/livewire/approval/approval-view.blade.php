@@ -11,6 +11,9 @@
                 ['label' => __('forms.view_details')]
             ]"
         >
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
             <x-slot name="title">{{ __('approval.access_details') }}</x-slot>
 
             <div class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap">

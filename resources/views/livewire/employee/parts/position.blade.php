@@ -1,3 +1,5 @@
+@use(App\Models\Employee\EmployeeRequest)
+
 <fieldset class="fieldset">
     <legend class="legend">
         <h2>{{ __('forms.position') }}</h2>
@@ -100,7 +102,9 @@
                         wire:model.live="form.positionIsCustom"
                         :disabled="$this->isCorePositionDataLocked"
                     />
-                    <span>{{ __('forms.position_custom_toggle') }}</span>
+                    <span title="{{ __('ehealth-marking.local') }}">
+                        {{ __('forms.position_custom_toggle') }}
+                    </span>
                 </label>
             @endif
         </div>
@@ -150,7 +154,7 @@
         {{-- 5. Email: additional logins are available only in the local environment. --}}
         @if ($partyUsers !== null)
             <div class="form-group" x-transition wire:key="party-user-email">
-                @can('createAdditionalLogin', \App\Models\Employee\EmployeeRequest::class)
+                @can('createAdditionalLogin', EmployeeRequest::class)
                     <input
                         type="email"
                         name="formEmail"

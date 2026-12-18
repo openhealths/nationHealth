@@ -10,6 +10,9 @@
 <div>
     <section class="section-form p-6">
         <x-header-navigation class="breadcrumb-form" title="{{ $deviceName }}">
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
             <x-slot name="title">{{ $deviceName }}</x-slot>
 
             <x-slot name="actions">

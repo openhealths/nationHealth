@@ -22,7 +22,7 @@
                 class="input peer"
                 readonly
             />
-            <label for="legalEntityRedirectUri" class="label z-10">
+            <label for="legalEntityRedirectUri" class="label z-10" title="{{ __('ehealth-marking.label') }}">
                 {{ __('legal-entity.security.redirect_uri') }}
             </label>
         </div>

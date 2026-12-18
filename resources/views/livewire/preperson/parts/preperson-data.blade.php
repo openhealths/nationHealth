@@ -47,7 +47,9 @@
                             autocomplete="new-password"
                             readonly
                         />
-                        <label for="prepersonEhealthId" class="label">{{ __('forms.ehealth_id') }}</label>
+                        <label for="prepersonEhealthId" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('forms.ehealth_id') }}
+                        </label>
                     </div>
                 </div>
 
@@ -65,7 +67,7 @@
                                     autocomplete="off"
                                     readonly
                                 />
-                                <label for="prepersonCreatedAt" class="wrapped-label">
+                                <label for="prepersonCreatedAt" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('forms.created_at') }}
                                 </label>
                             </div>
@@ -81,7 +83,7 @@
                                     autocomplete="off"
                                     readonly
                                 />
-                                <label for="prepersonCreatedTime" class="wrapped-label">
+                                <label for="prepersonCreatedTime" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('forms.created_time') }}
                                 </label>
                             </div>
@@ -98,7 +100,9 @@
                             autocomplete="off"
                             readonly
                         />
-                        <label for="prepersonCreatedBy" class="label">{{ __('forms.created_by') }}</label>
+                        <label for="prepersonCreatedBy" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('forms.created_by') }}
+                        </label>
                     </div>
                 </div>
 
@@ -116,7 +120,7 @@
                                     autocomplete="off"
                                     readonly
                                 />
-                                <label for="prepersonUpdatedAt" class="wrapped-label">
+                                <label for="prepersonUpdatedAt" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('forms.updated_at') }}
                                 </label>
                             </div>
@@ -132,7 +136,7 @@
                                     autocomplete="off"
                                     readonly
                                 />
-                                <label for="prepersonUpdatedTime" class="wrapped-label">
+                                <label for="prepersonUpdatedTime" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('forms.updated_time') }}
                                 </label>
                             </div>
@@ -149,7 +153,9 @@
                             autocomplete="off"
                             readonly
                         />
-                        <label for="prepersonUpdatedBy" class="label">{{ __('forms.updated_by') }}</label>
+                        <label for="prepersonUpdatedBy" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('forms.updated_by') }}
+                        </label>
                     </div>
                 </div>
             </div>
@@ -327,7 +333,7 @@
         x-data="{ open: true }"
         class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
     >
-        <h2>
+        <h2 class="flex items-center gap-2 pe-6">
             <button
                 type="button"
                 class="group flex w-full cursor-pointer items-center justify-between px-6 py-4 text-left"
@@ -448,7 +454,7 @@
         x-data="{ open: true }"
         class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
     >
-        <h2>
+        <h2 class="flex items-center gap-2 pe-6">
             <button
                 type="button"
                 class="group flex w-full cursor-pointer items-center justify-between px-6 py-4 text-left"

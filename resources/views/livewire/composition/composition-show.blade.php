@@ -1,3 +1,9 @@
+@use('App\Enums\Composition\CompositionStatus')
+@use('App\Enums\Composition\CompositionType')
+@use('App\Enums\Composition\CompositionCategory')
+@use('Carbon\CarbonImmutable')
+@use('Illuminate\Support\Str')
+@use('App\Enums\Composition\TreatmentViolation')
 {{--
     Detail of a medical conclusion, as returned by getComposition.
 
@@ -8,9 +14,9 @@
 --}}
 @php
     $detail = $compositionDetail ?? [];
-    $status = \App\Enums\Composition\CompositionStatus::fromEHealth(data_get($detail, 'status'));
-    $type = \App\Enums\Composition\CompositionType::tryFrom((string) data_get($detail, 'type.coding.0.code'));
-    $category = \App\Enums\Composition\CompositionCategory::tryFrom((string) data_get($detail, 'category.coding.0.code'));
+    $status = CompositionStatus::fromEHealth(data_get($detail, 'status'));
+    $type = CompositionType::tryFrom((string) data_get($detail, 'type.coding.0.code'));
+    $category = CompositionCategory::tryFrom((string) data_get($detail, 'category.coding.0.code'));
 
     $extensions = collect(data_get($detail, 'extension', []))
         ->filter(static fn ($extension) => is_array($extension) && isset($extension['valueCode']))
@@ -25,14 +31,17 @@
         });
 
     $formatDate = static fn (?string $value) => $value
-        ? \Carbon\CarbonImmutable::parse($value)->format(config('app.date_format'))
+        ? CarbonImmutable::parse($value)->format(config('app.date_format'))
         : '-';
 @endphp
 
 <x-dialog-modal maxWidth="3xl" id="modal-composition-detail" wire:model.live="showDetailModal">
     <x-slot name="title">
         <div class="flex items-center justify-between gap-4">
-            <span>{{ __('compositions.detail.title') }}</span>
+            <span>
+                <x-ehealth-marker scope="mixed" />
+                {{ __('compositions.detail.title') }}
+            </span>
             @if ($status)
                 <span @class([$status->color()])>{{ $status->label() }}</span>
             @endif
@@ -139,7 +148,7 @@
                 @if ($extensions->has($flag) && is_bool($extensions->get($flag)))
                     <div class="min-w-0">
                         <div class="record-inner-label text-[10px] uppercase">
-                            {{ __('compositions.detail.flags.' . \Illuminate\Support\Str::lower($flag)) }}
+                            {{ __('compositions.detail.flags.' . Str::lower($flag)) }}
                         </div>
                         <div class="record-inner-value text-[14px] font-semibold break-words">
                             {{ __($extensions->get($flag) ? 'forms.yes' : 'forms.no') }}
@@ -154,7 +163,7 @@
                         {{ __('compositions.detail.treatment_violation') }}
                     </div>
                     <div class="record-inner-value text-[14px] font-semibold break-words">
-                        {{ \App\Enums\Composition\TreatmentViolation::label((string) $extensions->get('TREATMENT_VIOLATION')) }}
+                        {{ TreatmentViolation::label((string) $extensions->get('TREATMENT_VIOLATION')) }}
                         @if ($extensions->has('TREATMENT_VIOLATION_DATE'))
                             ({{ $formatDate($extensions->get('TREATMENT_VIOLATION_DATE')) }})
                         @endif

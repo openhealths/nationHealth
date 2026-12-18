@@ -6,6 +6,9 @@
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
     {{-- Header Navigation with shift-content class for alignment --}}
     <x-header-navigation class="breadcrumb-form shift-content">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">
             @if ($employee instanceof EmployeeRequest)
                 {{ __('forms.view_employee_request') }}
@@ -29,19 +32,21 @@
     <div class="form shift-content shift-content mt-6 space-y-8">
         <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
             <div>
-                <dt class="text-gray-500">
+                <dt class="text-gray-500" title="{{ ((bool) $employee->uuid) ? __('ehealth-marking.label') : '' }}">
                     @if ($employee instanceof EmployeeRequest)
-                        {{ __('forms.employee_request_identifier') }}
-                    @else
-                        {{ __('forms.employee_uuid') }}
-                    @endif
+                            {{ __('forms.employee_request_identifier') }}
+                        @else
+                            {{ __('forms.employee_uuid') }}
+                        @endif
                 </dt>
                 <dd class="font-mono break-all">
                     {{ $employee->uuid ?? ($employee instanceof EmployeeRequest ? $employee->id : '—') }}
                 </dd>
             </div>
             <div>
-                <dt class="text-gray-500">{{ __('forms.status.label') }}</dt>
+                <dt class="text-gray-500" title="{{ ($employee instanceof Employee) ? __('ehealth-marking.label') : '' }}">
+                    {{ __('forms.status.label') }}
+                </dt>
                 <dd>
                     @if ($employee instanceof EmployeeRequest && $employee->isPendingEhealth())
                         Підписано в ЄСОЗ
@@ -54,12 +59,16 @@
             </div>
             @if ($employee instanceof EmployeeRequest)
                 <div>
-                    <dt class="text-gray-500">{{ __('forms.inserted_at') }}</dt>
-                    <dd>{{ ($employee->inserted_at ?? $employee->created_at)?->format('d.m.Y H:i') ?? '—' }}</dd>
+                    <dt class="text-gray-500" title="{{ ((bool) $employee->insertedAt) ? __('ehealth-marking.label') : '' }}">
+                        {{ __('forms.inserted_at') }}
+                    </dt>
+                    <dd>{{ ($employee->insertedAt ?? $employee->createdAt)?->format('d.m.Y H:i') ?? '—' }}</dd>
                 </div>
             @else
                 <div>
-                    <dt class="text-gray-500">{{ __('forms.end_date') }}</dt>
+                    <dt class="text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('forms.end_date') }}
+                    </dt>
                     <dd>{{ $employee->end_date ? Carbon::parse($employee->end_date)->format('d.m.Y') : '—' }}</dd>
                 </div>
             @endif

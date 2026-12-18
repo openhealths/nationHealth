@@ -15,12 +15,16 @@
     :uuid="$carePlan->person?->uuid ?? null"
     :patientFullName="$carePlan->person?->full_name ?? ''"
     :hideNavigation="true"
+    :title="__('care-plan.care_plan') . ' №' . ($carePlan->requisition ?? $carePlan->id)"
     :breadcrumbs="[
         ['label' => __('general.home') ?? 'Головна', 'url' => route('dashboard', [legalEntity()])],
         ['label' => $carePlan->person?->full_name ?? __('care-plan.patient') ?? 'Пацієнт', 'url' => route('persons.care-plans', [legalEntity(), $carePlan->person_id])],
         ['label' => __('care-plan.care_plan') . ' №' . ($carePlan->requisition ?? $carePlan->id)]
     ]"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
 
     <x-slot name="headerActions"></x-slot>
@@ -214,7 +218,9 @@
                                     value="{{ $carePlan->person?->full_name ?? '-' }}"
                                     readonly
                                 />
-                                <label class="label"> {{ __('care-plan.patient') ?? 'Пацієнт' }} </label>
+                                <label class="label" title="{{ __('ehealth-marking.label') }}">
+                                    {{ __('care-plan.patient') ?? 'Пацієнт' }}
+                                </label>
                             </div>
 
                             <div class="form-group group">
@@ -245,7 +251,9 @@
                                     value="{{ $carePlan->uuid ?? '-' }}"
                                     readonly
                                 />
-                                <label class="label"> {{ __('care-plan.ehealth_id') }} </label>
+                                <label class="label" title="{{ __('ehealth-marking.label') }}">
+                                    {{ __('care-plan.ehealth_id') }}
+                                </label>
                             </div>
 
                             <div class="form-group group flex items-center">
@@ -254,19 +262,25 @@
                                         {{ CarePlanStatus::labelFor($status) }}
                                     </span>
                                 </div>
-                                <label class="label"> {{ __('care-plan.status_in_ehealth') }} </label>
+                                <label class="label" title="{{ ($statusEnum !== CarePlanStatus::DRAFT) ? __('ehealth-marking.label') : '' }}">
+                                    {{ __('care-plan.status_in_ehealth') }}
+                                </label>
                             </div>
                         </div>
 
                         <div class="form-row-2 mt-5">
                             <div class="form-group group">
                                 <input type="text" class="input peer" value="{{ $categoryLabel ?: '-' }}" readonly />
-                                <label class="label"> {{ __('care-plan.category') }} </label>
+                                <label class="label" title="{{ __('ehealth-marking.label') }}">
+                                    {{ __('care-plan.category') }}
+                                </label>
                             </div>
 
                             <div class="form-group group">
                                 <input type="text" class="input peer" value="{{ $carePlan->title }}" readonly />
-                                <label class="label"> {{ __('care-plan.name_care_plan') }} </label>
+                                <label class="label" title="{{ __('ehealth-marking.label') }}">
+                                    {{ __('care-plan.name_care_plan') }}
+                                </label>
                             </div>
                         </div>
 
@@ -278,7 +292,9 @@
                                     value="{{ __('care-plan.assignment') ?? $intent }}"
                                     readonly
                                 />
-                                <label class="label"> {{ __('care-plan.intention') }} </label>
+                                <label class="label" title="{{ __('ehealth-marking.label') }}">
+                                    {{ __('care-plan.intention') }}
+                                </label>
                             </div>
 
                             @php
@@ -294,7 +310,7 @@
 
                             <div class="form-group group">
                                 <input type="text" class="input peer" value="{{ $tosLabel }}" readonly />
-                                <label class="label">
+                                <label class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('forms.providing_condition') ?? __('care-plan.terms_of_service') }}
                                 </label>
                             </div>
@@ -309,7 +325,9 @@
                                         value="{{ $carePlan->period_start?->format(config('app.date_format') ?? 'd.m.Y') ?? '-' }}"
                                         readonly
                                     />
-                                    <label class="wrapped-label"> {{ __('care-plan.period_start_date') }} </label>
+                                    <label class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
+                                        {{ __('care-plan.period_start_date') }}
+                                    </label>
                                 </div>
                             </div>
 
@@ -321,7 +339,9 @@
                                         value="{{ $carePlan->period_end ? $carePlan->period_end->format(config('app.date_format') ?? 'd.m.Y') : __('care-plan.no_end_date') }}"
                                         readonly
                                     />
-                                    <label class="wrapped-label"> {{ __('care-plan.period_end_date') }} </label>
+                                    <label class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
+                                        {{ __('care-plan.period_end_date') }}
+                                    </label>
                                 </div>
                             </div>
                         </div>

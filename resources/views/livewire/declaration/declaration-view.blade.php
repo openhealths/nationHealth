@@ -8,6 +8,9 @@
 <section class="shift-content section-form w-full max-w-7xl">
     <div class="flex items-center justify-between gap-4 flex-wrap w-full">
         <x-header-navigation class="breadcrumb-form flex-1 min-w-0">
+            <x-slot name="titleMarker">
+                <x-ehealth-marker scope="mixed" />
+            </x-slot>
             <x-slot name="title">
                 {{ __('declarations.label') }} - {{ $declaration->person->fullName }}
             </x-slot>
@@ -39,7 +42,7 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <label for="uuid" class="label">
+                    <label for="uuid" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('declarations.id') }}
                     </label>
                     <input
@@ -55,7 +58,7 @@
                 </div>
 
                 <div class="form-group group">
-                    <label for="startDate" class="label">
+                    <label for="startDate" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('declarations.start_date') }}
                     </label>
                     <input
@@ -73,7 +76,7 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <label for="status" class="label">
+                    <label for="status" class="label" title="{{ (!$declaration->isResigned()) ? __('ehealth-marking.label') : '' }}">
                         {{ __('declarations.status.label') }}
                     </label>
                     <input
@@ -89,7 +92,7 @@
                 </div>
 
                 <div class="form-group group">
-                    <label for="endDate" class="label">
+                    <label for="endDate" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('declarations.end_date') }}
                     </label>
                     <input
@@ -135,7 +138,7 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <label for="patientFullName" class="label">
+                    <label for="patientFullName" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('patients.patient_full_name') }}
                     </label>
                     <input
@@ -151,7 +154,7 @@
                 </div>
 
                 <div class="form-group group">
-                    <label for="birthDate" class="label">
+                    <label for="birthDate" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('patients.patient_birth_date') }}
                     </label>
                     <input
@@ -169,7 +172,7 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <label for="employeeFullName" class="label">
+                    <label for="employeeFullName" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('employees.doctor_full_name') }}
                     </label>
                     <input
@@ -185,7 +188,7 @@
                 </div>
 
                 <div class="form-group group">
-                    <label for="employeePosition" class="label">
+                    <label for="employeePosition" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('employees.doctor_position') }}
                     </label>
                     <input
@@ -203,7 +206,7 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <label for="divisionName" class="label">
+                    <label for="divisionName" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('forms.division_name') }}
                     </label>
                     <input
@@ -222,7 +225,7 @@
             @if($hasLegators && ($declaration->reorganizedEmployeeDeclaration || $declaration->hasParentDeclaration()))
                 <div class="form-row-2">
                     <div class="form-group group">
-                        <label for="divisionName" class="label">
+                        <label for="divisionName" class="label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('declarations.reorganized_uuid') }}
                         </label>
                         <input
@@ -238,7 +241,7 @@
                     </div>
 
                     <div class="form-group group">
-                        <label for="patientLastName" class="label">
+                        <label for="patientLastName" class="label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('declarations.reorganized_name') }}
                         </label>
                         <input

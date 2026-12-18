@@ -47,6 +47,11 @@
         :hideNavigation="true"
         :showLegacyMessages="false"
     >
+        @unless ($prototypeEnabled)
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
+        @endunless
         <x-slot name="title">
             @if ($prototypeEnabled)
                 <span x-text="stage === 'review' ? @js(__('referrals.creation_title') . ' - ' . $patientFullName) : @js(__('patients.referrals') . ' - ' . $patientFullName)">{{ __('patients.referrals').' - '.$patientFullName }}</span>

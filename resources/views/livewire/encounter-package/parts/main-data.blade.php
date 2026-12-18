@@ -61,7 +61,9 @@
                     <option value="{{ $key }}">{{ $encounterClass }}</option>
                 @endforeach
             </select>
-            <label for="interactionClass" class="label required"> {{ __('encounters.interaction_class') }} </label>
+            <label for="interactionClass" class="label required" title="{{ __('ehealth-marking.label') }}">
+                {{ __('encounters.interaction_class') }}
+            </label>
 
             @error('form.encounter.classCode')
                 <p class="text-error">{{ $message }}</p>
@@ -87,7 +89,9 @@
                     </option>
                 @endforeach
             </select>
-            <label for="interactionType" class="label required"> {{ __('encounters.interaction_type') }} </label>
+            <label for="interactionType" class="label required" title="{{ __('ehealth-marking.label') }}">
+                {{ __('encounters.interaction_type') }}
+            </label>
 
             @error('form.encounter.typeCode')
                 <p class="text-error">{{ $message }}</p>
@@ -161,7 +165,9 @@
                         required
                         autocomplete="off"
                     />
-                    <label for="episodeName" class="label required"> {{ __('encounters.episode_name') }} </label>
+                    <label for="episodeName" class="label required" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('encounters.episode_name') }}
+                    </label>
 
                     @error('form.episode.name')
                         <p class="text-error">{{ $message }}</p>
@@ -186,7 +192,9 @@
                             </option>
                         @endforeach
                     </select>
-                    <label for="episodeType" class="label required"> {{ __('encounters.episode_type') }} </label>
+                    <label for="episodeType" class="label required" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('encounters.episode_type') }}
+                    </label>
 
                     @error('form.episode.typeCode')
                         <p class="text-error">{{ $message }}</p>
@@ -216,7 +224,7 @@
                             </option>
                         @endforeach
                     </select>
-                    <label for="existingEpisodeId" class="label required">
+                    <label for="existingEpisodeId" class="label required" title="{{ __('ehealth-marking.label') }}">
                         {{ __('encounters.episode_existing') }}
                     </label>
 

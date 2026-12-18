@@ -11,6 +11,9 @@
     :title="$title"
     activeTab="specimens"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker />
+    </x-slot>
     <x-slot name="headerActions"></x-slot>
 
     <div class="breadcrumb-form shift-content p-4">

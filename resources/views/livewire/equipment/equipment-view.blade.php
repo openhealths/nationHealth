@@ -3,6 +3,9 @@
 
 <section class="section-form">
     <x-header-navigation class="breadcrumb-form">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ $this->equipment->names()->first()->name }}</x-slot>
 
         <x-slot name="actions">
@@ -31,7 +34,9 @@
                             class="peer input"
                             disabled
                         />
-                        <label for="equipmentName" class="label"> {{ __('equipments.name_medical_product') }} </label>
+                        <label for="equipmentName" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('equipments.name_medical_product') }}
+                        </label>
                     </div>
 
                     <div class="form-group group">
@@ -48,7 +53,7 @@
                                 <option value="{{ $key }}">{{ $nameType }}</option>
                             @endforeach
                         </select>
-                        <label for="typeName" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
+                        <label for="typeName" class="label peer-valid:text-blue-600 peer-focus:text-blue-600" title="{{ __('ehealth-marking.label') }}">
                             {{ __('equipments.name_type') }}
                         </label>
                     </div>
@@ -67,7 +72,7 @@
                         disabled
                         readonly
                     />
-                    <label for="typeMedicalDevice" class="label peer-valid:text-blue-600 peer-focus:text-blue-600">
+                    <label for="typeMedicalDevice" class="label peer-valid:text-blue-600 peer-focus:text-blue-600" title="{{ __('ehealth-marking.label') }}">
                         {{ __('equipments.type_medical_device') }}
                     </label>
                 </div>
@@ -82,7 +87,9 @@
                         class="peer input"
                         disabled
                     />
-                    <label for="serialNumber" class="label"> {{ __('equipments.serial_number') }} </label>
+                    <label for="serialNumber" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('equipments.serial_number') }}
+                    </label>
                 </div>
             </div>
 
@@ -98,7 +105,9 @@
                         disabled
                         readonly
                     />
-                    <label for="status" class="label"> {{ __('forms.status.label') }} </label>
+                    <label for="status" class="label" title="{{ ($this->equipment->status !== Status::DRAFT) ? __('ehealth-marking.label') : '' }}">
+                        {{ __('forms.status.label') }}
+                    </label>
                 </div>
 
                 <div class="form-group group">
@@ -112,7 +121,9 @@
                         disabled
                         readonly
                     />
-                    <label for="errorReason" class="label"> {{ __('equipments.reason_for_status_change') }} </label>
+                    <label for="errorReason" class="label" title="{{ ($this->equipment->status !== Status::DRAFT) ? __('ehealth-marking.label') : '' }}">
+                        {{ __('equipments.reason_for_status_change') }}
+                    </label>
                 </div>
             </div>
 
@@ -128,7 +139,9 @@
                         disabled
                         readonly
                     />
-                    <label for="uuid" class="label"> {{ __('equipments.id') }} </label>
+                    <label for="uuid" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('equipments.id') }}
+                    </label>
                 </div>
 
                 <div class="form-group datepicker-wrapper relative w-full">
@@ -142,7 +155,9 @@
                         disabled
                         readonly
                     />
-                    <label for="insertedAt" class="wrapped-label"> {{ __('equipments.inserted_at') }} </label>
+                    <label for="insertedAt" class="wrapped-label" title="{{ ((bool) $this->equipment->ehealthInsertedAt) ? __('ehealth-marking.label') : '' }}">
+                        {{ __('equipments.inserted_at') }}
+                    </label>
                 </div>
             </div>
 
@@ -157,7 +172,9 @@
                         class="peer input"
                         disabled
                     />
-                    <label for="recorder" class="label"> {{ __('equipments.recorded_by') }} </label>
+                    <label for="recorder" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('equipments.recorded_by') }}
+                    </label>
                 </div>
             </div>
         </fieldset>
