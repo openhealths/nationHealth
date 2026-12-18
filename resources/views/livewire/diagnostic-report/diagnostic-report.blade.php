@@ -163,6 +163,7 @@
                 zIndex="50"
             >
                 <livewire:dictionary.service-catalog
+                    lazy
                     :legal-entity="legalEntity()"
                     :selection-mode="true"
                     selection-event="diagnostic-report-service-selected"

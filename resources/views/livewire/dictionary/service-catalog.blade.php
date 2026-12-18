@@ -1,4 +1,4 @@
-<div>
+<div data-livewire-background-actions="toggleGroup">
     @if ($selectionMode)
         <div class="mb-8">
             <h3 class="modal-header mb-8 border-b-0! pb-0">{{ __('dictionaries.service_catalog.search_service') }}</h3>
@@ -17,6 +17,12 @@
 
     <div wire:dirty.remove.block wire:target="filterCode, filterName" @class(['flow-root mt-8 pl-3.5', 'shift-content' => !$selectionMode,])>
         <div @class(['w-full', 'max-w-7xl' => !$selectionMode])>
+            @if ($this->hasActiveFilters() && $services->isNotEmpty() && !$this->isExpandedByDefault)
+                <p role="status" class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                    {{ __('dictionaries.service_catalog.too_many_results') }}
+                </p>
+            @endif
+
             <x-tables.index
                 :paginator="$services"
                 class="overflow-x-auto"
@@ -28,18 +34,6 @@
                     ...($selectionMode ? [['label' => __('forms.action'), 'class' => 'w-[10%] text-center']] : []),
                 ]"
                 wire:key="service-catalog-tree-{{ $this->getId() }}-{{ md5(json_encode([$filterCode, $filterName, $filterCategory, $filterServiceIsActive, $filterGroupIsActive, $filterRequestAllowed, $services->currentPage()])) }}"
-                x-data="{
-                    openIds: {},
-
-                    isOpen(id) {
-                        return this.openIds[id] ?? this.$root.dataset.expanded === 'true';
-                    },
-
-                    toggle(id) {
-                        this.openIds[id] = ! this.isOpen(id);
-                    },
-                }"
-                data-expanded="{{ $this->hasActiveFilters() ? 'true' : 'false' }}"
             >
                 @foreach ($services as $item)
                     @php
@@ -50,21 +44,19 @@
                     @endphp
 
                     {{-- Main category/service --}}
-                    <tr>
+                    <tr wire:key="service-catalog-{{ $itemId }}">
                         <td class="index-table-td-primary">
                             <div class="flex items-start gap-3">
                                 <div class="mt-1 w-6 shrink-0">
                                     @if ($hasChildren)
                                         <button
                                             type="button"
-                                            @click="toggle('{{ $itemId }}')"
+                                            wire:click="toggleGroup(@js($itemId))"
+                                            wire:loading.attr="disabled"
                                             class="inline-block cursor-pointer rounded p-0.5 hover:bg-gray-100 dark:hover:bg-gray-700"
-                                            :aria-expanded="isOpen('{{ $itemId }}')"
+                                            aria-expanded="{{ $this->isExpanded($itemId) ? 'true' : 'false' }}"
                                         >
-                                            <span
-                                                class="inline-block transition-transform duration-200"
-                                                :class="isOpen('{{ $itemId }}') ? 'rotate-0' : '-rotate-90'"
-                                            >
+                                            <span @class(['inline-block', '-rotate-90' => !$this->isExpanded($itemId)])>
                                                 @icon('chevron-down', 'w-4 h-4 text-gray-800 dark:text-white')
                                             </span>
                                         </button>
@@ -96,15 +88,11 @@
                     </tr>
 
                     {{-- Services directly under this item --}}
-                    @if ($hasServices)
+                    @if ($hasServices && $this->isExpanded($itemId))
                         @foreach ($item['services'] as $service)
                             <tr
-                                x-cloak
+                                wire:key="service-catalog-{{ $itemId }}-{{ $service['id'] }}"
                                 class="bg-blue-50/50 dark:bg-blue-900/20"
-                                x-show="isOpen('{{ $itemId }}')"
-                                x-transition:enter="transition ease-out duration-150"
-                                x-transition:enter-start="opacity-0"
-                                x-transition:enter-end="opacity-100"
                             >
                                 <td class="index-table-td-primary">
                                     <div class="flex items-start gap-3">
@@ -155,7 +143,7 @@
                     @endif
 
                     {{-- Groups under this item --}}
-                    @if ($hasGroups)
+                    @if ($hasGroups && $this->isExpanded($itemId))
                         @foreach ($item['groups'] as $group)
                             @php
                                 $groupId = $group['id'] ?? ('group-' . $loop->parent->index . '-' . $loop->index);
@@ -166,12 +154,8 @@
 
                             {{-- Group row --}}
                             <tr
-                                x-cloak
+                                wire:key="service-catalog-{{ $itemId }}-{{ $groupId }}"
                                 class="bg-gray-50/50 dark:bg-gray-800/50"
-                                x-show="isOpen('{{ $itemId }}')"
-                                x-transition:enter="transition ease-out duration-150"
-                                x-transition:enter-start="opacity-0"
-                                x-transition:enter-end="opacity-100"
                             >
                                 <td class="index-table-td-primary">
                                     <div class="flex items-start gap-3">
@@ -179,14 +163,12 @@
                                             @if ($groupHasChildren)
                                                 <button
                                                     type="button"
-                                                    @click="toggle('{{ $groupId }}')"
+                                                    wire:click="toggleGroup(@js($groupId))"
+                                                    wire:loading.attr="disabled"
                                                     class="inline-block rounded p-0.5 hover:bg-gray-100 dark:hover:bg-gray-700"
-                                                    :aria-expanded="isOpen('{{ $groupId }}')"
+                                                    aria-expanded="{{ $this->isExpanded($groupId) ? 'true' : 'false' }}"
                                                 >
-                                                    <span
-                                                        class="inline-block transition-transform duration-200"
-                                                        :class="isOpen('{{ $groupId }}') ? 'rotate-0' : '-rotate-90'"
-                                                    >
+                                                    <span @class(['inline-block', '-rotate-90' => !$this->isExpanded($groupId)])>
                                                         @icon('chevron-down', 'w-4 h-4 text-gray-600 dark:text-gray-400')
                                                     </span>
                                                 </button>
@@ -220,7 +202,7 @@
                             </tr>
 
                             {{-- Subgroups --}}
-                            @if ($groupHasGroups)
+                            @if ($groupHasGroups && $this->isExpanded($groupId))
                                 @foreach ($group['groups'] as $subgroup)
                                     @php
                                         $subgroupId = $subgroup['id'] ?? ('subgroup-' . $loop->parent->parent->index . '-' . $loop->parent->index . '-' . $loop->index);
@@ -229,12 +211,8 @@
 
                                     {{-- Subgroup row --}}
                                     <tr
-                                        x-cloak
+                                        wire:key="service-catalog-{{ $itemId }}-{{ $groupId }}-{{ $subgroupId }}"
                                         class="bg-yellow-50/50 dark:bg-yellow-900/20"
-                                        x-show="isOpen('{{ $itemId }}') && isOpen('{{ $groupId }}')"
-                                        x-transition:enter="transition ease-out duration-150"
-                                        x-transition:enter-start="opacity-0"
-                                        x-transition:enter-end="opacity-100"
                                     >
                                         <td class="index-table-td-primary">
                                             <div class="flex items-start gap-3">
@@ -242,14 +220,12 @@
                                                     @if ($subgroupHasServices)
                                                         <button
                                                             type="button"
-                                                            @click="toggle('{{ $subgroupId }}')"
+                                                            wire:click="toggleGroup(@js($subgroupId))"
+                                                            wire:loading.attr="disabled"
                                                             class="inline-block rounded p-0.5 hover:bg-gray-100 dark:hover:bg-gray-700"
-                                                            :aria-expanded="isOpen('{{ $subgroupId }}')"
+                                                            aria-expanded="{{ $this->isExpanded($subgroupId) ? 'true' : 'false' }}"
                                                         >
-                                                            <span
-                                                                class="inline-block transition-transform duration-200"
-                                                                :class="isOpen('{{ $subgroupId }}') ? 'rotate-0' : '-rotate-90'"
-                                                            >
+                                                            <span @class(['inline-block', '-rotate-90' => !$this->isExpanded($subgroupId)])>
                                                                 @icon('chevron-down', 'w-4 h-4 text-gray-600 dark:text-gray-400')
                                                             </span>
                                                         </button>
@@ -289,15 +265,11 @@
                                     </tr>
 
                                     {{-- Services under subgroup --}}
-                                    @if ($subgroupHasServices)
+                                    @if ($subgroupHasServices && $this->isExpanded($subgroupId))
                                         @foreach ($subgroup['services'] as $service)
                                             <tr
-                                                x-cloak
+                                                wire:key="service-catalog-{{ $itemId }}-{{ $groupId }}-{{ $subgroupId }}-{{ $service['id'] }}"
                                                 class="bg-green-50/50 dark:bg-green-900/20"
-                                                x-show="isOpen('{{ $itemId }}') && isOpen('{{ $groupId }}') && isOpen('{{ $subgroupId }}')"
-                                                x-transition:enter="transition ease-out duration-150"
-                                                x-transition:enter-start="opacity-0"
-                                                x-transition:enter-end="opacity-100"
                                             >
                                                 <td class="index-table-td-primary">
                                                     <div class="flex items-start gap-3">
@@ -356,15 +328,11 @@
                             @endif
 
                             {{-- Services directly under group --}}
-                            @if ($groupHasServices && !$groupHasGroups)
+                            @if ($groupHasServices && !$groupHasGroups && $this->isExpanded($groupId))
                                 @foreach ($group['services'] as $service)
                                     <tr
-                                        x-cloak
+                                        wire:key="service-catalog-{{ $itemId }}-{{ $groupId }}-{{ $service['id'] }}"
                                         class="bg-green-50/50 dark:bg-green-900/20"
-                                        x-show="isOpen('{{ $itemId }}') && isOpen('{{ $groupId }}')"
-                                        x-transition:enter="transition ease-out duration-150"
-                                        x-transition:enter-start="opacity-0"
-                                        x-transition:enter-end="opacity-100"
                                     >
                                         <td class="index-table-td-primary">
                                             <div class="flex items-start gap-3">

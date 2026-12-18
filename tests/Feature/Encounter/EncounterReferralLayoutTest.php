@@ -116,7 +116,7 @@ class EncounterReferralLayoutTest extends TestCase
             $catalog = Livewire::test(\App\Livewire\Dictionary\ServiceCatalog::class, [
                 'legalEntity' => $this->legalEntity, 'selectionMode' => true, 'requestAllowedOnly' => true,
                 'allowGroupSelection' => true, 'showAllSearchFilters' => true,
-            ]);
+            ])->call('toggleGroup', 'catalog-root')->call('toggleGroup', 'catalog-group');
             $selected = $this->referralComponent()->call('seedSelectedReferencesForLayoutTest');
             $prototype = $this->referralComponent(true)->call('seedRecordPickerForLayoutExport')->call('seedDemoProgramForLayoutExport');
             \Illuminate\Support\Facades\File::ensureDirectoryExists(storage_path('cli-testing'));
