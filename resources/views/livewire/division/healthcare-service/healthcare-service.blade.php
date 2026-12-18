@@ -14,6 +14,9 @@
             ['label' => $title],
         ]"
     >
+        <x-slot name="titleMarker">
+            <x-ehealth-marker />
+        </x-slot>
         @yield('healthcare-service-header-actions')
     </x-header-navigation>
 

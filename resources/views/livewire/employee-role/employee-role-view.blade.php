@@ -19,6 +19,9 @@
                 ['label' => __('employee-roles.details')],
             ]"
         >
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
             <x-slot name="actions">
                 @can('sync', $employeeRole)
                     <x-buttons.sync wire:click.prevent="sync" wire:loading.attr="disabled" />

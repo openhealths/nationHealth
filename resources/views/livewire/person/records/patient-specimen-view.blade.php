@@ -19,6 +19,9 @@
     title="{{ __('specimens.specimen') }} {{ data_get($specimen, 'accessionIdentifier') }}"
     activeTab="specimens"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <x-slot name="headerActions">
         <x-buttons.sync wire:click.prevent="sync" />
     </x-slot>

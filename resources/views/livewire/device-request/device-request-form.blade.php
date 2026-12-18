@@ -1,6 +1,9 @@
 <div class="shift-content space-y-8 p-6">
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
-    <h1 class="text-xl font-bold">{{ __('device-requests.form.title') }} — {{ $person->fullName }}</h1>
+    <h1 class="text-xl font-bold">
+        <x-ehealth-marker scope="mixed" />
+        {{ __('device-requests.form.title') }} — {{ $person->fullName }}
+    </h1>
     @if ($carePlanUuid)
         <p>
             {{ __('device-requests.plan.title') }}: {{ $carePlanUuid }} · {{ __('device-requests.form.activity_device') }}: {{ $activityUuid }}
@@ -15,8 +18,10 @@
     @endif
     <form wire:submit="createDraft" novalidate class="space-y-8">
         <div class="grid gap-6 rounded-xl border border-gray-200 p-6 md:grid-cols-2 dark:border-gray-700">
-            <label
-                >{{ __('device-requests.form.encounter') }}
+            <label>
+                <span title="{{ __('ehealth-marking.label') }}">
+                    {{ __('device-requests.form.encounter') }}
+                </span>
                 <select
                     wire:model="request.encounter_uuid"
                     class="input-select w-full @error('request.encounter_uuid') input-error @enderror"
@@ -28,8 +33,10 @@
                 </select>
                 <x-input-error for="request.encounter_uuid" />
             </label>
-            <label
-                >{{ __('device-requests.form.program') }}
+            <label>
+                <span title="{{ __('ehealth-marking.label') }}">
+                    {{ __('device-requests.form.program') }}
+                </span>
                 <select
                     wire:model.live="request.program_id"
                     class="input-select w-full @error('request.program_id') input-error @enderror"
@@ -55,8 +62,10 @@
                 <x-input-error for="request.device_code_type" />
             </label>
             @if (!$activityUuid && $request['device_code_type'] === 'CLASSIFICATION_TYPE')
-                <label
-                    >{{ __('device-requests.form.device_type') }}
+                <label>
+                    <span title="{{ __('ehealth-marking.label') }}">
+                        {{ __('device-requests.form.device_type') }}
+                    </span>
                     <select
                         class="input-select w-full @error('request.device_id') input-error @enderror"
                         wire:change="selectType($event.target.value)"
@@ -119,7 +128,10 @@
                         <label
                             for="request-{{ $field }}"
                             class="wrapped-label"
-                        >{{ __('device-requests.form.'.$label) }}</label>
+                            title="{{ __('ehealth-marking.label') }}"
+                        >
+                            {{ __('device-requests.form.'.$label) }}
+                        </label>
                     </div>
                     <x-input-error for="request.{{ $field }}" />
                 </div>
@@ -153,8 +165,10 @@
                         wire:model="request.quantity"
                         class="input w-full @error('request.quantity') input-error @enderror"
                 /></label>
-                <label
-                    >{{ __('device-requests.form.unit') }}
+                <label>
+                    <span title="{{ __('ehealth-marking.label') }}">
+                        {{ __('device-requests.form.unit') }}
+                    </span>
                     <select
                         wire:model="request.quantity_code"
                         class="input-select w-full @error('request.quantity_code') input-error @enderror"
@@ -168,8 +182,10 @@
                 </label>
             @endif
             <x-input-error for="request.quantity" />
-            <label
-                >{{ __('device-requests.form.auth_method') }}
+            <label>
+                <span title="{{ __('ehealth-marking.label') }}">
+                    {{ __('device-requests.form.auth_method') }}
+                </span>
                 <select
                     wire:model.live="request.inform_with"
                     class="input-select w-full @error('request.inform_with') input-error @enderror"

@@ -235,7 +235,10 @@
     </div>
 
     <x-dialog-drawer x-model="openDeviceAssociationDrawer" maxWidth="4/5" wire:ignore>
-        <x-slot name="title">{{ __('device-associations.new') }}</x-slot>
+        <x-slot name="title">
+            <x-ehealth-marker />
+            {{ __('device-associations.new') }}
+        </x-slot>
 
         <form>
             <fieldset @disabled($isReadonly ?? false) @class(['pointer-event-none' => $isReadonly ?? false])>

@@ -4,6 +4,9 @@
 <section class="section-form">
     <div class="flex items-center justify-between gap-4 flex-wrap">
         <x-header-navigation class="breadcrumb-form flex-1 min-w-0">
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
             <x-slot name="title">{{ __('licenses.details') }}</x-slot>
         </x-header-navigation>
     </div>

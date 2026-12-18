@@ -7,7 +7,11 @@
             ['label' => __('employee-roles.label'), 'url' => route('employee-role.index', [legalEntity()])],
             ['label' => __('employee-roles.new')],
         ]"
-    ></x-header-navigation>
+    >
+        <x-slot name="titleMarker">
+            <x-ehealth-marker />
+        </x-slot>
+    </x-header-navigation>
 
     <form class="form shift-content">
         <fieldset class="fieldset">

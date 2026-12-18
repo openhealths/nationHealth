@@ -2,6 +2,9 @@
 
 <section class="section-form">
     <x-header-navigation x-data="{ showFilter: false }">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ __('equipments.new') }}</x-slot>
     </x-header-navigation>
 

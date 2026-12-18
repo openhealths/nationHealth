@@ -214,7 +214,10 @@
 
         {{-- Modal --}}
         <x-dialog-drawer x-model="openClinicalImpressionDrawer" maxWidth="4/5" wire:ignore>
-            <x-slot name="title">{{ __('clinical-impressions.label') }}</x-slot>
+            <x-slot name="title">
+                <x-ehealth-marker />
+                {{ __('clinical-impressions.label') }}
+            </x-slot>
 
             <form>
                 <fieldset @disabled($isReadonly) @class(['pointer-event-none' => $isReadonly])>

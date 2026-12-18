@@ -836,6 +836,7 @@
         wire:ignore
     >
         <x-slot name="title">
+            <x-ehealth-marker />
             {{ __('device-dispenses.new') }}
         </x-slot>
 

@@ -47,10 +47,11 @@
 
     @nonempty($diagnoseDetails)
     <section class="shift-content pl-3.5 mt-6 max-w-[1280px]">
-        <fieldset class="fieldset p-6 sm:p-8">
-            <legend class="legend">
+        <section class="fieldset p-6 sm:p-8">
+            <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
+                <x-ehealth-marker />
                 {{ $diagnoseDetails['code'] }} - {{ $diagnoseDetails['name'] }}
-            </legend>
+            </h2>
 
             <div class="space-y-2 text-gray-900 dark:text-gray-100">
                 @foreach($diagnoseDetails['diagnoses_group_codes'] as $code)
@@ -62,7 +63,7 @@
                     </p>
                 @endforeach
             </div>
-        </fieldset>
+        </section>
     </section>
     @endnonempty
 

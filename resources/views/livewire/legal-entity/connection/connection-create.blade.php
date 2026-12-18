@@ -9,6 +9,9 @@
     <livewire:components.x-message :key="time()" />
 
     <x-header-navigation class="items-start">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">
             {{ __('legal-entity-connection.create_title') }}
         </x-slot>
@@ -38,7 +41,7 @@
                             class="input peer"
                             x-model="clientUuid"
                         >
-                        <label for="client_id" class="label">
+                        <label for="client_id" class="label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('legal-entity-connection.client_id_label') }}
                         </label>
 
@@ -56,7 +59,7 @@
                             value="{{ $redirectUri }}"
                             disabled
                         >
-                        <label for="redirect_url" class="label">
+                        <label for="redirect_url" class="label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('legal-entity-connection.callback_url_label') }}
                         </label>
 
@@ -73,7 +76,7 @@
                             class="input peer"
                             x-model="clientName"
                         >
-                        <label for="client_name" class="label">
+                        <label for="client_name" class="label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('legal-entity-connection.legal_entity_name') }}
                         </label>
                         <p class="text-xs text-blue-600 mt-1">
@@ -109,7 +112,7 @@
                             </p>
                         @enderror
 
-                        <label for="clientType" class="label z-10">
+                        <label for="clientType" class="label z-10" title="{{ __('ehealth-marking.label') }}">
                             {{ __('legal-entity.type') }}
                         </label>
                     </div>
@@ -143,7 +146,9 @@
                     value="{{ $connection->redirectUri }}"
                     disabled
                 >
-                <label for="callback" class="label">{{ __('legal-entity-connection.callback_url_label') }}</label>
+                <label for="callback" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('legal-entity-connection.callback_url_label') }}
+                </label>
             </div>
 
             <div class="form-group group">
@@ -154,7 +159,9 @@
                     value="{{ $connection->legalEntity->uuid }}"
                     disabled
                 >
-                <label for="client_id" class="label">{{ __('legal-entity-connection.client_id_label') }}</label>
+                <label for="client_id" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('legal-entity-connection.client_id_label') }}
+                </label>
             </div>
 
             <div class="form-group group">
@@ -165,7 +172,9 @@
                     value="{{ $connection->consumerUuid }}"
                     disabled
                 >
-                <label for="consumer_id" class="label">{{ __('legal-entity-connection.consumer_id_label') }}</label>
+                <label for="consumer_id" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('legal-entity-connection.consumer_id_label') }}
+                </label>
             </div>
 
             <div class="form-group group">
@@ -176,7 +185,9 @@
                     value="{{ $connection->ehealthInsertedAt }}"
                     disabled
                 >
-                <label for="created_at" class="label">{{ __('legal-entity-connection.created_at') }}</label>
+                <label for="created_at" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('legal-entity-connection.created_at') }}
+                </label>
             </div>
 
             <div class="form-group group">
@@ -187,7 +198,9 @@
                     value="{{ $connection->uuid }}"
                     disabled
                 >
-                <label for="conn_id" class="label">{{ __('legal-entity-connection.conn_id_label') }}</label>
+                <label for="conn_id" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('legal-entity-connection.conn_id_label') }}
+                </label>
             </div>
 
             <div class="form-group group">
@@ -198,7 +211,9 @@
                     value="{{ $connection->ehealthUpdatedAt }}"
                     disabled
                 >
-                <label for="updated_at" class="label">{{ __('legal-entity-connection.updated_at') }}</label>
+                <label for="updated_at" class="label" title="{{ __('ehealth-marking.label') }}">
+                    {{ __('legal-entity-connection.updated_at') }}
+                </label>
             </div>
         </div>
 

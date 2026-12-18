@@ -38,6 +38,7 @@
 >
     <div class="mx-auto max-w-4xl p-8">
         <h2 class="mb-6 text-2xl font-bold text-gray-900 dark:text-white">
+            <x-ehealth-marker scope="mixed" />
             Електронний рецепт - {{ $carePlan->patient->full_name ?? 'Пацієнт' }}
         </h2>
 

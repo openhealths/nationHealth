@@ -9,6 +9,9 @@
             ['label' => __('preperson.update_patient')]
         ]"
     >
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ __('preperson.update_patient') }}</x-slot>
     </x-header-navigation>
 

@@ -8,6 +8,9 @@
     :hideNavigation="true"
     :title="__('episodes.label') . ' ' . $episode->name"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <x-slot name="headerActions">
         @if ($episode->status !== Status::DRAFT)
             <x-buttons.sync wire:click.prevent="sync" />
@@ -39,7 +42,9 @@
                         autocomplete="off"
                         disabled
                     />
-                    <label for="name" class="label">{{ __('episodes.name') }}</label>
+                    <label for="name" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.name') }}
+                    </label>
                 </div>
 
                 <div class="form-group group">
@@ -51,7 +56,9 @@
                         class="input peer"
                         disabled
                     />
-                    <label for="episodeId" class="label">{{ __('episodes.ehealth_id') }}</label>
+                    <label for="episodeId" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.ehealth_id') }}
+                    </label>
                 </div>
             </div>
 
@@ -65,7 +72,9 @@
                         class="input peer"
                         disabled
                     />
-                    <label for="type" class="label">{{ __('episodes.type') }}</label>
+                    <label for="type" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.type') }}
+                    </label>
                 </div>
 
                 <div class="hidden md:block"></div>
@@ -83,7 +92,7 @@
                             placeholder=" "
                             disabled
                         />
-                        <label for="ehealthInsertedDate" class="wrapped-label">
+                        <label for="ehealthInsertedDate" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('episodes.created_at_date') }}
                         </label>
                     </div>
@@ -98,7 +107,7 @@
                             placeholder=" "
                             disabled
                         />
-                        <label for="ehealthInsertedTime" class="wrapped-label">
+                        <label for="ehealthInsertedTime" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('episodes.created_at_time') }}
                         </label>
                     </div>
@@ -115,7 +124,7 @@
                             placeholder=" "
                             disabled
                         />
-                        <label for="ehealthUpdatedDate" class="wrapped-label">
+                        <label for="ehealthUpdatedDate" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('episodes.updated_at_date') }}
                         </label>
                     </div>
@@ -130,7 +139,7 @@
                             placeholder=" "
                             disabled
                         />
-                        <label for="ehealthUpdatedTime" class="wrapped-label">
+                        <label for="ehealthUpdatedTime" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                             {{ __('episodes.updated_at_time') }}
                         </label>
                     </div>
@@ -147,7 +156,9 @@
                         class="input peer"
                         disabled
                     />
-                    <label for="status" class="label">{{ __('forms.status.label') }}</label>
+                    <label for="status" class="label" title="{{ ($episode->status !== Status::DRAFT) ? __('ehealth-marking.label') : '' }}">
+                        {{ __('forms.status.label') }}
+                    </label>
                 </div>
             </div>
 
@@ -163,7 +174,9 @@
                         class="input peer"
                         disabled
                     />
-                    <label for="statusReason" class="label">{{ __('episodes.closing_reason') }}</label>
+                    <label for="statusReason" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.closing_reason') }}
+                    </label>
                 </div>
 
                 <div class="form-group group">
@@ -175,7 +188,9 @@
                         class="input peer"
                         disabled
                     />
-                    <label for="closingSummary" class="label">{{ __('episodes.close_summary_label') }}</label>
+                    <label for="closingSummary" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.close_summary_label') }}
+                    </label>
                 </div>
             </div>
 
@@ -189,7 +204,9 @@
                         class="input peer"
                         disabled
                     />
-                    <label for="managingOrganization" class="label">{{ __('episodes.managing_org') }}</label>
+                    <label for="managingOrganization" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.managing_org') }}
+                    </label>
                 </div>
 
                 <div class="form-group group">
@@ -201,7 +218,9 @@
                         class="input peer"
                         disabled
                     />
-                    <label for="careManager" class="label">{{ __('episodes.care_manager') }}</label>
+                    <label for="careManager" class="label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.care_manager') }}
+                    </label>
                 </div>
             </div>
 
@@ -220,7 +239,9 @@
                         placeholder=" "
                         disabled
                     />
-                    <label for="periodStart" class="wrapped-label">{{ __('episodes.period_start') }}</label>
+                    <label for="periodStart" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.period_start') }}
+                    </label>
                 </div>
 
                 <div class="form-group datepicker-wrapper relative w-full">
@@ -233,7 +254,9 @@
                         placeholder=" "
                         disabled
                     />
-                    <label for="periodEnd" class="wrapped-label">{{ __('episodes.period_end') }}</label>
+                    <label for="periodEnd" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
+                        {{ __('episodes.period_end') }}
+                    </label>
                 </div>
             </div>
 
@@ -252,7 +275,9 @@
                             class="input peer"
                             disabled
                         />
-                        <label for="currentConditionId" class="label">{{ __('episodes.condition_ehealth_id') }}</label>
+                        <label for="currentConditionId" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('episodes.condition_ehealth_id') }}
+                        </label>
                     </div>
 
                     <div class="form-group group">
@@ -264,7 +289,9 @@
                             class="input peer"
                             disabled
                         />
-                        <label for="currentDiagnosisCode" class="label">{{ __('episodes.diagnosis_code') }}</label>
+                        <label for="currentDiagnosisCode" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('episodes.diagnosis_code') }}
+                        </label>
                     </div>
                 </div>
 
@@ -278,7 +305,9 @@
                             class="input peer"
                             disabled
                         />
-                        <label for="currentDiagnosisRole" class="label">{{ __('episodes.diagnosis_role') }}</label>
+                        <label for="currentDiagnosisRole" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('episodes.diagnosis_role') }}
+                        </label>
                     </div>
 
                     <div class="form-group group">
@@ -290,7 +319,9 @@
                             class="input peer"
                             disabled
                         />
-                        <label for="currentDiagnosisRank" class="label">{{ __('episodes.diagnosis_rank') }}</label>
+                        <label for="currentDiagnosisRank" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('episodes.diagnosis_rank') }}
+                        </label>
                     </div>
                 </div>
             @else
@@ -316,7 +347,7 @@
                                     placeholder=" "
                                     disabled
                                 />
-                                <label for="diagnosisDate-{{ $suffix }}" class="wrapped-label">
+                                <label for="diagnosisDate-{{ $suffix }}" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('episodes.diagnosis_date') }}
                                 </label>
                             </div>
@@ -333,7 +364,7 @@
                                     class="input peer"
                                     disabled
                                 />
-                                <label for="conditionId-{{ $suffix }}" class="label">
+                                <label for="conditionId-{{ $suffix }}" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('episodes.condition_ehealth_id') }}
                                 </label>
                             </div>
@@ -347,7 +378,7 @@
                                     class="input peer"
                                     disabled
                                 />
-                                <label for="diagnosisCode-{{ $suffix }}" class="label">
+                                <label for="diagnosisCode-{{ $suffix }}" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('episodes.diagnosis_code') }}
                                 </label>
                             </div>
@@ -363,7 +394,7 @@
                                     class="input peer"
                                     disabled
                                 />
-                                <label for="diagnosisRole-{{ $suffix }}" class="label">
+                                <label for="diagnosisRole-{{ $suffix }}" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('episodes.diagnosis_role') }}
                                 </label>
                             </div>
@@ -377,7 +408,7 @@
                                     class="input peer"
                                     disabled
                                 />
-                                <label for="diagnosisRank-{{ $suffix }}" class="label">
+                                <label for="diagnosisRank-{{ $suffix }}" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('episodes.diagnosis_rank') }}
                                 </label>
                             </div>

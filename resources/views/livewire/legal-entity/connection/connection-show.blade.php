@@ -13,6 +13,9 @@
     <livewire:components.x-message :key="time()" />
 
     <x-header-navigation class="breadcrumb-form">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker />
+        </x-slot>
         <x-slot name="title">
             {{ __('legal-entity-connection.details_title') }} {{ $connection->uuid }}
         </x-slot>
