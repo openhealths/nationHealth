@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core;
 
 use App\Enums\JobStatus;
+use App\Exceptions\EHealth\EHealthResponseException;
 use App\Jobs\DivisionSync;
 use App\Jobs\EmployeeDetailsUpsert;
 use App\Jobs\EmployeeRoleSync;
@@ -14,9 +15,13 @@ use App\Livewire\LegalEntity\LegalEntityDetails;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\User;
+use App\Notifications\SyncNotification;
 use Closure;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Bus\BatchRepository;
+use Illuminate\Http\Client\Response;
 use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\Middleware\FailOnException;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Notification;
@@ -88,6 +93,48 @@ class EHealthJobFirstLoginContextTest extends TestCase
         $component->sync();
 
         $this->assertNull(session('error'));
+    }
+
+    /**
+     * Only a Cloudflare block should pause immediately without looking for another user.
+     *
+     * @return void
+     */
+    public function test_cloudflare_block_pauses_first_login_without_changing_users(): void
+    {
+        $job = Mockery::mock(EmployeeDetailsUpsert::class . '[getUserWithActiveSession]', [new Employee(), $this->legalEntity])
+            ->shouldAllowMockingProtectedMethods();
+        $job->shouldNotReceive('getUserWithActiveSession');
+        $job->withFakeBatch(options: ['user' => $this->user, 'sync_entity' => '']);
+        $job->withFakeQueueInteractions();
+        $middleware = collect($job->middleware())->whereInstanceOf(FailOnException::class)->sole();
+
+        foreach (['{"error":{"message":"Access denied"}}', '<html id="cf-error-details">Blocked</html>'] as $body) {
+            $exception = new EHealthResponseException(new Response(new PsrResponse(403, ['CF-Ray' => 'abc123'], $body)));
+            try {
+                $middleware->handle($job, static fn () => throw $exception);
+                $this->fail('Expected the worker to receive the exception.');
+            } catch (EHealthResponseException $caught) {
+                $this->assertSame($exception, $caught);
+            }
+
+            if (str_starts_with($body, '{')) {
+                $job->assertNotFailed();
+                continue;
+            }
+
+            $job->assertFailedWith($exception);
+            $job->failed($exception);
+        }
+
+        $this->assertSame(JobStatus::PAUSED->value, $this->legalEntity->getEntityStatus());
+        $this->assertSame(JobStatus::PAUSED->value, $this->legalEntity->getEntityStatus(LegalEntity::ENTITY_EMPLOYEE));
+        Bus::assertNothingBatched();
+        Notification::assertSentTo($this->user, SyncNotification::class, function (SyncNotification $notification): bool {
+            $data = $notification->toArray($this->user);
+
+            return $data['action'] === 'paused' && str_contains($data['message'], __('errors.ehealth.messages.temporarily_unavailable'));
+        });
     }
 
     public function test_rate_limited_detail_job_pauses_the_overall_first_login_sync(): void
