@@ -68,7 +68,7 @@ class ReferralIndexBrowserFixture extends ReferralTest
 
         $service = Mockery::mock(ReferralRequestLifecycleService::class);
         $service->shouldReceive('takeIntoWork')->once()
-            ->with('ready', Mockery::any(), 'patient-id', ['program_id' => 'program-id'])->andReturn(['status' => 'in_progress']);
+            ->with('ready', Mockery::any(), 'patient-id', ['program_id' => 'program-id', 'requisition' => 'ABCD-1234-EFGH-5678'])->andReturn(['status' => 'in_progress']);
         $this->instance(ReferralRequestLifecycleService::class, $service);
         $this->partialMock(DictionaryManager::class)->shouldReceive('medicalPrograms')->andReturn(collect([
             ['id' => 'program-id', 'name' => 'Synthetic program', 'type' => 'SERVICE', 'is_active' => true],

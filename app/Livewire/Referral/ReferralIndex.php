@@ -17,6 +17,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 use App\Classes\eHealth\EHealth;
 use App\Enums\JobStatus;
+use App\Enums\Person\ServiceRequestStatus;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Exceptions\MedicalEvents\ReferralQualificationException;
 use App\Models\MedicalEvents\Sql\ServiceRequestRequest;
@@ -36,6 +37,14 @@ class ReferralIndex extends Component
 
     #[Locked]
     public array $pendingCompletions = [];
+
+    /**
+     * Referrals taken into work while eHealth has not returned the result, keyed by referral UUID.
+     *
+     * @var array<string, array{jobLink: string|null, programId: string}>
+     */
+    #[Locked]
+    public array $pendingUsages = [];
 
     public bool $hasSearched = false;
 
@@ -110,6 +119,10 @@ class ReferralIndex extends Component
 
             $this->searchResults = collect($results)->unique('id')->values()->all();
             $this->hasSearched = true;
+            $this->pendingUsages = array_intersect_key(
+                $this->pendingUsages,
+                array_flip(array_column($this->searchResults, 'id'))
+            );
             $this->restoreCompletionTracking();
             $this->fillProgramNames();
         } catch (EHealthConnectionException|EHealthResponseException|EHealthValidationException $e) {
@@ -161,33 +174,68 @@ class ReferralIndex extends Component
 
         $this->takeIntoWorkForm->validate();
 
+        $employee = Auth::user()->getDiagnosticReportWriterEmployee();
+        if ($employee === null) {
+            Session::flash('error', __('referrals.messages.executor_missing'));
+
+            return;
+        }
+
         try {
-            $employee = auth()->user()->employees()->whereLegalEntityId($this->legalEntity->id)->first();
-
-            if (!$employee) {
-                throw new Exception('Не знайдено співробітника для виконання дії.');
-            }
-
             $programId = $this->takeIntoWorkForm->programId;
             $response = $service->takeIntoWork($uuid, $employee, data_get($referral, 'subject.identifier.value'), [
                 'program_id' => $programId,
+                'requisition' => data_get($referral, 'requisition'),
             ]);
             $this->showTakeIntoWorkModal = false;
 
             if ($response['submissionPending'] ?? false) {
-                Session::flash('info', __('care-plan.submission_pending'));
+                $this->pendingUsages[$uuid] = ['jobLink' => $this->usageJobLink($response), 'programId' => $programId];
+                Session::flash('info', __('referrals.messages.usage_pending'));
 
                 return;
             }
-            $this->updateSearchResult($uuid, 'in_progress', $response);
-            $this->updateSearchResultProgram($uuid, $programId);
-
-            Session::flash('success', __('referrals.messages.taken_into_work'));
+            $this->markTakenIntoWork($uuid, $programId, $response);
         } catch (ReferralQualificationException $e) {
             $this->addError('takeIntoWorkForm.programId', $e->getMessage());
             $this->flashOperationError($e);
         } catch (Exception $e) {
             $this->flashOperationError($e);
+        }
+    }
+
+    /**
+     * Check the result of one pending usage, so that a poll sends at most one eHealth request.
+     *
+     * @param  ReferralRequestLifecycleService  $service
+     * @return void
+     */
+    public function checkPendingUsage(ReferralRequestLifecycleService $service): void
+    {
+        $uuid = array_key_first($this->pendingUsages);
+        if ($uuid === null) {
+            return;
+        }
+
+        $usage = $this->pendingUsages[$uuid];
+        unset($this->pendingUsages[$uuid]);
+
+        try {
+            $record = Repository::serviceRequest()->findByUuid($uuid);
+            $response = $record === null
+                ? $service->checkRemoteUsage((string) $usage['jobLink'])
+                : $service->checkCompletion($record, 'service_request:use');
+
+            if ($response['submissionPending']) {
+                $this->pendingUsages[$uuid] = $usage;
+            } else {
+                $this->markTakenIntoWork($uuid, $usage['programId'], $response);
+            }
+        } catch (EHealthValidationException $exception) {
+            $this->flashOperationError($exception);
+        } catch (Exception $exception) {
+            Log::warning('ReferralIndex: usage result is unavailable', ['exception' => $exception]);
+            Session::flash('warning', __('referrals.messages.usage_check_failed'));
         }
     }
 
@@ -449,6 +497,7 @@ class ReferralIndex extends Component
     public function canTakeIntoWork(array $referral): bool
     {
         return in_array($referral['status'] ?? '', ['active', 'new'], true)
+            && !isset($this->pendingUsages[$referral['id'] ?? ''])
             && !$this->canManageUsage($referral);
     }
 
@@ -475,6 +524,37 @@ class ReferralIndex extends Component
                 $this->searchResults[$key]['program_processing_status'] = $response['program_processing_status'];
             }
         }
+    }
+
+    /**
+     * Show the confirmed usage in the search results.
+     *
+     * @param  string  $uuid
+     * @param  string  $programId
+     * @param  array  $response
+     * @return void
+     */
+    private function markTakenIntoWork(string $uuid, string $programId, array $response): void
+    {
+        $this->updateSearchResult($uuid, ServiceRequestStatus::IN_PROGRESS->value, $response);
+        $this->updateSearchResultProgram($uuid, $programId);
+
+        Session::flash('success', __('referrals.messages.taken_into_work'));
+    }
+
+    /**
+     * Get the eHealth job link of the accepted usage request.
+     *
+     * @param  array  $response
+     * @return string|null
+     */
+    private function usageJobLink(array $response): ?string
+    {
+        $jobLink = collect($response['links'] ?? [])
+            ->pluck('href')
+            ->first(static fn (?string $href): bool => str_contains(strtolower((string) $href), '/jobs/'));
+
+        return $jobLink ?? (isset($response['job_id']) ? "/api/jobs/{$response['job_id']}" : null);
     }
 
     /**
@@ -515,6 +595,13 @@ class ReferralIndex extends Component
 
     private function flashOperationError(Exception $exception): void
     {
+        $cause = $exception->getPrevious() ?? $exception;
+        if ($cause instanceof EHealthConnectionException || $cause instanceof EHealthResponseException) {
+            $cause->handle('ReferralIndex: operation failed');
+
+            return;
+        }
+
         Log::error('ReferralIndex: operation failed', ['exception' => $exception]);
         Session::flash('error', match (true) {
             $exception instanceof EHealthValidationException => $exception->getFormattedMessage(),

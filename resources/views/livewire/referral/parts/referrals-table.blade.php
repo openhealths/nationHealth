@@ -16,6 +16,7 @@
     ];
     $stateLabels = array_replace($statusLabels, [
         'in_progress' => __('referrals.state_labels.in_progress'),
+        'usage_pending' => __('referrals.state_labels.usage_pending'),
     ]);
     $badgeClasses = [
         'active' => 'badge-green',
@@ -26,6 +27,7 @@
         'draft' => 'badge-yellow',
         'in_progress' => 'badge-yellow',
         'in_queue' => 'badge-yellow',
+        'usage_pending' => 'badge-yellow',
     ];
 @endphp
 
@@ -77,6 +79,7 @@
             $status = $status === 'recalled' ? 'revoked' : $status;
             $programStatus = str_replace('-', '_', $referral['program_processing_status'] ?? '');
             $programStatus = $programStatus === 'recalled' ? 'revoked' : $programStatus;
+            $programStatus = isset($pendingUsages[$referralId]) ? 'usage_pending' : $programStatus;
             $hasActions = ($this->canTakeIntoWork($referral) && auth()->user()?->can('service_request:makeinprogress'))
                 || ($this->canManageUsage($referral) && (auth()->user()?->can('service_request:complete') || auth()->user()?->can('service_request:use')));
             $isDraft = $status === 'draft';

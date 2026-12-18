@@ -9,6 +9,7 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Core\Arr;
 use App\Enums\Person\DeviceRequestStatus;
 use App\Enums\Person\ServiceRequestStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Exceptions\MedicalEvents\ReferralQualificationException;
@@ -579,6 +580,24 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
     }
 
     /**
+     * Find an active referral by its number, for executors without access to the patient's medical records.
+     *
+     * @param  string  $requestUuid
+     * @param  string  $requisition
+     * @return array
+     * @throws EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException
+     */
+    private function findRemoteReferralByNumber(string $requestUuid, string $requisition): array
+    {
+        $referrals = EHealth::serviceRequest()->searchForServiceRequestsByParams([
+            'requisition' => $requisition,
+            'status' => ServiceRequestStatus::ACTIVE->value,
+        ])->validate();
+
+        return collect($referrals['data'] ?? $referrals)->firstWhere('id', $requestUuid) ?? [];
+    }
+
+    /**
      * @param  array<string, mixed>  $remote
      * @return array<string, mixed>
      */
@@ -974,7 +993,14 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
             throw new InvalidArgumentException(__('Направлення не належить поточному пацієнту.'));
         }
 
-        $remote = $this->fetchRemoteReferral($patientUuid, $referralUuid, 'service_request');
+        try {
+            $remote = $this->fetchRemoteReferral($patientUuid, $referralUuid, 'service_request');
+        } catch (EHealthResponseException $exception) {
+            if ($exception->getCode() !== 403 || empty($payload['requisition'])) {
+                throw $exception;
+            }
+            $remote = $this->findRemoteReferralByNumber($referralUuid, $payload['requisition']);
+        }
         if (($remote['id'] ?? null) !== $referralUuid
             || data_get($remote, 'subject.identifier.value') !== $patientUuid) {
             throw new InvalidArgumentException(__('Направлення не належить поточному пацієнту.'));
@@ -1135,6 +1161,29 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
         }
 
         return ['submissionPending' => false, 'status' => $record->fresh()->status];
+    }
+
+    /**
+     * Check the eHealth job of a referral taken into work that has no local record.
+     *
+     * @param  string  $jobLink
+     * @return array
+     * @throws EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException
+     */
+    public function checkRemoteUsage(string $jobLink): array
+    {
+        $job = EHealth::job()->getDetailsByHref($jobLink)->validate();
+        $status = strtolower($job['status']);
+        if (in_array($status, ['pending', 'processing', 'accepted', 'queued'], true)) {
+            return ['submissionPending' => true];
+        }
+        if ($status !== 'processed') {
+            $job['error'] ??= ['message' => __('referrals.messages.operation_failed')];
+
+            throw EHealth::job()->jobError($job);
+        }
+
+        return ['submissionPending' => false, 'status' => ServiceRequestStatus::IN_PROGRESS->value];
     }
 
     /**
