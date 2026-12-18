@@ -476,6 +476,7 @@
 
         <x-dialog-drawer x-model="openConditionDrawer" maxWidth="4/5" wire:ignore>
             <x-slot name="title">
+                <x-ehealth-marker />
                 <span x-text="newCondition ? '{{ __('conditions.new_diagnose_state') }}' : '{{ __('conditions.edit_diagnose_state') }}'"></span>
             </x-slot>
 
@@ -593,6 +594,7 @@
                                     <label
                                         for="conditionReasonCode"
                                         class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                        title="{{ __('ehealth-marking.label') }}"
                                     >
                                         {{ __('medical-events.icpc2_status_code') }} *
                                     </label>
@@ -687,6 +689,7 @@
                                 <label
                                     for="diagnoseCode"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('conditions.role') }} *
                                 </label>
@@ -705,6 +708,7 @@
                                 <label
                                     for="verificationStatus"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('conditions.verification_status') }} *
                                 </label>
@@ -724,6 +728,7 @@
                                 <label
                                     for="clinicalStatus"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('conditions.clinical_status') }} *
                                 </label>
@@ -853,6 +858,7 @@
                                 <label
                                     for="severityCondition"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('conditions.severity_of_the_condition') }}
                                 </label>
@@ -871,6 +877,7 @@
                                 <label
                                     for="rank"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('conditions.rank') }}
                                 </label>
@@ -890,6 +897,7 @@
                                 <label
                                     for="stageCondition"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('conditions.stage') }}
                                 </label>
@@ -966,7 +974,10 @@
                             <label
                                 for="conditionAsserterText"
                                 class="sr-only"
-                            >{{ __('conditions.asserter_name') }}</label>
+                                title="{{ __('ehealth-marking.label') }}"
+                            >
+                                {{ __('conditions.asserter_name') }}
+                            </label>
                             <input
                                 type="text"
                                 id="conditionAsserterText"
@@ -984,6 +995,7 @@
                                 <label
                                     for="conditionReportOrigin"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('medical-events.information_source') }} *
                                 </label>
@@ -1009,6 +1021,7 @@
                                 <label
                                     for="conditionAsserterEmployee"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('medical-events.performer_employee') }}
                                 </label>
@@ -1027,6 +1040,7 @@
                             <label
                                 for="doctorComment"
                                 class="mb-3 block text-sm font-bold text-gray-900 dark:text-white"
+                                title="{{ __('ehealth-marking.label') }}"
                             >
                                 {{ __('conditions.asserter_text') }}
                             </label>
@@ -1100,6 +1114,7 @@
                                 <label
                                     for="diagnoseCodeSelect"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('conditions.role') }} *
                                 </label>
@@ -1117,6 +1132,7 @@
                                 <label
                                     for="rankSelect"
                                     class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400"
+                                    title="{{ __('ehealth-marking.label') }}"
                                 >
                                     {{ __('conditions.rank') }}
                                 </label>

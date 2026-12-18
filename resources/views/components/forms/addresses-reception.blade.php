@@ -1065,4 +1065,6 @@
             {{ __('forms.zip_code') }}
         </label>
     </div>
+
+    {{ $slot }}
 </div>

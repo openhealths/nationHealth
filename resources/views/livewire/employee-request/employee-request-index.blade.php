@@ -70,7 +70,7 @@
                             <td>
                                 @php
                                     $posCode = $data['employee_request_data']['position'] ?? ($data['position'] ?? null);
-                                    $posName = $dictionaries['POSITION'][$posCode] ?? $posCode;
+                                    $posName = dictionary()->basics()->descriptionAt('POSITION', $posCode, $request->inserted_at) ?? $posCode;
                                 @endphp
                                 <span title="{{ $posName }}">{{ $posName ?: 'N/A' }}</span>
                             </td>

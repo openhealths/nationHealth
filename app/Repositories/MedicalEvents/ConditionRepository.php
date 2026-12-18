@@ -168,6 +168,23 @@ class ConditionRepository extends BaseRepository
     }
 
     /**
+     * Creation moments of the stored conditions with the given UUIDs.
+     *
+     * @param  array  $uuids
+     * @return array UUID => creation moment; a condition not stored locally is left out
+     */
+    public function insertedAtByUuids(array $uuids): array
+    {
+        if (empty($uuids)) {
+            return [];
+        }
+
+        return $this->model->whereIn('uuid', $uuids)
+            ->pluck('ehealth_inserted_at', 'uuid')
+            ->all();
+    }
+
+    /**
      * Build a lightweight details map for Procedure condition references.
      *
      * @param  array<string>  $uuids

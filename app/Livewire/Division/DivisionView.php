@@ -18,6 +18,7 @@ use Symfony\Component\ObjectMapper\ObjectMapper;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use App\Traits\WorkTimeUtilities;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Session;
 use App\Livewire\Division\Trait\HasAction;
@@ -55,7 +56,7 @@ class DivisionView extends DivisionComponent
             default => 'status-alert-default',
         };
 
-        $this->setDictionary();
+        $this->setDictionary($division->ehealthInsertedAt);
     }
 
     /**
@@ -127,9 +128,9 @@ class DivisionView extends DivisionComponent
     }
 
     /**
-     * @return \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View
+     * @return View
      */
-    public function render()
+    public function render(): View
     {
         return view('livewire.division.division-view');
     }

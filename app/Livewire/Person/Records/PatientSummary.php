@@ -15,14 +15,14 @@ use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
-use App\Jobs\EpisodeSync;
-use App\Jobs\EncounterShortSync;
 use App\Jobs\ClinicalImpressionSync;
+use App\Jobs\ConditionSync;
+use App\Jobs\DeviceSync;
+use App\Jobs\DiagnosticReportSync;
+use App\Jobs\EncounterShortSync;
+use App\Jobs\EpisodeSync;
 use App\Jobs\ImmunizationSync;
 use App\Jobs\ObservationSync;
-use App\Jobs\ConditionSync;
-use App\Jobs\DiagnosticReportSync;
-use App\Jobs\DeviceSync;
 use App\Models\Declaration;
 use App\Models\Icd10;
 use App\Models\LegalEntity;
@@ -32,9 +32,9 @@ use App\Models\MedicalEvents\Sql\Device;
 use App\Models\MedicalEvents\Sql\DiagnosticReport;
 use App\Models\MedicalEvents\Sql\Encounter;
 use App\Models\MedicalEvents\Sql\Episode;
-use App\Models\MedicalEvents\Sql\PersonCurrentDiagnosis;
 use App\Models\MedicalEvents\Sql\Immunization;
 use App\Models\MedicalEvents\Sql\Observation;
+use App\Models\MedicalEvents\Sql\PersonCurrentDiagnosis;
 use App\Models\MedicalEvents\Sql\Procedure;
 use App\Models\MergedPerson;
 use App\Models\Person\Person;
@@ -42,6 +42,7 @@ use App\Models\Preperson;
 use App\Repositories\MedicalEvents\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\HandlesSyncBatch;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -151,7 +152,6 @@ class PatientSummary extends BasePatientComponent
         'eHealth/body_sites',
         'eHealth/occupation_type',
         'eHealth/ICPC2/condition_codes',
-        'eHealth/ICD10/condition_codes',
         'eHealth/diagnosis_roles',
         'eHealth/condition_severities',
         'eHealth/diagnostic_report_categories',
@@ -219,7 +219,7 @@ class PatientSummary extends BasePatientComponent
         Builder $query,
         string $property,
         ?callable $afterLoad = null,
-        array $visible = []
+        array $visible = [],
     ): void {
         $limit = $this->summaryLimits[$section] ?? self::SUMMARY_PAGE_SIZE;
 
@@ -306,11 +306,11 @@ class PatientSummary extends BasePatientComponent
             Episode::with(['period', 'managingOrganization.type.coding', 'careManager.type.coding'])
                 ->readableFor(
                     $this->patient(),
-                    Declaration::accessGrantedTo(Auth::user(), $this->patient(), legalEntity())->exists()
+                    Declaration::accessGrantedTo(Auth::user(), $this->patient(), legalEntity())->exists(),
                 )
                 ->whereNot('status', EpisodeStatus::DRAFT),
             'episodes',
-            visible: ['id']
+            visible: ['id'],
         );
     }
 
@@ -364,7 +364,7 @@ class PatientSummary extends BasePatientComponent
             $encounters->whereNot('status', EncounterStatus::DRAFT)
                 ->with(['class', 'episode.type.coding', 'type.coding', 'period', 'performerSpeciality.coding']),
             'encounters',
-            visible: ['id']
+            visible: ['id'],
         );
     }
 
@@ -417,7 +417,7 @@ class PatientSummary extends BasePatientComponent
             'clinicalImpressions',
             $clinicalImpressions->notInDraftEncounter($this->patient())->allowedForSummary()->withAllRelations(),
             'clinicalImpressions',
-            visible: ['id']
+            visible: ['id'],
         );
     }
 
@@ -464,7 +464,7 @@ class PatientSummary extends BasePatientComponent
             'immunizations',
             Immunization::forPatient($this->patient())->notInDraftEncounter($this->patient())->withAllRelations(),
             'immunizations',
-            visible: ['id']
+            visible: ['id'],
         );
     }
 
@@ -517,7 +517,7 @@ class PatientSummary extends BasePatientComponent
             'observations',
             $observations->notInDraftEncounter($this->patient())->notInDraftDiagnosticReport($this->patient())->allowedForSummary()->withAllRelations(),
             'observations',
-            visible: ['id']
+            visible: ['id'],
         );
     }
 
@@ -551,7 +551,20 @@ class PatientSummary extends BasePatientComponent
             PersonCurrentDiagnosis::forPatient($this->patient())
                 ->allowedForSummary()
                 ->withAllRelations(),
-            'diagnoses'
+            'diagnoses',
+        );
+
+        // A current diagnosis carries no creation moment, so its code and role are worded as they were when its
+        // condition was created. A condition not synced yet leaves the current wording.
+        $insertedAtByUuid = Repository::condition()->insertedAtByUuids(
+            array_filter(array_map(static fn(array $diagnosis): ?string => data_get($diagnosis, 'condition.identifier.value'), $this->diagnoses)),
+        );
+        $this->diagnoses = array_map(
+            static fn(array $diagnosis): array => [
+                ...$diagnosis,
+                'conditionInsertedAt' => $insertedAtByUuid[data_get($diagnosis, 'condition.identifier.value')] ?? null,
+            ],
+            $this->diagnoses,
         );
     }
 
@@ -604,8 +617,8 @@ class PatientSummary extends BasePatientComponent
             'conditions',
             $conditions->notInDraftEncounter($this->patient())->allowedForSummary()->withAllRelations(),
             'conditions',
-            fn (array $conditions) => $this->populateIcd10Descriptions($conditions),
-            visible: ['id']
+            fn(array $conditions) => $this->populateIcd10Descriptions($conditions),
+            visible: ['id'],
         );
     }
 
@@ -661,7 +674,20 @@ class PatientSummary extends BasePatientComponent
                 ->allowedForSummary()
                 ->withAllRelations(),
             'diagnosticReports',
-            visible: ['id']
+            visible: ['id'],
+        );
+
+        // Unlike the other records, a report reads its creation moment without a cast, so the UTC value comes without
+        // an offset and would be taken as local time. Marked as UTC, the card shows it in local time and words the
+        // codes as they were at that moment.
+        $this->diagnosticReports = array_map(
+            static fn(array $diagnosticReport): array => [
+                ...$diagnosticReport,
+                'ehealthInsertedAt' => blank($diagnosticReport['ehealthInsertedAt'] ?? null)
+                    ? null
+                    : CarbonImmutable::parse($diagnosticReport['ehealthInsertedAt'], 'UTC')->toIso8601ZuluString(),
+            ],
+            $this->diagnosticReports,
         );
     }
 
@@ -714,7 +740,7 @@ class PatientSummary extends BasePatientComponent
             'devices',
             $devices->notInDraftEncounter($this->patient())->allowedForSummary()->withAllRelations(),
             'devices',
-            visible: ['id']
+            visible: ['id'],
         );
     }
 
@@ -771,7 +797,7 @@ class PatientSummary extends BasePatientComponent
                 ->allowedForSummary()
                 ->withAllRelations(),
             'procedures',
-            visible: ['id']
+            visible: ['id'],
         );
     }
 
@@ -801,7 +827,7 @@ class PatientSummary extends BasePatientComponent
             MergedPerson::upsert(
                 $mergedPersons,
                 ['uuid'],
-                new MergedPerson()->getFillable()
+                new MergedPerson()->getFillable(),
             );
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Error while synchronizing merged persons');
@@ -831,10 +857,10 @@ class PatientSummary extends BasePatientComponent
             ->map(static function (MergedPerson $mergedPerson): array {
                 $name = match (true) {
                     $mergedPerson->mergedPreperson !== null => __('preperson.merged_patient', [
-                        'number' => $mergedPerson->mergedPreperson->externalId
+                        'number' => $mergedPerson->mergedPreperson->externalId,
                     ]),
                     filled($mergedPerson->mergedPerson?->fullName) => $mergedPerson->mergedPerson->fullName,
-                    default => __('preperson.merged_patient_unknown')
+                    default => __('preperson.merged_patient_unknown'),
                 };
 
                 return ['uuid' => $mergedPerson->mergedUuid, 'name' => $name];
@@ -865,7 +891,7 @@ class PatientSummary extends BasePatientComponent
             $this->redirectRoute(
                 'persons.summary',
                 [legalEntity(), 'person' => $mergedPerson->mergedPersonId],
-                navigate: true
+                navigate: true,
             );
 
             return;
@@ -886,7 +912,7 @@ class PatientSummary extends BasePatientComponent
         $this->redirectRoute(
             'prepersons.summary',
             [legalEntity(), 'preperson' => $prepersonId],
-            navigate: true
+            navigate: true,
         );
     }
 
@@ -906,7 +932,7 @@ class PatientSummary extends BasePatientComponent
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
                 'Error while fetching a merged preperson',
-                __('preperson.messages.merged_patient_unavailable')
+                __('preperson.messages.merged_patient_unavailable'),
             );
 
             return null;
@@ -928,12 +954,12 @@ class PatientSummary extends BasePatientComponent
     {
         $icd10Codes = collect($conditions)
             ->filter(
-                fn (array $condition) => data_get(
+                fn(array $condition) => data_get(
                     $condition,
-                    'code.coding.0.system'
-                ) === 'eHealth/ICD10_AM/condition_codes'
+                    'code.coding.0.system',
+                ) === 'eHealth/ICD10_AM/condition_codes',
             )
-            ->map(fn (array $condition) => data_get($condition, 'code.coding.0.code'))
+            ->map(fn(array $condition) => data_get($condition, 'code.coding.0.code'))
             ->filter()
             ->unique()
             ->values()

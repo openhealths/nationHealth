@@ -35,8 +35,11 @@
 
     <section class="shift-content mt-6 max-w-7xl pl-3.5">
         <template x-if="selectedProgram">
-            <fieldset class="fieldset p-6 sm:p-8">
-                <legend class="legend">{{ __('dictionaries.service_programs.medical_guarantees') }}</legend>
+            <section class="fieldset p-6 sm:p-8">
+                <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
+                    <x-ehealth-marker />
+                    <span>{{ __('dictionaries.service_programs.medical_guarantees') }} — <span x-text="selectedProgram.name"></span></span>
+                </h2>
 
                 <div class="space-y-2 text-gray-900 dark:text-gray-100">
                     <p>
@@ -48,7 +51,7 @@
                         <span x-text="selectedProgram.medical_program_settings.care_plan_required ? '{{ __('forms.yes') }}' : '{{ __('forms.no') }}'"></span>
                     </p>
                 </div>
-            </fieldset>
+            </section>
         </template>
     </section>
 

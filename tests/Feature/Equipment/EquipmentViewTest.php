@@ -66,7 +66,7 @@ class EquipmentViewTest extends TestCase
     {
         $equipment = Equipment::factory()->for($this->division)->create(['type' => '53307']);
 
-        $this->viewPage($equipment)->assertSeeHtml('value="Глюкоза IVD, реагент"');
+        $this->viewPage($equipment)->assertSee('Глюкоза IVD, реагент');
     }
 
     /**

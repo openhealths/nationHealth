@@ -6,6 +6,7 @@ namespace App\Livewire\EncounterPackage\Forms;
 
 use App\Enums\DeviceDispense\Status;
 use App\Enums\Person\DeviceRequestStatus;
+use App\Enums\Person\ProcedureStatus;
 use App\Enums\User\Role;
 use App\Models\Employee\Employee;
 use App\Rules\InDictionary;
@@ -127,8 +128,17 @@ class DeviceDispenseForm extends Form
                         return;
                     }
 
-                    if (!collect($this->component->procedureForm->procedures)->contains('uuid', $value)) {
+                    $procedure = collect($this->component->procedureForm->procedures)
+                        ->firstWhere('uuid', $value);
+
+                    if (!$procedure) {
                         $fail(__('device-dispenses.validation.procedure_not_found'));
+
+                        return;
+                    }
+
+                    if (($procedure['status'] ?? null) !== ProcedureStatus::COMPLETED->value) {
+                        $fail(__('device-dispenses.validation.procedure_not_completed'));
                     }
                 },
             ],

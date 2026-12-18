@@ -15,6 +15,7 @@ use App\Traits\FormTrait;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -43,7 +44,7 @@ class SpecimenIndex extends Component
         'specimen_container_additives',
         'fasting_statuses',
         'eHealth/body_sites',
-        'GENDER'
+        'GENDER',
     ];
 
     public bool $showProcessModal = false;
@@ -60,6 +61,21 @@ class SpecimenIndex extends Component
     public function mount(): void
     {
         $this->getDictionary();
+    }
+
+    /**
+     * Dictionary labels of the found specimen in the wording they had when it was created, values withdrawn since
+     * included. The page dictionaries stay current and active, since the modals offer their reasons to choose.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function dictionaryLabels(): array
+    {
+        // There is no specimen until one is found
+        return dictionary()->basics()
+            ->getMultipleFormatted($this->dictionaryNames, onlyActive: false, at: $this->specimen['ehealthInsertedAt'] ?? null)
+            ->toArray();
     }
 
     /**
@@ -96,14 +112,14 @@ class SpecimenIndex extends Component
 
         $validated = $this->form->validate($this->form->rulesForProcessing(
             data_get($this->specimen, 'collection.collectedDateTime')
-            ?? data_get($this->specimen, 'collection.collectedPeriod.end')
+            ?? data_get($this->specimen, 'collection.collectedPeriod.end'),
         ));
 
         try {
             $response = EHealth::specimen()->process(
                 data_get($this->specimen, 'subject.identifier.value'),
                 data_get($this->specimen, 'uuid'),
-                Arr::toSnakeCase(Fhir::specimen()->toProcessFhir($validated))
+                Arr::toSnakeCase(Fhir::specimen()->toProcessFhir($validated)),
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while processing the specimen');
@@ -136,7 +152,7 @@ class SpecimenIndex extends Component
             $response = EHealth::specimen()->invalidate(
                 data_get($this->specimen, 'subject.identifier.value'),
                 data_get($this->specimen, 'uuid'),
-                Arr::toSnakeCase(Fhir::specimen()->toInvalidateFhir($validated))
+                Arr::toSnakeCase(Fhir::specimen()->toInvalidateFhir($validated)),
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while invalidating the specimen');
@@ -169,7 +185,7 @@ class SpecimenIndex extends Component
             $response = EHealth::specimen()->reject(
                 data_get($this->specimen, 'subject.identifier.value'),
                 data_get($this->specimen, 'uuid'),
-                Arr::toSnakeCase(Fhir::specimen()->toRejectFhir($validated))
+                Arr::toSnakeCase(Fhir::specimen()->toRejectFhir($validated)),
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while rejecting the specimen');

@@ -39,7 +39,7 @@
         </div>
 
         <x-slot name="navigation">
-            <div class="-my-4 flex max-w-2xl flex-col gap-4">
+            <form wire:submit="applyFilters" class="-my-4 flex max-w-2xl flex-col gap-4">
                 <div class="form-group group relative w-full">
                     @icon('search-outline', 'svg-input')
                     <input
@@ -49,7 +49,6 @@
                         placeholder=" "
                         class="input peer"
                         autocomplete="off"
-                        wire:keydown.enter="applyFilters"
                     />
                     <label for="contractSearch" class="label"> {{ __('contracts.search_contract') }} </label>
                     <button
@@ -81,19 +80,12 @@
                 </div>
 
                 <div class="mt-2 flex w-full flex-col gap-2 sm:flex-row">
-                    <button
-                        type="button"
-                        wire:click="applyFilters"
-                        class="button-primary flex w-full items-center justify-center gap-2 sm:w-auto"
-                    >
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
+                    <x-buttons.search class="w-full sm:w-auto" />
                     <button type="button" wire:click="resetFilters" class="button-primary-outline-red w-full sm:w-auto">
                         {{ __('forms.reset_all_filters') }}
                     </button>
                 </div>
-            </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 

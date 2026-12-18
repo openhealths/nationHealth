@@ -91,7 +91,7 @@
                                                 type="text"
                                                 id="employee_search"
                                                 placeholder=" "
-                                                class="input peer"
+                                                class="peer input"
                                                 wire:model.defer="search"
                                                 autocomplete="off"
                                             />
@@ -109,10 +109,7 @@
                         </div>
 
                         <div class="my-4 flex w-full flex-col gap-2 sm:flex-row">
-                            <button type="submit" class="button-primary flex items-center gap-2">
-                                @icon('search', 'w-4 h-4')
-                                <span>{{ __('forms.search') }}</span>
-                            </button>
+                            <x-buttons.search />
 
                             <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
                                 {{ __('forms.reset_all_filters') }}
@@ -124,10 +121,9 @@
                                 <div class="form-group">
                                     <input
                                         wire:model.defer="filter.phone"
-                                        wire:keydown.enter="applyFilters"
                                         type="tel"
                                         placeholder=" "
-                                        class="peer input with-leading-icon text-gray-500"
+                                        class="peer with-leading-icon input text-gray-500"
                                         x-mask="+380999999999"
                                         id="filter_phone"
                                     />
@@ -137,10 +133,9 @@
                                 <div class="form-group group">
                                     <input
                                         wire:model.defer="filter.email"
-                                        wire:keydown.enter="applyFilters"
                                         name="filter_email"
                                         id="filter_email"
-                                        class="input peer"
+                                        class="peer input"
                                         placeholder=" "
                                         autocomplete="off"
                                     />
@@ -150,10 +145,9 @@
                                     <div class="form-group group">
                                         <input
                                             wire:model.defer="filter.tax_id"
-                                            wire:keydown.enter="applyFilters"
                                             name="filter_tax_id"
                                             id="filter_tax_id"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             autocomplete="off"
                                         />
@@ -165,7 +159,6 @@
                                 <div class="form-group group">
                                     <select
                                         wire:model.defer="filter.role"
-                                        wire:keydown.enter="applyFilters"
                                         id="filter_role"
                                         class="input-select peer"
                                     >
@@ -179,7 +172,6 @@
                                 <div class="form-group group">
                                     <select
                                         wire:model.defer="filter.position"
-                                        wire:keydown.enter="applyFilters"
                                         id="filter_position"
                                         class="input-select peer"
                                     >
@@ -193,7 +185,6 @@
                                 <div class="form-group group">
                                     <select
                                         wire:model.defer="filter.division_id"
-                                        wire:keydown.enter="applyFilters"
                                         name="filter_division"
                                         id="filter_division"
                                         class="input-select peer"
@@ -220,7 +211,6 @@
                                     <div class="form-group group">
                                         <select
                                             wire:model.defer="filter.verification_status"
-                                            wire:keydown.enter="applyFilters"
                                             id="filter_verification_status"
                                             class="input-select peer"
                                         >
@@ -244,216 +234,221 @@
         </x-slot>
     </x-header-navigation>
 
-    <x-section class="shift-content pl-3.5">
-        <div class="employee-section-no-left-padding mt-6 space-y-6">
-            <div class="table-container-responsive overflow-x-auto" style="max-width: 100%" wire:key="{{ $filterKey }}">
-                @forelse ($parties as $party)
-                    @php
-                        $employees = $party->employees->where('legal_entity_id', $currentLegalEntityId);
-                        $positions = $this->positionsForParty($party);
+    <div class="shift-content flex min-h-screen flex-col pl-3.5">
+        <div class="inline-block min-w-full align-middle">
+            <div class="employee-section-no-left-padding mt-6 space-y-6">
+                <div
+                    class="table-container-responsive overflow-x-auto"
+                    style="max-width: 100%"
+                    wire:key="{{ $filterKey }}"
+                >
+                    @forelse ($parties as $party)
+                        @php
+                            $employees = $party->employees->where('legal_entity_id', $currentLegalEntityId);
+                            $positions = $this->positionsForParty($party);
 
-                        $hasAnyActionInTable = $positions->contains(function ($pos) use ($permissions) {
-                            $status = $pos->status instanceof UnitEnum ? $pos->status->value : $pos->status;
+                            $hasAnyActionInTable = $positions->contains(function ($pos) use ($permissions) {
+                                $status = $pos->status instanceof UnitEnum ? $pos->status->value : $pos->status;
 
-                            return $permissions['employee_view']
-                                   || $permissions['employee_write']
-                                   || ($status === Status::APPROVED->value && $permissions['employee_deactivate']);
-                        });
-                    @endphp
+                                return $permissions['employee_view']
+                                       || $permissions['employee_write']
+                                       || ($status === Status::APPROVED->value && $permissions['employee_deactivate']);
+                            });
+                        @endphp
 
-                    <fieldset
-                        class="fieldset mt-6"
-                        wire:key="party-{{ $party->id }}"
-                    >
-                        <legend class="legend">{{ $party->fullName }}</legend>
+                        <fieldset class="fieldset mt-6" wire:key="party-{{ $party->id }}">
+                            <legend class="legend">{{ $party->fullName }}</legend>
 
-                        <div class="flex flex-col gap-4 text-sm lg:flex-row lg:items-start lg:justify-between">
-                            <div class="min-w-0 space-y-3">
-                                <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-                                    @if ($mobilePhone = $party->phones->firstWhere('type', 'MOBILE'))
-                                        <a
-                                            href="tel:{{ $mobilePhone->number }}"
-                                            class="inline-flex items-center gap-2 hover:underline"
-                                        >
-                                            @icon('tabler-phone', 'size-5 shrink-0')
-                                            {{ $mobilePhone->number }}
-                                        </a>
-                                    @endif
-                                    @if ($permissions['employee_admin_hr'])
-                                        @if ($party->taxId)
-                                            <span class="inline-flex flex-wrap items-center gap-2">
-                                                <strong>{{ __('forms.rnokpp') }}</strong>
-                                                {{ $party->taxId }}
-                                            </span>
+                            <div class="flex flex-col gap-4 text-sm lg:flex-row lg:items-start lg:justify-between">
+                                <div class="min-w-0 space-y-3">
+                                    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+                                        @if ($mobilePhone = $party->phones->firstWhere('type', 'MOBILE'))
+                                            <a
+                                                href="tel:{{ $mobilePhone->number }}"
+                                                class="inline-flex items-center gap-2 hover:underline"
+                                            >
+                                                @icon('tabler-phone', 'size-5 shrink-0')
+                                                {{ $mobilePhone->number }}
+                                            </a>
                                         @endif
-                                        @if ($party->verificationStatus)
-                                            @php
-                                                $partyVerification = VerificationStatus::tryFrom($party->verificationStatus);
-                                            @endphp
-                                            <span class="inline-flex flex-wrap items-center gap-2">
-                                                <strong>{{ __('employees.overall_verification_status') }}</strong>
-                                                <span class="{{ $partyVerification?->color() ?? 'badge-dark' }} inline-block whitespace-nowrap">
-                                                    {{ $dictionaries[VerificationStatus::DICTIONARY][$party->verificationStatus] ?? ($partyVerification?->label() ?? $party->verificationStatus) }}
+                                        @if ($permissions['employee_admin_hr'])
+                                            @if ($party->taxId)
+                                                <span class="inline-flex flex-wrap items-center gap-2">
+                                                    <strong>{{ __('forms.rnokpp') }}</strong>
+                                                    {{ $party->taxId }}
                                                 </span>
-                                            </span>
+                                            @endif
+                                            @if ($party->verificationStatus)
+                                                @php
+                                                    $partyVerification = VerificationStatus::tryFrom($party->verificationStatus);
+                                                @endphp
+                                                <span class="inline-flex flex-wrap items-center gap-2">
+                                                    <strong>{{ __('employees.overall_verification_status') }}</strong>
+                                                    <span class="{{ $partyVerification?->color() ?? 'badge-dark' }} inline-block whitespace-nowrap">
+                                                        {{ $dictionaries[VerificationStatus::DICTIONARY][$party->verificationStatus] ?? ($partyVerification?->label() ?? $party->verificationStatus) }}
+                                                    </span>
+                                                </span>
+                                            @endif
                                         @endif
+                                    </div>
+
+                                    @if ($permissions['employee_admin_hr'] && $party->uuid)
+                                        @can('viewVerification', $party)
+                                            <a
+                                                href="{{ route('party.verification.show', ['legalEntity' => $currentLegalEntityId, 'party' => $party->id]) }}"
+                                                class="inline-flex items-center gap-2 underline"
+                                            >
+                                                @icon('eye', 'size-5 shrink-0')
+                                                {{ __('employees.show_verification_details') }}
+                                            </a>
+                                        @endcan
                                     @endif
                                 </div>
 
-                                @if ($permissions['employee_admin_hr'] && $party->uuid)
-                                    @can('viewVerification', $party)
-                                        <a
-                                            href="{{ route('party.verification.show', ['legalEntity' => $currentLegalEntityId, 'party' => $party->id]) }}"
-                                            class="inline-flex items-center gap-2 underline"
-                                        >
-                                            @icon('eye', 'size-5 shrink-0')
-                                            {{ __('employees.show_verification_details') }}
-                                        </a>
+                                @if ($employees->isNotEmpty())
+                                    @can('create', EmployeeRequest::class)
+                                        <div class="flex shrink-0 flex-col items-start gap-3 lg:items-end">
+                                            <a
+                                                href="{{ route('employee-request.position-add', ['legalEntity' => $currentLegalEntityId, 'party' => $party->id]) }}"
+                                                class="inline-flex items-center gap-2 text-blue-600 hover:underline dark:text-blue-400"
+                                            >
+                                                @icon('plus', 'size-4')
+                                                {{ __('employees.add_position') }}
+                                            </a>
+                                            @if ($employees->first()->status !== Status::DISMISSED && $currentUser->can('updatePersonalData', $party))
+                                                <a
+                                                    href="{{ route('party.edit', ['legalEntity' => $currentLegalEntityId, 'party' => $party->id]) }}"
+                                                    class="inline-flex items-center gap-2 text-blue-600 hover:underline dark:text-blue-400"
+                                                >
+                                                    @icon('file-lines', 'size-4')
+                                                    {{ __('employees.update_personal_data') }}
+                                                </a>
+                                            @endif
+                                        </div>
                                     @endcan
                                 @endif
                             </div>
 
-                            @if ($employees->isNotEmpty())
-                                @can('create', EmployeeRequest::class)
-                                    <div class="flex shrink-0 flex-col items-start gap-3 lg:items-end">
-                                        <a
-                                            href="{{ route('employee-request.position-add', ['legalEntity' => $currentLegalEntityId, 'party' => $party->id]) }}"
-                                            class="inline-flex items-center gap-2 text-blue-600 hover:underline dark:text-blue-400"
-                                        >
-                                            @icon('plus', 'size-4')
-                                            {{ __('employees.add_position') }}
-                                        </a>
-                                        @if ($employees->first()->status !== Status::DISMISSED && $currentUser->can('updatePersonalData', $party))
-                                            <a
-                                                href="{{ route('party.edit', ['legalEntity' => $currentLegalEntityId, 'party' => $party->id]) }}"
-                                                class="inline-flex items-center gap-2 text-blue-600 hover:underline dark:text-blue-400"
-                                            >
-                                                @icon('file-lines', 'size-4')
-                                                {{ __('employees.update_personal_data') }}
-                                            </a>
-                                        @endif
-                                    </div>
-                                @endcan
-                            @endif
-                        </div>
-
-                        <div class="mt-4 flow-root">
-                            <div
-                                class="show-fieldset-table-wrapper"
-                                role="region"
-                                aria-label="{{ __('forms.position') }}: {{ $party->fullName }}"
-                                tabindex="0"
-                            >
-                                <table class="table-input w-full min-w-[600px] table-auto text-sm">
-                                    <thead class="thead-input">
-                                        <tr>
-                                            <th scope="col" class="th-input w-1/5">{{ __('forms.position') }}</th>
-                                            <th scope="col" class="th-input w-[19%]">
-                                                {{ __('forms.employee_type') }}
-                                            </th>
-                                            <th scope="col" class="th-input w-[19%]">
-                                                {{ __('forms.division_name') }}
-                                            </th>
-                                            <th scope="col" class="th-input w-1/5">{{ __('forms.email') }}</th>
-                                            <th scope="col" class="th-input w-[10%]">{{ __('forms.status.label') }}</th>
-                                            @if ($hasAnyActionInTable)
-                                                <th scope="col" class="th-input w-[7%] text-center">
-                                                    {{ __('forms.actions') }}
+                            <div class="mt-4 flow-root">
+                                <div
+                                    class="show-fieldset-table-wrapper"
+                                    role="region"
+                                    aria-label="{{ __('forms.position') }}: {{ $party->fullName }}"
+                                    tabindex="0"
+                                >
+                                    <table class="table-input w-full min-w-[600px] table-auto text-sm">
+                                        <thead class="thead-input">
+                                            <tr>
+                                                <th scope="col" class="th-input w-1/5">{{ __('forms.position') }}</th>
+                                                <th scope="col" class="th-input w-[19%]">
+                                                    {{ __('forms.employee_type') }}
                                                 </th>
-                                            @endif
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach ($positions as $position)
-                                            @php
-                                                $primaryEmail = $party->loadMissing('users')->users->firstWhere('id', $position->userId)?->email;
-                                                $positionEmails = $position->loadMissing('users')->users->pluck('email')
-                                                    ->prepend($primaryEmail)->filter()->unique()->values();
-                                            @endphp
-                                            <tr wire:key="employee-position-{{ class_basename($position) }}-{{ $position->id }}">
-                                                <td class="td-input align-top break-words whitespace-normal">
-                                                    {{ $dictionaries['POSITION'][$position->position] ?? $position->position }}
-                                                    <div class="mt-1">
-                                                        <x-copy-id
-                                                            :value="(string) ($position->uuid ?? $position->id)"
-                                                            :label="__('employees.copy_position_id')"
-                                                        />
-                                                    </div>
-                                                </td>
-                                                <td class="td-input align-top break-words whitespace-normal">
-                                                    {{ $dictionaries['EMPLOYEE_TYPE'][$position->employeeType] ?? $position->employeeType }}
-                                                    <div class="mt-1 text-xs">
-                                                        {{ $position->endDate ? __('employees.work_period') : __('forms.start_date_work') }}
-                                                        <span class="block">
-                                                            {{ $position->startDate ?: '—' }}
-                                                            @if ($position->endDate)
-                                                                – {{ $position->endDate }}
-                                                            @endif
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td class="td-input align-top break-words whitespace-normal">
-                                                    {{ $position->division->name ?? __('forms.undefined') }}
-                                                </td>
-
-                                                <td class="td-input align-top wrap-anywhere whitespace-normal">
-                                                    @if ($positionEmails->isNotEmpty())
-                                                        <a
-                                                            href="mailto:{{ $positionEmails->first() }}"
-                                                            class="hover:underline"
-                                                        >
-                                                            {{ $positionEmails->first() }}
-                                                        </a>
-                                                        @if ($positionEmails->count() > 1)
-                                                            <details class="mt-1">
-                                                                <summary
-                                                                    class="cursor-pointer text-xs"
-                                                                    aria-label="{{ __('forms.show_all_emails') }}"
-                                                                >
-                                                                    +{{ $positionEmails->count() - 1 }}
-                                                                </summary>
-                                                                @foreach ($positionEmails->skip(1) as $email)
-                                                                    <a
-                                                                        href="mailto:{{ $email }}"
-                                                                        class="block hover:underline"
-                                                                    >
-                                                                        {{ $email }}
-                                                                    </a>
-                                                                @endforeach
-                                                            </details>
-                                                        @endif
-                                                    @else
-                                                        {{ __('forms.undefined') }}
-                                                    @endif
-                                                </td>
-
-                                                <td class="td-input align-middle">
-                                                    @if ($position->status)
-                                                        <span class="{{ $position->status->color() }} !me-0 inline-block w-min whitespace-normal text-left leading-tight">
-                                                            {{ $position->status->employmentLabel() }}
-                                                        </span>
-                                                    @endif
-                                                </td>
+                                                <th scope="col" class="th-input w-[19%]">
+                                                    {{ __('forms.division_name') }}
+                                                </th>
+                                                <th scope="col" class="th-input w-1/5">{{ __('forms.email') }}</th>
+                                                <th scope="col" class="th-input w-[10%]">
+                                                    {{ __('forms.status.label') }}
+                                                </th>
                                                 @if ($hasAnyActionInTable)
-                                                    <td class="td-input shrink-0 text-center align-middle whitespace-nowrap">
-                                                        @include('livewire.employee.parts.actions-dropdown', ['position' => $position])
-                                                    </td>
+                                                    <th scope="col" class="th-input w-[7%] text-center">
+                                                        {{ __('forms.actions') }}
+                                                    </th>
                                                 @endif
                                             </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </fieldset>
-                @empty
-                    <x-nothing-found />
-                @endforelse
-            </div>
-        </div>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($positions as $position)
+                                                @php
+                                                    $primaryEmail = $party->loadMissing('users')->users->firstWhere('id', $position->userId)?->email;
+                                                    $positionEmails = $position->loadMissing('users')->users->pluck('email')
+                                                        ->prepend($primaryEmail)->filter()->unique()->values();
+                                                @endphp
+                                                <tr wire:key="employee-position-{{ class_basename($position) }}-{{ $position->id }}">
+                                                    <td class="td-input align-top break-words whitespace-normal">
+                                                        {{ dictionary()->basics()->descriptionAt('POSITION', $position->position, $position->insertedAt) ?? $position->position }}
+                                                        <div class="mt-1">
+                                                            <x-copy-id
+                                                                :value="(string) ($position->uuid ?? $position->id)"
+                                                                :label="__('employees.copy_position_id')"
+                                                            />
+                                                        </div>
+                                                    </td>
+                                                    <td class="td-input align-top break-words whitespace-normal">
+                                                        {{ $dictionaries['EMPLOYEE_TYPE'][$position->employeeType] ?? $position->employeeType }}
+                                                        <div class="mt-1 text-xs">
+                                                            {{ $position->endDate ? __('employees.work_period') : __('forms.start_date_work') }}
+                                                            <span class="block">
+                                                                {{ $position->startDate ?: '—' }}
+                                                                @if ($position->endDate)
+                                                                    – {{ $position->endDate }}
+                                                                @endif
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="td-input align-top break-words whitespace-normal">
+                                                        {{ $position->division->name ?? __('forms.undefined') }}
+                                                    </td>
 
-        <div class="pagination max-w-[1280px]" wire:key="pagination-{{ $filterKey }}">{{ $parties->links() }}</div>
-    </x-section>
+                                                    <td class="td-input align-top wrap-anywhere whitespace-normal">
+                                                        @if ($positionEmails->isNotEmpty())
+                                                            <a
+                                                                href="mailto:{{ $positionEmails->first() }}"
+                                                                class="hover:underline"
+                                                            >
+                                                                {{ $positionEmails->first() }}
+                                                            </a>
+                                                            @if ($positionEmails->count() > 1)
+                                                                <details class="mt-1">
+                                                                    <summary
+                                                                        class="cursor-pointer text-xs"
+                                                                        aria-label="{{ __('forms.show_all_emails') }}"
+                                                                    >
+                                                                        +{{ $positionEmails->count() - 1 }}
+                                                                    </summary>
+                                                                    @foreach ($positionEmails->skip(1) as $email)
+                                                                        <a
+                                                                            href="mailto:{{ $email }}"
+                                                                            class="block hover:underline"
+                                                                        >
+                                                                            {{ $email }}
+                                                                        </a>
+                                                                    @endforeach
+                                                                </details>
+                                                            @endif
+                                                        @else
+                                                            {{ __('forms.undefined') }}
+                                                        @endif
+                                                    </td>
+
+                                                    <td class="td-input align-middle">
+                                                        @if ($position->status)
+                                                            <span class="{{ $position->status->color() }} !me-0 inline-block w-min whitespace-normal text-left leading-tight">
+                                                                {{ $position->status->employmentLabel() }}
+                                                            </span>
+                                                        @endif
+                                                    </td>
+                                                    @if ($hasAnyActionInTable)
+                                                        <td class="td-input shrink-0 text-center align-middle whitespace-nowrap">
+                                                            @include('livewire.employee.parts.actions-dropdown', ['position' => $position])
+                                                        </td>
+                                                    @endif
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </fieldset>
+                    @empty
+                        <x-nothing-found />
+                    @endforelse
+                </div>
+            </div>
+
+            <div class="pagination max-w-[1280px]" wire:key="pagination-{{ $filterKey }}">{{ $parties->links() }}</div>
+        </div>
+    </div>
 
     @include('livewire.employee.parts.modals.deactivate-modal')
     @include('livewire.employee.parts.modals.delete-draft-modal')

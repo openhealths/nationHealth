@@ -33,91 +33,86 @@
 
     <div class="breadcrumb-form shift-content p-4">
         <div class="mt-6 w-full">
-            <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
-                @icon('search-outline', 'w-4.5 h-4.5')
-                <p>{{ __('compositions.search_title') }}</p>
-            </div>
-
-            <div class="form-row-3 mb-6">
-                <div class="form-group group">
-                    <select
-                        wire:model="filterType"
-                        name="filterType"
-                        id="filterType"
-                        class="input-select peer w-full @error('filterType') input-error @enderror"
-                    >
-                        <option value="">{{ __('forms.select') }} ...</option>
-                        @foreach ($this->types as $type)
-                            <option value="{{ $type['value'] }}">{{ $type['label'] }}</option>
-                        @endforeach
-                    </select>
-                    <label for="filterType" class="label"> {{ __('compositions.filter.type') }} </label>
-
-                    @error('filterType')
-                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                    @enderror
+            <form wire:submit="search">
+                <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
+                    @icon('search-outline', 'w-4.5 h-4.5')
+                    <p>{{ __('compositions.search_title') }}</p>
                 </div>
 
-                <div class="form-group group">
-                    <select
-                        wire:model="filterStatus"
-                        name="filterStatus"
-                        id="filterStatus"
-                        class="input-select peer w-full @error('filterStatus') input-error @enderror"
-                    >
-                        <option value="">{{ __('forms.select') }} ...</option>
-                        @foreach ($this->statuses as $status)
-                            <option value="{{ $status['value'] }}">{{ $status['label'] }}</option>
-                        @endforeach
-                    </select>
-                    <label for="filterStatus" class="label"> {{ __('compositions.filter.status') }} </label>
-
-                    @error('filterStatus')
-                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div class="form-group group">
-                    <div class="relative">
-                        <input
-                            wire:model="filterEncounterId"
-                            type="text"
-                            name="filterEncounterId"
-                            id="filterEncounterId"
-                            class="input peer w-full @error('filterEncounterId') input-error @enderror"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label for="filterEncounterId" class="label"> {{ __('compositions.filter.encounter') }} </label>
-                        <button
-                            type="button"
-                            wire:click="$set('filterEncounterId', '')"
-                            class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            x-show="$wire.filterEncounterId"
+                <div class="form-row-3 mb-6">
+                    <div class="form-group group">
+                        <select
+                            wire:model="filterType"
+                            name="filterType"
+                            id="filterType"
+                            class="input-select peer w-full @error('filterType') input-error @enderror"
                         >
-                            @icon('close', 'w-4 h-4')
-                        </button>
+                            <option value="">{{ __('forms.select') }} ...</option>
+                            @foreach ($this->types as $type)
+                                <option value="{{ $type['value'] }}">{{ $type['label'] }}</option>
+                            @endforeach
+                        </select>
+                        <label for="filterType" class="label"> {{ __('compositions.filter.type') }} </label>
+
+                        @error('filterType')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    @error('filterEncounterId')
-                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                    @enderror
-                </div>
-            </div>
+                    <div class="form-group group">
+                        <select
+                            wire:model="filterStatus"
+                            name="filterStatus"
+                            id="filterStatus"
+                            class="input-select peer w-full @error('filterStatus') input-error @enderror"
+                        >
+                            <option value="">{{ __('forms.select') }} ...</option>
+                            @foreach ($this->statuses as $status)
+                                <option value="{{ $status['value'] }}">{{ $status['label'] }}</option>
+                            @endforeach
+                        </select>
+                        <label for="filterStatus" class="label"> {{ __('compositions.filter.status') }} </label>
 
-            <div class="mb-9 flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    wire:click="search"
-                    class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                >
-                    @icon('search', 'w-4 h-4')
-                    <span>{{ __('forms.search') }}</span>
-                </button>
-                <button type="button" wire:click="resetFilters" class="button-primary-outline-red px-5 py-2.5 text-sm">
-                    {{ __('forms.reset_all_filters') }}
-                </button>
-            </div>
+                        @error('filterStatus')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="form-group group">
+                        <div class="relative">
+                            <input
+                                wire:model="filterEncounterId"
+                                type="text"
+                                name="filterEncounterId"
+                                id="filterEncounterId"
+                                class="input peer w-full @error('filterEncounterId') input-error @enderror"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label for="filterEncounterId" class="label"> {{ __('compositions.filter.encounter') }} </label>
+                            <button
+                                type="button"
+                                wire:click="$set('filterEncounterId', '')"
+                                class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                x-show="$wire.filterEncounterId"
+                            >
+                                @icon('close', 'w-4 h-4')
+                            </button>
+                        </div>
+
+                        @error('filterEncounterId')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="mb-9 flex flex-wrap gap-2">
+                    <x-buttons.search />
+                    <button type="button" wire:click="resetFilters" class="button-primary-outline-red px-5 py-2.5 text-sm">
+                        {{ __('forms.reset_all_filters') }}
+                    </button>
+                </div>
+            </form>
 
             <div class="space-y-4">
                 @forelse ($this->paginatedCompositions as $composition)

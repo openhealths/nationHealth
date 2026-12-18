@@ -41,64 +41,63 @@
                 @endcan
             </div>
 
-            <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
-                @icon('search-outline', 'w-4.5 h-4.5')
-                <p>{{ __('patients.patient_search') }}</p>
-            </div>
-
-            <div class="form-row-3">
-                <div class="form-group group">
-                    <input
-                        wire:model="searchId"
-                        type="text"
-                        name="searchId"
-                        id="searchId"
-                        class="input peer"
-                        placeholder=" "
-                        autocomplete="off"
-                    />
-                    <label for="searchId" class="label">ID</label>
+            <form wire:submit="search">
+                <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
+                    @icon('search-outline', 'w-4.5 h-4.5')
+                    <p>{{ __('patients.patient_search') }}</p>
                 </div>
 
-                <div class="form-group group">
-                    <input
-                        wire:model="searchName"
-                        type="text"
-                        name="searchName"
-                        id="searchName"
-                        class="input peer"
-                        placeholder=" "
-                        autocomplete="off"
-                    />
-                    <label for="searchName" class="label">{{ __('patients.patient_full_name') }}</label>
-                </div>
-
-                <div class="form-group group">
-                    <div class="datepicker-wrapper">
+                <div class="form-row-3">
+                    <div class="form-group group">
                         <input
-                            wire:model="searchBirthDate"
-                            datepicker-max-date="{{ now()->format(config('app.date_format')) }}"
+                            wire:model="searchId"
                             type="text"
-                            name="searchBirthDate"
-                            id="searchBirthDate"
-                            class="datepicker-input with-leading-icon input peer"
+                            name="searchId"
+                            id="searchId"
+                            class="input peer"
                             placeholder=" "
                             autocomplete="off"
                         />
-                        <label for="searchBirthDate" class="wrapped-label"> {{ __('forms.birth_date') }} </label>
+                        <label for="searchId" class="label">ID</label>
+                    </div>
+
+                    <div class="form-group group">
+                        <input
+                            wire:model="searchName"
+                            type="text"
+                            name="searchName"
+                            id="searchName"
+                            class="input peer"
+                            placeholder=" "
+                            autocomplete="off"
+                        />
+                        <label for="searchName" class="label">{{ __('patients.patient_full_name') }}</label>
+                    </div>
+
+                    <div class="form-group group">
+                        <div class="datepicker-wrapper">
+                            <input
+                                wire:model="searchBirthDate"
+                                datepicker-max-date="{{ now()->format(config('app.date_format')) }}"
+                                type="text"
+                                name="searchBirthDate"
+                                id="searchBirthDate"
+                                class="datepicker-input with-leading-icon input peer"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label for="searchBirthDate" class="wrapped-label"> {{ __('forms.birth_date') }} </label>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="mt-6 mb-9 flex gap-2">
-                <button wire:click.prevent="search" class="button-primary flex items-center gap-2">
-                    @icon('search', 'w-4 h-4')
-                    <span>{{ __('forms.search') }}</span>
-                </button>
-                <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
-                    {{ __('forms.reset_all_filters') }}
-                </button>
-            </div>
+                <div class="mt-6 mb-9 flex gap-2">
+                    <x-buttons.search />
+                    <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
+                        {{ __('forms.reset_all_filters') }}
+                    </button>
+                </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 

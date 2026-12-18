@@ -71,13 +71,7 @@
             this.modalDeviceDispense.requestQuantityCode = null;
 
             if (!preserveDetails) {
-                this.modalDeviceDispense.details.forEach((detail) => {
-                    detail.deviceSelectionType = '';
-                    detail.deviceCode = '';
-                    detail.deviceCodeSystem = '';
-                    detail.deviceDefinitionId = '';
-                    detail.quantityCode = 'piece';
-                });
+                this.modalDeviceDispense.details = [new DeviceDispenseDetail()];
             }
 
             if (!deviceRequest) {
@@ -266,6 +260,20 @@
             const employee = this.dispenseEmployees.find((employee) => employee.uuid === id);
 
             return employee?.name || (this.employee.uuid === id ? this.employee.name : '-');
+        },
+
+        procedureOptions() {
+            const procedures = (this.procedures ?? []).filter(
+                (procedure) => @js($isReadonly ?? false) ||
+                    procedure.status === 'completed'
+            );
+
+            return Object.fromEntries(
+                procedures.map((procedure) => [
+                    procedure.uuid,
+                    this.procedureLabel(procedure)
+                ])
+            );
         },
 
         procedureLabel(procedure) {
@@ -836,6 +844,7 @@
         wire:ignore
     >
         <x-slot name="title">
+            <x-ehealth-marker />
             {{ __('device-dispenses.new') }}
         </x-slot>
 
@@ -919,7 +928,7 @@
                                 <x-forms.listbox
                                     x-model="modalDeviceDispense.partOfId"
                                     id="deviceDispenseProcedure"
-                                    options-expression="Object.fromEntries((procedures ?? []).map(procedure => [procedure.uuid, procedureLabel(procedure)]))"
+                                    options-expression="procedureOptions()"
                                     :is-clearable="true"
                                     :is-disabled="($isReadonly ?? false) ? 'true' : 'false'"
                                 />
@@ -1042,7 +1051,7 @@
                                         №<span x-text="detailIndex + 1"></span>
                                     </legend>
 
-                                    <div class="form-row-2 form-row-aligned">
+                                    <div class="mb-6 grid grid-cols-1 items-start gap-x-6 gap-y-4 md:grid-cols-2">
                                         <div class="form-group group min-w-0">
                                             <select
                                                 x-model="detail.deviceSelectionType"
@@ -1055,9 +1064,11 @@
                                                 ])
                                                 required
                                             >
-                                                <option value="">
-                                                    {{ __('forms.select') }}
-                                                </option>
+                                                <template x-if="!modalDeviceDispense.basedOnId">
+                                                    <option value="">
+                                                        {{ __('forms.select') }}
+                                                    </option>
+                                                </template>
 
                                                 <option value="type">
                                                     {{ __('device-dispenses.type') }}

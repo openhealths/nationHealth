@@ -76,15 +76,7 @@
 
                 <div class="mt-6 mb-9 flex flex-col gap-2 sm:flex-row">
                     @can('service_request:read')
-                        <button
-                            type="submit"
-                            class="button-primary gap-2"
-                            wire:loading.attr="disabled"
-                            wire:target="search"
-                        >
-                            @icon('search', 'w-4 h-4')
-                            <span>{{ __('forms.search') }}</span>
-                        </button>
+                        <x-buttons.search wire:loading.attr="disabled" wire:target="search" />
                     @endcan
                     <button type="button" @click="resetFilters()" class="button-primary-outline-red">
                         {{ __('referrals.btn_reset') }}

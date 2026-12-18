@@ -4,7 +4,7 @@
     $yesNo = ['1' => __('forms.yes'), '0' => __('forms.no')];
 @endphp
 
-<div class="-my-4 flex flex-col" x-data="{ showFilter: false }">
+<form wire:submit="search" class="-my-4 flex flex-col" x-data="{ showFilter: false }">
     <div class="mb-4 flex w-full flex-col">
         <div class="w-full lg:w-[48rem]">
             <label
@@ -23,7 +23,6 @@
                         class="input peer w-full"
                         placeholder=" "
                         wire:model="filterCode"
-                        wire:keydown.enter.prevent="search"
                     />
 
                     <label for="serviceSearchCode{{ $componentId }}" class="label"> {{ __('forms.code') }} </label>
@@ -36,7 +35,6 @@
                         class="input peer w-full"
                         placeholder=" "
                         wire:model="filterName"
-                        wire:keydown.enter.prevent="search"
                     />
 
                     <label for="serviceSearchName{{ $componentId }}" class="label"> {{ __('forms.name') }} </label>
@@ -50,10 +48,7 @@
     </p>
 
     <div class="mt-6 mb-4 flex w-full flex-col gap-2 sm:flex-row">
-        <button type="button" wire:click="search" class="button-primary flex items-center gap-2">
-            @icon('search', 'w-4 h-4')
-            <span>{{ __('forms.search') }}</span>
-        </button>
+        <x-buttons.search />
 
         <button type="button" wire:click="resetFilters" class="button-primary-outline-red me-0">
             {{ __('forms.reset_all_filters') }}
@@ -175,4 +170,4 @@
             @endunless
         @endif
     </div>
-</div>
+</form>

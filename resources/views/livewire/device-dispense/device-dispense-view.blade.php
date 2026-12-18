@@ -25,6 +25,9 @@
 <div>
     <section class="section-form p-6">
         <x-header-navigation class="breadcrumb-form" title="{{ __('device-dispenses.medical_device') }}">
+            <x-slot name="titleMarker">
+                <x-ehealth-marker scope="mixed" />
+            </x-slot>
             <x-slot name="title">{{ __('device-dispenses.medical_device') }}</x-slot>
 
             <x-slot name="actions">
@@ -58,7 +61,9 @@
                                     disabled
                                 />
 
-                                <label for="deviceDispenseStatus" class="label"> {{ __('forms.status.label') }} </label>
+                                <label for="deviceDispenseStatus" class="label" title="{{ __('ehealth-marking.label') }}">
+                                    {{ __('forms.status.label') }}
+                                </label>
                             </div>
 
                             <div class="form-group group">
@@ -71,7 +76,7 @@
                                     disabled
                                 />
 
-                                <label for="deviceDispenseStatusReason" class="label">
+                                <label for="deviceDispenseStatusReason" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('device-dispenses.status_reason') }}
                                 </label>
                             </div>
@@ -84,9 +89,14 @@
                                         id="deviceDispenseWhenHandedOverDate"
                                         class="rounded-r-none border-r-0"
                                         :value="$dispenseDate"
-                                        :label="__('device-dispenses.date_and_time')"
                                         disabled
-                                    />
+                                    >
+                                        <x-slot:label>
+                                            <span title="{{ __('ehealth-marking.label') }}">
+                                                {{ __('device-dispenses.date_and_time') }}
+                                            </span>
+                                        </x-slot:label>
+                                    </x-forms.date>
                                 </div>
 
                                 <div class="-ml-px w-32">
@@ -106,9 +116,14 @@
                                         id="deviceDispenseInsertedAtDate"
                                         class="rounded-r-none border-r-0"
                                         :value="$insertedDate"
-                                        :label="__('device-dispenses.created_date_time')"
                                         disabled
-                                    />
+                                    >
+                                        <x-slot:label>
+                                            <span title="{{ ((bool) $deviceDispense->ehealthInsertedAt) ? __('ehealth-marking.label') : '' }}">
+                                                {{ __('device-dispenses.created_date_time') }}
+                                            </span>
+                                        </x-slot:label>
+                                    </x-forms.date>
                                 </div>
 
                                 <div class="-ml-px w-32">
@@ -134,7 +149,7 @@
                                     disabled
                                 />
 
-                                <label for="deviceDispenseProgram" class="label">
+                                <label for="deviceDispenseProgram" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('device-dispenses.program') }}
                                 </label>
                             </div>
@@ -149,7 +164,7 @@
                                     disabled
                                 />
 
-                                <label for="deviceDispenseBasedOn" class="label">
+                                <label for="deviceDispenseBasedOn" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('device-dispenses.prescription_erequest') }}
                                 </label>
                             </div>
@@ -616,9 +631,14 @@
                                         id="deviceDispenseAuditInsertedDate"
                                         class="rounded-r-none border-r-0"
                                         :value="$insertedDate"
-                                        :label="__('forms.created_at')"
                                         disabled
-                                    />
+                                    >
+                                        <x-slot:label>
+                                            <span title="{{ ((bool) $deviceDispense->ehealthInsertedAt) ? __('ehealth-marking.label') : '' }}">
+                                                {{ __('forms.created_at') }}
+                                            </span>
+                                        </x-slot:label>
+                                    </x-forms.date>
                                 </div>
 
                                 <div class="-ml-px w-32">
@@ -642,7 +662,7 @@
                                     disabled
                                 />
 
-                                <label for="deviceDispenseInsertedBy" class="label">
+                                <label for="deviceDispenseInsertedBy" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('forms.created_by') }}
                                 </label>
                             </div>
@@ -655,9 +675,14 @@
                                         id="deviceDispenseAuditUpdatedDate"
                                         class="rounded-r-none border-r-0"
                                         :value="$updatedDate"
-                                        :label="__('forms.updated_at')"
                                         disabled
-                                    />
+                                    >
+                                        <x-slot:label>
+                                            <span title="{{ ((bool) $deviceDispense->ehealthUpdatedAt) ? __('ehealth-marking.label') : '' }}">
+                                                {{ __('forms.updated_at') }}
+                                            </span>
+                                        </x-slot:label>
+                                    </x-forms.date>
                                 </div>
 
                                 <div class="-ml-px w-32">
@@ -681,7 +706,7 @@
                                     disabled
                                 />
 
-                                <label for="deviceDispenseUpdatedBy" class="label">
+                                <label for="deviceDispenseUpdatedBy" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('forms.updated_by') }}
                                 </label>
                             </div>

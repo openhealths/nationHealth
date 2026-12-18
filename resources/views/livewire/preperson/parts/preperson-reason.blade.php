@@ -1,7 +1,12 @@
 @use(App\Enums\Preperson\Reason)
 
 <fieldset class="fieldset">
-    <legend class="legend">{{ __('preperson.reason') }}</legend>
+    <legend class="legend">
+        {{ __('preperson.reason') }}
+    </legend>
+    <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">
+        {{ __('ehealth-marking.reason_note') }}
+    </p>
 
     <div class="mb-6 flex flex-col gap-3 rounded-xl border border-red-100 bg-red-50 p-6 dark:border-red-900/30 dark:bg-red-950/20">
         <div class="flex items-center gap-2">

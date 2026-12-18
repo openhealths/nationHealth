@@ -9,7 +9,11 @@
     <x-dialog-drawer x-model="showMergePatientDrawer" onCloseClick="showMergePatientDrawer = false" maxWidth="4/5">
         <x-slot name="title">{{ __('preperson.merge.title', ['uuid' => $prepersonUuid]) }}</x-slot>
 
-        <div class="mt-4" x-data="{ showFilter: true }">
+        <form
+            class="mt-4"
+            x-data="{ showFilter: true }"
+            @submit.prevent="$wire.searchPerson().then(() => (showMergeResults = true))"
+        >
             <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
                 @icon('search-outline', 'w-4.5 h-4.5')
                 <p>{{ __('patients.patient_search') }}</p>
@@ -18,14 +22,7 @@
             @include('livewire.person.parts.search-filter', ['context' => 'merge'])
 
             <div class="mt-6 mb-9 flex gap-2">
-                <button
-                    type="button"
-                    class="button-primary flex items-center gap-2"
-                    @click.prevent="$wire.searchPerson().then(() => (showMergeResults = true))"
-                >
-                    @icon('search', 'w-4 h-4')
-                    <span>{{ __('forms.search') }}</span>
-                </button>
+                <x-buttons.search />
                 <button
                     type="button"
                     class="button-primary-outline-red"
@@ -37,7 +34,7 @@
                     {{ __('forms.reset_all_filters') }}
                 </button>
             </div>
-        </div>
+        </form>
 
         <div class="mt-6 space-y-6" wire:ignore x-show="showMergeResults" x-transition x-cloak>
             <template x-for="patient in mergeSearchPatients" :key="patient.id">

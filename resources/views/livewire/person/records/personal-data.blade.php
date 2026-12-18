@@ -13,6 +13,9 @@
 @use('Carbon\Carbon')
 
 <x-layouts.patient :personId="$personId" :patientFullName="$patientFullName" :activeTab="'personal-data'">
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
             @can('create', Encounter::class)
@@ -298,7 +301,7 @@
                             <div class="form-group group">
                                 <input
                                     type="text"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                     readonly
                                     value="{{ $primaryName['lastName'] ?? '-' }}"
@@ -308,7 +311,7 @@
                             <div class="form-group group">
                                 <input
                                     type="text"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                     readonly
                                     value="{{ $primaryName['firstName'] ?? '-' }}"
@@ -318,7 +321,7 @@
                             <div class="form-group group">
                                 <input
                                     type="text"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                     readonly
                                     value="{{ $primaryName['secondName'] ?? '-' }}"
@@ -331,7 +334,7 @@
                             <div class="form-group group">
                                 <input
                                     type="text"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                     readonly
                                     value="{{ !empty($form->person['birthDate']) ? Carbon::parse($form->person['birthDate'])->format('d.m.Y') : '-' }}"
@@ -341,7 +344,7 @@
                             <div class="form-group group">
                                 <input
                                     type="text"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                     readonly
                                     value="{{ $form->person['birthSettlement'] ?? '-' }}"
@@ -351,7 +354,7 @@
                             <div class="form-group group">
                                 <input
                                     type="text"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                     readonly
                                     value="{{ $form->person['birthCountry'] ?? '-' }}"
@@ -364,7 +367,7 @@
                             <div class="form-group group">
                                 <input
                                     type="text"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                     readonly
                                     value="{{ Gender::tryFrom($form->person['gender'] ?? '')?->label() ?? '-' }}"
@@ -375,7 +378,7 @@
                                 <div class="form-group group">
                                     <input
                                         type="text"
-                                        class="input peer"
+                                        class="peer input"
                                         placeholder=" "
                                         readonly
                                         value="{{ $form->person['taxId'] ?? '-' }}"
@@ -443,7 +446,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $address['area'] ?? '-' }}"
@@ -453,7 +456,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $address['region'] ?? '-' }}"
@@ -463,7 +466,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $dictionaries['SETTLEMENT_TYPE'][$address['settlementType'] ?? ''] ?? ($address['settlementType'] ?? '-') }}"
@@ -473,7 +476,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $address['settlement'] ?? '-' }}"
@@ -484,17 +487,20 @@
                                         <input
                                             id="patient-address-settlement-id"
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $address['settlementId'] ?? '-' }}"
                                         />
-                                        <label class="label" for="patient-address-settlement-id">{{ __('forms.settlement_id') }}</label>
+                                        <label
+                                            class="label"
+                                            for="patient-address-settlement-id"
+                                        >{{ __('forms.settlement_id') }}</label>
                                     </div>
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $dictionaries['STREET_TYPE'][$address['streetType'] ?? ''] ?? ($address['streetType'] ?? '-') }}"
@@ -504,7 +510,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $address['street'] ?? '-' }}"
@@ -514,7 +520,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $address['building'] ?? '-' }}"
@@ -524,7 +530,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $address['apartment'] ?? '-' }}"
@@ -534,7 +540,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $address['zip'] ?? '-' }}"
@@ -595,7 +601,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $firstPhone ? ($dictionaries['PHONE_TYPE'][$firstPhone['type']] ?? $firstPhone['type']) : '-' }}"
@@ -605,7 +611,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $firstPhone['number'] ?? '-' }}"
@@ -615,7 +621,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $form->person['email'] ?? '-' }}"
@@ -629,7 +635,7 @@
                                         <div class="form-group group">
                                             <input
                                                 type="text"
-                                                class="input peer"
+                                                class="peer input"
                                                 placeholder=" "
                                                 readonly
                                                 value="{{ $dictionaries['PHONE_TYPE'][$phone['type']] ?? $phone['type'] }}"
@@ -639,7 +645,7 @@
                                         <div class="form-group group">
                                             <input
                                                 type="text"
-                                                class="input peer"
+                                                class="peer input"
                                                 placeholder=" "
                                                 readonly
                                                 value="{{ $phone['number'] ?? '-' }}"
@@ -714,7 +720,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $emergency['lastName'] ?? '-' }}"
@@ -724,7 +730,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $emergency['firstName'] ?? '-' }}"
@@ -734,7 +740,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $emergency['secondName'] ?? '-' }}"
@@ -747,7 +753,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $firstEmergencyPhone ? ($dictionaries['PHONE_TYPE'][$firstEmergencyPhone['type']] ?? $firstEmergencyPhone['type']) : '-' }}"
@@ -757,7 +763,7 @@
                                     <div class="form-group group">
                                         <input
                                             type="text"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                             readonly
                                             value="{{ $firstEmergencyPhone['number'] ?? '-' }}"
@@ -1049,7 +1055,7 @@
                                                             {{ __('patients.change_method_alias') }}
                                                         </button>
 
-                                                        @if (($method['type'] ?? '') === 'THIRD_PERSON' && count($authenticationMethods) > 1)
+                                                        @if (($method['type'] ?? '') === 'THIRD_PERSON' && count($authenticationMethods) > 1 && empty($method['confidantPerson']['relationshipIsActive']))
                                                             <button
                                                                 type="button"
                                                                 class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-gray-50 dark:text-red-400 dark:hover:bg-gray-600"
@@ -1072,7 +1078,7 @@
                                         <div class="form-group group">
                                             <input
                                                 type="text"
-                                                class="input peer"
+                                                class="peer input"
                                                 placeholder=" "
                                                 readonly
                                                 value="{{ $method['phoneNumber'] ?? '-' }}"
@@ -1084,7 +1090,7 @@
                                             <div class="form-group group">
                                                 <input
                                                     type="text"
-                                                    class="input peer"
+                                                    class="peer input"
                                                     placeholder=" "
                                                     readonly
                                                     value="{{ $method['confidantPerson']['name'] ?? '-' }}"
@@ -1095,7 +1101,7 @@
                                                 <div class="form-group group">
                                                     <input
                                                         type="text"
-                                                        class="input peer"
+                                                        class="peer input"
                                                         placeholder=" "
                                                         readonly
                                                         value="{{ $method['confidantPerson']['taxId'] ?? '-' }}"
@@ -1105,7 +1111,7 @@
                                                 <div class="form-group group">
                                                     <input
                                                         type="text"
-                                                        class="input peer"
+                                                        class="peer input"
                                                         placeholder=" "
                                                         readonly
                                                         value="{{ $method['confidantPerson']['unzr'] ?? '-' }}"
@@ -1121,7 +1127,7 @@
                                                     <div class="form-group group">
                                                         <input
                                                             type="text"
-                                                            class="input peer"
+                                                            class="peer input"
                                                             placeholder=" "
                                                             readonly
                                                             value="{{ __('patients.documents.' . $document['type']) }}"
@@ -1131,7 +1137,7 @@
                                                     <div class="form-group group">
                                                         <input
                                                             type="text"
-                                                            class="input peer"
+                                                            class="peer input"
                                                             placeholder=" "
                                                             readonly
                                                             value="{{ $document['number'] }}"
@@ -1144,7 +1150,7 @@
                                                 <div class="form-group group">
                                                     <input
                                                         type="text"
-                                                        class="input peer"
+                                                        class="peer input"
                                                         placeholder=" "
                                                         readonly
                                                         value="{{ $method['confidantPerson']['phones']['number'] ?? '-' }}"

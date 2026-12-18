@@ -98,7 +98,7 @@ class ObservationView extends BasePatientComponent
                 ->all()
         ];
 
-        $this->getDictionary();
+        $this->getDictionary($observation->ehealthInsertedAt);
 
         // ICF codes are nested under their groups, while the observation refers to them by the code alone
         $this->dictionaries['eHealth/ICF/classifiers'] = dictionary()->basics()

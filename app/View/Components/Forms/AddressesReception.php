@@ -24,6 +24,12 @@ class AddressesReception extends Addresses
         parent::__construct($address, $districts, $settlements, $streets, $class, $readonly, property: 'receptionAddress');
     }
 
+    /**
+     * Get the validation rules for the reception address.
+     *
+     * @param array $address
+     * @return array
+     */
     public static function getAddressRules(array $address): array
     {
         return [
@@ -36,12 +42,17 @@ class AddressesReception extends Addresses
             'receptionAddress.settlementId' => ['required', 'string'],
             'receptionAddress.streetType' => ['nullable', 'string'],
             'receptionAddress.street' => ['required_with:receptionAddress.building', 'nullable', 'string'],
-            'receptionAddress.building' => ['required_with:receptionAddress.apartment', 'nullable', 'string'],
+            'receptionAddress.building' => ['required_with:receptionAddress.apartment', 'nullable', 'string', self::BUILDING_RULE],
             'receptionAddress.apartment' => ['nullable', 'string'],
             'receptionAddress.zip' => ['nullable', 'string', new Zip()],
         ];
     }
 
+    /**
+     * Get the validation messages for the reception address.
+     *
+     * @return array<string, string>
+     */
     public static function getAddressMessages(): array
     {
         return [

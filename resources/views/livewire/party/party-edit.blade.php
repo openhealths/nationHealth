@@ -1,3 +1,5 @@
+@use(App\Models\Employee\Employee)
+@use(App\Models\Employee\EmployeeRequest)
 @use('App\Enums\User\Role')
 
 <div>
@@ -23,6 +25,9 @@
     @endphp
 
     <x-header-navigation class="breadcrumb-form shift-content">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ $pageTitle ?? '' }}</x-slot>
 
     </x-header-navigation>
@@ -69,13 +74,13 @@
                                 <td class="td-input">{{ $position->division->name ?? 'N/A' }}</td>
                                 <td class="td-input">
                                     {{-- New status logic --}}
-                                    @if($position instanceof \App\Models\Employee\Employee)
+                                    @if($position instanceof Employee)
                                         @if($position->status?->value === 'APPROVED')
                                             <span class="badge-green">{{__('forms.status.active')}}</span>
                                         @else
                                             <span class="badge-red">{{__('forms.status.dismissed')}}</span>
                                         @endif
-                                    @elseif($position instanceof \App\Models\Employee\EmployeeRequest)
+                                    @elseif($position instanceof EmployeeRequest)
                                         <span class="badge-yellow">{{__('forms.status.draft')}}</span>
                                     @endif
                                 </td>

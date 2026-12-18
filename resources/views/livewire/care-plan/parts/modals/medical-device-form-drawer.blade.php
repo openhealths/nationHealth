@@ -8,6 +8,7 @@
     onCloseClick="showMedicalDeviceFormDrawer = false"
 >
     <x-slot name="title">
+        <x-ehealth-marker />
         @if (isset($activityForm['id']) && $activityForm['id'])
             {{ __('care-plan.edit_medical_device_prescription') }}
         @else

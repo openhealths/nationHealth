@@ -9,7 +9,7 @@
 
     <section class="section-form mt-4">
         <div class="shift-content w-full max-w-7xl px-4 py-6 lg:py-10">
-            <div class="mb-6 w-full" x-data="{ showAdditionalParams: false }">
+            <form wire:submit="search" class="mb-6 w-full" x-data="{ showAdditionalParams: false }">
                 <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
                     @icon('search-outline', 'w-4.5 h-4.5')
                     <p>{{ __('specimens.search_specimens') }}</p>
@@ -20,12 +20,11 @@
                         <div class="relative">
                             <input
                                 wire:model="searchId"
-                                wire:keydown.enter="search"
                                 x-mask="9999-9999-9999-9999"
                                 type="text"
                                 name="searchId"
                                 id="searchId"
-                                class="input peer w-full"
+                                class="peer input w-full"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -44,17 +43,10 @@
 
                 <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
                     <div class="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            wire:click="search"
-                            class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                        >
-                            @icon('search', 'w-4 h-4')
-                            <span>{{ __('forms.search') }}</span>
-                        </button>
+                        <x-buttons.search />
                     </div>
                 </div>
-            </div>
+            </form>
 
             @if ($specimen)
                 @php
@@ -62,9 +54,10 @@
                     $collectedPeriodStart = formatDisplayDateTime(convertToLocalTimezone(data_get($specimen, 'collection.collectedPeriod.start') ?? ''));
                     $collectedPeriodEnd = formatDisplayDateTime(convertToLocalTimezone(data_get($specimen, 'collection.collectedPeriod.end') ?? ''));
                     $status = SpecimenStatus::from(data_get($specimen, 'status'));
-                    $conceptLabel = static fn (?array $concept): string => $dictionaries[data_get($concept, 'coding.0.system')][data_get($concept, 'coding.0.code')] ?? '-';
-                    $quantityLabel = static fn (?array $quantity): string => isset($quantity['value']) ? trim($quantity['value'] . ' ' . ($quantity['unit'] ?? '')) : '-';
-                    $dateTimeLabel = static fn (?string $value): string => $value ? formatDisplayDateTime(convertToLocalTimezone($value)) : '-';
+                    $dictionaryLabels = $this->dictionaryLabels;
+                    $conceptLabel = static fn(?array $concept): string => $dictionaryLabels[data_get($concept, 'coding.0.system')][data_get($concept, 'coding.0.code')] ?? '-';
+                    $quantityLabel = static fn(?array $quantity): string => isset($quantity['value']) ? trim($quantity['value'] . ' ' . ($quantity['unit'] ?? '')) : '-';
+                    $dateTimeLabel = static fn(?string $value): string => $value ? formatDisplayDateTime(convertToLocalTimezone($value)) : '-';
                     // Collected by the patient, the collector would name the patient, so only the role is shown then
                     $collector = data_get($specimen, 'collection.collector.identifier.type.coding.0.code') === 'patient'
                         ? __('forms.patient')
@@ -86,7 +79,7 @@
                                     {{ __('specimens.specimen_number') }} {{ data_get($specimen, 'accessionIdentifier') ?? '-' }}
                                 </div>
                                 <div class="record-inner-value text-[17px] font-semibold text-gray-900 dark:text-gray-100">
-                                    {{ data_get($dictionaries, 'specimen_types.' . data_get($specimen, 'type.coding.0.code'), '-') }}
+                                    {{ data_get($dictionaryLabels, 'specimen_types.' . data_get($specimen, 'type.coding.0.code'), '-') }}
                                 </div>
                             </div>
 
@@ -239,7 +232,7 @@
                             <div class="record-inner-grid-container">
                                 <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
                                     <div>
-                                        <div class="record-inner-label text-[10px] uppercase">
+                                        <div class="record-inner-label text-2xs uppercase">
                                             {{ __('specimens.collection') }}
                                         </div>
                                         <div class="record-inner-value font-semibold">
@@ -256,7 +249,7 @@
                                         </div>
                                     </div>
                                     <div>
-                                        <div class="record-inner-label text-[10px] uppercase">
+                                        <div class="record-inner-label text-2xs uppercase">
                                             {{ __('specimens.parent_specimen') }}
                                         </div>
                                         <div class="record-inner-value font-semibold">
@@ -268,13 +261,13 @@
                                         </div>
                                     </div>
                                     <div>
-                                        <div class="record-inner-label text-[10px] uppercase">
+                                        <div class="record-inner-label text-2xs uppercase">
                                             {{ __('specimens.containers_and_type') }}
                                         </div>
                                         <div class="record-inner-value font-semibold">
                                             @forelse (data_get($specimen, 'container', []) as $container)
                                                 <div>
-                                                    {{ data_get($container, 'identifier') }} , {{ data_get($dictionaries, 'specimen_container_types.' . data_get($container, 'type.coding.0.code'), '-') }}
+                                                    {{ data_get($container, 'identifier') }} , {{ data_get($dictionaryLabels, 'specimen_container_types.' . data_get($container, 'type.coding.0.code'), '-') }}
                                                 </div>
                                             @empty
                                                 -
@@ -282,7 +275,7 @@
                                         </div>
                                     </div>
                                     <div>
-                                        <div class="record-inner-label text-[10px] uppercase">
+                                        <div class="record-inner-label text-2xs uppercase">
                                             {{ __('specimens.created_by') }}
                                         </div>
                                         <div class="record-inner-value font-semibold">
@@ -290,7 +283,7 @@
                                         </div>
                                     </div>
                                     <div>
-                                        <div class="record-inner-label text-[10px] uppercase">
+                                        <div class="record-inner-label text-2xs uppercase">
                                             {{ __('specimens.electronic_referral') }}
                                         </div>
                                         <div class="record-inner-value font-semibold">
@@ -302,15 +295,15 @@
                                         </div>
                                     </div>
                                     <div>
-                                        <div class="record-inner-label text-[10px] uppercase">
+                                        <div class="record-inner-label text-2xs uppercase">
                                             {{ __('forms.gender') }}
                                         </div>
                                         <div class="record-inner-value font-semibold">
-                                            {{ $dictionaries['GENDER'][data_get($specimen, 'identity.gender')] ?? '-' }}
+                                            {{ $dictionaryLabels['GENDER'][data_get($specimen, 'identity.gender')] ?? '-' }}
                                         </div>
                                     </div>
                                     <div>
-                                        <div class="record-inner-label text-[10px] uppercase">
+                                        <div class="record-inner-label text-2xs uppercase">
                                             {{ __('specimens.patient_age') }}
                                         </div>
                                         <div class="record-inner-value font-semibold">

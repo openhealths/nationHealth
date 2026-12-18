@@ -1,5 +1,9 @@
 <div>
-    <x-header-navigation class="breadcrumb-form" title="{{ __('licenses.edit') }}"></x-header-navigation>
+    <x-header-navigation class="breadcrumb-form" title="{{ __('licenses.edit') }}">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker />
+        </x-slot>
+    </x-header-navigation>
 
     @section('action-buttons')
         <div class="flex justify-start gap-4 mt-10">

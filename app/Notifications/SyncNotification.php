@@ -63,8 +63,12 @@ class SyncNotification extends Notification
     /**
      * TODO: implement enum
      * Create a new notification instance.
+     *
+     * @param  string|null  $type
+     * @param  string  $action
+     * @param  string|null  $reason  Translated explanation for the user.
      */
-    public function __construct(?string $type, string $action)
+    public function __construct(?string $type, string $action, protected ?string $reason = null)
     {
         $this->type = $type ?? '';
         $this->action = $action;
@@ -109,6 +113,6 @@ class SyncNotification extends Notification
         $entity = data_get(self::SYNC_ENTITIES, rtrim($this->type, '_'), 'Синхронізація даних');
         $action = data_get(self::SYNC_ACTIONS, $this->action, '');
 
-        return "{$entity} {$action}.";
+        return trim("{$entity} {$action}. {$this->reason}");
     }
 }

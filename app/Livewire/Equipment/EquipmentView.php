@@ -33,7 +33,7 @@ class EquipmentView extends EquipmentComponent
     {
         $this->equipmentId = $equipment->id;
 
-        $this->baseMount($legalEntity);
+        $this->getDictionary();
         $this->loadEquipmentToForm($equipment);
         $this->recorderFullName = $equipment->recorder()->with('party')->first()?->fullName ?? '';
     }
@@ -50,14 +50,17 @@ class EquipmentView extends EquipmentComponent
     }
 
     /**
-     * Dictionary labels for the page, including values deactivated after the equipment was registered.
+     * Dictionary labels for the page, including values deactivated after the equipment was registered, in the wording
+     * they had when it was registered.
      *
      * @return array
      */
     #[Computed]
     public function dictionaryLabels(): array
     {
-        return dictionary()->basics()->getMultipleFormatted($this->dictionaryNames, onlyActive: false)->toArray();
+        return dictionary()->basics()
+            ->getMultipleFormatted($this->dictionaryNames, onlyActive: false, at: $this->equipment->ehealthInsertedAt)
+            ->toArray();
     }
 
     /**

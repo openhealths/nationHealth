@@ -161,6 +161,7 @@
                                                             x-if="
                                                                 method.type === '{{ AuthenticationMethod::THIRD_PERSON->value }}'
                                                                     && authenticationMethods.length > 1
+                                                                    && ! method.confidantPerson?.relationshipIsActive
                                                             "
                                                         >
                                                             <button

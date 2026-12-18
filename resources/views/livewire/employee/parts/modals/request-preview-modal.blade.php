@@ -49,70 +49,99 @@
                 x-trap.inert="showRequestPreviewModal"
                 class="modal-content h-fit max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-lg"
             >
-                <h3 class="modal-header">{{ __('forms.employee_request_preview_title') }}</h3>
+                <h3 class="modal-header">
+                    <x-ehealth-marker scope="mixed" />
+                    {{ __('forms.employee_request_preview_title') }}
+                </h3>
 
                 <div class="space-y-4 p-6 text-sm text-gray-700 dark:text-gray-200">
                     <p class="text-gray-500 dark:text-gray-400">{{ __('forms.employee_request_preview_hint') }}</p>
 
                     <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.last_name') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.last_name') }}
+                            </dt>
                             <dd>{{ $this->form->party['lastName'] ?? '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.first_name') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.first_name') }}
+                            </dt>
                             <dd>{{ $this->form->party['firstName'] ?? '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.second_name') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.second_name') }}
+                            </dt>
                             <dd>{{ $this->form->party['secondName'] ?: '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.birth_date') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.birth_date') }}
+                            </dt>
                             <dd>{{ $this->form->party['birthDate'] ?? '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.gender') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.gender') }}
+                            </dt>
                             <dd>
                                 {{ $this->dictionaries['GENDER'][$this->form->party['gender'] ?? ''] ?? ($this->form->party['gender'] ?? '—') }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.tax_id') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.tax_id') }}
+                            </dt>
                             <dd>
                                 {{ !empty($this->form->party['noTaxId']) ? __('forms.no_tax_id') . ': ' . ($this->form->party['taxId'] ?? '—') : ($this->form->party['taxId'] ?? '—') }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.email') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.email') }}
+                            </dt>
                             <dd>{{ $this->form->party['email'] ?? ($this->formEmail ?? '—') }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.working_experience') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.working_experience') }}
+                            </dt>
                             <dd>{{ $this->form->party['workingExperience'] ?? '—' }}</dd>
                         </div>
                         <div class="sm:col-span-2">
-                            <dt class="font-medium text-gray-500">{{ __('forms.about_myself') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.about_myself') }}
+                            </dt>
                             <dd>{{ $this->form->party['aboutMyself'] ?: '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.role') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.role') }}
+                            </dt>
                             <dd>
                                 {{ $this->dictionaries['EMPLOYEE_TYPE'][$this->form->employeeType] ?? ($this->form->employeeType ?: '—') }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.position') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.position') }}
+                            </dt>
                             <dd>
                                 {{ $this->dictionaries['POSITION'][$this->form->position] ?? ($this->form->position ?: '—') }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.start_date_work') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.start_date_work') }}
+                            </dt>
                             <dd>{{ $this->form->startDate ?: '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium text-gray-500">{{ __('forms.division') }}</dt>
+                            <dt class="font-medium text-gray-500" title="{{ __('ehealth-marking.label') }}">
+                                {{ __('forms.division') }}
+                            </dt>
                             <dd>
                                 @php
                                     $divisionName = collect($this->divisions)->firstWhere('id', (int) $this->form->divisionId)['name'] ?? null;
