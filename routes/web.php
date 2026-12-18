@@ -208,6 +208,10 @@ Route::middleware(['auth:ehealth', 'verified'])->group(function () {
             Route::get('/party-verifications', PartyVerificationIndex::class)
                 ->name('party.verification.index')
                 ->can('viewAnyVerification', Party::class);
+            Route::get('/party-verifications/{partyUuid}', PartyVerify::class)
+                ->whereUuid('partyUuid')
+                ->name('party.verification.show-by-uuid')
+                ->can('viewAnyVerification', Party::class);
             Route::get('/party/{party}/verification', PartyVerify::class)
                 ->name('party.verification.show')
                 ->can('viewVerification', 'party');

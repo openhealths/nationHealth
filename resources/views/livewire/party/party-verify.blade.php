@@ -7,7 +7,7 @@
         <x-slot name="titleMarker">
             <x-ehealth-marker scope="mixed" />
         </x-slot>
-        <x-slot name="title">{{ __('party_verification.label') }} {{ $party->fullName ?? '' }}</x-slot>
+        <x-slot name="title">{{ __('party_verification.label') }} {{ $partyName }}</x-slot>
     </x-header-navigation>
 
     {{-- Main Content Section --}}
