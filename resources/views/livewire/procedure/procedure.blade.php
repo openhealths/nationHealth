@@ -5,6 +5,9 @@
 
 <section class="section-form">
     <x-header-navigation class="breadcrumb-form">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker />
+        </x-slot>
         <x-slot name="title">{{ __('procedures.plural') }} - {{ $patientFullName }}</x-slot>
     </x-header-navigation>
 

@@ -18,6 +18,7 @@ use App\Dto\Division\Location as DivisionLocationData;
 use App\Models\Relations\Address;
 use App\Traits\Addresses\AddressSearch;
 use App\Traits\Addresses\ReceptionAddressSearch;
+use Carbon\CarbonInterface;
 use Symfony\Component\ObjectMapper\ObjectMapper;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 
@@ -74,11 +75,12 @@ class DivisionComponent extends Component
     /**
      * Sets the dictionary for this component.
      *
+     * @param  CarbonInterface|string|null  $at  Creation moment of the division shown, for the wording of its codes
      * @return static Returns the current instance for method chaining
      */
-    protected function setDictionary(): static
+    protected function setDictionary(CarbonInterface|string|null $at = null): static
     {
-        $this->getDictionary();
+        $this->getDictionary($at);
 
         return $this;
     }

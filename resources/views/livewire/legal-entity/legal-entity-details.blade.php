@@ -12,6 +12,9 @@
     <livewire:components.x-message :key="now()->timestamp" />
 
     <x-header-navigation class="items-start" x-data="{ showFilter: false }">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">
             {{ data_get($le->edr, 'name') ?? data_get($le->edr, 'public_name') ?? __('Unnamed legal entity') }}
         </x-slot>

@@ -1,8 +1,18 @@
 @use('App\Livewire\Equipment\EquipmentCreate')
 
 <section class="section-form">
-    <x-header-navigation x-data="{ showFilter: false }">
-        <x-slot name="title">{{ __('equipments.new') }}</x-slot>
+    <x-header-navigation
+        x-data="{ showFilter: false }"
+        :title="$equipmentId ? __('equipments.edit_draft') : __('equipments.new')"
+        :breadcrumbs="[
+            ['label' => __('forms.home'), 'url' => route('dashboard', [legalEntity()])],
+            ['label' => __('equipments.label'), 'url' => route('equipment.index', [legalEntity()])],
+            ['label' => $equipmentId ? __('equipments.edit_draft') : __('equipments.new')],
+        ]"
+    >
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
     </x-header-navigation>
 
     <div class="form shift-content" wire:key="{{ time() }}">
@@ -21,7 +31,7 @@
                         class="button-primary-outline flex items-center gap-2 px-4 py-2"
                         wire:click="createLocally"
                     >
-                        @icon('archive', 'w-4 h-4')
+                        @icon('archive', 'size-4')
                         {{ __('forms.save') }}
                     </button>
                 @endif

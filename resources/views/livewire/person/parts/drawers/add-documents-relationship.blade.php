@@ -32,10 +32,10 @@
     x-id="['document-type', 'document-number', 'document-issued-by', 'document-issued-at', 'document-expiry-date']"
 >
     <div class="border-b border-gray-200 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
-        <h2
-            class="text-xl font-bold text-gray-900 dark:text-white"
-            x-text="isEditing ? '{{ __('forms.edit_document') }}' : '{{ __('forms.add_document') }}'"
-        ></h2>
+        <h2 class="text-xl font-bold text-gray-900 dark:text-white">
+            <x-ehealth-marker />
+            <span x-text="isEditing ? '{{ __('forms.edit_document') }}' : '{{ __('forms.add_document') }}'"></span>
+        </h2>
     </div>
 
     <div class="overflow-y-auto bg-white p-6 dark:bg-gray-800" style="height: calc(100% - 70px)">

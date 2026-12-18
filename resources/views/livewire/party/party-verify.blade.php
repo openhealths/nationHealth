@@ -4,112 +4,120 @@
 <div x-data="{ showUpdateModal: false }" x-effect="showUpdateModal = $wire.showUpdateModal">
     {{-- Breadcrumb Navigation --}}
     <x-header-navigation>
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ __('party_verification.label') }} {{ $partyName }}</x-slot>
     </x-header-navigation>
 
     {{-- Main Content Section --}}
-    <x-section class="form shift-content mt-6">
-        @if (!empty($verificationDetails['verification_status']))
-            <div class="mb-4 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
-                <span>{{ __('party_verification.status') }}:</span>
-                <x-verification-status-badge
-                    :status="$verificationDetails['verification_status']"
-                    :label="$dictionaries[VerificationStatus::DICTIONARY][$verificationDetails['verification_status']] ?? null"
-                />
-            </div>
-        @endif
+    <div class="form shift-content mt-6 flex min-h-screen flex-col">
+        <div class="inline-block min-w-full align-middle">
+            @if (!empty($verificationDetails['verification_status']))
+                <div class="mb-4 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <span>{{ __('party_verification.status') }}:</span>
+                    <x-verification-status-badge
+                        :status="$verificationDetails['verification_status']"
+                        :label="$dictionaries[VerificationStatus::DICTIONARY][$verificationDetails['verification_status']] ?? null"
+                    />
+                </div>
+            @endif
 
-        {{-- 1. Verification Details Table --}}
-        <x-tables.index
-            :columns="[
-                ['label' => __('party_verification.label'), 'class' => 'w-1/5'],
-                ['label' => __('party_verification.status')],
-                ['label' => __('forms.reason_code')],
-                ['label' => __('forms.ehealth_comment_recommendation'), 'class' => 'w-2/5'],
-            ]"
-            class="overflow-x-auto"
-            table-class="min-w-full! table-auto!"
-        >
-            {{-- Verification directions are limited by the response validation in Party::validateDetails() --}}
-            @forelse ($verificationDetails['details'] ?? [] as $key => $details)
-                @php
-                    $status = data_get($details, 'verification_status');
-                    $reason = data_get($details, 'verification_reason');
-                    $comment = data_get($details, 'verification_comment'); // Або 'reason' з API
-                    $result = data_get($details, 'result');
-                @endphp
-                <tr wire:key="details-{{ $key }}">
-                    {{-- Column 1: Type --}}
-                    <td class="index-table-td-primary">{{ __('party_verification.types.' . $key) }}</td>
-
-                    {{-- Column 2: Status --}}
-                    <td class="*:inline-block">
-                        <x-verification-status-badge
-                            :status="$status"
-                            :label="$dictionaries[VerificationStatus::DICTIONARY][$status] ?? null"
-                        />
-                    </td>
-
-                    {{-- Column 3: Reason --}}
-                    <td class="text-gray-500 dark:text-gray-400">
-                        <div>
-                            {{ $reason ? ($dictionaries[VerificationStatus::REASONS_DICTIONARY][$reason] ?? __('party_verification.reasons.' . $reason)) : '-' }}
-                        </div>
-                        @if ($result)
-                            <div class="text-xs text-gray-400">({{ __('forms.code') }}: {{ $result }})</div>
-                        @endif
-                    </td>
-
-                    {{-- Column 4: Comment/Recommendation --}}
-                    <td class="text-gray-500 dark:text-gray-400">
-                        @if (!empty($comment))
-                            <span class="font-semibold text-gray-700 dark:text-gray-300">{{ $comment }}</span>
-                        @elseif ($status === VerificationStatus::NOT_VERIFIED->value)
-                            {{ __('party_verification.recommendations.' . $key, ['result' => $result]) }}
-                        @else
-                            <span>-</span>
-                        @endif
-                    </td>
-                </tr>
-            @empty
-                <tr class="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-                    <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">
-                        {{ __('forms.verification_details_not_loaded') }}
-                    </td>
-                </tr>
-            @endforelse
-        </x-tables.index>
-
-        {{-- 2. Warning Block (3.23 п.3.2.2: drfo / dracs_death / dms_passport) --}}
-        @php
-            $warningStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
-                ->filter(fn(string $stream) => data_get($verificationDetails, "details.{$stream}.verification_status") === VerificationStatus::NOT_VERIFIED->value)
-                ->values();
-        @endphp
-        @if ($warningStreams->isNotEmpty())
-            <div
-                class="mt-6 mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-gray-800 dark:text-red-400"
-                role="alert"
+            {{-- 1. Verification Details Table --}}
+            <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
+                {{ __('ehealth-marking.verification') }}
+            </p>
+            <x-tables.index
+                :columns="[
+                    ['label' => __('party_verification.label'), 'class' => 'w-1/5'],
+                    ['label' => __('party_verification.status')],
+                    ['label' => __('forms.reason_code')],
+                    ['label' => __('forms.ehealth_comment_recommendation'), 'class' => 'w-2/5'],
+                ]"
+                class="overflow-x-auto"
+                table-class="min-w-full! table-auto!"
             >
-                <h4 class="font-bold">{{ __('party_verification.warning.header') }}</h4>
-                <ul class="mt-2 list-inside list-disc space-y-1">
-                    @foreach ($warningStreams as $stream)
-                        <li>{{ __('party_verification.warning.' . $stream) }}</li>
-                    @endforeach
-                </ul>
-                <p class="mt-3">{{ __('party_verification.warning.footer') }}</p>
+                {{-- Verification directions are limited by the response validation in Party::validateDetails() --}}
+                @forelse ($verificationDetails['details'] ?? [] as $key => $details)
+                    @php
+                        $status = data_get($details, 'verification_status');
+                        $reason = data_get($details, 'verification_reason');
+                        $comment = data_get($details, 'verification_comment'); // Або 'reason' з API
+                        $result = data_get($details, 'result');
+                    @endphp
+                    <tr wire:key="details-{{ $key }}">
+                        {{-- Column 1: Type --}}
+                        <td class="index-table-td-primary">{{ __('party_verification.types.' . $key) }}</td>
+
+                        {{-- Column 2: Status --}}
+                        <td class="*:inline-block">
+                            <x-verification-status-badge
+                                :status="$status"
+                                :label="$dictionaries[VerificationStatus::DICTIONARY][$status] ?? null"
+                            />
+                        </td>
+
+                        {{-- Column 3: Reason --}}
+                        <td class="text-gray-500 dark:text-gray-400">
+                            <div>
+                                {{ $reason ? ($dictionaries[VerificationStatus::REASONS_DICTIONARY][$reason] ?? __('party_verification.reasons.' . $reason)) : '-' }}
+                            </div>
+                            @if ($result)
+                                <div class="text-xs text-gray-400">({{ __('forms.code') }}: {{ $result }})</div>
+                            @endif
+                        </td>
+
+                        {{-- Column 4: Comment/Recommendation --}}
+                        <td class="text-gray-500 dark:text-gray-400">
+                            @if (!empty($comment))
+                                <span class="font-semibold text-gray-700 dark:text-gray-300">{{ $comment }}</span>
+                            @elseif ($status === VerificationStatus::NOT_VERIFIED->value)
+                                {{ __('party_verification.recommendations.' . $key, ['result' => $result]) }}
+                            @else
+                                <span>-</span>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr class="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+                        <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">
+                            {{ __('forms.verification_details_not_loaded') }}
+                        </td>
+                    </tr>
+                @endforelse
+            </x-tables.index>
+
+            {{-- 2. Warning Block (3.23 п.3.2.2: drfo / dracs_death / dms_passport) --}}
+            @php
+                $warningStreams = collect(['drfo', 'dracs_death', 'dms_passport'])
+                    ->filter(fn(string $stream) => data_get($verificationDetails, "details.{$stream}.verification_status") === VerificationStatus::NOT_VERIFIED->value)
+                    ->values();
+            @endphp
+            @if ($warningStreams->isNotEmpty())
+                <div
+                    class="mt-6 mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-gray-800 dark:text-red-400"
+                    role="alert"
+                >
+                    <h4 class="font-bold">{{ __('party_verification.warning.header') }}</h4>
+                    <ul class="mt-2 list-inside list-disc space-y-1">
+                        @foreach ($warningStreams as $stream)
+                            <li>{{ __('party_verification.warning.' . $stream) }}</li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-3">{{ __('party_verification.warning.footer') }}</p>
+                </div>
+            @endif
+
+            {{-- 3. Action Buttons --}}
+            <div class="mt-8 flex items-center justify-start gap-4">
+                <a href="{{ $backUrl }}" class="button-minor"> {{ __('forms.back') }} </a>
+
+                <button type="button" wire:click="checkAndOpenModal" class="button-primary-outline">
+                    {{ __('forms.update_data') }}
+                </button>
             </div>
-        @endif
-
-        {{-- 3. Action Buttons --}}
-        <div class="mt-8 flex items-center justify-start gap-4">
-            <a href="{{ $backUrl }}" class="button-minor"> {{ __('forms.back') }} </a>
-
-            <button type="button" wire:click="checkAndOpenModal" class="button-primary-outline">
-                {{ __('forms.update_data') }}
-            </button>
         </div>
-    </x-section>
+    </div>
 
     {{-- 4. Update Status Modal --}}
     <div
@@ -140,7 +148,10 @@
             <form wire:submit.prevent="updateStatus">
                 {{-- Modal Header --}}
                 <div class="flex items-center justify-between rounded-t border-b border-gray-200 p-4 dark:border-gray-600">
-                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white">{{ __('forms.update_data') }}</h3>
+                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white">
+                        <x-ehealth-marker />
+                        {{ __('forms.update_data') }}
+                    </h3>
 
                     <button
                         type="button"
@@ -164,7 +175,10 @@
                         <label
                             for="verificationStream"
                             class="label"
-                        >{{ __('party_verification.subject_verification') }}</label>
+                            title="{{ __('ehealth-marking.label') }}"
+                        >
+                            {{ __('party_verification.subject_verification') }}
+                        </label>
                     </div>
 
                     {{-- 2. Status (read-only; API allows VERIFIED only — never bind disabled wire:model) --}}
@@ -172,12 +186,14 @@
                         <input
                             type="text"
                             id="status"
-                            class="input peer px-4 py-2"
+                            class="peer input px-4 py-2"
                             value="{{ __('party_verification.statuses.VERIFIED') }}"
                             readonly
                             tabindex="-1"
                         />
-                        <label for="status" class="label">{{ __('party_verification.status') }}</label>
+                        <label for="status" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('party_verification.status') }}
+                        </label>
                     </div>
 
                     {{-- 3. Reason (live IL enum: MANUAL_DECEASED / MANUAL_NO_DEATH_RECORD) --}}
@@ -191,7 +207,9 @@
                                 {{ __('party_verification.reasons.MANUAL_NO_DEATH_RECORD') }}
                             </option>
                         </select>
-                        <label for="reason" class="label">{{ __('forms.reason_code') }}</label>
+                        <label for="reason" class="label" title="{{ __('ehealth-marking.label') }}">
+                            {{ __('forms.reason_code') }}
+                        </label>
                         @error('reason')
                             <span class="mt-1 text-sm text-red-500">{{ $message }}</span>
                         @enderror
@@ -199,7 +217,7 @@
 
                     {{-- 4. Comment (required by product / Apiary sample) --}}
                     <div class="form-group">
-                        <label for="comment" class="mb-1 block text-sm font-medium text-gray-500 dark:text-gray-400">
+                        <label for="comment" class="mb-1 block text-sm font-medium text-gray-500 dark:text-gray-400" title="{{ __('ehealth-marking.label') }}">
                             {{ __('forms.comment') }}
                         </label>
                         <textarea

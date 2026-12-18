@@ -166,6 +166,7 @@
 
     <x-dialog-drawer x-model="openGrantAccessDrawer" maxWidth="4/5" overlayWidth="100%">
         <x-slot name="title">
+            <x-ehealth-marker scope="mixed" />
             <span class="text-xl font-semibold">{{ __('legal-entity-connection.btn_grant_access') }}</span>
         </x-slot>
 
@@ -186,7 +187,7 @@
                         class="input peer"
                         x-model="clientUuid"
                     />
-                    <label for="client_id" class="label">
+                    <label for="client_id" class="label" title="{{ __('ehealth-marking.label') }}">
                         {{ __('legal-entity-connection.client_id_label_lower') }}
                     </label>
 

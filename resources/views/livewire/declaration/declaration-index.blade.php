@@ -26,57 +26,56 @@
         @endcan
 
         <x-slot name="navigation">
-            <div class="flex">
-                <div class="w-full">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-1">
-                            @icon('search-outline', 'w-4 h-4.5 text-gray-800 dark:text-white')
-                            <p class="default-p">{{ __('declarations.search') }}</p>
-                        </div>
-
-                        @isset($countActive)
-                            <div class="flex items-center gap-4 pl-30">
-                                <p class="default-p">{{ __('declarations.count_active') }}:</p>
-                                <span class="badge-green">{{ $countActive }}</span>
+            <form wire:submit="search">
+                <div class="flex">
+                    <div class="w-full">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-1">
+                                @icon('search-outline', 'w-4 h-4.5 text-gray-800 dark:text-white')
+                                <p class="default-p">{{ __('declarations.search') }}</p>
                             </div>
-                        @endisset
-                    </div>
-                    <div class="mt-1 flex items-end gap-3">
-                        <div class="form-group group top-3 max-w-xs grow">
-                            <input
-                                type="text"
-                                id="searchByName"
-                                placeholder=" "
-                                class="input peer"
-                                wire:model="searchByName"
-                                autocomplete="off"
-                            />
-                            <label for="searchByName" class="label"> {{ __('patients.patient_full_name') }} </label>
+
+                            @isset($countActive)
+                                <div class="flex items-center gap-4 pl-30">
+                                    <p class="default-p">{{ __('declarations.count_active') }}:</p>
+                                    <span class="badge-green">{{ $countActive }}</span>
+                                </div>
+                            @endisset
+                        </div>
+                        <div class="mt-1 flex items-end gap-3">
+                            <div class="form-group group top-3 max-w-xs grow">
+                                <input
+                                    type="text"
+                                    id="searchByName"
+                                    placeholder=" "
+                                    class="input peer"
+                                    wire:model="searchByName"
+                                    autocomplete="off"
+                                />
+                                <label for="searchByName" class="label"> {{ __('patients.patient_full_name') }} </label>
+                            </div>
+
+                            <x-buttons.additional-filters @click="showFilter = ! showFilter" />
                         </div>
 
-                        <x-buttons.additional-filters @click="showFilter = ! showFilter" />
-                    </div>
-
-                    {{-- Show additional filters --}}
-                    <div x-show="showFilter" x-cloak x-transition class="mt-8" x-data="{ openType: false }">
-                        @if (Auth::user()->hasAllowedRole([Role::OWNER, Role::REORGANIZATION_OWNER, Role::ADMIN]))
-                            @include('livewire.declaration.parts.owner-filters')
-                        @else
-                            @include('livewire.declaration.parts.basic-filters')
-                        @endif
+                        {{-- Show additional filters --}}
+                        <div x-show="showFilter" x-cloak x-transition class="mt-8" x-data="{ openType: false }">
+                            @if (Auth::user()->hasAllowedRole([Role::OWNER, Role::REORGANIZATION_OWNER, Role::ADMIN]))
+                                @include('livewire.declaration.parts.owner-filters')
+                            @else
+                                @include('livewire.declaration.parts.basic-filters')
+                            @endif
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="mt-6 mb-9 flex gap-2">
-                <button wire:click.prevent="search" class="button-primary flex items-center gap-2">
-                    @icon('search', 'w-4 h-4')
-                    <span>{{ __('forms.search') }}</span>
-                </button>
-                <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
-                    {{ __('forms.reset_all_filters') }}
-                </button>
-            </div>
+                <div class="mt-6 mb-9 flex gap-2">
+                    <x-buttons.search />
+                    <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
+                        {{ __('forms.reset_all_filters') }}
+                    </button>
+                </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 

@@ -43,6 +43,10 @@
             <div>
                 {{-- Program info --}}
                 @if (!$embedded)
+                    <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
+                        <x-ehealth-marker />
+                        <span x-text="selectedProgram.name"></span>
+                    </h2>
                     <fieldset class="fieldset p-6 sm:p-8">
                         <legend class="legend">
                             {{ __('dictionaries.medical_device.prescription_medication_details') }}
@@ -266,8 +270,11 @@
             maxWidth="3/5"
             topClass="top-[57px]"
             zIndex="46"
-            :title="__('device-requests.patient.participant_details')"
         >
+            <x-slot name="title">
+                <x-ehealth-marker />
+                {{ __('device-requests.patient.participant_details') }}
+            </x-slot>
             <template x-if="selectedParticipant">
                 <fieldset class="fieldset rounded-2xl shadow-none">
                     <legend class="legend" x-text="selectedParticipant.name"></legend>

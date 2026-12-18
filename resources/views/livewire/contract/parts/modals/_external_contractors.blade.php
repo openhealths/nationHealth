@@ -1,37 +1,35 @@
-<x-dialog-modal maxWidth='3xl' class='w-1 h-full' wire:model.live='showModal'>
-    <x-slot name='title'>
-        {{ __('forms.externalContractors') }}
-    </x-slot>
+<x-dialog-modal maxWidth="3xl" class="h-full w-1" wire:model.live="showModal">
+    <x-slot name="title">{{ __('forms.externalContractors') }}</x-slot>
 
-    <x-slot name='content'>
+    <x-slot name="content">
         <x-forms.forms-section-modal submit="addExternalContractors({{ $external_contractor_key }})">
-            <x-slot name='form'>
-                <div class='mb-4.5 flex flex-col gap-6'>
-                    <div class='grid grid-cols-1 gap-9 sm:grid-cols-2'>
-                        <x-forms.form-group class='relative' x-data="{ open: false }">
-                            <x-slot name='label'>
-                                <x-forms.label for='documents_issued_by' class='default-label'>
+            <x-slot name="form">
+                <div class="mb-4.5 flex flex-col gap-6">
+                    <div class="grid grid-cols-1 gap-9 sm:grid-cols-2">
+                        <x-forms.form-group class="relative" x-data="{ open: false }">
+                            <x-slot name="label">
+                                <x-forms.label for="documents_issued_by" class="default-label">
                                     {{ __('forms.edrpou') }} *
                                 </x-forms.label>
                             </x-slot>
-                            <x-slot name='input'>
+                            <x-slot name="input">
                                 <div>
                                     <x-forms.input
-                                        class='default-input'
-                                        x-mask='9999999999'
-                                        wire:model='contract_request.external_contractors.name'
+                                        class="default-input"
+                                        x-mask="9999999999"
+                                        wire:model="contract_request.external_contractors.name"
                                         wire:keyup.debounce.500ms="getLegalEntityApi; open = true"
-                                        id=''
+                                        id=""
                                     />
 
-                                    <div x-show='open' x-ref='dropdown' wire:target='getLegalEntityApi'>
-                                        @if($legalEntityApi)
-                                            <div class='z-10 max-h-96 overflow-auto w-fullabsolute bg-white divide-y divide-gray-100 rounded-lg shadow w-44 dark:bg-gray-700'>
+                                    <div x-show="open" x-ref="dropdown" wire:target="getLegalEntityApi">
+                                        @if ($legalEntityApi)
+                                            <div class="w-fullabsolute z-10 max-h-96 w-44 divide-y divide-gray-100 overflow-auto rounded-lg bg-white shadow dark:bg-gray-700">
                                                 <ul
-                                                    class='py-2 text-sm text-gray-700 dark:text-gray-200'
-                                                    aria-labelledby='dropdownHoverButton'
+                                                    class="py-2 text-sm text-gray-700 dark:text-gray-200"
+                                                    aria-labelledby="dropdownHoverButton"
                                                 >
-                                                    @foreach($legalEntityApi as $legalEntity)
+                                                    @foreach ($legalEntityApi as $legalEntity)
                                                         <li>
                                                             <a
                                                                 x-on:click.prevent="
@@ -39,175 +37,161 @@
                                                                     $wire.set('contract_request.external_contractors.legal_entity_id', '{{ $legalEntity['id'] }}');
                                                                     open = false;
                                                                 "
-                                                                href='#'
-                                                                class='pointer block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white'
+                                                                href="#"
+                                                                class="pointer block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
                                                             >
                                                                 {{ $legalEntity['edrpou'] ?? '' }}
                                                             </a>
                                                         </li>
                                                     @endforeach
                                                 </ul>
-
                                             </div>
                                         @endif
                                     </div>
                                 </div>
                             </x-slot>
                             @error('contract_request.external_contractors.legal_entity.name')
-                            <x-slot name='error'>
-                                <x-forms.error>
-                                    {{ $message }}
-                                </x-forms.error>
-                            </x-slot>
+                                <x-slot name="error">
+                                    <x-forms.error> {{ $message }} </x-forms.error>
+                                </x-slot>
                             @enderror
                         </x-forms.form-group>
                     </div>
 
-                    <div class='grid grid-cols-2 mb-4.5 gap-9 sm:grid-cols-2'>
+                    <div class="mb-4.5 grid grid-cols-2 gap-9 sm:grid-cols-2">
                         <x-forms.form-group>
-                            <x-slot name='label'>
-                                <x-forms.label for='contract_number' class='default-label'>
+                            <x-slot name="label">
+                                <x-forms.label for="contract_number" class="default-label">
                                     {{ __('forms.externalContractorsNumber') }} *
                                 </x-forms.label>
                             </x-slot>
-                            <x-slot name='input'>
+                            <x-slot name="input">
                                 <x-forms.input
-                                    class='default-input'
-                                    wire:model='contract_request.external_contractors.contract.number'
-                                    type='text'
-                                    id='contract_number'
+                                    class="default-input"
+                                    wire:model="contract_request.external_contractors.contract.number"
+                                    type="text"
+                                    id="contract_number"
                                 />
                             </x-slot>
                             @error('contract_request.external_contractors.contract.number')
-                            <x-slot name='error'>
-                                <x-forms.error>
-                                    {{ $message }}
-                                </x-forms.error>
-                            </x-slot>
+                                <x-slot name="error">
+                                    <x-forms.error> {{ $message }} </x-forms.error>
+                                </x-slot>
                             @enderror
                         </x-forms.form-group>
                     </div>
 
-                    <div class='grid grid-cols-2 mb-4.5	gap-9 sm:grid-cols-2'>
+                    <div class="mb-4.5 grid grid-cols-2 gap-9 sm:grid-cols-2">
                         <x-forms.form-group>
-                            <x-slot name='label'>
-                                <x-forms.label for='contract_issued_at' class='default-label'>
+                            <x-slot name="label">
+                                <x-forms.label for="contract_issued_at" class="default-label">
                                     {{ __('forms.externalContractorsIssuedAt') }} *
                                 </x-forms.label>
                             </x-slot>
-                            <x-slot name='input'>
+                            <x-slot name="input">
                                 <x-forms.date
-                                    id='contract_issued_at'
-                                    wire:model='contract_request.external_contractors.contract.issued_at'
+                                    id="contract_issued_at"
+                                    wire:model="contract_request.external_contractors.contract.issued_at"
                                 />
                             </x-slot>
                             @error('contract_request.external_contractors.contract.issued_at')
-                            <x-slot name='error'>
-                                <x-forms.error>
-                                    {{ $message }}
-                                </x-forms.error>
-                            </x-slot>
+                                <x-slot name="error">
+                                    <x-forms.error> {{ $message }} </x-forms.error>
+                                </x-slot>
                             @enderror
                         </x-forms.form-group>
 
                         <x-forms.form-group>
-                            <x-slot name='label'>
-                                <x-forms.label for='contract_expires_at' class='default-label'>
+                            <x-slot name="label">
+                                <x-forms.label for="contract_expires_at" class="default-label">
                                     {{ __('forms.externalContractorsExpiresAt') }} *
                                 </x-forms.label>
                             </x-slot>
-                            <x-slot name='input'>
+                            <x-slot name="input">
                                 <x-forms.date
-                                    id='contract_expires_at'
-                                    wire:model='contract_request.external_contractors.contract.expires_at'
+                                    id="contract_expires_at"
+                                    wire:model="contract_request.external_contractors.contract.expires_at"
                                 />
                             </x-slot>
                             @error('contract_request.external_contractors.contract.expires_at')
-                            <x-slot name='error'>
-                                <x-forms.error>
-                                    {{ $message }}
-                                </x-forms.error>
-                            </x-slot>
+                                <x-slot name="error">
+                                    <x-forms.error> {{ $message }} </x-forms.error>
+                                </x-slot>
                             @enderror
                         </x-forms.form-group>
                     </div>
 
-                    <div class='grid grid-cols-2 mb-4.5	gap-9 sm:grid-cols-2'>
-                        <x-forms.form-group class=''>
-                            <x-slot name='label'>
-                                <x-forms.label for='division' class='default-label'>
+                    <div class="mb-4.5 grid grid-cols-2 gap-9 sm:grid-cols-2">
+                        <x-forms.form-group class="">
+                            <x-slot name="label">
+                                <x-forms.label for="division" class="default-label">
                                     {{ __('forms.division') }} *
                                 </x-forms.label>
                             </x-slot>
-                            <x-slot name='input'>
+                            <x-slot name="input">
                                 <x-forms.select
-                                    class='default-input'
-                                    type='text'
-                                    id='division'
-                                    wire:model='contract_request.external_contractors.divisions.id'
+                                    class="default-input"
+                                    type="text"
+                                    id="division"
+                                    wire:model="contract_request.external_contractors.divisions.id"
                                     wire:change="getHealthcareServices($event.target.value,)"
                                 >
-                                    <x-slot name='option'>
-                                        <option value=''>{{ __('forms.select') }}</option>
-                                        @foreach($divisions as $k=>$division )
-                                            <option value="{{ $division->uuid }}">
-                                                {{ $division->name }}
-                                            </option>
+                                    <x-slot name="option">
+                                        <option value="">{{ __('forms.select') }}</option>
+                                        @foreach ($divisions as $k => $division)
+                                            <option value="{{ $division->uuid }}">{{ $division->name }}</option>
                                         @endforeach
                                     </x-slot>
                                 </x-forms.select>
                             </x-slot>
                             @error('contract_request.external_contractors.divisions.name')
-                            <x-slot name='error'>
-                                <x-forms.error>
-                                    {{ $message }}
-                                </x-forms.error>
-                            </x-slot>
+                                <x-slot name="error">
+                                    <x-forms.error> {{ $message }} </x-forms.error>
+                                </x-slot>
                             @enderror
                         </x-forms.form-group>
 
-                        <x-forms.form-group class=''>
-                            <x-slot name='label'>
+                        <x-forms.form-group class="">
+                            <x-slot name="label">
                                 <x-forms.label for='division_external_contractors_medical_service" class="default-label'>
                                     {{ __('forms.medical_service') }} *
                                 </x-forms.label>
                             </x-slot>
-                            <x-slot name='input'>
+                            <x-slot name="input">
                                 <x-forms.select
-                                    class='default-input'
-                                    wire:model='contract_request.external_contractors.divisions.medical_service'
-                                    type='text'
-                                    id='division_external_contractors_medical_service'
+                                    class="default-input"
+                                    wire:model="contract_request.external_contractors.divisions.medical_service"
+                                    type="text"
+                                    id="division_external_contractors_medical_service"
                                 >
-                                    <x-slot name='option'>
-                                        <option  value=''>{{ __('forms.select') }}</option>
-                                        <option  value="PMD_1">{{ __('contracts.pmd_service') }}</option>
+                                    <x-slot name="option">
+                                        <option value="">{{ __('forms.select') }}</option>
+                                        <option value="PMD_1">{{ __('contracts.pmd_service') }}</option>
                                     </x-slot>
                                 </x-forms.select>
-
                             </x-slot>
                             @error('contract_request.external_contractors.divisions.medical_service')
-                            <x-slot name='error'>
-                                <x-forms.error>
-                                    {{ $message }}
-                                </x-forms.error>
-                            </x-slot>
+                                <x-slot name="error">
+                                    <x-forms.error> {{ $message }} </x-forms.error>
+                                </x-slot>
                             @enderror
                         </x-forms.form-group>
-
                     </div>
                 </div>
 
-                <div class='mt-6 flex flex-col gap-6 xl:flex-row justify-between items-center'>
-                    <div class='xl:w-1/4 text-left'>
-                        <x-secondary-button wire:click='closeModal()'>
+                <div class="mt-6 flex flex-col items-center justify-between gap-6 xl:flex-row">
+                    <div class="text-left xl:w-1/4">
+                        <button type="button" class="button-minor" wire:click="closeModal()">
                             {{ __('forms.close') }}
-                        </x-secondary-button>
+                        </button>
                     </div>
-                    <div class='xl:w-1/4 text-right'>
-                        <x-button type='submit' class='text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 dark:bg-blue-600 dark:hover:bg-blue-700 focus:outline-none dark:focus:ring-blue-800'>
+                    <div class="text-right xl:w-1/4">
+                        <button
+                            type="submit"
+                            class="me-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 focus:outline-none dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
+                        >
                             {{ __('forms.add') }}
-                        </x-button>
+                        </button>
                     </div>
                 </div>
             </x-slot>

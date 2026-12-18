@@ -5,9 +5,18 @@
         close() {
             this.show = false;
             this.$wire.closeDeactivation();
+        },
+
+        closeOnEscape(event) {
+            if (!this.show || event.target.datepicker?.picker?.active) {
+                return;
+            }
+
+            event.stopPropagation();
+            this.close();
         }
     }"
-     @keydown.escape.window="show && close()"
+     @keydown.escape.window.capture="closeOnEscape($event)"
      wire:ignore.self
      class="relative z-[9999]"
 >
@@ -95,12 +104,7 @@
                                             wire:loading.attr="disabled"
                                             class="inline-flex justify-center rounded-lg border border-transparent bg-red-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
                                     >
-                                        <span wire:loading.remove wire:target="deactivate">
-                                            {{ __('forms.deactivate') }}
-                                        </span>
-                                        <span wire:loading wire:target="deactivate">
-                                            ...
-                                        </span>
+                                        {{ __('forms.deactivate') }}
                                     </button>
                                 </div>
                             @endif

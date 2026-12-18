@@ -5,7 +5,7 @@
         </x-slot>
 
         <x-slot name="navigation">
-            <div class="flex flex-col gap-4 max-w-sm">
+            <form wire:submit="search" class="flex flex-col gap-4 max-w-sm">
                 <div class="flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
                     @icon('search-outline', 'w-4.5 h-4.5')
                     <p>{{ __('dictionaries.condition_diagnose.search_title') }}</p>
@@ -33,24 +33,22 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" wire:click="search" class="button-primary flex items-center gap-2">
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
+                    <x-buttons.search />
                     <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
                         {{ __('forms.reset_all_filters') }}
                     </button>
                 </div>
-            </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 
     @nonempty($diagnoseDetails)
     <section class="shift-content pl-3.5 mt-6 max-w-[1280px]">
-        <fieldset class="fieldset p-6 sm:p-8">
-            <legend class="legend">
+        <section class="fieldset p-6 sm:p-8">
+            <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
+                <x-ehealth-marker />
                 {{ $diagnoseDetails['code'] }} - {{ $diagnoseDetails['name'] }}
-            </legend>
+            </h2>
 
             <div class="space-y-2 text-gray-900 dark:text-gray-100">
                 @foreach($diagnoseDetails['diagnoses_group_codes'] as $code)
@@ -62,7 +60,7 @@
                     </p>
                 @endforeach
             </div>
-        </fieldset>
+        </section>
     </section>
     @endnonempty
 

@@ -19,6 +19,9 @@
     title="{{ __('specimens.specimen') }} {{ data_get($specimen, 'accessionIdentifier') }}"
     activeTab="specimens"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <x-slot name="headerActions">
         <x-buttons.sync wire:click.prevent="sync" />
     </x-slot>
@@ -31,7 +34,7 @@
                     <input
                         type="text"
                         id="specimenType"
-                        class="input peer"
+                        class="peer input"
                         value="{{ $this->dictionaryLabel($specimen, 'type') }}"
                         disabled
                     />
@@ -41,7 +44,7 @@
                     <input
                         type="text"
                         id="specimenCondition"
-                        class="input peer"
+                        class="peer input"
                         value="{{ $this->dictionaryLabel($specimen, 'condition') }}"
                         disabled
                     />
@@ -53,7 +56,7 @@
                     <input
                         type="text"
                         id="specimenTypeText"
-                        class="input peer"
+                        class="peer input"
                         value="{{ data_get($specimen, 'type.text') ?? '-' }}"
                         disabled
                     />
@@ -66,7 +69,7 @@
                     <input
                         type="text"
                         id="specimenConditionText"
-                        class="input peer"
+                        class="peer input"
                         value="{{ data_get($specimen, 'condition.text') ?? '-' }}"
                         disabled
                     />
@@ -80,7 +83,7 @@
                     <input
                         type="text"
                         id="specimenAccessionIdentifier"
-                        class="input peer"
+                        class="peer input"
                         value="{{ data_get($specimen, 'accessionIdentifier') ?? '-' }}"
                         disabled
                     />
@@ -92,7 +95,7 @@
                             <input
                                 type="text"
                                 id="specimenReceivedDate"
-                                class="datepicker-input with-leading-icon input peer w-full"
+                                class="datepicker-input with-leading-icon peer input w-full"
                                 value="{{ $receivedDate ?: '-' }}"
                                 disabled
                             />
@@ -111,7 +114,7 @@
                             <input
                                 type="text"
                                 id="specimenReceivedTime"
-                                class="input peer w-full pr-1! pl-0! text-right"
+                                class="peer input w-full pr-1! pl-0! text-right"
                                 value="{{ $receivedTime }}"
                                 disabled
                             />
@@ -126,7 +129,7 @@
                             <input
                                 type="text"
                                 id="specimenInsertedDate"
-                                class="datepicker-input with-leading-icon input peer w-full"
+                                class="datepicker-input with-leading-icon peer input w-full"
                                 value="{{ $insertedDate ?: '-' }}"
                                 disabled
                             />
@@ -145,7 +148,7 @@
                             <input
                                 type="text"
                                 id="specimenInsertedTime"
-                                class="input peer w-full pr-1! pl-0! text-right"
+                                class="peer input w-full pr-1! pl-0! text-right"
                                 value="{{ $insertedTime }}"
                                 disabled
                             />
@@ -158,7 +161,7 @@
                             <input
                                 type="text"
                                 id="specimenUpdatedDate"
-                                class="datepicker-input with-leading-icon input peer w-full"
+                                class="datepicker-input with-leading-icon peer input w-full"
                                 value="{{ $updatedDate ?: '-' }}"
                                 disabled
                             />
@@ -177,7 +180,7 @@
                             <input
                                 type="text"
                                 id="specimenUpdatedTime"
-                                class="input peer w-full pr-1! pl-0! text-right"
+                                class="peer input w-full pr-1! pl-0! text-right"
                                 value="{{ $updatedTime }}"
                                 disabled
                             />
@@ -190,7 +193,7 @@
                     <input
                         type="text"
                         id="specimenStatus"
-                        class="input peer"
+                        class="peer input"
                         value="{{ SpecimenStatus::from(data_get($specimen, 'status'))->label() }}"
                         disabled
                     />
@@ -200,7 +203,7 @@
                     <input
                         type="text"
                         id="specimenStatusReason"
-                        class="input peer"
+                        class="peer input"
                         value="{{ $this->dictionaryLabel($specimen, 'statusReason') }}"
                         disabled
                     />
@@ -212,7 +215,7 @@
                     <input
                         type="text"
                         id="specimenRequest"
-                        class="input peer"
+                        class="peer input"
                         value="{{ collect(data_get($specimen, 'request', []))->pluck('value')->implode(', ') ?: '-' }}"
                         disabled
                     />
@@ -222,7 +225,7 @@
                     <input
                         type="text"
                         id="specimenParent"
-                        class="input peer"
+                        class="peer input"
                         value="{{ collect(data_get($specimen, 'parent', []))->pluck('value')->implode(', ') ?: '-' }}"
                         disabled
                     />
@@ -234,7 +237,7 @@
                     <input
                         type="text"
                         id="specimenManagingOrganization"
-                        class="input peer"
+                        class="peer input"
                         value="{{ data_get($specimen, 'managingOrganization.displayValue') ?? data_get($specimen, 'managingOrganization.value') ?? '-' }}"
                         disabled
                     />
@@ -246,7 +249,7 @@
                     <input
                         type="text"
                         id="specimenRegisteredBy"
-                        class="input peer"
+                        class="peer input"
                         value="{{ data_get($specimen, 'registeredBy.displayValue') ?? data_get($specimen, 'registeredBy.value') ?? '-' }}"
                         disabled
                     />
@@ -261,7 +264,7 @@
                     <input
                         type="text"
                         id="specimenContext"
-                        class="input peer"
+                        class="peer input"
                         value="{{ data_get($specimen, 'context.value') ?? '-' }}"
                         disabled
                     />
@@ -293,7 +296,7 @@
                     <input
                         type="text"
                         id="collectionCollector"
-                        class="input peer"
+                        class="peer input"
                         value="{{ data_get($specimen, 'collection.collector.displayValue') ?? data_get($specimen, 'collection.collector.value') ?? '-' }}"
                         disabled
                     />
@@ -304,7 +307,7 @@
                         <input
                             type="text"
                             id="collectionCollectedAt"
-                            class="datepicker-input with-leading-icon input peer"
+                            class="datepicker-input with-leading-icon peer input"
                             value="{{ $collectedAt ?: '-' }}"
                             disabled
                         />
@@ -319,7 +322,7 @@
                     <input
                         type="text"
                         id="collectionMethod"
-                        class="input peer"
+                        class="peer input"
                         value="{{ $this->dictionaryLabel($specimen, 'collection.method') }}"
                         disabled
                     />
@@ -330,7 +333,7 @@
                         <input
                             type="text"
                             id="collectionDurationValue"
-                            class="input peer"
+                            class="peer input"
                             value="{{ data_get($specimen, 'collection.duration.value') ?? '-' }}"
                             disabled
                         />
@@ -344,7 +347,7 @@
                         <input
                             type="text"
                             id="collectionDurationUnit"
-                            class="input peer"
+                            class="peer input"
                             value="{{ data_get($specimen, 'collection.duration.unit') }}"
                             disabled
                         />
@@ -356,7 +359,7 @@
                     <input
                         type="text"
                         id="collectionBodySite"
-                        class="input peer"
+                        class="peer input"
                         value="{{ $this->dictionaryLabel($specimen, 'collection.bodySite') }}"
                         disabled
                     />
@@ -367,7 +370,7 @@
                         <input
                             type="text"
                             id="collectionQuantityValue"
-                            class="input peer"
+                            class="peer input"
                             value="{{ data_get($specimen, 'collection.quantity.value') ?? '-' }}"
                             disabled
                         />
@@ -378,7 +381,7 @@
                         <input
                             type="text"
                             id="collectionQuantityUnit"
-                            class="input peer"
+                            class="peer input"
                             value="{{ data_get($specimen, 'collection.quantity.unit') }}"
                             disabled
                         />
@@ -390,7 +393,7 @@
                     <input
                         type="text"
                         id="collectionProcedure"
-                        class="input peer"
+                        class="peer input"
                         value="{{ data_get($specimen, 'collection.procedure.value') ?? '-' }}"
                         disabled
                     />
@@ -403,7 +406,7 @@
                     <input
                         type="text"
                         id="collectionFastingStatus"
-                        class="input peer"
+                        class="peer input"
                         value="{{ $this->dictionaryLabel($specimen, 'collection.fastingStatusCodeableConcept') }}"
                         disabled
                     />
@@ -420,7 +423,7 @@
                         <input
                             type="text"
                             id="container{{ $loop->index }}Identifier"
-                            class="input peer"
+                            class="peer input"
                             value="{{ data_get($container, 'identifier') }}"
                             disabled
                         />
@@ -433,8 +436,8 @@
                         <input
                             type="text"
                             id="container{{ $loop->index }}Type"
-                            class="input peer"
-                            value="{{ $this->dictionaryLabel($container, 'type') }}"
+                            class="peer input"
+                            value="{{ $this->dictionaryLabel($container, 'type', $specimen) }}"
                             disabled
                         />
                         <label
@@ -448,7 +451,7 @@
                         <input
                             type="text"
                             id="container{{ $loop->index }}Description"
-                            class="input peer"
+                            class="peer input"
                             value="{{ data_get($container, 'description') ?? '-' }}"
                             disabled
                         />
@@ -460,7 +463,7 @@
                         <input
                             type="text"
                             id="container{{ $loop->index }}TypeText"
-                            class="input peer"
+                            class="peer input"
                             value="{{ data_get($container, 'type.text') ?? '-' }}"
                             disabled
                         />
@@ -474,8 +477,8 @@
                         <input
                             type="text"
                             id="container{{ $loop->index }}Additive"
-                            class="input peer"
-                            value="{{ $this->dictionaryLabel($container, 'additiveCodeableConcept') }}"
+                            class="peer input"
+                            value="{{ $this->dictionaryLabel($container, 'additiveCodeableConcept', $specimen) }}"
                             disabled
                         />
                         <label
@@ -488,7 +491,7 @@
                             <input
                                 type="text"
                                 id="container{{ $loop->index }}CapacityValue"
-                                class="input peer"
+                                class="peer input"
                                 value="{{ data_get($container, 'capacity.value') ?? '-' }}"
                                 disabled
                             />
@@ -504,7 +507,7 @@
                             <input
                                 type="text"
                                 id="container{{ $loop->index }}CapacityUnit"
-                                class="input peer"
+                                class="peer input"
                                 value="{{ data_get($container, 'capacity.unit') }}"
                                 disabled
                             />
@@ -516,7 +519,7 @@
                         <input
                             type="text"
                             id="container{{ $loop->index }}AdditiveText"
-                            class="input peer"
+                            class="peer input"
                             value="{{ data_get($container, 'additiveCodeableConcept.text') ?? '-' }}"
                             disabled
                         />
@@ -529,7 +532,7 @@
                             <input
                                 type="text"
                                 id="container{{ $loop->index }}QuantityValue"
-                                class="input peer"
+                                class="peer input"
                                 value="{{ data_get($container, 'specimenQuantity.value') ?? '-' }}"
                                 disabled
                             />
@@ -545,7 +548,7 @@
                             <input
                                 type="text"
                                 id="container{{ $loop->index }}QuantityUnit"
-                                class="input peer"
+                                class="peer input"
                                 value="{{ data_get($container, 'specimenQuantity.unit') }}"
                                 disabled
                             />

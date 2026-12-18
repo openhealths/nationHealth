@@ -53,7 +53,7 @@ class EncounterView extends BasePatientComponent
         'eHealth/encounter_admit_source',
         'eHealth/encounter_re_admission',
         'eHealth/encounter_discharge_disposition',
-        'eHealth/encounter_discharge_department'
+        'eHealth/encounter_discharge_department',
     ];
 
     /**
@@ -69,11 +69,11 @@ class EncounterView extends BasePatientComponent
         LegalEntity $legalEntity,
         ?Person $person = null,
         ?Preperson $preperson = null,
-        ?Encounter $encounter = null
+        ?Encounter $encounter = null,
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($encounter->ehealth_inserted_at);
 
         $this->encounterId = $encounter->id;
         $this->encounterUuid = $encounter->uuid;
@@ -135,7 +135,7 @@ class EncounterView extends BasePatientComponent
     public function render(): View
     {
         return view('livewire.encounter.encounter-view')->with([
-            'encounter' => $this->encounter()
+            'encounter' => $this->encounter(),
         ]);
     }
 }

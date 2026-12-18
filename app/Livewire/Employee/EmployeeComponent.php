@@ -15,14 +15,17 @@ use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Livewire\Actions\Logout;
+use App\Livewire\Employee\Forms\EmployeeDeactivationForm;
+use App\Livewire\Employee\Forms\EmployeeForm as Form;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
-use App\Livewire\Actions\Logout;
 use App\Models\LegalEntity;
 use App\Models\Role as ModelsRole;
 use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\FormTrait;
+use Carbon\CarbonInterface;
 use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -31,8 +34,6 @@ use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use App\Livewire\Employee\Forms\EmployeeDeactivationForm;
-use App\Livewire\Employee\Forms\EmployeeForm as Form;
 use Log;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -83,7 +84,7 @@ abstract class EmployeeComponent extends Component
     public ?array $dictionaryNames = [
         'PHONE_TYPE', 'COUNTRY', 'SETTLEMENT_TYPE', 'SPECIALITY_TYPE', 'DIVISION_TYPE',
         'SPECIALITY_LEVEL', 'GENDER', 'QUALIFICATION_TYPE', 'SCIENCE_DEGREE', 'DOCUMENT_TYPE',
-        'SPEC_QUALIFICATION_TYPE', 'EMPLOYEE_TYPE', 'POSITION', 'EDUCATION_DEGREE'
+        'SPEC_QUALIFICATION_TYPE', 'EMPLOYEE_TYPE', 'POSITION', 'EDUCATION_DEGREE',
     ];
 
     #[Locked]
@@ -91,35 +92,48 @@ abstract class EmployeeComponent extends Component
 
     /**
      * This is the single, public method that child components will call.
+     *
+     * @param  CarbonInterface|string|null  $at  Creation moment of the employee or request shown, for the wording of its codes
+     * @return void
      */
-    public function loadDictionaries(): void
+    public function loadDictionaries(CarbonInterface|string|null $at = null): void
     {
-        $this->getDictionary();
+        $this->getDictionary($at);
     }
 
     /**
      * The protected getDictionary method contains the implementation.
+     * A page of a stored employee or request passes the moment it was created and only shows it, so all of its codes
+     * keep the wording they had then, and a code withdrawn since is named as well.
+     *
+     * @param  CarbonInterface|string|null  $at  Creation moment of the employee or request shown, for the wording of its codes
+     * @return void
      */
-    protected function getDictionary(): void
+    protected function getDictionary(CarbonInterface|string|null $at = null): void
     {
         $catalogue = dictionary()->basics();
         $this->dictionaries = [];
         $missingDictionaries = false;
         foreach ($this->dictionaryNames ?? [] as $name) {
-            $this->dictionaries[$name] = $this->form->activeOptions($name);
+            $this->dictionaries[$name] = blank($at) ? $this->form->activeOptions($name) : [];
             $missingDictionaries = $missingDictionaries || !$catalogue->contains('name', $name);
         }
 
         $labelNames = array_intersect(
-            array_merge(array_keys(Form::ROLE_DICTIONARIES), self::LABEL_DICTIONARIES),
-            $catalogue->pluck('name')->all()
+            array_merge(blank($at) ? array_keys(Form::ROLE_DICTIONARIES) : ($this->dictionaryNames ?? []), self::LABEL_DICTIONARIES),
+            $catalogue->pluck('name')->all(),
         );
         $this->dictionaries = array_replace(
             $this->dictionaries,
-            $catalogue->getMultipleFormatted($labelNames, onlyActive: false)->toArray()
+            $catalogue->getMultipleFormatted($labelNames, onlyActive: false, at: $at)->toArray(),
         );
-        $this->dictionaries['EMPLOYEE_TYPE'] = $this->form->employeeTypes();
-        $this->filterEmployeeDocumentTypes();
+
+        // The employee types allowed for the legal entity and the document types a request accepts now restrict only
+        // the choices; a stored employee or request keeps the names of the types it was created with
+        if (blank($at)) {
+            $this->dictionaries['EMPLOYEE_TYPE'] = $this->form->employeeTypes();
+            $this->filterEmployeeDocumentTypes();
+        }
 
         if ($missingDictionaries) {
             session()->flash('error', __('employees.dictionaries_unavailable'));
@@ -197,7 +211,7 @@ abstract class EmployeeComponent extends Component
 
         $this->dictionaries['DOCUMENT_TYPE'] = array_intersect_key(
             $this->dictionaries['DOCUMENT_TYPE'] ?? [],
-            array_flip($allowedTypes)
+            array_flip($allowedTypes),
         );
     }
 
@@ -288,7 +302,7 @@ abstract class EmployeeComponent extends Component
             DB::transaction(static function () use ($employee, $validatedData): void {
                 Repository::employee()->updateEmployeeData(
                     $employee,
-                    objectMapper()->map($validatedData['employee'], EmployeeData::class)
+                    objectMapper()->map($validatedData['employee'], EmployeeData::class),
                 );
 
                 Repository::employee()->updateDetails(
@@ -299,7 +313,7 @@ abstract class EmployeeComponent extends Component
                     $validatedData['educations'] ?? null,
                     $validatedData['specialities'] ?? null,
                     $validatedData['qualifications'] ?? null,
-                    $validatedData['scienceDegree'] ?? null
+                    $validatedData['scienceDegree'] ?? null,
                 );
             });
 
@@ -307,7 +321,7 @@ abstract class EmployeeComponent extends Component
 
             $this->dispatch('flashMessage', [
                 'message' => __('employees.sync.employee_updated'),
-                'type' => 'success'
+                'type' => 'success',
             ]);
 
             return true;
@@ -315,24 +329,24 @@ abstract class EmployeeComponent extends Component
         } catch (EHealthConnectionException|EHealthValidationException|EHealthResponseException $e) {
             Log::error('Single Employee Sync Failed: eHealth request', [
                 'employee_id' => $employee->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             $this->dispatch('flashMessage', [
                 'message' => __('employees.sync.ehealth_error', ['error' => $e->getMessage()]),
-                'type' => 'error'
+                'type' => 'error',
             ]);
 
             return false;
         } catch (Exception $e) {
             Log::error('Single Employee Sync Failed', [
                 'employee_id' => $employee->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             $this->dispatch('flashMessage', [
                 'message' => __('employees.sync.employee_error', ['error' => $e->getMessage()]),
-                'type' => 'error'
+                'type' => 'error',
             ]);
 
             return false;
@@ -376,7 +390,7 @@ abstract class EmployeeComponent extends Component
                         [
                             'status' => RequestStatus::APPROVED,
                             'applied_at' => now(),
-                        ]
+                        ],
                     );
                     $request->revision?->update(['status' => RevisionStatus::APPLIED]);
 
@@ -386,7 +400,7 @@ abstract class EmployeeComponent extends Component
                         [
                             'status' => $newStatus,
                             'applied_at' => now(),
-                        ]
+                        ],
                     );
                 }
 
@@ -402,11 +416,11 @@ abstract class EmployeeComponent extends Component
     {
         return array_any(
             $this->form->documents,
-            fn ($document) => !empty($document['number']) && in_array(
+            fn($document) => !empty($document['number']) && in_array(
                 $document['type'] ?? null,
                 config('ehealth.no_tax_id_document_types', []),
-                true
-            )
+                true,
+            ),
         );
     }
 
@@ -510,7 +524,7 @@ abstract class EmployeeComponent extends Component
 
             Repository::employee()->updateEmployeeData(
                 $employee,
-                objectMapper()->map($validatedData['employee'], EmployeeData::class)
+                objectMapper()->map($validatedData['employee'], EmployeeData::class),
             );
         } catch (Exception $exception) {
             Log::error('Employee deactivation failed', [
@@ -579,9 +593,7 @@ abstract class EmployeeComponent extends Component
      *
      * @return void
      */
-    protected function redirectAfterDeactivation(): void
-    {
-    }
+    protected function redirectAfterDeactivation(): void {}
 
     /**
      * Close the deactivation dialog and reset its form.
@@ -638,12 +650,12 @@ abstract class EmployeeComponent extends Component
                 Auth::shouldUse($savedGuard);
             }
 
-            $user->unsetRelation('roles')->unsetRelation('permissions');
+            $user->unsetRelation('roles')->load('permissions');
             $user->syncPermissions(
                 $user->getDirectPermissions()->pluck('name')
                     ->intersect($user->getPermissionsViaRoles()->pluck('name'))
                     ->values()
-                    ->all()
+                    ->all(),
             );
             $user->unsetRelation('roles')->unsetRelation('permissions');
         }

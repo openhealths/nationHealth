@@ -31,136 +31,131 @@
             class="mt-6 w-full"
             x-data="{ showAdditionalParams: $wire.entangle('showAdditionalParams'), deletingUuid: '' }"
         >
-            <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
-                @icon('search-outline', 'w-4.5 h-4.5')
-                <p>{{ __('encounters.search') }}</p>
-            </div>
+            <form wire:submit="search">
+                <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
+                    @icon('search-outline', 'w-4.5 h-4.5')
+                    <p>{{ __('encounters.search') }}</p>
+                </div>
 
-            <div class="form-row-3 mb-6">
-                <div class="form-group group">
-                    <div class="datepicker-wrapper">
-                        <input
-                            wire:model="filterStartDateRange"
-                            type="text"
-                            name="filterStartDateRange"
-                            id="filterStartDateRange"
-                            class="daterangepicker-uk with-leading-icon input peer w-full @error('filterStartDateRange') input-error @enderror"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label for="filterStartDateRange" class="wrapped-label">
-                            {{ __('forms.filter_period_start_range') }}
-                        </label>
+                <div class="form-row-3 mb-6">
+                    <div class="form-group group">
+                        <div class="datepicker-wrapper">
+                            <input
+                                wire:model="filterStartDateRange"
+                                type="text"
+                                name="filterStartDateRange"
+                                id="filterStartDateRange"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterStartDateRange') input-error @enderror"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label for="filterStartDateRange" class="wrapped-label">
+                                {{ __('forms.filter_period_start_range') }}
+                            </label>
+                        </div>
+
+                        @error('filterStartDateRange')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    @error('filterStartDateRange')
-                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                    @enderror
-                </div>
+                    <div class="form-group group">
+                        <div class="datepicker-wrapper">
+                            <input
+                                wire:model="filterEndDateRange"
+                                type="text"
+                                name="filterEndDateRange"
+                                id="filterEndDateRange"
+                                class="daterangepicker-uk with-leading-icon input peer w-full @error('filterEndDateRange') input-error @enderror"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label for="filterEndDateRange" class="wrapped-label">
+                                {{ __('forms.filter_period_end_range') }}
+                            </label>
+                        </div>
 
-                <div class="form-group group">
-                    <div class="datepicker-wrapper">
-                        <input
-                            wire:model="filterEndDateRange"
-                            type="text"
-                            name="filterEndDateRange"
-                            id="filterEndDateRange"
-                            class="daterangepicker-uk with-leading-icon input peer w-full @error('filterEndDateRange') input-error @enderror"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label for="filterEndDateRange" class="wrapped-label">
-                            {{ __('forms.filter_period_end_range') }}
-                        </label>
+                        @error('filterEndDateRange')
+                            <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    @error('filterEndDateRange')
-                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                    @enderror
+                    <x-forms.combobox
+                        :options="$episodes"
+                        bind="filterEpisodeId"
+                        bindValue="uuid"
+                        bindParam="name"
+                        allow-custom
+                        :label="__('episodes.plural')"
+                    />
                 </div>
 
-                <x-forms.combobox
-                    :options="$episodes"
-                    bind="filterEpisodeId"
-                    bindValue="uuid"
-                    bindParam="name"
-                    allow-custom
-                    :label="__('episodes.plural')"
-                />
-            </div>
+                <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex flex-wrap gap-2">
+                        <x-buttons.search />
+                        <button
+                            type="button"
+                            wire:click="resetFilters"
+                            class="button-primary-outline-red px-5 py-2.5 text-sm"
+                        >
+                            {{ __('forms.reset_all_filters') }}
+                        </button>
+                        <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
+                    </div>
 
-            <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        wire:click="search"
-                        class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                    >
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
-                    <button
-                        type="button"
-                        wire:click="resetFilters"
-                        class="button-primary-outline-red px-5 py-2.5 text-sm"
-                    >
-                        {{ __('forms.reset_all_filters') }}
-                    </button>
-                    <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
-                </div>
+                    <div class="relative" x-data="{ openGroupActions: false }" @click.outside="openGroupActions = false">
+                        <button
+                            type="button"
+                            @click="openGroupActions = ! openGroupActions"
+                            class="button-primary-outline px-5 py-2.5 text-sm"
+                        >
+                            {{ __('forms.group_actions') }}
+                        </button>
 
-                <div class="relative" x-data="{ openGroupActions: false }" @click.outside="openGroupActions = false">
-                    <button
-                        type="button"
-                        @click="openGroupActions = ! openGroupActions"
-                        class="button-primary-outline px-5 py-2.5 text-sm"
-                    >
-                        {{ __('forms.group_actions') }}
-                    </button>
-
-                    <div
-                        x-show="openGroupActions"
-                        x-transition
-                        x-cloak
-                        class="absolute top-full right-0 z-10 mt-2 w-60 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
-                    >
-                        <div class="py-1">
-                            <button
-                                type="button"
-                                @click="openGroupActions = false"
-                                class="dropdown-button flex! w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                            >
-                                <span class="text-gray-500">
-                                    @icon('close', 'w-4 h-4')
-                                </span>
-                                {{ __('patients.revoke_access') }}
-                            </button>
+                        <div
+                            x-show="openGroupActions"
+                            x-transition
+                            x-cloak
+                            class="absolute top-full right-0 z-10 mt-2 w-60 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                        >
+                            <div class="py-1">
+                                <button
+                                    type="button"
+                                    @click="openGroupActions = false"
+                                    class="dropdown-button flex! w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                >
+                                    <span class="text-gray-500">
+                                        @icon('close', 'w-4 h-4')
+                                    </span>
+                                    {{ __('patients.revoke_access') }}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <div x-show="showAdditionalParams" x-transition x-cloak>
-                <div class="form-row-3 mb-9">
-                    <x-forms.combobox
-                        :options="$incomingReferrals"
-                        bind="filterIncomingReferralId"
-                        bindValue="uuid"
-                        bindParam="displayValue"
-                        allow-custom
-                        :label="__('encounters.incoming_referral')"
-                    />
+                <div x-show="showAdditionalParams" x-transition x-cloak>
+                    <div class="form-row-3 mb-9">
+                        <x-forms.combobox
+                            :options="$incomingReferrals"
+                            bind="filterIncomingReferralId"
+                            bindValue="uuid"
+                            bindParam="displayValue"
+                            allow-custom
+                            :label="__('encounters.incoming_referral')"
+                        />
 
-                    <x-forms.combobox
-                        :options="$originEpisodes"
-                        bind="filterOriginEpisodeId"
-                        bindValue="uuid"
-                        bindParam="displayValue"
-                        allow-custom
-                        :label="__('encounters.origin_episode')"
-                    />
+                        <x-forms.combobox
+                            :options="$originEpisodes"
+                            bind="filterOriginEpisodeId"
+                            bindValue="uuid"
+                            bindParam="displayValue"
+                            allow-custom
+                            :label="__('encounters.origin_episode')"
+                        />
+                    </div>
                 </div>
-            </div>
+            </form>
 
             <div class="space-y-4">
                 @forelse ($this->paginatedEncounters->items() as $encounter)

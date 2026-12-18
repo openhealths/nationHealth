@@ -148,17 +148,6 @@ class HealthcareServiceIndex extends Component
     }
 
     /**
-     * Dictionary labels for the table, including inactive values of services saved earlier.
-     *
-     * @return array
-     */
-    #[Computed]
-    public function dictionaryLabels(): array
-    {
-        return dictionary()->basics()->getMultipleFormatted($this->dictionaryNames, onlyActive: false)->toArray();
-    }
-
-    /**
      * Divisions of the current legal entity to filter by. The search sends the division's uuid, so a draft without one
      * isn't offered.
      *

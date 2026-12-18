@@ -26,13 +26,13 @@
                             wire:model="form.person.emergencyContact.firstName"
                             type="text"
                             name="emergencyContactFirstName"
-                            id="emergencyContactFirstName"
+                            id="prepersonEmergencyContactFirstName"
                             class="input peer @error('form.person.emergencyContact.firstName') input-error @enderror"
                             placeholder=" "
                             :required="showContactPerson"
                             autocomplete="off"
                         />
-                        <label for="emergencyContactFirstName" class="label">
+                        <label for="prepersonEmergencyContactFirstName" class="label">
                             {{ __('forms.first_name') }}
                         </label>
                         <button
@@ -53,13 +53,13 @@
                             wire:model="form.person.emergencyContact.lastName"
                             type="text"
                             name="emergencyContactLastName"
-                            id="emergencyContactLastName"
+                            id="prepersonEmergencyContactLastName"
                             class="input peer @error('form.person.emergencyContact.lastName') input-error @enderror"
                             placeholder=" "
                             :required="showContactPerson"
                             autocomplete="off"
                         />
-                        <label for="emergencyContactLastName" class="label">
+                        <label for="prepersonEmergencyContactLastName" class="label">
                             {{ __('forms.last_name') }}
                         </label>
                         <button
@@ -80,12 +80,12 @@
                             wire:model="form.person.emergencyContact.secondName"
                             type="text"
                             name="emergencyContactSecondName"
-                            id="emergencyContactSecondName"
+                            id="prepersonEmergencyContactSecondName"
                             class="input peer @error('form.person.emergencyContact.secondName') input-error @enderror"
                             placeholder=" "
                             autocomplete="off"
                         />
-                        <label for="emergencyContactSecondName" class="label">
+                        <label for="prepersonEmergencyContactSecondName" class="label">
                             {{ __('forms.second_name') }}
                         </label>
                         <button

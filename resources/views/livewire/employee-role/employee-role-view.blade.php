@@ -1,7 +1,11 @@
 @use(App\Enums\EmployeeRole\Status)
 
 @php
-    $specialityLabel = $this->dictionaryLabels['SPECIALITY_TYPE'][$employeeRole->healthcareService->specialityType ?? ''] ?? '-';
+    $specialityLabel = dictionary()->basics()->descriptionAt(
+        'SPECIALITY_TYPE',
+        $employeeRole->healthcareService?->specialityType,
+        $employeeRole->healthcareService?->ehealthInsertedAt,
+    ) ?? '-';
 @endphp
 
 <section class="shift-content section-form w-full max-w-7xl">
@@ -15,6 +19,9 @@
                 ['label' => __('employee-roles.details')],
             ]"
         >
+            <x-slot name="titleMarker">
+                <x-ehealth-marker />
+            </x-slot>
             <x-slot name="actions">
                 @can('sync', $employeeRole)
                     <x-buttons.sync wire:click.prevent="sync" wire:loading.attr="disabled" />

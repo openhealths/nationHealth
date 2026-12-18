@@ -9,6 +9,9 @@
     x-on:open-request-preview-modal.window="showRequestPreviewModal = true"
 >
     <x-header-navigation class="breadcrumb-form shift-content">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
         <x-slot name="title">{{ $pageTitle ?? __('forms.employee') }}</x-slot>
     </x-header-navigation>
 

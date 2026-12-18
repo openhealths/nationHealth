@@ -14,6 +14,7 @@
         >
             @csrf
             <h2 id="referral-edit-heading" class="text-lg font-semibold">
+                <x-ehealth-marker />
                 {{ __('forms.edit') }} · {{ __('referrals.referral') }}
             </h2>
             @if ($errors->any())

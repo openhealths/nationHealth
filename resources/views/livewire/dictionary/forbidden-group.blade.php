@@ -3,7 +3,7 @@
         <x-slot name="title">{{ __('dictionaries.forbidden_group.title') }}</x-slot>
 
         <x-slot name="navigation">
-            <div class="flex max-w-sm flex-col gap-4">
+            <form wire:submit="search" class="flex max-w-sm flex-col gap-4">
                 <div class="flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
                     @icon('search-outline', 'w-4.5 h-4.5')
                     <p>{{ __('dictionaries.forbidden_group.search_title') }}</p>
@@ -32,22 +32,22 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" wire:click="search" class="button-primary flex items-center gap-2">
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
+                    <x-buttons.search />
                     <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
                         {{ __('forms.reset_all_filters') }}
                     </button>
                 </div>
-            </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 
     @nonempty($forbiddenDetails)
         <section class="shift-content mt-6 max-w-[1280px] pl-3.5">
-            <fieldset class="fieldset p-6 sm:p-8">
-                <legend class="legend">{{ $forbiddenDetails['name'] }}</legend>
+            <section class="fieldset p-6 sm:p-8">
+                <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
+                    <x-ehealth-marker />
+                    {{ $forbiddenDetails['name'] }}
+                </h2>
 
                 <div class="space-y-2 text-gray-900 dark:text-gray-100">
                     @foreach ($forbiddenDetails['forbidden_group_codes'] as $code)
@@ -70,7 +70,7 @@
                         @endforeach
                     </div>
                 </div>
-            </fieldset>
+            </section>
         </section>
     @endnonempty
 

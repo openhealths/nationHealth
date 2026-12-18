@@ -1,3 +1,5 @@
+@use(App\Models\Employee\EmployeeRequest)
+
 <fieldset class="fieldset">
     <legend class="legend">
         <h2>{{ __('forms.position') }}</h2>
@@ -8,7 +10,7 @@
         $customPositionAllowed = in_array(
             $this->form->employeeType,
             config('ehealth.employee_type_custom_position_allowed', []),
-            true
+            true,
         );
     @endphp
 
@@ -94,13 +96,16 @@
                     for="positionIsCustom"
                     class="mt-2.5 inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm text-gray-600 dark:text-gray-300"
                 >
-                    <x-checkbox
+                    <input
+                        type="checkbox"
                         id="positionIsCustom"
-                        class="employee-position-mode-checkbox h-4 w-4 shrink-0"
+                        class="employee-position-mode-checkbox size-4 shrink-0 rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800"
                         wire:model.live="form.positionIsCustom"
-                        :disabled="$this->isCorePositionDataLocked"
+                        @disabled($this->isCorePositionDataLocked)
                     />
-                    <span>{{ __('forms.position_custom_toggle') }}</span>
+                    <span title="{{ __('ehealth-marking.local') }}">
+                        {{ __('forms.position_custom_toggle') }}
+                    </span>
                 </label>
             @endif
         </div>
@@ -115,7 +120,7 @@
                 type="text"
                 name="startDate"
                 id="startDate"
-                class="peer input datepicker-input appearance-none pl-10 text-gray-500 dark:text-gray-400"
+                class="peer datepicker-input input appearance-none pl-10 text-gray-500 dark:text-gray-400"
                 placeholder=" "
                 required
                 :disabled="$wire.isPositionDataLocked || $wire.isCorePositionDataLocked"
@@ -150,7 +155,7 @@
         {{-- 5. Email: additional logins are available only in the local environment. --}}
         @if ($partyUsers !== null)
             <div class="form-group" x-transition wire:key="party-user-email">
-                @can('createAdditionalLogin', \App\Models\Employee\EmployeeRequest::class)
+                @can('createAdditionalLogin', EmployeeRequest::class)
                     <input
                         type="email"
                         name="formEmail"

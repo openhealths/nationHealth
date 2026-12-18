@@ -77,7 +77,7 @@ class DeviceDispenseView extends BasePatientComponent
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($deviceDispense->ehealthInsertedAt);
         $this->loadCustomDictionaries();
 
         $this->deviceDispenseId = $deviceDispense->id;
@@ -475,6 +475,17 @@ class DeviceDispenseView extends BasePatientComponent
                 $type = $supporting->type->first()?->coding->first()?->code;
                 $service = $services->get($code);
                 $description = $descriptions[$details['codeSystem'] ?? ''][$code] ?? null;
+
+                // Each referenced record keeps the wording in force when it was created. An encounter is named by its
+                // primary diagnosis, so the moment that diagnosis was created is used instead of the encounter's date.
+                // The nested classifiers are kept apart from the basic dictionaries, so they keep the description found above.
+                if ($description !== null) {
+                    $description = dictionary()->basics()->descriptionAt(
+                        $details['codeSystem'],
+                        $code,
+                        $details['codeInsertedAt'] ?? ($details['ehealthInsertedAt'] ?? null),
+                    ) ?? $description;
+                }
 
                 $name = match (true) {
                     $service !== null => "{$service['code']} / {$service['name']}",

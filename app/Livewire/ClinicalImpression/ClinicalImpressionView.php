@@ -47,7 +47,7 @@ class ClinicalImpressionView extends BasePatientComponent
 
     protected array $dictionaryNames = [
         'eHealth/clinical_impression_patient_categories',
-        'eHealth/resources'
+        'eHealth/resources',
     ];
 
     /**
@@ -63,11 +63,11 @@ class ClinicalImpressionView extends BasePatientComponent
         LegalEntity $legalEntity,
         ?Person $person = null,
         ?Preperson $preperson = null,
-        ?ClinicalImpression $clinicalImpression = null
+        ?ClinicalImpression $clinicalImpression = null,
     ): void {
         parent::mount($legalEntity, $person, $preperson);
 
-        $this->getDictionary();
+        $this->getDictionary($clinicalImpression->ehealthInsertedAt);
 
         $this->clinicalImpressionId = $clinicalImpression->id;
         $this->clinicalImpressionUuid = $clinicalImpression->uuid;
@@ -135,9 +135,9 @@ class ClinicalImpressionView extends BasePatientComponent
      */
     protected function namedRecords(array $records): array
     {
-        $codedRecords = collect($records)->map(static fn (array $record): array => [
+        $codedRecords = collect($records)->map(static fn(array $record): array => [
             ...$record,
-            'code' => $record['codeCode'] ?? $record['code'] ?? null
+            'code' => $record['codeCode'] ?? $record['code'] ?? null,
         ]);
 
         $codeSystems = $codedRecords->pluck('codeSystem')->filter()->unique()->values()->all();
@@ -148,7 +148,7 @@ class ClinicalImpressionView extends BasePatientComponent
             ->toArray();
         $descriptions['eHealth/ICD10_AM/condition_codes'] = Icd10::whereIn(
             'code',
-            $codedRecords->where('codeSystem', 'eHealth/ICD10_AM/condition_codes')->pluck('code')->filter()
+            $codedRecords->where('codeSystem', 'eHealth/ICD10_AM/condition_codes')->pluck('code')->filter(),
         )->pluck('description', 'code')->all();
 
         // The classifiers are nested, so the codes are looked up among the child values as well
@@ -168,13 +168,25 @@ class ClinicalImpressionView extends BasePatientComponent
             $service = $services->firstWhere('id', $record['code']);
             $description = $descriptions[$record['codeSystem'] ?? ''][$record['code'] ?? ''] ?? null;
 
+            // Each referenced record keeps the wording in force when it was created. An encounter is named by its
+            // primary diagnosis, so the moment that diagnosis was created is used instead of the encounter's date.
+            // ICD-10-AM and the nested classifiers are kept apart from the basic dictionaries, so they keep the
+            // description found above.
+            if ($description !== null) {
+                $description = dictionary()->basics()->descriptionAt(
+                    $record['codeSystem'],
+                    $record['code'],
+                    $record['codeInsertedAt'] ?? ($record['ehealthInsertedAt'] ?? null),
+                ) ?? $description;
+            }
+
             return [
                 ...$record,
                 'name' => match (true) {
                     $service !== null => "{$service['code']} / {$service['name']}",
                     $description !== null => "{$record['code']} - {$description}",
-                    default => $record['code'] ?? ($record['id'] ?? ($record['uuid'] ?? '-'))
-                }
+                    default => $record['code'] ?? ($record['id'] ?? ($record['uuid'] ?? '-')),
+                },
             ];
         })->all();
     }
@@ -188,7 +200,7 @@ class ClinicalImpressionView extends BasePatientComponent
             'clinicalImpression' => $clinicalImpression,
             'problems' => $this->namedRecords($references['problems']),
             'findings' => $this->namedRecords($references['findings']),
-            'supportingInfo' => $this->namedRecords($references['supportingInfo'])
+            'supportingInfo' => $this->namedRecords($references['supportingInfo']),
         ]);
     }
 }

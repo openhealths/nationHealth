@@ -52,6 +52,14 @@ class DictionaryManager
     private array $resolved = [];
 
     /**
+     * Basic dictionaries of the current request, kept as one collection so that its lookups for single records gather
+     * the values of a dictionary only once.
+     *
+     * @var BasicDictionaryCollection|null
+     */
+    protected ?BasicDictionaryCollection $basics = null;
+
+    /**
      * Register a dictionary instance.
      *
      * @param  DictionaryInterface  $dictionary  Dictionary instance to register
@@ -88,7 +96,7 @@ class DictionaryManager
      */
     public function basics(): BasicDictionaryCollection
     {
-        return BasicDictionaryCollection::make($this->get(BasicDictionary::KEY));
+        return $this->basics ??= BasicDictionaryCollection::make($this->get(BasicDictionary::KEY));
     }
 
     /**

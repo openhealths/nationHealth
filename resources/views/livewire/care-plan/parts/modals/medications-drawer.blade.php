@@ -6,7 +6,10 @@
     overlayWidth="100%"
     onCloseClick="showMedicationDrawer = false"
 >
-    <x-slot name="title">{{ __('care-plan.new_medication_prescription') }}</x-slot>
+    <x-slot name="title">
+        <x-ehealth-marker />
+        {{ __('care-plan.new_medication_prescription') }}
+    </x-slot>
 
     {{-- Content --}}
     <form>

@@ -26,10 +26,7 @@
         </div>
 
         <div class="mt-6 flex flex-wrap gap-3">
-            <button type="button" @click.prevent="searchVaccineLots()" class="button-primary flex items-center gap-2">
-                @icon('search', 'w-4 h-4')
-                <span>{{ __('forms.search') }}</span>
-            </button>
+            <x-buttons.search type="button" @click.prevent="searchVaccineLots()" />
         </div>
 
         <div x-show="lotSearchPerformed" x-cloak class="mt-8 overflow-x-auto">
@@ -123,10 +120,7 @@
         </div>
 
         <div class="mt-6 flex flex-wrap gap-3">
-            <button type="button" @click.prevent="searchVaccines()" class="button-primary flex items-center gap-2">
-                @icon('search', 'w-4 h-4')
-                <span>{{ __('forms.search') }}</span>
-            </button>
+            <x-buttons.search type="button" @click.prevent="searchVaccines()" />
 
             <button type="button" @click.prevent="resetVaccineSearch()" class="button-primary-outline-red">
                 {{ __('forms.reset_all_filters') }}

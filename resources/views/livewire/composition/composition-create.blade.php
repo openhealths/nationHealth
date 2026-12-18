@@ -1,3 +1,6 @@
+@use(App\Enums\Composition\CompositionStatus)
+@use(App\Models\MedicalEvents\Sql\Composition)
+@use(Carbon\CarbonImmutable)
 @use('App\Livewire\Composition\CompositionCreate', 'Wizard')
 @use('App\Enums\Composition\CompositionJobStatus')
 
@@ -9,6 +12,9 @@
     :hideNavigation="true"
     :title="__('compositions.create_newborn.title')"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <x-slot name="headerActions"></x-slot>
 
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
@@ -26,11 +32,10 @@
                             <p class="mb-3 text-sm text-gray-700 dark:text-gray-200">
                                 {{ __('compositions.create_newborn.identify_mother') }}
                             </p>
-                            <div class="mb-4 flex max-w-xl flex-wrap items-end gap-2">
+                            <form wire:submit="searchCounterpart" class="mb-4 flex max-w-xl flex-wrap items-end gap-2">
                                 <div class="form-group group mb-0 min-w-0 flex-1">
                                     <input
                                         wire:model="counterpartQuery"
-                                        wire:keydown.enter.prevent="searchCounterpart"
                                         type="text"
                                         id="counterpartQuery"
                                         class="input peer w-full"
@@ -40,15 +45,8 @@
                                         {{ __('compositions.create_newborn.mother_search') }}
                                     </label>
                                 </div>
-                                <button
-                                    type="button"
-                                    wire:click="searchCounterpart"
-                                    class="button-primary flex shrink-0 items-center gap-2 px-4 py-2 text-sm"
-                                >
-                                    @icon('search', 'w-4 h-4')
-                                    <span> {{ __('forms.search') }} </span>
-                                </button>
-                            </div>
+                                <x-buttons.search class="shrink-0" />
+                            </form>
                             <div class="space-y-3">
                                 @forelse ($this->counterpartMatches as $match)
                                     <div class="record-inner-card" wire:key="mother-{{ $match->id }}">
@@ -102,11 +100,10 @@
                             <p class="mb-3 text-sm text-gray-700 dark:text-gray-200">
                                 {{ __('compositions.create_newborn.identify_newborn') }}
                             </p>
-                            <div class="mb-4 flex max-w-xl flex-wrap items-end gap-2">
+                            <form wire:submit="searchCounterpart" class="mb-4 flex max-w-xl flex-wrap items-end gap-2">
                                 <div class="form-group group mb-0 min-w-0 flex-1">
                                     <input
                                         wire:model="counterpartQuery"
-                                        wire:keydown.enter.prevent="searchCounterpart"
                                         type="text"
                                         id="newbornQuery"
                                         class="input peer w-full"
@@ -116,15 +113,8 @@
                                         {{ __('compositions.create_newborn.newborn_search') }}
                                     </label>
                                 </div>
-                                <button
-                                    type="button"
-                                    wire:click="searchCounterpart"
-                                    class="button-primary flex shrink-0 items-center gap-2 px-4 py-2 text-sm"
-                                >
-                                    @icon('search', 'w-4 h-4')
-                                    <span> {{ __('forms.search') }} </span>
-                                </button>
-                            </div>
+                                <x-buttons.search class="shrink-0" />
+                            </form>
                             <div class="space-y-3">
                                 @forelse ($this->counterpartMatches as $match)
                                     <div class="record-inner-card" wire:key="newborn-{{ $match->id }}">
@@ -202,7 +192,7 @@
                                             <div class="record-inner-value text-[15px] font-semibold">
                                                 {{
                                                     data_get($encounter, 'period.start')
-                                                    ? \Carbon\CarbonImmutable::parse(data_get($encounter, 'period.start'))->format(config('app.date_format'))
+                                                    ? CarbonImmutable::parse(data_get($encounter, 'period.start'))->format(config('app.date_format'))
                                                     : '-'
                                                 }}
                                             </div>
@@ -482,7 +472,7 @@
             @if ($step === Wizard::STEP_AWAITING_JOB)
                 <div @if ($asyncJobStatus === CompositionJobStatus::PENDING->value) wire:poll.3s="pollAsyncJob" @endif>
                     <livewire:components.submission-status
-                        :record-type="\App\Models\MedicalEvents\Sql\Composition::class"
+                        :record-type="Composition::class"
                         :record-id="0"
                         :record-status-label="$asyncJobStatus"
                         :composition-operation-id="$this->compositionOperationId"
@@ -491,7 +481,7 @@
                     @if ($asyncJobErrors)
                         <p class="mt-3 text-sm text-red-600" role="alert">{{ implode(' ', $asyncJobErrors) }}</p>
                     @endif
-                    @if ($asyncJobStatus === \App\Enums\Composition\CompositionJobStatus::FAILED->value && $compositionUuid === null)
+                    @if ($asyncJobStatus === CompositionJobStatus::FAILED->value && $compositionUuid === null)
                         <button type="button" wire:click="restart" class="button-primary mt-4">
                             {{ __('forms.update') }}
                         </button>
@@ -504,7 +494,7 @@
                     <legend class="legend">{{ __('compositions.create_newborn.steps.review') }}</legend>
                     <div class="mt-6">
                         @php
-                            $reviewStatus = \App\Enums\Composition\CompositionStatus::fromEHealth(data_get($compositionDetail, 'status'));
+                            $reviewStatus = CompositionStatus::fromEHealth(data_get($compositionDetail, 'status'));
                         @endphp
 
                         @include('livewire.composition.parts.details-summary', ['detail' => $compositionDetail])

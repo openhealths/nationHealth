@@ -140,7 +140,7 @@
                                 @keydown.escape="showReferrals = false"
                             />
 
-                            <label for="requisitionNumber" class="label">
+                            <label for="requisitionNumber" class="label" title="{{ __('ehealth-marking.label') }}">
                                 {{ __('encounters.referral_number') }}
                             </label>
 
@@ -223,7 +223,7 @@
                                     class="input pr-7! peer @error('form.encounter.paperReferral.requisition') input-error @enderror"
                                     placeholder=" "
                                 />
-                                <label for="paperReferralNumber" class="label">
+                                <label for="paperReferralNumber" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('encounters.referral_number') }}
                                 </label>
                                 <div class="absolute inset-y-0 end-0 flex items-center">
@@ -251,7 +251,7 @@
                                     placeholder=" "
                                     required
                                 />
-                                <label for="paperReferralAuthor" class="label required">
+                                <label for="paperReferralAuthor" class="label required" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('encounters.paper_referral_author') }}
                                 </label>
                                 <div class="absolute inset-y-0 end-0 flex items-center">
@@ -281,7 +281,7 @@
                                     placeholder=" "
                                     required
                                 />
-                                <label for="paperReferralEdrpou" class="label required">
+                                <label for="paperReferralEdrpou" class="label required" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('encounters.paper_referral_edrpou_short') }}
                                 </label>
                                 <div class="absolute inset-y-0 end-0 flex items-center">
@@ -310,7 +310,7 @@
                                     class="input pr-7! peer @error('form.encounter.paperReferral.requesterLegalEntityName') input-error @enderror"
                                     placeholder=" "
                                 />
-                                <label for="paperReferralInstitutionName" class="label">
+                                <label for="paperReferralInstitutionName" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('encounters.paper_referral_institution_short') }}
                                 </label>
                                 <div class="absolute inset-y-0 end-0 flex items-center">
@@ -349,7 +349,7 @@
                                     class="input pr-7! peer @error('form.encounter.paperReferral.note') input-error @enderror"
                                     placeholder=" "
                                 />
-                                <label for="paperReferralNotes" class="label">
+                                <label for="paperReferralNotes" class="label" title="{{ __('ehealth-marking.label') }}">
                                     {{ __('encounters.paper_referral_notes') }}
                                 </label>
                                 <div class="absolute inset-y-0 end-0 flex items-center">

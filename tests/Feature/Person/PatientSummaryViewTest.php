@@ -10,6 +10,8 @@ use App\Models\LegalEntity;
 use App\Models\Person\Person;
 use App\Models\Preperson;
 use App\Models\User;
+use App\Services\Dictionary\Collections\BasicDictionaryCollection;
+use App\Services\Dictionary\DictionaryManager;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Support\Facades\DB;
@@ -27,9 +29,15 @@ class PatientSummaryViewTest extends TestCase
         $this->withoutExceptionHandling();
         $this->withoutVite();
         $this->actingAs(User::factory()->make(['id' => 1]));
-        Gate::before(static fn (): bool => false);
+        Gate::before(static fn(): bool => false);
         $this->instance('legalEntity', (new LegalEntity())->forceFill(['id' => 1, 'uuid' => '00000000-0000-4000-8000-000000000001']));
         Livewire::component('patient-summary-view-fixture', PatientSummaryViewFixture::class);
+
+        // Cards name codes from the dictionary catalogue, so the test does not depend on the cached one
+        $this->mock(DictionaryManager::class)->shouldReceive('basics')->andReturn(new BasicDictionaryCollection([[
+            'name' => 'eHealth/report_origins',
+            'values' => [['code' => 'patient', 'description' => 'Зі слів пацієнта', 'is_active' => true, 'inserted_at' => '2017-01-01T00:00:00Z']],
+        ]]));
     }
 
     public function test_loaded_cards_and_pagination_are_still_rendered_after_a_refresh_error(): void
@@ -40,37 +48,37 @@ class PatientSummaryViewTest extends TestCase
         $xpath = $this->xpath($html);
         $observation = '//*[@id="block-observations"]';
         $this->assertSame(1, $xpath->query('//*[@role="alert" and contains(., "Не вдалося оновити записи")]')->length);
-        $this->assertSame(1, $xpath->query($observation.'//article[contains(., "Контроль глікемії")]')->length);
-        $values = $xpath->evaluate('string('.$observation.'//dt[normalize-space(.)="Значення"]/following-sibling::dd[1])');
+        $this->assertSame(1, $xpath->query($observation . '//article[contains(., "Контроль глікемії")]')->length);
+        $values = $xpath->evaluate('string(' . $observation . '//dt[normalize-space(.)="Значення"]/following-sibling::dd[1])');
         $this->assertSame("< 0 ммоль/л\nНі", trim($values));
-        $this->assertSame(1, $xpath->query($observation.'//button[normalize-space(.)="'.__('general.show_more').'"]')->length);
-        $this->assertSame(0, $xpath->query('//*[@id="block-immunizations"]//button[normalize-space(.)="'.__('general.show_more').'"]')->length);
+        $this->assertSame(1, $xpath->query($observation . '//button[normalize-space(.)="' . __('general.show_more') . '"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="block-immunizations"]//button[normalize-space(.)="' . __('general.show_more') . '"]')->length);
 
         $empty = '//*[@id="block-episodes"]';
-        $this->assertSame(1, $xpath->query($empty.'//*[@role="status"]/p[normalize-space(.)="'.__('forms.no_data').'"]')->length);
-        $this->assertSame(0, $xpath->query($empty.'//article')->length);
+        $this->assertSame(1, $xpath->query($empty . '//*[@role="status"]/p[normalize-space(.)="' . __('forms.no_data') . '"]')->length);
+        $this->assertSame(0, $xpath->query($empty . '//article')->length);
 
         // The diagnosis row ID is not a Condition ID. Its base fields still render without a detail link.
         $diagnosis = '//*[@id="block-diagnoses"]//article[contains(., "Первинний діагноз")]';
         $this->assertSame(1, $xpath->query($diagnosis)->length);
-        $this->assertSame(0, $xpath->query($diagnosis.'//a[@href]')->length);
+        $this->assertSame(0, $xpath->query($diagnosis . '//a[@href]')->length);
 
         $impression = '//*[@id="block-clinicalImpressions"]//article';
         foreach ([
             __('forms.ehealth_id') => '00000000-0000-4000-8000-000000000005',
             __('encounters.episode_id') => '00000000-0000-4000-8000-000000000006',
         ] as $label => $uuid) {
-            $this->assertSame($uuid, $xpath->evaluate('normalize-space('.$impression.'//div[normalize-space(.)="'.$label.'"]/following-sibling::div[1])'));
+            $this->assertSame($uuid, $xpath->evaluate('normalize-space(' . $impression . '//div[normalize-space(.)="' . $label . '"]/following-sibling::div[1])'));
         }
 
         foreach (['Попередній стан' => 'попередній', 'Диференціальний стан' => 'диференціальний'] as $title => $status) {
-            $condition = '//*[@id="block-conditions"]//article[.//div[normalize-space(.)="'.$title.'"]]';
+            $condition = '//*[@id="block-conditions"]//article[.//div[normalize-space(.)="' . $title . '"]]';
             foreach ([
                 'Джерело інформації' => 'Зі слів пацієнта',
                 'Статус верифікації' => $status,
                 __('patient-summary.diagnosis_role') => 'Основний',
             ] as $label => $value) {
-                $this->assertSame($value, $xpath->evaluate('normalize-space('.$condition.'//dt[normalize-space(.)="'.$label.'"]/following-sibling::dd[1])'));
+                $this->assertSame($value, $xpath->evaluate('normalize-space(' . $condition . '//dt[normalize-space(.)="' . $label . '"]/following-sibling::dd[1])'));
             }
         }
 
@@ -89,7 +97,7 @@ class PatientSummaryViewTest extends TestCase
     public function test_episode_menu_only_offers_edit_for_a_manageable_active_episode_without_a_pending_submission(): void
     {
         DB::beginTransaction();
-        $this->beforeApplicationDestroyed(static fn () => DB::rollBack());
+        $this->beforeApplicationDestroyed(static fn() => DB::rollBack());
         config(['ehealth.episode.allow_other_le_employees_to_manage_episode' => false]);
         $doctor = Employee::factory()->create();
         $colleague = Employee::factory()->create();
@@ -105,12 +113,12 @@ class PatientSummaryViewTest extends TestCase
         $xpath = $this->xpath($html);
 
         foreach ($episodes as $episode) {
-            $card = '//*[@id="block-episodes"]//article[.//div[normalize-space(.)="'.$episode['name'].'"]]';
+            $card = '//*[@id="block-episodes"]//article[.//div[normalize-space(.)="' . $episode['name'] . '"]]';
             $parameters = [legalEntity(), 'person' => 1, 'episode' => $episode['id']];
             $view = route('persons.episodes.view', $parameters);
-            $this->assertSame(1, $xpath->query($card.'//a[@href="'.$view.'"]')->length, $episode['name']);
+            $this->assertSame(1, $xpath->query($card . '//a[@href="' . $view . '"]')->length, $episode['name']);
 
-            $editLinks = $xpath->query($card.'//a[normalize-space(.)="'.__('forms.edit').'"]');
+            $editLinks = $xpath->query($card . '//a[normalize-space(.)="' . __('forms.edit') . '"]');
             if ($episode['id'] === 21) {
                 $this->assertCount(1, $editLinks);
                 $this->assertSame(route('persons.episodes.edit', $parameters), $editLinks->item(0)->getAttribute('href'));
@@ -151,13 +159,13 @@ class PatientSummaryViewTest extends TestCase
     {
         $cards = $this->xpath($html)->query('//*[@id="block-diagnoses"]//article');
 
-        return array_map(static fn ($card): string => $card->getAttribute('wire:key'), iterator_to_array($cards));
+        return array_map(static fn($card): string => $card->getAttribute('wire:key'), iterator_to_array($cards));
     }
 
     private function xpath(string $html): DOMXPath
     {
         $document = new DOMDocument();
-        @$document->loadHTML('<?xml encoding="UTF-8">'.$html);
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
 
         return new DOMXPath($document);
     }
@@ -196,7 +204,6 @@ class PatientSummaryViewFixture extends PatientSummary
             'code' => ['text' => 'Первинний діагноз'],
             'rank' => 1,
         ]];
-        $this->dictionaries['eHealth/report_origins'] = ['patient' => 'Зі слів пацієнта'];
         foreach (['provisional' => 'Попередній стан', 'differential' => 'Диференціальний стан'] as $status => $title) {
             $this->conditions[] = [
                 'code' => ['text' => $title],

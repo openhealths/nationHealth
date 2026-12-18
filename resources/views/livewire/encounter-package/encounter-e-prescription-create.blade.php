@@ -5,6 +5,9 @@
     :showLegacyMessages="false"
     :title="__('encounters.eprescription.title')"
 >
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <x-slot name="headerActions">
     </x-slot>
 

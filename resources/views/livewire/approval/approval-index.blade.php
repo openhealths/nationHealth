@@ -108,10 +108,7 @@
                         </div>
 
                         <div class="mt-6 mb-9 flex w-full flex-col gap-2 sm:flex-row">
-                            <button type="submit" class="button-primary flex items-center gap-2">
-                                @icon('search', 'w-4 h-4')
-                                <span>{{ __('forms.search') }}</span>
-                            </button>
+                            <x-buttons.search />
                             <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
                                 {{ __('forms.reset_all_filters') }}
                             </button>
@@ -313,26 +310,30 @@
 
         <x-slot name="footer">
             <div class="flex w-full items-center justify-between">
-                <x-secondary-button wire:click="$set('showCancelApprovalModal', false)">
+                <button type="button" class="button-minor" wire:click="$set('showCancelApprovalModal', false)">
                     {{ __('forms.cancel') }}
-                </x-secondary-button>
+                </button>
 
                 @if ($approvalToCancel !== null)
-                    <x-danger-button
+                    <button
+                        type="button"
+                        class="button-danger"
                         wire:click="cancelApproval({{ $approvalToCancel }})"
                         wire:loading.attr="disabled"
                         wire:target="cancelApproval"
                     >
                         {{ __('approval.revoke_access') }}
-                    </x-danger-button>
+                    </button>
                 @elseif ($remoteApprovalToCancel !== null)
-                    <x-danger-button
+                    <button
+                        type="button"
+                        class="button-danger"
                         wire:click="cancelSearchedApproval"
                         wire:loading.attr="disabled"
                         wire:target="cancelSearchedApproval"
                     >
                         {{ __('approval.revoke_access') }}
-                    </x-danger-button>
+                    </button>
                 @endif
             </div>
         </x-slot>

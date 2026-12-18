@@ -36,192 +36,187 @@
                 allProcedureServices: [],
             }"
         >
-            <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
-                @icon('search-outline', 'w-4.5 h-4.5')
-                <p>{{ __('procedures.search') }}</p>
-            </div>
-
-            <div class="form-row-3 mb-6">
-                <div class="form-group group">
-                    <select
-                        x-model="category"
-                        @change="$dispatch('procedure-category-changed')"
-                        id="filterCategory"
-                        name="filterCategory"
-                        class="input-select peer w-full @error('filterCategory') input-error @enderror"
-                    >
-                        <option value="">
-                            {{ __('forms.select') }} {{ mb_strtolower(__('procedures.category')) }}
-                        </option>
-
-                        @foreach ($this->dictionaries['eHealth/procedure_categories'] as $key => $category)
-                            <option value="{{ $key }}">{{ $category }}</option>
-                        @endforeach
-                    </select>
-
-                    <label for="filterCategory" class="label pointer-events-none">
-                        {{ __('procedures.category') }}
-                    </label>
-
-                    @error('filterCategory')
-                        <p class="text-error mt-1 text-xs">{{ $message }}</p>
-                    @enderror
+            <form wire:submit="search">
+                <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
+                    @icon('search-outline', 'w-4.5 h-4.5')
+                    <p>{{ __('procedures.search') }}</p>
                 </div>
 
-                <x-forms.combobox
-                    wire:key="filter-code-{{ $filterCategory }}"
-                    :options="$services"
-                    bind="filterCode"
-                    bindValue="id"
-                    bindParam="name"
-                    allow-custom
-                    :label="__('procedures.code')"
-                    x-init="allProcedureServices = options"
-                    x-effect="
-                        options = category
-                            ? allProcedureServices.filter((service) => service.category === category)
-                            : allProcedureServices
-                    "
-                    @procedure-category-changed.window="reset()"
-                />
-            </div>
-
-            <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        wire:click="search"
-                        class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                    >
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
-                    <button
-                        type="button"
-                        wire:click="resetFilters"
-                        class="button-primary-outline-red px-5 py-2.5 text-sm"
-                    >
-                        {{ __('forms.reset_all_filters') }}
-                    </button>
-                    <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
-                </div>
-
-                <div class="relative" x-data="{ openGroupActions: false }" @click.outside="openGroupActions = false">
-                    <button
-                        type="button"
-                        @click="openGroupActions = ! openGroupActions"
-                        class="button-primary-outline px-5 py-2.5 text-sm"
-                    >
-                        {{ __('forms.group_actions') }}
-                    </button>
-
-                    <div
-                        x-show="openGroupActions"
-                        x-transition
-                        x-cloak
-                        class="absolute top-full right-0 z-10 mt-2 w-60 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
-                    >
-                        <div class="py-1">
-                            <button
-                                type="button"
-                                @click="openGroupActions = false"
-                                class="dropdown-button !flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                            >
-                                <span class="text-gray-500">
-                                    @icon('close', 'w-4 h-4')
-                                </span>
-                                {{ __('patients.revoke_access') }}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div x-show="showAdditionalParams" x-transition x-cloak wire:key="procedure-search-filters">
                 <div class="form-row-3 mb-6">
                     <div class="form-group group">
                         <select
-                            wire:model="filterStatus"
-                            name="filterStatus"
-                            id="filterStatus"
-                            class="input-select peer w-full @error('filterStatus') input-error @enderror"
+                            x-model="category"
+                            @change="$dispatch('procedure-category-changed')"
+                            id="filterCategory"
+                            name="filterCategory"
+                            class="input-select peer w-full @error('filterCategory') input-error @enderror"
                         >
                             <option value="">
-                                {{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}
+                                {{ __('forms.select') }} {{ mb_strtolower(__('procedures.category')) }}
                             </option>
 
-                            @foreach (ProcedureStatus::cases() as $status)
-                                @continue($status === ProcedureStatus::DRAFT)
-                                <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                            @foreach ($this->dictionaries['eHealth/procedure_categories'] as $key => $category)
+                                <option value="{{ $key }}">{{ $category }}</option>
                             @endforeach
                         </select>
 
-                        <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
+                        <label for="filterCategory" class="label pointer-events-none">
+                            {{ __('procedures.category') }}
+                        </label>
 
-                        @error('filterStatus')
+                        @error('filterCategory')
                             <p class="text-error mt-1 text-xs">{{ $message }}</p>
                         @enderror
                     </div>
 
                     <x-forms.combobox
-                        :options="$episodes"
-                        bind="filterEpisodeId"
-                        bindValue="uuid"
+                        wire:key="filter-code-{{ $filterCategory }}"
+                        :options="$services"
+                        bind="filterCode"
+                        bindValue="id"
                         bindParam="name"
                         allow-custom
-                        :label="__('procedures.episode_id')"
-                    />
-
-                    <x-forms.combobox
-                        :options="$encounters"
-                        bind="filterEncounterId"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('procedures.encounter_id')"
-                    />
-                </div>
-
-                <div class="form-row-3 mb-6">
-                    <x-forms.combobox
-                        :options="$originEpisodes"
-                        bind="filterOriginEpisodeId"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('procedures.origin_episode_id')"
-                    />
-
-                    <x-forms.combobox
-                        :options="$basedOnRequests"
-                        bind="filterBasedOn"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('procedures.based_on')"
-                    />
-
-                    <x-forms.combobox
-                        :options="$usedReferences"
-                        bind="filterUsedReferenceId"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('procedures.used_reference_id')"
+                        :label="__('procedures.code')"
+                        x-init="allProcedureServices = options"
+                        x-effect="
+                            options = category
+                                ? allProcedureServices.filter((service) => service.category === category)
+                                : allProcedureServices
+                        "
+                        @procedure-category-changed.window="reset()"
                     />
                 </div>
 
-                <div class="form-row-3 mb-9">
-                    <x-forms.combobox
-                        :options="$devices"
-                        bind="filterDeviceId"
-                        bindValue="uuid"
-                        bindParam="name"
-                        allow-custom
-                        :label="__('procedures.device_id')"
-                    />
+                <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex flex-wrap gap-2">
+                        <x-buttons.search />
+                        <button
+                            type="button"
+                            wire:click="resetFilters"
+                            class="button-primary-outline-red px-5 py-2.5 text-sm"
+                        >
+                            {{ __('forms.reset_all_filters') }}
+                        </button>
+                        <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
+                    </div>
+
+                    <div class="relative" x-data="{ openGroupActions: false }" @click.outside="openGroupActions = false">
+                        <button
+                            type="button"
+                            @click="openGroupActions = ! openGroupActions"
+                            class="button-primary-outline px-5 py-2.5 text-sm"
+                        >
+                            {{ __('forms.group_actions') }}
+                        </button>
+
+                        <div
+                            x-show="openGroupActions"
+                            x-transition
+                            x-cloak
+                            class="absolute top-full right-0 z-10 mt-2 w-60 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                        >
+                            <div class="py-1">
+                                <button
+                                    type="button"
+                                    @click="openGroupActions = false"
+                                    class="dropdown-button !flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                                >
+                                    <span class="text-gray-500">
+                                        @icon('close', 'w-4 h-4')
+                                    </span>
+                                    {{ __('patients.revoke_access') }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </div>
+
+                <div x-show="showAdditionalParams" x-transition x-cloak wire:key="procedure-search-filters">
+                    <div class="form-row-3 mb-6">
+                        <div class="form-group group">
+                            <select
+                                wire:model="filterStatus"
+                                name="filterStatus"
+                                id="filterStatus"
+                                class="input-select peer w-full @error('filterStatus') input-error @enderror"
+                            >
+                                <option value="">
+                                    {{ __('forms.select') }} {{ mb_strtolower(__('forms.status.label')) }}
+                                </option>
+
+                                @foreach (ProcedureStatus::cases() as $status)
+                                    @continue($status === ProcedureStatus::DRAFT)
+                                    <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                                @endforeach
+                            </select>
+
+                            <label for="filterStatus" class="label"> {{ __('forms.status.label') }} </label>
+
+                            @error('filterStatus')
+                                <p class="text-error mt-1 text-xs">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <x-forms.combobox
+                            :options="$episodes"
+                            bind="filterEpisodeId"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('procedures.episode_id')"
+                        />
+
+                        <x-forms.combobox
+                            :options="$encounters"
+                            bind="filterEncounterId"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('procedures.encounter_id')"
+                        />
+                    </div>
+
+                    <div class="form-row-3 mb-6">
+                        <x-forms.combobox
+                            :options="$originEpisodes"
+                            bind="filterOriginEpisodeId"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('procedures.origin_episode_id')"
+                        />
+
+                        <x-forms.combobox
+                            :options="$basedOnRequests"
+                            bind="filterBasedOn"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('procedures.based_on')"
+                        />
+
+                        <x-forms.combobox
+                            :options="$usedReferences"
+                            bind="filterUsedReferenceId"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('procedures.used_reference_id')"
+                        />
+                    </div>
+
+                    <div class="form-row-3 mb-9">
+                        <x-forms.combobox
+                            :options="$devices"
+                            bind="filterDeviceId"
+                            bindValue="uuid"
+                            bindParam="name"
+                            allow-custom
+                            :label="__('procedures.device_id')"
+                        />
+                    </div>
+                </div>
+            </form>
 
             <div class="space-y-4">
                 @forelse ($this->paginatedProcedures as $procedure)

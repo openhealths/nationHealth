@@ -69,7 +69,7 @@
                             @click.prevent="names.splice(index, 1)"
                             class="justify-self-start text-red-600 hover:text-red-800"
                         >
-                            @icon('delete', 'w-5 h-5 text-red-600')
+                            @icon('delete', 'size-5')
                         </button>
                     </template>
 
@@ -94,7 +94,7 @@
                 dictionaryName="device_definition_classification_type"
                 id="typeMedicalDevice"
                 name="typeMedicalDevice"
-                class="input peer"
+                class="peer input"
             />
             <label for="typeMedicalDevice" class="label"> {{ __('equipments.type_medical_device') }} * </label>
 
@@ -139,19 +139,13 @@
             @enderror
         </div>
 
-        <div class="form-group group">
-            <select wire:model="form.recorder" name="recorder" id="recorder" class="peer input-select" required>
-                @foreach ($recorders as $recorder)
-                    <option value="{{ $recorder['uuid'] }}" wire:key="recorder-{{ $recorder['uuid'] }}">
-                        {{ $recorder['name'] }}
-                    </option>
-                @endforeach
-            </select>
-            <label for="recorder" class="label"> {{ __('equipments.recorder') }} </label>
-
-            @error('form.recorder')
-                <p class="text-error">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-forms.combobox
+            :options="$recorders"
+            bind="form.recorder"
+            bindValue="uuid"
+            bindParam="name"
+            :label="__('equipments.recorder')"
+            :is-required="true"
+        />
     </div>
 </fieldset>

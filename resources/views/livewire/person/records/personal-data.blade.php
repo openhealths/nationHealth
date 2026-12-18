@@ -13,6 +13,9 @@
 @use('Carbon\Carbon')
 
 <x-layouts.patient :personId="$personId" :patientFullName="$patientFullName" :activeTab="'personal-data'">
+    <x-slot name="titleMarker">
+        <x-ehealth-marker scope="mixed" />
+    </x-slot>
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
             @can('create', Encounter::class)
