@@ -1080,12 +1080,13 @@ trait ManagesCarePlanActivities
             return (string) $device['classification_type_name'];
         }
 
-        $classificationTypes = $device['classification_types'] ?? [];
-        if (is_array($classificationTypes) && !empty($classificationTypes[0]['name'])) {
-            return (string) $classificationTypes[0]['name'];
-        }
+        $names = collect($device['classification_types'] ?? [])
+            ->map(fn (array $type): string => (string) ($type['name']
+                ?? ($this->dictionaries[$type['system'] ?? ''][$type['code'] ?? ''] ?? ($type['code'] ?? ''))))
+            ->filter()
+            ->unique();
 
-        return '-';
+        return $names->isNotEmpty() ? $names->implode(', ') : '-';
     }
 
     protected function formatDevicePackaging(array $device): string
@@ -1099,10 +1100,13 @@ trait ManagesCarePlanActivities
             return '-';
         }
 
+        $type = (string) ($packaging['packaging_type'] ?? '');
+        $unit = (string) ($packaging['packaging_unit'] ?? '');
+
         $parts = array_filter([
-            $packaging['packaging_type'] ?? null,
+            $this->dictionaries['device_definition_packaging_type'][$type] ?? $type,
             isset($packaging['packaging_count']) ? (string) $packaging['packaging_count'] : null,
-            $packaging['packaging_unit'] ?? null,
+            $this->dictionaries['device_unit'][$this->normalizeDeviceUnitCode($unit)] ?? $unit,
         ]);
 
         return $parts !== [] ? implode(' ', $parts) : '-';
