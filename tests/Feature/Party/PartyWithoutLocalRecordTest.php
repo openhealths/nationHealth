@@ -42,6 +42,7 @@ class PartyWithoutLocalRecordTest extends TestCase
     {
         parent::setUp();
 
+        $this->withoutVite();
         $this->legalEntity = LegalEntity::factory()->create();
         $this->actingAs($this->userWithRole($this->legalEntity, Role::HR));
         $this->withSession([config('ehealth.api.oauth.bearer_token') => 'test-token']);
