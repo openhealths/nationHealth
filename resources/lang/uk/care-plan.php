@@ -645,6 +645,11 @@ return [
         'laboratory_procedure' => 'Лабораторна процедура',
         'transfer' => 'Переведення',
         'treatment' => 'Лікування',
+        'counselling' => 'Консультація',
+        'diagnostic_curative' => 'Лікувально-діагностична процедура',
+        'palliative_care' => 'Нестаціонарна паліативна допомога',
+        'rehabilitation' => 'Нестаціонарна медична реабілітація',
+        'transfer_of_care' => 'Переведення до іншого ЗОЗ',
     ],
 
     'referral_priority' => [
