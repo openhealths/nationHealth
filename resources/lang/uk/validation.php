@@ -852,7 +852,7 @@ return [
         'employeeId' => 'ПІБ лікаря',
 
         // Equipment
-        'names.*.name' => 'назва медичного виробу',
+        'names.*.name' => 'назва медичного обладнання',
         'names.*.type' => 'тип назви',
         'serialNumber' => 'серійний №',
         'recorder' => 'працівник, що вносить дані',

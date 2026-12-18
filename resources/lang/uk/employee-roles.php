@@ -18,6 +18,7 @@ return [
     'details' => 'Деталі ролі',
     'new' => 'Нова роль',
     'search_by_employee' => 'Пошук за ПІБ працівника',
+    'employee_full_name' => 'ПІБ працівника',
     'speciality_type' => 'Вид послуги',
     'start_date' => 'Дата початку дії',
     'end_date' => 'Дата деактивації',
