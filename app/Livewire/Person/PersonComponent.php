@@ -625,10 +625,9 @@ class PersonComponent extends Component
             return;
         }
 
-        if ($this->selectedConfidantPersonId || !empty($this->form->uploadedDocuments)) {
-            if (!$this->uploadDocuments()) {
-                return;
-            }
+        // Every document eHealth asked for has to be uploaded before the request is approved
+        if (!$this->uploadDocuments()) {
+            return;
         }
 
         try {
@@ -896,6 +895,61 @@ class PersonComponent extends Component
 
         Session::flash('success', $successMessage);
         $this->redirectRoute('persons.index', [legalEntity()], navigate: true);
+    }
+
+    /**
+     * Pick the person request up where it was left: a new one waits for the patient's confirmation, an approved one
+     * for the signature. The status is read from eHealth first, as the request may have been signed, rejected or
+     * cancelled there since it was last stored here.
+     *
+     * @param  PersonRequest  $personRequest
+     * @return void
+     */
+    protected function continuePersonRequest(PersonRequest $personRequest): void
+    {
+        try {
+            $response = EHealth::personRequest()->getById($personRequest->uuid);
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Error when getting person request by ID');
+            $this->redirectRoute('persons.index', [legalEntity()], navigate: true);
+
+            return;
+        }
+
+        $personRequestData = $response->getData();
+
+        try {
+            Repository::personRequest()->updateStatusByUuid($personRequestData);
+        } catch (Throwable $exception) {
+            $this->handleDatabaseErrors($exception, 'Failed to update person request status');
+
+            return;
+        }
+
+        $status = Status::from($personRequestData['status']);
+
+        if (!in_array($status, [Status::NEW, Status::APPROVED], true)) {
+            Session::flash('error', __('patients.messages.person_request_cannot_be_continued', [
+                'status' => $status->label(),
+            ]));
+            $this->redirectRoute('persons.index', [legalEntity()], navigate: true);
+
+            return;
+        }
+
+        $urgent = $response->getUrgent();
+
+        $this->form->person['id'] = $personRequest->uuid;
+        // eHealth does not return the settlement type, only the addresses stored with the request keep it
+        $this->addresses = Arr::toCamelCase($personRequest->addresses->toArray()) ?: $this->addresses;
+        $this->uploadedDocuments = $urgent['documents'] ?? [];
+        $this->authenticationMethodCurrent = $urgent['authentication_method_current'] ?? [];
+        $this->viewState = 'new';
+
+        if ($status === Status::APPROVED) {
+            $this->leafletContent = $personRequestData['content'];
+            $this->showLeafletModal = true;
+        }
     }
 
     /**

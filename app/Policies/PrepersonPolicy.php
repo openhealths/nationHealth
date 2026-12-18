@@ -136,6 +136,11 @@ class PrepersonPolicy
             return Response::denyWithStatus(404);
         }
 
+        // A draft is stored only here, so only the legal entity whose employee started it works with it
+        if (!$this->isCreatedInCurrentLegalEntity($preperson)) {
+            return Response::denyWithStatus(404);
+        }
+
         return Response::allow();
     }
 
@@ -150,6 +155,11 @@ class PrepersonPolicy
 
         // Only local drafts can be deleted; registered prepersons are managed through eHealth.
         if ($preperson->status !== PrepersonStatus::DRAFT) {
+            return Response::denyWithStatus(404);
+        }
+
+        // A draft is stored only here, so only the legal entity whose employee started it works with it
+        if (!$this->isCreatedInCurrentLegalEntity($preperson)) {
             return Response::denyWithStatus(404);
         }
 
@@ -189,6 +199,17 @@ class PrepersonPolicy
         }
 
         return Response::allow();
+    }
+
+    /**
+     * Whether the preperson was created by an employee of the current legal entity.
+     *
+     * @param  Preperson  $preperson
+     * @return bool
+     */
+    protected function isCreatedInCurrentLegalEntity(Preperson $preperson): bool
+    {
+        return $preperson->createdByEmployee?->legalEntityId === legalEntity()->id;
     }
 
     /**
