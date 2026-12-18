@@ -32,7 +32,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -129,6 +128,9 @@ class OwnerReplacementSessionTest extends TestCase
         }
     }
 
+    /**
+     * @return void
+     */
     public function test_successful_login_starts_a_fresh_inactivity_window(): void
     {
         $this->freezeSecond();
@@ -152,9 +154,10 @@ class OwnerReplacementSessionTest extends TestCase
         Http::fake(['*' => Http::response(['data' => []])]);
         $expiredResponse = $middleware->handle($request, fn () => $this->fail('An expired session reached the protected action.'));
 
-        $this->assertSame(route('login'), $expiredResponse->getTargetUrl());
-        $this->assertSame(__('auth.session_expired'), session('error'));
+        $this->assertFalse(session()->has('error'));
         $this->assertGuest('ehealth');
+        $this->withoutVite();
+        $this->get($expiredResponse->getTargetUrl())->assertOk()->assertSee(__('auth.session_expired'));
     }
 
     public static function ownerScenarios(): array
@@ -753,6 +756,10 @@ class OwnerReplacementSessionTest extends TestCase
         }
     }
 
+    /**
+     * @param  bool  $hasOtherEmployment
+     * @return void
+     */
     #[DataProvider('otherEmploymentStates')]
     public function test_submitting_an_owner_replacement_logs_out_the_current_owner_with_the_success_message(bool $hasOtherEmployment): void
     {
@@ -796,8 +803,7 @@ class OwnerReplacementSessionTest extends TestCase
         $response = $component->updateLegalEntity();
 
         $this->assertNotNull($response);
-        $this->assertSame(route('login'), $response->getTargetUrl());
-        $this->assertSame(__('forms.replace_successful'), session('success'));
+        $this->assertFalse(session()->has('success'));
         $this->assertFalse(session()->has('error'));
         $this->assertGuest('ehealth');
         $this->assertNull($oldUser->fresh()->sessionId);
@@ -808,17 +814,11 @@ class OwnerReplacementSessionTest extends TestCase
         $this->assertDatabaseHas('employee_users', ['employee_id' => $oldEmployee->id, 'user_id' => $oldUser->id]);
 
         $this->withoutVite();
-        $loginPage = <<<'BLADE'
-            @extends('layouts.guest')
-            @section('content')
-                <livewire:components.x-message />
-            @endsection
-            BLADE;
-        $html = Blade::render($loginPage);
+        $html = $this->get($response->getTargetUrl())->assertOk()->getContent();
 
         $this->assertSame(1, substr_count($html, e(__('forms.replace_successful'))));
         $this->assertFalse(session()->has('success'));
-        $this->assertStringNotContainsString(e(__('forms.replace_successful')), Blade::render($loginPage));
+        $this->get(route('mis.login'))->assertOk()->assertDontSee(__('forms.replace_successful'));
     }
 
     public static function otherEmploymentStates(): array

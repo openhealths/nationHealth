@@ -12,6 +12,7 @@ use App\Enums\Employee\RevisionStatus;
 use App\Enums\JobStatus;
 use App\Enums\Party\VerificationStatus;
 use App\Enums\Status;
+use App\Enums\User\LogoutReason;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -498,7 +499,7 @@ abstract class EmployeeComponent extends Component
     /**
      * Deactivate the selected employee in eHealth, store the status, end date and is_active of the validated response,
      * then revoke its local roles and scopes.
-     * Logs out when eHealth no longer accepts the session token after the session user's own position is deactivated.
+     * Logs out when eHealth rejects the token or deactivating the user's position ends the session.
      *
      * @see https://docs-preprod.ehealth.gov.ua/#general-mis/tag/public-medical-service-provider-integration-layer/PATCH/api/employees/{id}/actions/deactivate
      *
@@ -535,7 +536,7 @@ abstract class EmployeeComponent extends Component
             $this->closeDeactivation();
 
             if ($exception instanceof EHealthResponseException && $exception->getCode() === 401) {
-                return app(Logout::class)(message: __('errors.ehealth.messages.invalid_access_token'));
+                return app(Logout::class)(reason: LogoutReason::INVALID_ACCESS_TOKEN);
             }
 
             Session::flash('error', __('employees.requestError', ['error' => $this->translateRequestError($exception->getMessage())]));
@@ -549,7 +550,7 @@ abstract class EmployeeComponent extends Component
         $sessionUser = Auth::guard('ehealth')->user() ?? Auth::guard('web')->user();
 
         if ($sessionUser instanceof User && $this->sessionEndedByDeactivation($employee, $sessionUser)) {
-            return app(Logout::class)(message: __('employees.dismissalSuccess'));
+            return app(Logout::class)(reason: LogoutReason::EMPLOYEE_DISMISSED);
         }
 
         Session::flash('success', __('employees.dismissalSuccess'));

@@ -8,6 +8,7 @@ use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Status;
+use App\Enums\User\LogoutReason;
 use App\Enums\User\Role;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Livewire\Actions\Logout;
@@ -76,12 +77,15 @@ class EmployeeDeactivationFlowTest extends TestCase
         $this->assertSame(Status::APPROVED, $employee->fresh()->status);
     }
 
+    /**
+     * @return void
+     */
     #[Test]
     public function card_logs_out_when_ehealth_rejects_the_revoked_token(): void
     {
         [$legalEntity, $sessionUser, $employee] = $this->scenario(sameParty: false);
         $this->mockDeactivateFailure(401, 'Invalid access token');
-        $this->mockLogout(__('errors.ehealth.messages.invalid_access_token'));
+        $this->mockLogout(LogoutReason::INVALID_ACCESS_TOKEN);
 
         $this->card($sessionUser, $legalEntity, $employee)
             ->call('showModalDeactivate', $employee->id)
@@ -112,12 +116,15 @@ class EmployeeDeactivationFlowTest extends TestCase
         $this->assertSame(__('employees.dismissalSuccess'), session('success'));
     }
 
+    /**
+     * @return void
+     */
     #[Test]
     public function card_logs_out_after_deactivating_a_position_of_the_session_party(): void
     {
         [$legalEntity, $sessionUser, $employee] = $this->scenario(sameParty: true);
         $this->mockDeactivateSuccess($employee);
-        $this->mockLogout(__('employees.dismissalSuccess'));
+        $this->mockLogout(LogoutReason::EMPLOYEE_DISMISSED);
 
         $this->card($sessionUser, $legalEntity, $employee)
             ->call('showModalDeactivate', $employee->id)
@@ -322,14 +329,18 @@ class EmployeeDeactivationFlowTest extends TestCase
         $this->instance(EmployeeApi::class, $api);
     }
 
-    private function mockLogout(?string $message): void
+    /**
+     * @param  LogoutReason|null  $reason
+     * @return void
+     */
+    protected function mockLogout(?LogoutReason $reason): void
     {
         $logout = Mockery::mock(Logout::class);
 
-        if ($message === null) {
+        if ($reason === null) {
             $logout->shouldNotReceive('__invoke');
         } else {
-            $logout->shouldReceive('__invoke')->once()->with(true, $message)->andReturn(redirect()->route('login'));
+            $logout->shouldReceive('__invoke')->once()->with(true, $reason)->andReturn(redirect()->route('mis.login'));
         }
 
         $this->instance(Logout::class, $logout);

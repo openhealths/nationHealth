@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Classes\eHealth\Middleware;
 
+use App\Auth\LogoutRedirect;
 use App\Auth\SessionBinder;
 use App\Classes\eHealth\EHealth;
+use App\Enums\User\LogoutReason;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Http\Middleware\ClearSiteDataOnLogout;
 use App\Models\User;
 use Closure;
 use App\Auth\EHealth\Services\TokenStorage;
@@ -15,7 +18,6 @@ use App\Exceptions\EHealth\EHealthConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Session;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,7 +33,7 @@ class CheckSessionToken
     }
 
     /**
-     * Handle an incoming request.
+     * Check the session and redirect to login or respond with a JSON error when it ends.
      *
      * @param  Request  $request
      * @param  Closure  $next
@@ -58,7 +60,7 @@ class CheckSessionToken
         if ($isEHealthSession && !$this->tokenStorage->hasBearerToken()) {
             $this->terminateSession();
 
-            return $this->sessionEndedResponse($request, __('auth.login.error.legal_entity.invalid_session'));
+            return $this->sessionEndedResponse($request, LogoutReason::INVALID_SESSION);
         }
 
         if ($isEHealthSession || Auth::guard('web')->check()) {
@@ -80,7 +82,7 @@ class CheckSessionToken
 
                 $this->terminateSession();
 
-                return $this->sessionEndedResponse($request, __('auth.session_expired'));
+                return $this->sessionEndedResponse($request, LogoutReason::SESSION_EXPIRED);
             }
 
             // Extend the token lifetime if the lifetime is 20 minutes or less
@@ -90,7 +92,7 @@ class CheckSessionToken
                 if (!$refreshed) {
                     $this->terminateSession();
 
-                    return $this->sessionEndedResponse($request, __('auth.session_refresh_failed'));
+                    return $this->sessionEndedResponse($request, LogoutReason::SESSION_REFRESH_FAILED);
                 }
             }
 
@@ -102,19 +104,21 @@ class CheckSessionToken
     }
 
     /**
-     * Tell the client its session has ended: the frontend's API calls get 401 to handle themselves, pages go to the login form.
+     * Tell the client its session has ended. API calls get a 401 and pages go to the login form.
      *
      * @param  Request  $request
-     * @param  string  $message
+     * @param  LogoutReason  $reason
      * @return Response
      */
-    private function sessionEndedResponse(Request $request, string $message): Response
+    protected function sessionEndedResponse(Request $request, LogoutReason $reason): Response
     {
+        ClearSiteDataOnLogout::mark($request);
+
         if ($request->is('api/*')) {
-            return response()->json(['message' => $message], Response::HTTP_UNAUTHORIZED);
+            return response()->json(['message' => $reason->message()], Response::HTTP_UNAUTHORIZED);
         }
 
-        return Redirect::route('login')->with('error', $message);
+        return LogoutRedirect::toLogin($reason);
     }
 
     /**
