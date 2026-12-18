@@ -400,6 +400,10 @@ abstract class CarePlanComponent extends Component
             $this->dictionaries['device_unit'] = $basics->byName('device_unit')
                 ?->asCodeDescription()
                 ?->toArray() ?? [];
+
+            foreach (['MEDICATION_FORM', 'MEDICATION_UNIT', 'MR_BLANK_TYPES'] as $name) {
+                $this->dictionaries[$name] = $basics->byName($name)->asCodeDescription()->toArray();
+            }
         } catch (Exception $exception) {
             Log::warning('CarePlanShow: failed to load basic dictionaries: ' . $exception->getMessage());
         }

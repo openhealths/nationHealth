@@ -44,21 +44,21 @@ class MedicationProgramFlowComparisonTest extends TestCase
         $this->instance(Drug::class, $this->drugApi);
     }
 
-    private function expectDrugSearchForProgram(string $programId): void
+    private function expectDrugSearchForProgram(string $programId, string $nameFilter = 'innm_name'): void
     {
         $this->drugApi->shouldReceive('getMany')->once()
             ->with(Mockery::on(static fn (array $filters): bool => $filters['medical_program_id'] === $programId
-                && $filters['innm_name'] === 'Metformin'))
+                && $filters[$nameFilter] === 'Metformin'))
             ->andReturn(new EHealthResponse(new Response(200, [], json_encode(['data' => [[
                 'id' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
                 'name' => 'Metformin',
                 'innm_name' => 'Metformin',
-            ]]], JSON_THROW_ON_ERROR))));
+            ]]], JSON_THROW_ON_ERROR)), static fn (EHealthResponse $response): array => $response->getData()));
     }
 
     public function test_care_plan_search_uses_default_program_without_a_program_selection(): void
     {
-        $this->expectDrugSearchForProgram('1318eabc-1a1a-42f6-8450-61e11c19eede');
+        $this->expectDrugSearchForProgram('1318eabc-1a1a-42f6-8450-61e11c19eede', 'innm_dosage_name');
         $component = new CarePlanMedicationProgramHarness();
         $component->searchQuery = 'Metformin';
 
@@ -70,7 +70,7 @@ class MedicationProgramFlowComparisonTest extends TestCase
 
     public function test_care_plan_search_honors_an_explicit_program(): void
     {
-        $this->expectDrugSearchForProgram('11111111-2222-4333-8444-555555555555');
+        $this->expectDrugSearchForProgram('11111111-2222-4333-8444-555555555555', 'innm_dosage_name');
         $component = new CarePlanMedicationProgramHarness();
         $component->searchQuery = 'Metformin';
         $component->selectedProgram = '11111111-2222-4333-8444-555555555555';
