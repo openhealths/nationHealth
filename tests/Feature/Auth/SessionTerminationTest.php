@@ -15,6 +15,7 @@ use App\Exceptions\EHealth\EHealthResponseException;
 use App\Http\Controllers\Auth\EHealthLoginController;
 use App\Http\Middleware\EnsureSingleSession;
 use App\Livewire\Actions\Logout;
+use App\Livewire\Auth\VerifyPersonality;
 use App\Livewire\LegalEntity\CreateLegalEntity;
 use App\Livewire\LegalEntity\Forms\LegalEntitiesForms;
 use App\Livewire\LegalEntity\LegalEntity as LegalEntityComponent;
@@ -31,6 +32,8 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
+use Laravel\Passport\ApiTokenCookieFactory;
+use Livewire\Livewire;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
@@ -49,6 +52,164 @@ class SessionTerminationTest extends TestCase
     }
 
     #[DataProvider('terminationScenarios')]
+    public function test_only_the_logout_response_clears_site_data(
+        string $guard,
+        string $defaultGuard,
+        string $remoteResult,
+    ): void {
+        [$user, , $sessionId] = $this->signIn($guard, $defaultGuard);
+        $this->expectRemoteLogout($guard, $remoteResult);
+        $cookie = config('session.cookie');
+
+        $this->withCookies([
+            $cookie => $sessionId,
+            $cookie . '_binding' => session('session_binding.token'),
+        ])->post(route('logout'))
+            ->assertRedirect(route('login'))
+            ->assertHeader('Clear-Site-Data', '"cache", "cookies", "storage"')
+            ->assertSessionMissing('error');
+
+        $this->assertNull($user->fresh()->sessionId);
+        $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
+
+        Auth::forgetGuards();
+        $this->defaultCookies = [];
+        $this->get(route('login'))
+            ->assertRedirect(route('mis.login'))
+            ->assertHeaderMissing('Clear-Site-Data');
+    }
+
+    public function test_forced_logout_clears_site_data_and_restores_feedback_once_without_the_old_cookies(): void
+    {
+        [, , $sessionId] = $this->signIn('web', 'web');
+
+        // Without the binding cookie, EnsureSingleSession signs out before reaching the controller.
+        $response = $this->withCookie(config('session.cookie'), $sessionId)
+            ->get(route('dashboard.index'))
+            ->assertRedirectContains(route('login') . '?notice=')
+            ->assertHeader('Clear-Site-Data', '"cache", "cookies", "storage"');
+
+        $login = $response->headers->get('Location');
+        $this->assertMatchesRegularExpression('/[?]notice=[a-zA-Z0-9]{40}$/', $login);
+
+        Auth::forgetGuards();
+        $this->defaultCookies = [];
+        Session::flush();
+        $this->get($login)->assertRedirect(route('mis.login'))
+            ->assertHeaderMissing('Clear-Site-Data')
+            ->assertSessionHas('error', __('auth.session_terminated'));
+
+        Session::flush();
+        $this->get($login)->assertSessionMissing('error');
+    }
+
+    public function test_livewire_logout_clears_data_on_the_final_json_response(): void
+    {
+        $this->withoutVite();
+        $snapshot = Livewire::test(VerifyPersonality::class)->snapshot;
+        [$user, , $sessionId] = $this->signIn('ehealth', 'web');
+        $this->expectRemoteLogout('ehealth', 'success');
+        $cookie = config('session.cookie');
+
+        $this->withCredentials()->withCookies([
+            $cookie => $sessionId,
+            $cookie . '_binding' => session('session_binding.token'),
+        ])->postJson(Livewire::getUpdateUri(), [
+            'components' => [[
+                'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR),
+                'updates' => [],
+                'calls' => [['method' => 'cancel', 'params' => [], 'path' => '']],
+            ]],
+        ], ['X-Livewire' => 'true'])
+            ->assertOk()
+            ->assertJsonPath('components.0.effects.redirect', route('login'))
+            ->assertHeader('Clear-Site-Data', '"cache", "cookies", "storage"');
+
+        $this->assertNull($user->fresh()->sessionId);
+    }
+
+    public function test_expired_frontend_api_session_clears_site_data_and_keeps_the_json_error(): void
+    {
+        [$user, , $sessionId] = $this->signIn('web', 'web');
+        Session::put('last_activity', now()->subMinutes(61)->timestamp);
+        Session::save();
+        $cookie = config('session.cookie');
+        $apiCookie = app(ApiTokenCookieFactory::class)->make($user->id, session()->token());
+
+        $this->withCredentials()->withCookies([
+            $cookie => $sessionId,
+            $cookie . '_binding' => session('session_binding.token'),
+            $apiCookie->getName() => $apiCookie->getValue(),
+        ])->getJson(route('api.current-user'), ['X-CSRF-TOKEN' => session()->token()])
+            ->assertUnauthorized()
+            ->assertJsonPath('message', __('auth.session_expired'))
+            ->assertHeader('Clear-Site-Data', '"cache", "cookies", "storage"');
+    }
+
+    public function test_unauthenticated_api_request_does_not_clear_site_data(): void
+    {
+        $this->getJson(route('api.current-user'))
+            ->assertUnauthorized()
+            ->assertHeaderMissing('Clear-Site-Data');
+    }
+
+    #[DataProvider('tokenFailures')]
+    public function test_ehealth_token_failure_clears_site_data(bool $missing, string $error): void
+    {
+        [$user, , $sessionId] = $this->signIn('ehealth', 'web');
+        if ($missing) {
+            app(TokenStorage::class)->clear();
+        } else {
+            // Refresh is due, but there is no legal entity for which to renew the token.
+            Session::put('auth_token_expires_at', now()->addMinute()->timestamp);
+            Session::put('ehealth_legal_entity_uuid', (string) Str::uuid());
+            Session::save();
+        }
+
+        $cookie = config('session.cookie');
+        $this->withCookies([
+            $cookie => $sessionId,
+            $cookie . '_binding' => session('session_binding.token'),
+        ])->get(route('party.verify'))
+            ->assertRedirectContains(route('login') . '?notice=')
+            ->assertSessionHas('error', __($error))
+            ->assertHeader('Clear-Site-Data', '"cache", "cookies", "storage"');
+
+        $this->assertNull($user->fresh()->sessionId);
+        Http::assertNothingSent();
+    }
+
+    public static function tokenFailures(): array
+    {
+        return [
+            'missing token' => [true, 'auth.login.error.legal_entity.invalid_session'],
+            'failed token refresh' => [false, 'auth.session_refresh_failed'],
+        ];
+    }
+
+    public function test_success_notice_expires_after_two_minutes_without_restoring_the_session(): void
+    {
+        $this->signIn('web', 'web');
+        $response = new Logout()(message: __('employees.dismissalSuccess'));
+        $this->travel(121)->seconds();
+        Session::flush();
+        Auth::forgetGuards();
+
+        $this->get($response->getTargetUrl())
+            ->assertRedirect(route('mis.login'))
+            ->assertSessionMissing('success')
+            ->assertHeaderMissing('Clear-Site-Data');
+        $this->assertGuest('web');
+    }
+
+    public function test_client_input_cannot_trigger_cleanup_on_an_ordinary_redirect(): void
+    {
+        $this->get(route('login', ['clear_site_data' => 1]), ['X-Clear-Site-Data-Flag' => 'true'])
+            ->assertRedirect(route('mis.login'))
+            ->assertHeaderMissing('Clear-Site-Data');
+    }
+
+    #[DataProvider('terminationScenarios')]
     public function test_inactivity_timeout_ends_the_bound_session(string $guard, string $defaultGuard, string $remoteResult): void
     {
         [$user, $request, $sessionId] = $this->signIn($guard, $defaultGuard);
@@ -63,7 +224,7 @@ class SessionTerminationTest extends TestCase
             )
         );
 
-        $this->assertSame(route('login'), $response->getTargetUrl());
+        $this->assertStringStartsWith(route('login') . '?notice=', $response->getTargetUrl());
         $this->assertSame(__('auth.session_expired'), session('error'));
         $this->assertSessionEnded($user, $sessionId, invalidated: false);
     }
@@ -145,7 +306,7 @@ class SessionTerminationTest extends TestCase
             ['urgent' => ['employee_request_id' => 'request-uuid']]
         );
 
-        $this->assertSame(route('login'), $response->getTargetUrl());
+        $this->assertStringStartsWith(route('login') . '?notice=', $response->getTargetUrl());
         $this->assertSame(__('forms.le_create_successfully'), session('success'));
         $this->assertFalse(session()->has('error'));
         $this->assertSame('web', Auth::getDefaultDriver());
