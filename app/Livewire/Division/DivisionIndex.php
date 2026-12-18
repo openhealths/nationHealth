@@ -27,7 +27,7 @@ use App\Notifications\SyncNotification;
 use App\Traits\BatchLegalEntityQueries;
 use App\Livewire\Division\Trait\HasAction;
 use Illuminate\Pagination\LengthAwarePaginator;
-use App\Enums\Division\Status as DivisionStatus;
+use Illuminate\Validation\ValidationException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 
@@ -45,34 +45,6 @@ class DivisionIndex extends DivisionComponent
      * @var string
      */
     public string $syncStatus = '';
-
-    /**
-     * Search by division name.
-     *
-     * @var string
-     */
-    public string $searchByName = '';
-
-    /**
-     * Search by division uuid(s)
-     *
-     * @var array
-     */
-    public array $searchByUuid = [];
-
-    /**
-     * Default status for multiselect filter
-     *
-     * @var array|string[]
-     */
-    public array $statusFilter = [DivisionStatus::ACTIVE->value];
-
-    /**
-     * Default status for multiselect filter
-     *
-     * @var array|string[]
-     */
-    public array $typeFilter = [];
 
     public bool $isFiltersApplied = false;
 
@@ -118,32 +90,55 @@ class DivisionIndex extends DivisionComponent
         unset($this->isSync);
     }
 
+    /**
+     * Load the division dictionary and initialize the search filters.
+     *
+     * @param LegalEntity|null $legalEntity
+     * @return void
+     */
     public function mount(?LegalEntity $legalEntity = null): void
     {
         $this->setDictionary();
 
         $this->syncStatus = $this->getSyncStatus();
-        $this->typeFilter = Division::getValidDivisionTypes();
+        $this->divisionForm->typeFilter = Division::getValidDivisionTypes();
     }
 
+    /**
+     * Validate the selected division UUIDs and apply the filters.
+     *
+     * @return void
+     * @throws ValidationException
+     */
     public function search(): void
     {
+        $this->divisionForm->validateByUuidSearch();
+
         $this->resetPage();
         $this->isFiltersApplied = true;
     }
 
+    /**
+     * Restore the default search filters and clear their validation errors.
+     *
+     * @return void
+     */
     public function resetFilters(): void
     {
-        $this->searchByName = '';
-        $this->searchByUuid = [];
-        $this->typeFilter = Division::getValidDivisionTypes();
-        $this->statusFilter = [DivisionStatus::ACTIVE->value];
+        $this->divisionForm->reset('searchByName', 'searchByUuid', 'statusFilter');
+        $this->divisionForm->typeFilter = Division::getValidDivisionTypes();
+        $this->divisionForm->resetErrorBag('searchByUuid.*');
 
         $this->isFiltersApplied = false;
 
         $this->resetPage();
     }
 
+    /**
+     * Return the current legal entity's divisions with the active filters and pagination.
+     *
+     * @return LengthAwarePaginator
+     */
     #[computed]
     public function divisions(): LengthAwarePaginator
     {
@@ -156,22 +151,22 @@ class DivisionIndex extends DivisionComponent
 
         if ($this->isFiltersApplied) {
             // Filter by type
-            if (!empty($this->typeFilter)) {
+            if (!empty($this->divisionForm->typeFilter)) {
                 $divisions = $divisions->filter(
-                    fn (Division $item) => \in_array($item->type, $this->typeFilter, true)
+                    fn (Division $item) => \in_array($item->type, $this->divisionForm->typeFilter, true)
                 );
             }
 
             // Filter by status
-            if (!empty($this->statusFilter)) {
+            if (!empty($this->divisionForm->statusFilter)) {
                 $divisions = $divisions->filter(function (Division $item) {
-                    return \in_array($item->status->value, $this->statusFilter, true);
+                    return \in_array($item->status->value, $this->divisionForm->statusFilter, true);
                 });
             }
 
             // Search name
-            if (!empty($this->searchByName)) {
-                $searchTerm = Str::lower(trim($this->searchByName));
+            if (!empty($this->divisionForm->searchByName)) {
+                $searchTerm = Str::lower(trim($this->divisionForm->searchByName));
 
                 $divisions = $divisions->filter(function (Division $item) use ($searchTerm) {
                     $divisionName = Str::lower($item->name);
@@ -181,10 +176,10 @@ class DivisionIndex extends DivisionComponent
             }
 
             // Search by division's uuid
-            if (!empty($this->searchByUuid)) {
+            if (!empty($this->divisionForm->searchByUuid)) {
 
                 $divisions = $divisions->filter(function (Division $item) {
-                    return in_array($item->uuid, $this->searchByUuid, true);
+                    return in_array($item->uuid, $this->divisionForm->searchByUuid, true);
                 });
             }
         }
