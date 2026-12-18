@@ -54,7 +54,8 @@
             $createdAt = $authoredOn ? Carbon::parse($authoredOn) : null;
             $serviceCode = data_get($referral, 'code.coding.0.code') ?? data_get($referral, 'service.code');
             $serviceName = data_get($referral, 'code.coding.0.display')
-                ?? (data_get($referral, 'code.text') ?? (data_get($referral, 'code.display') ?? data_get($referral, 'service.name')));
+                ?? (data_get($referral, 'code.text') ?? (data_get($referral, 'code.display')
+                ?? (data_get($referral, 'code.display_value') ?? data_get($referral, 'service.name'))));
             $categoryCode = data_get($referral, 'category.coding.0.code') ?? '';
             $categoryKey = 'care-plan.referral_category.' . $categoryCode;
             $categoryLabel = Lang::has($categoryKey) ? __($categoryKey) : ($categoryCode ?: '—');

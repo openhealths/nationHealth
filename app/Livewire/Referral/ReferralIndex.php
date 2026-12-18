@@ -512,6 +512,41 @@ class ReferralIndex extends Component
             || ($referral['program_processing_status'] ?? '') === 'in_progress';
     }
 
+    /**
+     * Check whether the referral taken into work is completed with a diagnostic report.
+     *
+     * @param  array  $referral
+     * @return bool
+     */
+    public function canCreateDiagnosticReport(array $referral): bool
+    {
+        return $this->canManageUsage($referral)
+            && in_array(
+                data_get($referral, 'category.coding.0.code'),
+                ['diagnostic_procedure', 'imaging', 'laboratory_procedure'],
+                true
+            );
+    }
+
+    /**
+     * Open the diagnostic report form of the patient the found referral was issued to.
+     *
+     * @param  string  $uuid
+     * @return void
+     */
+    public function createDiagnosticReport(string $uuid): void
+    {
+        $referral = collect($this->searchResults)->firstWhere('id', $uuid);
+        $patientUuid = data_get($referral, 'subject.identifier.value');
+        $person = $patientUuid !== null ? Person::whereUuid($patientUuid)->first(['id']) : null;
+
+        if ($person === null) {
+            Session::flash('error', __('referrals.messages.patient_not_found'));
+        } else {
+            $this->redirectRoute('diagnostic-report.create', [legalEntity(), 'person' => $person->id]);
+        }
+    }
+
     private function updateSearchResult(string $uuid, string $status, array $response): void
     {
         foreach ($this->searchResults as $key => $result) {

@@ -90,6 +90,18 @@
                             {{ __('referrals.actions.mark_as_error') }}
                         </button>
                     @endif
+                    @if ($this->canCreateDiagnosticReport($referral))
+                        @can('diagnostic_report:write')
+                            <button
+                                type="button"
+                                class="dropdown-item"
+                                wire:click="createDiagnosticReport('{{ $referralId }}')"
+                            >
+                                @icon('file-text', 'w-5 h-5')
+                                {{ __('diagnostic-reports.create') }}
+                            </button>
+                        @endcan
+                    @endif
                     @if ($this->canManageUsage($referral))
                         @can('service_request:complete')
                             <button

@@ -351,6 +351,7 @@ final class MedicalEventsErrorTranslator extends BaseErrorTranslator
             'The last device association not found' => __('medical-events.api_errors.last_device_association_not_found'),
             'The last device association must be in attached status' => __('medical-events.api_errors.last_device_association_must_be_attached'),
             'The last device association must be in implanted status' => __('medical-events.api_errors.last_device_association_must_be_implanted'),
+            'Service request category is forbidden for employee with type {type}' => __('referrals.messages.category_forbidden_for_employee'),
             'The last device association must be in unattached status' => __('medical-events.api_errors.last_device_association_must_be_unattached'),
             'There is no observation with such id' => __('medical-events.api_errors.observation_not_found'),
             'User is not allowed to register the device for the employee' => __('medical-events.api_errors.device_registration_not_allowed_for_employee'),
