@@ -66,14 +66,7 @@
 
         @if ($withConditionFilters)
             <div class="mb-6 flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    wire:click="search"
-                    class="button-primary flex cursor-pointer items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                >
-                    @icon('search', 'w-4 h-4')
-                    <span>{{ __('forms.search') }}</span>
-                </button>
+                <x-buttons.search type="button" wire:click="search" />
                 <button
                     type="button"
                     wire:click="resetFilters"

@@ -8,7 +8,6 @@ use App\Classes\eHealth\EHealth;
 use App\Classes\eHealth\EHealthResponse;
 use App\Dto\Equipment\Ehealth as EhealthData;
 use App\Dto\Equipment\Form as EquipmentFormData;
-use App\Enums\User\Role;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Livewire\Equipment\Forms\EquipmentForm as Form;
@@ -129,12 +128,14 @@ class EquipmentComponent extends Component
      */
     protected function loadRecorders(LegalEntity $legalEntity): void
     {
+        $positions = dictionary()->basics()->byName('POSITION', onlyActive: false)->asCodeDescription();
+
         $this->recorders = Auth::user()->employees()
             ->activeRecorders($legalEntity->id)
-            ->get(['uuid', 'party_id', 'employee_type'])
-            ->map(static fn(Employee $employee) => [
+            ->get(['uuid', 'party_id', 'position'])
+            ->map(static fn(Employee $employee): array => [
                 'uuid' => $employee->uuid,
-                'name' => $employee->fullName . ' (' . Role::from($employee->employeeType)->label() . ')',
+                'name' => $employee->fullName . ' - ' . ($positions[$employee->position] ?? $employee->position),
             ])
             ->toArray();
 

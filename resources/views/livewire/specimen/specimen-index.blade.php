@@ -9,7 +9,7 @@
 
     <section class="section-form mt-4">
         <div class="shift-content w-full max-w-7xl px-4 py-6 lg:py-10">
-            <div class="mb-6 w-full" x-data="{ showAdditionalParams: false }">
+            <form wire:submit="search" class="mb-6 w-full" x-data="{ showAdditionalParams: false }">
                 <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
                     @icon('search-outline', 'w-4.5 h-4.5')
                     <p>{{ __('specimens.search_specimens') }}</p>
@@ -20,7 +20,6 @@
                         <div class="relative">
                             <input
                                 wire:model="searchId"
-                                wire:keydown.enter="search"
                                 x-mask="9999-9999-9999-9999"
                                 type="text"
                                 name="searchId"
@@ -44,17 +43,10 @@
 
                 <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
                     <div class="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            wire:click="search"
-                            class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                        >
-                            @icon('search', 'w-4 h-4')
-                            <span>{{ __('forms.search') }}</span>
-                        </button>
+                        <x-buttons.search />
                     </div>
                 </div>
-            </div>
+            </form>
 
             @if ($specimen)
                 @php

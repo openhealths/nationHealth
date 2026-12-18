@@ -28,12 +28,17 @@
     </x-slot>
 
     <x-slot name="footer">
-        <x-secondary-button wire:click="$set('showSignatureModal', false)" wire:loading.attr="disabled">
+        <button
+            type="button"
+            class="button-minor"
+            wire:click="$set('showSignatureModal', false)"
+            wire:loading.attr="disabled"
+        >
             {{ __('forms.cancel') }}
-        </x-secondary-button>
+        </button>
 
-        <x-button class="button-primary ml-3" wire:click="completePlan" wire:loading.attr="disabled">
+        <button type="button" class="button-primary ml-3" wire:click="completePlan" wire:loading.attr="disabled">
             {{ __('forms.save') }}
-        </x-button>
+        </button>
     </x-slot>
 </x-dialog-modal>

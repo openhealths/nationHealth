@@ -133,10 +133,7 @@
                     {{-- Filter buttons --}}
                     <div class="mt-6 mb-9 flex w-full flex-col gap-2 sm:flex-row">
                         @can('viewAny', Division::class)
-                            <button type="submit" :disabled="resettingFilters" class="button-primary">
-                                @icon('search', 'w-4 h-4')
-                                <span>{{ __('forms.search') }}</span>
-                            </button>
+                            <x-buttons.search x-bind:disabled="resettingFilters" />
 
                             <button
                                 type="button"

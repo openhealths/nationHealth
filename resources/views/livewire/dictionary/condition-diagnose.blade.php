@@ -5,7 +5,7 @@
         </x-slot>
 
         <x-slot name="navigation">
-            <div class="flex flex-col gap-4 max-w-sm">
+            <form wire:submit="search" class="flex flex-col gap-4 max-w-sm">
                 <div class="flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
                     @icon('search-outline', 'w-4.5 h-4.5')
                     <p>{{ __('dictionaries.condition_diagnose.search_title') }}</p>
@@ -33,15 +33,12 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" wire:click="search" class="button-primary flex items-center gap-2">
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
+                    <x-buttons.search />
                     <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
                         {{ __('forms.reset_all_filters') }}
                     </button>
                 </div>
-            </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 

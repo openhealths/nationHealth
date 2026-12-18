@@ -23,12 +23,13 @@ class EquipmentEdit extends EquipmentComponent
 
         $this->loadEquipmentToForm($equipment);
         $this->loadRecorders($legalEntity);
+
+        $this->form->status = Status::ACTIVE->value;
     }
 
     public function create(): void
     {
         $equipment = Equipment::findOrFail($this->equipmentId);
-        $this->form->status = Status::ACTIVE->value;
 
         if (Auth::user()->cannot('edit', $equipment)) {
             Session::flash('error', __('equipments.policy.edit'));

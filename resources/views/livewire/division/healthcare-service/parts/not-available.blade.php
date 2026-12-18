@@ -15,7 +15,7 @@
                     @click="notAvailable.splice(idx, 1)"
                     x-bind:disabled="isDisabled"
                 >
-                    @icon('delete', 'w-5 h-5 text-red-600')
+                    @icon('delete', 'size-5')
                 </button>
             </div>
 

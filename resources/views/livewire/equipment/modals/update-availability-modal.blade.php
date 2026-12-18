@@ -1,11 +1,11 @@
 @use('App\Enums\Equipment\AvailabilityStatus')
 
 <div
-    x-data="{ show: false, equipmentUuid: null, equipmentName: '', equipmentStatus: '' }"
+    x-data="{ show: false, equipmentUuid: null, equipmentName: '' }"
     @open-update-availability-status-modal.window="
         equipmentUuid = $event.detail.uuid;
         equipmentName = $event.detail.name;
-        equipmentStatus = $event.detail.status;
+        $wire.set('availabilityStatus', $event.detail.status ?? '', false);
         show = true;
         $wire.loadChildEquipments(equipmentUuid);
     "
@@ -30,23 +30,21 @@
                 <div
                     @click.stop
                     x-trap.noscroll.inert="show"
-                    class="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white p-6 text-center shadow-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800"
+                    class="relative w-full max-w-lg overflow-hidden rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-xl dark:border-gray-700 dark:bg-gray-800"
                 >
-
-                    <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-6 text-left">
+                    <h2 class="mb-6 text-left text-xl font-bold text-gray-900 dark:text-white">
                         {{ __('equipments.update_equipment_availability') }} "<span x-text="equipmentName"></span>"
                     </h2>
 
                     @if (!empty($childEquipments))
-                        <div
-                            class="mb-6 rounded-md border border-yellow-300 bg-yellow-50 p-4 text-left dark:border-yellow-700 dark:bg-yellow-900/30">
+                        <div class="mb-6 rounded-md border border-yellow-300 bg-yellow-50 p-4 text-left dark:border-yellow-700 dark:bg-yellow-900/30">
                             <p class="text-sm font-medium text-yellow-800 dark:text-yellow-200">
                                 {{ __('equipments.child_equipment_warning') }}
                             </p>
                             <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-yellow-800 dark:text-yellow-200">
                                 @foreach ($childEquipments as $childEquipment)
                                     <li wire:key="child-equipment-{{ $loop->index }}">
-                                        {{ $childEquipment['names'][0]['name'] ?? '' }}
+                                        {{ $childEquipment['name'] }}
                                         @if (!empty($childEquipment['inventoryNumber']))
                                             ({{ __('equipments.inventory_number') }}
                                             : {{ $childEquipment['inventoryNumber'] }})
@@ -68,18 +66,19 @@
 
                             <select
                                 id="availabilityStatus"
-                                x-model="equipmentStatus"
                                 wire:model="availabilityStatus"
                                 class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
                                 required
                             >
                                 <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach(AvailabilityStatus::options() as $key => $status)
+                                @foreach (AvailabilityStatus::options() as $key => $status)
                                     <option value="{{ $key }}">{{ $status }}</option>
                                 @endforeach
                             </select>
 
-                            @error('availabilityStatus') <p class="text-error">{{ $message }}</p> @enderror
+                            @error('availabilityStatus')
+                                <p class="text-error">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         <div class="mt-6 flex justify-end gap-3">

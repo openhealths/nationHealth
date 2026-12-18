@@ -30,7 +30,11 @@
     <section class="section-form mt-4">
         <div class="shift-content w-full max-w-7xl px-4 py-6 lg:py-10">
             {{-- Search and Filters Section --}}
-            <div class="mb-6 w-full" x-data="{ showAdditionalParams: $wire.entangle('showAdditionalParams') }">
+            <form
+                wire:submit="search"
+                class="mb-6 w-full"
+                x-data="{ showAdditionalParams: $wire.entangle('showAdditionalParams') }"
+            >
                 <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
                     @icon('search-outline', 'w-4.5 h-4.5')
                     <p>{{ __('care-plan.search_care_plan') }}</p>
@@ -41,7 +45,6 @@
                         <div class="relative">
                             <input
                                 wire:model="searchRequisition"
-                                wire:keydown.enter="search"
                                 type="text"
                                 name="searchRequisition"
                                 id="searchRequisition"
@@ -84,14 +87,7 @@
 
                 <div class="mb-9 flex flex-wrap items-center justify-between gap-4">
                     <div class="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            wire:click="search"
-                            class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                        >
-                            @icon('search', 'w-4 h-4')
-                            <span>{{ __('forms.search') }}</span>
-                        </button>
+                        <x-buttons.search />
                         <button
                             type="button"
                             wire:click="resetFilters"
@@ -109,7 +105,6 @@
                             <div class="datepicker-wrapper">
                                 <input
                                     wire:model="filterStartDateRange"
-                                    wire:keydown.enter="search"
                                     type="text"
                                     name="filterStartDateRange"
                                     id="filterStartDateRange"
@@ -127,7 +122,6 @@
                             <div class="datepicker-wrapper">
                                 <input
                                     wire:model="filterEndDateRange"
-                                    wire:keydown.enter="search"
                                     type="text"
                                     name="filterEndDateRange"
                                     id="filterEndDateRange"
@@ -142,7 +136,7 @@
                         </div>
                     </div>
                 </div>
-            </div>
+            </form>
 
             <div class="form-group group mb-6">
                 <select wire:model.live="filterCompleteness" id="filterCompleteness" class="input-select peer w-full">

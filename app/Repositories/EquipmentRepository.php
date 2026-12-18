@@ -7,6 +7,7 @@ namespace App\Repositories;
 use App\Classes\eHealth\Api\Responses\Collections\EquipmentDetails;
 use App\Classes\eHealth\Api\Responses\Collections\EquipmentGetMany;
 use App\Dto\Equipment\Model as EquipmentData;
+use App\Enums\Equipment\Status;
 use App\Models\Division;
 use App\Models\Employee\Employee;
 use App\Models\Equipment;
@@ -73,6 +74,31 @@ class EquipmentRepository
         ]);
 
         $equipment->saveOrFail();
+    }
+
+    /**
+     * Delete a draft equipment with its names.
+     * The record is locked and its status is checked again, since it may be registered or deleted after the policy check.
+     * The names are deleted first, since they reference the equipment.
+     *
+     * @param  Equipment  $equipment
+     * @return bool False when the equipment is no longer a draft.
+     * @throws Throwable
+     */
+    public function deleteDraft(Equipment $equipment): bool
+    {
+        return DB::transaction(static function () use ($equipment): bool {
+            $draft = Equipment::whereKey($equipment->id)->lockForUpdate()->first();
+
+            if ($draft?->status !== Status::DRAFT) {
+                return false;
+            }
+
+            $draft->names()->delete();
+            $draft->delete();
+
+            return true;
+        });
     }
 
     /**

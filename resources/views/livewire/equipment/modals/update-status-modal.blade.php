@@ -46,7 +46,7 @@
                             <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-yellow-800 dark:text-yellow-200">
                                 @foreach ($childEquipments as $childEquipment)
                                     <li wire:key="child-equipment-{{ $loop->index }}">
-                                        {{ $childEquipment['names'][0]['name'] ?? '' }}
+                                        {{ $childEquipment['name'] }}
                                         @if (!empty($childEquipment['inventoryNumber']))
                                             ({{ __('equipments.inventory_number') }}
                                             : {{ $childEquipment['inventoryNumber'] }})

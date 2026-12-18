@@ -12,60 +12,58 @@
     <x-slot name="title">{{ __('care-plan.new_medication_prescription') }}</x-slot>
 
     {{-- Search Input --}}
-    <div class="mb-4">
-        <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3">
-                @icon('search-outline', 'w-5 h-5 text-gray-500')
+    <form wire:submit="searchMedications">
+        <div class="mb-4">
+            <div class="relative">
+                <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3">
+                    @icon('search-outline', 'w-5 h-5 text-gray-500')
+                </div>
+                <input
+                    type="text"
+                    class="input peer w-full ps-10"
+                    placeholder="{{ __('care-plan.medication_search_placeholder') }}"
+                    wire:model="searchQuery"
+                />
             </div>
-            <input
-                type="text"
-                class="input peer w-full ps-10"
-                placeholder="{{ __('care-plan.medication_search_placeholder') }}"
-                wire:model="searchQuery"
-                wire:keydown.enter="searchMedications"
-            />
         </div>
-    </div>
 
-    {{-- Action Buttons --}}
-    <div class="mb-6 flex flex-wrap gap-2">
-        <button type="button" wire:click="searchMedications" class="button-primary flex items-center gap-2">
-            @icon('search', 'w-4 h-4')
-            <span>{{ __('forms.search') }}</span>
-        </button>
-        <button type="button" wire:click="$set('searchQuery', '')" class="button-primary-outline-red">
-            {{ __('forms.reset_all_filters') }}
-        </button>
-        <x-buttons.additional-filters @click="showFilter = ! showFilter" />
-    </div>
+        {{-- Action Buttons --}}
+        <div class="mb-6 flex flex-wrap gap-2">
+            <x-buttons.search />
+            <button type="button" wire:click="$set('searchQuery', '')" class="button-primary-outline-red">
+                {{ __('forms.reset_all_filters') }}
+            </button>
+            <x-buttons.additional-filters @click="showFilter = ! showFilter" />
+        </div>
 
-    {{-- Filters --}}
-    <div x-show="showFilter" x-cloak x-transition class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div class="form-group group">
-            <label class="label"> {{ __('care-plan.inn_name') }} </label>
-            <select class="input-select peer w-full">
-                <option selected value="">{{ __('care-plan.medication_search_placeholder') }}</option>
-            </select>
+        {{-- Filters --}}
+        <div x-show="showFilter" x-cloak x-transition class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div class="form-group group">
+                <label class="label"> {{ __('care-plan.inn_name') }} </label>
+                <select class="input-select peer w-full">
+                    <option selected value="">{{ __('care-plan.medication_search_placeholder') }}</option>
+                </select>
+            </div>
+            <div class="form-group group">
+                <label class="label"> {{ __('care-plan.atc_code') }} </label>
+                <select class="input-select peer w-full">
+                    <option selected value="">{{ __('care-plan.code') }}</option>
+                </select>
+            </div>
+            <div class="form-group group">
+                <label class="label"> {{ __('care-plan.dosage_form') }} </label>
+                <select class="input-select peer w-full">
+                    <option selected value="">{{ __('care-plan.tablets') }}</option>
+                </select>
+            </div>
+            <div class="form-group group">
+                <label class="label"> {{ __('care-plan.prescription_form_type') }} </label>
+                <select class="input-select peer w-full">
+                    <option selected value="">{{ __('care-plan.type') }}</option>
+                </select>
+            </div>
         </div>
-        <div class="form-group group">
-            <label class="label"> {{ __('care-plan.atc_code') }} </label>
-            <select class="input-select peer w-full">
-                <option selected value="">{{ __('care-plan.code') }}</option>
-            </select>
-        </div>
-        <div class="form-group group">
-            <label class="label"> {{ __('care-plan.dosage_form') }} </label>
-            <select class="input-select peer w-full">
-                <option selected value="">{{ __('care-plan.tablets') }}</option>
-            </select>
-        </div>
-        <div class="form-group group">
-            <label class="label"> {{ __('care-plan.prescription_form_type') }} </label>
-            <select class="input-select peer w-full">
-                <option selected value="">{{ __('care-plan.type') }}</option>
-            </select>
-        </div>
-    </div>
+    </form>
 
     {{-- Results --}}
     <div class="mb-6 space-y-4">

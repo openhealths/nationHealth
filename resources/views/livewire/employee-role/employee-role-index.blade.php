@@ -8,7 +8,7 @@
     <x-header-navigation class="items-start">
         <x-slot name="title">{{ __('employee-roles.label') }}</x-slot>
 
-        <div class="mt-3 ml-0 flex flex-col gap-2 self-start pl-4 sm:flex-row sm:flex-wrap sm:pl-0">
+        <div class="ml-0 flex flex-col gap-2 self-start pl-4 sm:flex-row sm:flex-wrap sm:pl-0">
             @can('create', EmployeeRole::class)
                 <x-buttons.create :href="route('employee-role.create', [legalEntity()])">
                     {{ __('employee-roles.new') }}
@@ -55,10 +55,7 @@
                     </div>
 
                     <div class="mt-6 mb-9 flex w-full flex-col gap-2 sm:flex-row">
-                        <button type="submit" class="button-primary flex items-center gap-2">
-                            @icon('search', 'w-4 h-4')
-                            <span>{{ __('forms.search') }}</span>
-                        </button>
+                        <x-buttons.search />
 
                         <button
                             type="button"
@@ -156,7 +153,7 @@
                                             type="button"
                                             class="hover:text-primary cursor-pointer"
                                         >
-                                            @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
+                                            @icon('edit-user-outline', 'svg-hover-action size-6')
                                         </button>
 
                                         <div
@@ -174,7 +171,7 @@
                                                         href="{{ route('employee-role.view', [legalEntity(), $localRole->id]) }}"
                                                         class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                     >
-                                                        @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                        @icon('eye', 'size-5')
                                                         {{ __('forms.view') }}
                                                     </a>
                                                 @endcan
@@ -193,7 +190,7 @@
                                                             "
                                                             class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
                                                         >
-                                                            @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
+                                                            @icon('delete', 'size-5')
                                                             {{ __('forms.deactivate') }}
                                                         </button>
                                                     @endcan
@@ -206,7 +203,7 @@
                                                     @click="$wire.syncByUuid($el.dataset.uuid, true)"
                                                     class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                 >
-                                                    @icon('eye', 'w-5 h-5 text-gray-600 dark:text-gray-300')
+                                                    @icon('eye', 'size-5')
                                                     {{ __('forms.view') }}
                                                 </button>
 
@@ -230,7 +227,7 @@
                                                             "
                                                             class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 last-of-type:rounded-b-md hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-600"
                                                         >
-                                                            @icon('delete', 'w-5 h-5 text-red-600 dark:text-red-400')
+                                                            @icon('delete', 'size-5')
                                                             {{ __('forms.deactivate') }}
                                                         </button>
                                                     @endcan

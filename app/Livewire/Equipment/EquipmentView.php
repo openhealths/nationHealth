@@ -33,7 +33,7 @@ class EquipmentView extends EquipmentComponent
     {
         $this->equipmentId = $equipment->id;
 
-        $this->baseMount($legalEntity);
+        $this->getDictionary();
         $this->loadEquipmentToForm($equipment);
         $this->recorderFullName = $equipment->recorder()->with('party')->first()?->fullName ?? '';
     }

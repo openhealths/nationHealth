@@ -16,10 +16,10 @@ use Tests\TestCase;
 /**
  * Who may view, create and change the equipment of the legal entity.
  *
- * Creating equipment and changing its status are given only to the owner and the administrator, while viewing it and
- * changing its availability are given to the six roles the requirements list, although the medical administrator
- * holds the read scope too. The expected roles are written out here instead of being read from the configuration, so
- * an accidental change of the role scopes fails this test.
+ * Creating equipment, changing its status and editing or deleting its draft are given only to the owner and the
+ * administrator, while viewing it and changing its availability are given to the six roles the requirements list,
+ * although the medical administrator holds the read scope too. The expected roles are written out here instead of
+ * being read from the configuration, so an accidental change of the role scopes fails this test.
  */
 class EquipmentPolicyTest extends TestCase
 {
@@ -114,18 +114,37 @@ class EquipmentPolicyTest extends TestCase
     }
 
     /**
-     * Equipment of another legal entity can be neither viewed nor changed.
+     * The role holds the write scope, but may not delete a draft: only the owner and the administrator manage drafts.
+     *
+     * @param  string  $legalEntityType
+     * @param  Role  $role
+     * @return void
+     */
+    #[DataProvider('availabilityRoles')]
+    public function test_role_cannot_delete_draft(string $legalEntityType, Role $role): void
+    {
+        $legalEntity = LegalEntity::factory()->ofType($legalEntityType)->create();
+        $draft = Equipment::factory()->for(Division::factory()->for($legalEntity))->draft()->create();
+        $user = $this->userWithRole($legalEntity, $role);
+
+        $this->assertFalse($user->can('delete', $draft));
+    }
+
+    /**
+     * Equipment of another legal entity can be neither viewed nor changed, and its draft can't be deleted.
      *
      * @return void
      */
     public function test_equipment_of_another_legal_entity_is_not_available(): void
     {
         $equipment = Equipment::factory()->create();
+        $draft = Equipment::factory()->draft()->create();
         $user = $this->userWithRole(LegalEntity::factory()->create(), Role::OWNER);
 
         $this->assertFalse($user->can('view', $equipment));
         $this->assertFalse($user->can('updateStatus', $equipment));
         $this->assertFalse($user->can('updateAvailabilityStatus', $equipment));
+        $this->assertFalse($user->can('delete', $draft));
     }
 
     /**
@@ -188,20 +207,25 @@ class EquipmentPolicyTest extends TestCase
     }
 
     /**
-     * Only a draft can be edited; equipment registered in eHealth can't.
+     * Only a draft can be edited or deleted; equipment registered in eHealth can't.
      *
+     * @param  string  $legalEntityType
+     * @param  Role  $role
      * @return void
      */
-    public function test_only_draft_can_be_edited(): void
+    #[DataProvider('managingRoles')]
+    public function test_only_draft_can_be_edited_or_deleted(string $legalEntityType, Role $role): void
     {
-        $legalEntity = LegalEntity::factory()->create();
+        $legalEntity = LegalEntity::factory()->ofType($legalEntityType)->create();
         $division = Division::factory()->for($legalEntity)->create();
         $draft = Equipment::factory()->for($division)->draft()->create();
         $registered = Equipment::factory()->for($division)->create();
-        $user = $this->userWithRole($legalEntity, Role::OWNER);
+        $user = $this->userWithRole($legalEntity, $role);
 
         $this->assertTrue($user->can('edit', $draft));
+        $this->assertTrue($user->can('delete', $draft));
         $this->assertFalse($user->can('edit', $registered));
+        $this->assertFalse($user->can('delete', $registered));
     }
 
     /**

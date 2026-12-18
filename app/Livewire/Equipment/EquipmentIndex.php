@@ -15,6 +15,7 @@ use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Jobs\EquipmentSync;
 use App\Livewire\Equipment\Traits\StatusTrait;
+use App\Models\Employee\Employee;
 use App\Models\Equipment;
 use App\Models\LegalEntity;
 use App\Models\User;
@@ -264,18 +265,26 @@ class EquipmentIndex extends Component
     }
 
     /**
-     * Get employees available as equipment recorders.
+     * Get employees available as equipment recorders, with the position that tells apart the employees of one person.
      *
-     * @return Collection
+     * @return array
      */
     #[Computed]
-    public function recorders(): Collection
+    public function recorders(): array
     {
+        $positions = dictionary()->basics()->byName('POSITION', onlyActive: false)->asCodeDescription();
+
         return legalEntity()->employees()
             ->whereNotNull('uuid')
             ->with('party:id,first_name,last_name,second_name')
-            ->get(['id', 'uuid', 'party_id'])
-            ->sortBy('fullName');
+            ->get(['id', 'uuid', 'party_id', 'position'])
+            ->sortBy('fullName')
+            ->map(static fn(Employee $employee): array => [
+                'uuid' => $employee->uuid,
+                'name' => $employee->fullName . ' - ' . ($positions[$employee->position] ?? $employee->position),
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -660,6 +669,33 @@ class EquipmentIndex extends Component
         }
 
         $this->redirectRoute('equipment.view', [legalEntity(), $equipment->getKey()], navigate: true);
+    }
+
+    /**
+     * Delete the draft of equipment.
+     *
+     * @param  Equipment  $equipment
+     * @return void
+     */
+    public function delete(Equipment $equipment): void
+    {
+        if (Auth::user()->cannot('delete', $equipment)) {
+            Session::flash('error', __('equipments.policy.delete'));
+
+            return;
+        }
+
+        try {
+            if (!Repository::equipment()->deleteDraft($equipment)) {
+                Session::flash('error', __('equipments.policy.delete'));
+
+                return;
+            }
+
+            Session::flash('success', __('equipments.success.draft_deleted'));
+        } catch (Throwable $exception) {
+            $this->handleDatabaseErrors($exception, 'Failed to delete equipment draft');
+        }
     }
 
     /**

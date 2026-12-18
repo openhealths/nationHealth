@@ -3,7 +3,7 @@
         <x-slot name="title">{{ __('dictionaries.drug_list.title') }}</x-slot>
 
         <x-slot name="navigation">
-            <div class="flex flex-col gap-4" x-data="{ showFilter: false }">
+            <form wire:submit="search" class="flex flex-col gap-4" x-data="{ showFilter: false }">
                 <div class="flex max-w-sm flex-col gap-4">
                     <div class="form-group group">
                         <label for="programSelect" class="default-label mb-2">
@@ -47,10 +47,7 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" wire:click="search" class="button-primary flex items-center gap-2">
-                        @icon('search', 'w-4 h-4')
-                        <span>{{ __('forms.search') }}</span>
-                    </button>
+                    <x-buttons.search />
 
                     <button type="button" wire:click="resetFilters" class="button-primary-outline-red">
                         {{ __('forms.reset_all_filters') }}
@@ -111,7 +108,7 @@
                         <label for="mrBlankType" class="label"> {{ __('dictionaries.mr_blank_type') }} </label>
                     </div>
                 </div>
-            </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 

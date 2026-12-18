@@ -28,57 +28,45 @@
         </p>
     @endif
 
-    <div class="mb-4">
-        <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3">
-                @icon('search-outline', 'w-5 h-5 text-gray-500')
-            </div>
-            <input
-                type="text"
-                x-ref="deviceSearchQuery"
-                class="input peer w-full ps-10"
-                placeholder="{{ __('care-plan.device_search_placeholder') }}"
-                wire:model.live.debounce.400ms="searchQuery"
-                x-on:keydown.enter.prevent="
-                    $wire.set('searchQuery', $refs.deviceSearchQuery.value).then(() => $wire.searchMedicalDevices())
-                "
-            />
-        </div>
-        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('care-plan.device_search_hint') }}</p>
-    </div>
-
-    <div class="mb-6 flex flex-wrap gap-2" x-data="{ showFilter: false }">
-        <button
-            type="button"
-            class="button-primary flex items-center gap-2"
-            x-on:click="
-                $wire.set('searchQuery', $refs.deviceSearchQuery.value).then(() => $wire.searchMedicalDevices())
-            "
-        >
-            @icon('search', 'w-4 h-4')
-            <span>{{ __('forms.search') }}</span>
-        </button>
-        <button type="button" wire:click="resetDeviceSearchFilters" class="button-primary-outline-red">
-            {{ __('forms.reset_all_filters') }}
-        </button>
-        <x-buttons.additional-filters @click="showFilter = ! showFilter" />
-
-        <div x-show="showFilter" x-cloak x-transition class="mt-2 grid w-full grid-cols-1 gap-4 md:grid-cols-2">
-            <div class="form-group group">
-                <label for="device_search_model_number" class="label">
-                    {{ __('care-plan.medical_device_model_number') }}
-                </label>
+    <form wire:submit="searchMedicalDevices">
+        <div class="mb-4">
+            <div class="relative">
+                <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3">
+                    @icon('search-outline', 'w-5 h-5 text-gray-500')
+                </div>
                 <input
                     type="text"
-                    id="device_search_model_number"
-                    class="input peer w-full"
-                    placeholder="{{ __('care-plan.medical_device_model_number') }}"
-                    wire:model.live.debounce.400ms="deviceSearchModelNumber"
-                    wire:keydown.enter="searchMedicalDevices"
+                    class="input peer w-full ps-10"
+                    placeholder="{{ __('care-plan.device_search_placeholder') }}"
+                    wire:model.live.debounce.400ms="searchQuery"
                 />
             </div>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('care-plan.device_search_hint') }}</p>
         </div>
-    </div>
+
+        <div class="mb-6 flex flex-wrap gap-2" x-data="{ showFilter: false }">
+            <x-buttons.search />
+            <button type="button" wire:click="resetDeviceSearchFilters" class="button-primary-outline-red">
+                {{ __('forms.reset_all_filters') }}
+            </button>
+            <x-buttons.additional-filters @click="showFilter = ! showFilter" />
+
+            <div x-show="showFilter" x-cloak x-transition class="mt-2 grid w-full grid-cols-1 gap-4 md:grid-cols-2">
+                <div class="form-group group">
+                    <label for="device_search_model_number" class="label">
+                        {{ __('care-plan.medical_device_model_number') }}
+                    </label>
+                    <input
+                        type="text"
+                        id="device_search_model_number"
+                        class="input peer w-full"
+                        placeholder="{{ __('care-plan.medical_device_model_number') }}"
+                        wire:model.live.debounce.400ms="deviceSearchModelNumber"
+                    />
+                </div>
+            </div>
+        </div>
+    </form>
 
     @if ($deviceSearchTotalEntries > 0)
         <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">

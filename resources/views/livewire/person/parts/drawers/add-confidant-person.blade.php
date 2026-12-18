@@ -45,15 +45,7 @@
 
         @include('livewire.person.parts.search-filter', ['context' => 'create'])
         <div class="mt-6 mb-9 flex gap-2">
-            <button
-                type="button"
-                class="button-primary flex items-center gap-2"
-                @click="showResults = true"
-                wire:click.prevent="searchForPerson"
-            >
-                @icon('search', 'w-4 h-4')
-                <span>{{ __('forms.search') }}</span>
-            </button>
+            <x-buttons.search type="button" @click="showResults = true" wire:click.prevent="searchForPerson" />
             <button
                 type="button"
                 class="button-primary-outline-red"

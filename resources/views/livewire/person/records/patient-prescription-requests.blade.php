@@ -14,136 +14,131 @@
 
     <div class="breadcrumb-form shift-content p-4">
         <div class="mt-6 w-full" x-data="{ showAdditionalParams: $wire.entangle('showAdditionalParams') }">
-            <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
-                @icon('search-outline', 'w-4.5 h-4.5')
-                <p>{{ __('medication-requests.poshuk_zaiavok_na_retsepti') }}</p>
-            </div>
-
-            <div class="form-row-3 mb-6">
-                <div class="form-group group">
-                    <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
-                        <option value="">{{ __('medication-requests.usi') }}</option>
-                        <option value="NEW">{{ __('preperson.statuses.NEW') }}</option>
-                    </select>
-                    <label class="label" for="filterStatus">{{ __('validation.attributes.status') }}</label>
+            <form wire:submit="applyFilters">
+                <div class="mb-4 flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
+                    @icon('search-outline', 'w-4.5 h-4.5')
+                    <p>{{ __('medication-requests.poshuk_zaiavok_na_retsepti') }}</p>
                 </div>
-                <div class="form-group group">
-                    <select id="filterDoctor" wire:model="filterDoctor" class="input-select peer w-full">
-                        <option value="">{{ __('medication-requests.usi') }}</option>
-                        <option value="Shevchenko">{{ __('medication-requests.shevchenko_tg') }}</option>
-                    </select>
-                    <label class="label" for="filterDoctor">{{ __('users.role.DOCTOR') }}</label>
-                </div>
-                <div class="form-group group">
-                    <select id="filterLegalEntity" wire:model="filterLegalEntity" class="input-select peer w-full">
-                        <option value="">{{ __('medication-requests.usi') }}</option>
-                        <option value="hospital4">{{ __('medication-requests.likarnia') }} №4</option>
-                    </select>
-                    <label class="label" for="filterLegalEntity">{{ __('devices.legal_entity') }}</label>
-                </div>
-            </div>
 
-            <div class="mb-9 flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    wire:click.prevent="applyFilters"
-                    class="button-primary flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm"
-                >
-                    @icon('search', 'w-4 h-4')
-                    <span>{{ __('forms.search') }}</span>
-                </button>
-                <button
-                    type="button"
-                    wire:click.prevent="resetFilters"
-                    class="button-primary-outline-red px-5 py-2.5 text-sm"
-                >
-                    {{ __('forms.reset_all_filters') }}
-                </button>
-                <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
-            </div>
-
-            <div x-show="showAdditionalParams" x-transition x-cloak>
                 <div class="form-row-3 mb-6">
                     <div class="form-group group">
-                        <input
-                            id="filterInteractionId"
-                            type="text"
-                            class="input peer"
-                            wire:model="filterInteractionId"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label class="label" for="filterInteractionId"
-                            >ID {{ __('medication-requests.vzaiemodiyi') }}</label>
-                        <button
-                            type="button"
-                            class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            wire:click="$set('filterInteractionId', '')"
-                        >
-                            ✕
-                        </button>
+                        <select id="filterStatus" wire:model="filterStatus" class="input-select peer w-full">
+                            <option value="">{{ __('medication-requests.usi') }}</option>
+                            <option value="NEW">{{ __('preperson.statuses.NEW') }}</option>
+                        </select>
+                        <label class="label" for="filterStatus">{{ __('validation.attributes.status') }}</label>
                     </div>
                     <div class="form-group group">
-                        <input
-                            id="filterCarePlanId"
-                            type="text"
-                            class="input peer"
-                            wire:model="filterCarePlanId"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label class="label" for="filterCarePlanId"
-                            >ID {{ __('medication-requests.planu_likuvannia') }}</label>
-                        <button
-                            type="button"
-                            class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            wire:click="$set('filterCarePlanId', '')"
-                        >
-                            ✕
-                        </button>
+                        <select id="filterDoctor" wire:model="filterDoctor" class="input-select peer w-full">
+                            <option value="">{{ __('medication-requests.usi') }}</option>
+                            <option value="Shevchenko">{{ __('medication-requests.shevchenko_tg') }}</option>
+                        </select>
+                        <label class="label" for="filterDoctor">{{ __('users.role.DOCTOR') }}</label>
                     </div>
                     <div class="form-group group">
-                        <input
-                            id="filterAppointmentId"
-                            type="text"
-                            class="input peer"
-                            wire:model="filterAppointmentId"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label class="label" for="filterAppointmentId"
-                            >ID {{ __('medication-requests.priznachennia') }}</label>
-                        <button
-                            type="button"
-                            class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            wire:click="$set('filterAppointmentId', '')"
-                        >
-                            ✕
-                        </button>
+                        <select id="filterLegalEntity" wire:model="filterLegalEntity" class="input-select peer w-full">
+                            <option value="">{{ __('medication-requests.usi') }}</option>
+                            <option value="hospital4">{{ __('medication-requests.likarnia') }} №4</option>
+                        </select>
+                        <label class="label" for="filterLegalEntity">{{ __('devices.legal_entity') }}</label>
                     </div>
                 </div>
 
-                <div class="form-row-3 mb-9">
-                    <div class="form-group group">
-                        <input
-                            id="filterEpisodeId"
-                            type="text"
-                            class="input peer"
-                            wire:model="filterEpisodeId"
-                            placeholder=" "
-                            autocomplete="off"
-                        />
-                        <label class="label" for="filterEpisodeId">ID {{ __('medication-requests.epizodu') }}</label>
-                        <button
-                            type="button"
-                            class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            wire:click="$set('filterEpisodeId', '')"
-                        >
-                            ✕
-                        </button>
+                <div class="mb-9 flex flex-wrap gap-2">
+                    <x-buttons.search />
+                    <button
+                        type="button"
+                        wire:click.prevent="resetFilters"
+                        class="button-primary-outline-red px-5 py-2.5 text-sm"
+                    >
+                        {{ __('forms.reset_all_filters') }}
+                    </button>
+                    <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
+                </div>
+
+                <div x-show="showAdditionalParams" x-transition x-cloak>
+                    <div class="form-row-3 mb-6">
+                        <div class="form-group group">
+                            <input
+                                id="filterInteractionId"
+                                type="text"
+                                class="input peer"
+                                wire:model="filterInteractionId"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label class="label" for="filterInteractionId"
+                                >ID {{ __('medication-requests.vzaiemodiyi') }}</label>
+                            <button
+                                type="button"
+                                class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                wire:click="$set('filterInteractionId', '')"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <div class="form-group group">
+                            <input
+                                id="filterCarePlanId"
+                                type="text"
+                                class="input peer"
+                                wire:model="filterCarePlanId"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label class="label" for="filterCarePlanId"
+                                >ID {{ __('medication-requests.planu_likuvannia') }}</label>
+                            <button
+                                type="button"
+                                class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                wire:click="$set('filterCarePlanId', '')"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <div class="form-group group">
+                            <input
+                                id="filterAppointmentId"
+                                type="text"
+                                class="input peer"
+                                wire:model="filterAppointmentId"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label class="label" for="filterAppointmentId"
+                                >ID {{ __('medication-requests.priznachennia') }}</label>
+                            <button
+                                type="button"
+                                class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                wire:click="$set('filterAppointmentId', '')"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-row-3 mb-9">
+                        <div class="form-group group">
+                            <input
+                                id="filterEpisodeId"
+                                type="text"
+                                class="input peer"
+                                wire:model="filterEpisodeId"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label class="label" for="filterEpisodeId">ID {{ __('medication-requests.epizodu') }}</label>
+                            <button
+                                type="button"
+                                class="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                wire:click="$set('filterEpisodeId', '')"
+                            >
+                                ✕
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </form>
 
             <div class="space-y-4">
                 @forelse ($prescriptionRequests as $request)

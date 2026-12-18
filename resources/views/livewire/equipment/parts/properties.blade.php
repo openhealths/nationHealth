@@ -11,7 +11,7 @@
                 <div class="form-group group">
                     <input
                         type="text"
-                        value="{{ $dictionaries['device_properties'][$property['type']] ?? $property['type'] }}"
+                        value="{{ $this->dictionaryLabels['device_properties'][$property['type']] ?? $property['type'] }}"
                         name="propertyType{{ $loop->index }}"
                         id="propertyType{{ $loop->index }}"
                         class="peer input"
@@ -184,7 +184,7 @@
                         title="{{ __('equipments.remove_property') }}"
                         class="absolute top-3 right-0 text-gray-400 transition-colors hover:text-red-500"
                     >
-                        @icon('delete', 'w-6 h-6')
+                        @icon('delete', 'size-6')
                     </button>
                 </div>
             </template>
