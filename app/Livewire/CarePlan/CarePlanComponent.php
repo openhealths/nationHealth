@@ -390,7 +390,7 @@ abstract class CarePlanComponent extends Component
                 ?->toArray() ?? [];
 
             $this->dictionaries['eHealth/assistive_devices'] = $basics->byName('eHealth/assistive_devices')
-                ?->asCodeDescription()
+                ?->flattenedChildValues()
                 ?->toArray() ?? [];
 
             $this->dictionaries['device_definition_packaging_type'] = $basics->byName('device_definition_packaging_type')
