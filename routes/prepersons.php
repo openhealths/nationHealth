@@ -83,11 +83,11 @@ Route::prefix('prepersons')
                 ->can('view', Specimen::class)
                 ->name('specimens');
             Route::get('/specimens/create', SpecimenCreate::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('create', Specimen::class)
                 ->name('specimens.create');
             Route::get('/specimens/{specimenId}/edit', SpecimenEdit::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('create', Specimen::class)
                 ->whereNumber('specimenId')
                 ->name('specimens.edit');
@@ -99,7 +99,7 @@ Route::prefix('prepersons')
                 ->can('viewAny', Episode::class)
                 ->name('episodes');
             Route::get('/episodes/create', EpisodeCreate::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('create', Episode::class)
                 ->name('episodes.create');
             Route::get('/episodes/{episode}', EpisodeView::class)
@@ -107,7 +107,7 @@ Route::prefix('prepersons')
                 ->whereNumber('episode')
                 ->name('episodes.view');
             Route::get('/episodes/{episode}/edit', EpisodeEdit::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('view', ['episode', 'preperson'])
                 ->can('update', 'episode')
                 ->whereNumber('episode')
@@ -195,16 +195,16 @@ Route::prefix('prepersons')
                 ->can('viewAny', Composition::class)
                 ->name('compositions');
             Route::get('/compositions/temp-disability/create', CompositionTempDisabilityCreate::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('createTempDisability', Composition::class)
                 ->name('compositions.temp-disability.create');
             Route::get('/compositions/newborn/create', CompositionCreate::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('createNewborn', Composition::class)
                 ->name('compositions.newborn.create');
 
             Route::get('/encounters/create', EncounterPackageCreate::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('create', Encounter::class)
                 ->name('encounters.create');
             Route::get('/encounters/{encounter}/package', EncounterPackageView::class)
@@ -212,14 +212,14 @@ Route::prefix('prepersons')
                 ->whereNumber('encounter')
                 ->name('encounters.package.show');
             Route::get('/encounters/{encounter}/edit', EncounterPackageEdit::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('create', Encounter::class)
                 ->can('view', ['encounter', 'preperson'])
                 ->whereNumber('encounter')
                 ->name('encounters.edit');
 
             Route::get('/diagnostic-report/create', DiagnosticReportCreate::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('create', DiagnosticReport::class)
                 ->name('diagnostic-report.create');
             Route::get('/diagnostic-report/{diagnosticReport}', DiagnosticReportView::class)
@@ -227,13 +227,13 @@ Route::prefix('prepersons')
                 ->whereNumber('diagnosticReport')
                 ->name('diagnostic-report.view');
             Route::get('/diagnostic-report/{diagnosticReport}/edit', DiagnosticReportEdit::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('view', ['diagnosticReport', 'preperson'])
                 ->whereNumber('diagnosticReport')
                 ->name('diagnostic-report.edit');
 
             Route::get('/procedure/create', ProcedureCreate::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('create', Procedure::class)
                 ->name('procedure.create');
             Route::get('/procedure/{procedure}', ProcedureView::class)
@@ -241,7 +241,7 @@ Route::prefix('prepersons')
                 ->whereNumber('procedure')
                 ->name('procedure.view');
             Route::get('/procedure/{procedure}/edit', ProcedureEdit::class)
-                ->can('createMedicalEvents', Preperson::class)
+                ->can('createMedicalEvents', 'preperson')
                 ->can('view', ['procedure', 'preperson'])
                 ->whereNumber('procedure')
                 ->name('procedure.edit');

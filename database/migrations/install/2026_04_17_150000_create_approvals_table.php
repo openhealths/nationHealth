@@ -28,7 +28,8 @@ return new class extends Migration
             $table->foreignId('granted_by_id')->nullable()->constrained('employees');
 
             $table->uuid('authorize_with')->nullable();
-            $table->foreignId('authentication_method_id')->nullable()->constrained('authentication_methods');
+            // A method removed from the patient during synchronization leaves the approvals made earlier in place
+            $table->foreignId('authentication_method_id')->nullable()->constrained('authentication_methods')->nullOnDelete();
 
             $table->foreignId('reason_id')->nullable()->constrained('identifiers');
 

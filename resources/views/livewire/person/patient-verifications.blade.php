@@ -39,7 +39,7 @@
                         <div class="form-group">
                             <select wire:model="filterEmployeeId" id="filterEmployeeId" class="input-select peer">
                                 <option value="" selected>{{ __('forms.select') }}</option>
-                                @foreach ($employees as $employee)
+                                @foreach ($this->employees as $employee)
                                     <option value="{{ $employee['uuid'] }}">
                                         {{ $employee['name'] }} — {{ $this->dictionaries['POSITION'][$employee['position']] ?? $employee['position'] }}
                                     </option>

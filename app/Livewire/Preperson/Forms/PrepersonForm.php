@@ -37,8 +37,9 @@ class PrepersonForm extends BaseForm
      */
     public function rulesForCreate(): array
     {
+        $reason = $this->reasonContext['reason'];
         $emergencyContactRequired = $this->hasEmergencyContactData()
-            || $this->reasonContext['reason'] === Reason::NEWBORN_WITHOUT_CERTIFICATE->value;
+            || $reason === Reason::NEWBORN_WITHOUT_CERTIFICATE->value;
 
         return [
             'person.firstName' => ['nullable', new NameFields()],
@@ -73,7 +74,7 @@ class PrepersonForm extends BaseForm
             'reasonContext.reason' => ['required', Rule::enum(Reason::class)],
             'reasonContext.ambulanceCardNumber' => [
                 'nullable',
-                'required_if:reasonContext.reason,' . Reason::EMERGENCY_HOSPITALIZATION->value,
+                Rule::requiredIf($reason === Reason::EMERGENCY_HOSPITALIZATION->value),
                 'string',
                 'max:255',
             ],
@@ -82,12 +83,12 @@ class PrepersonForm extends BaseForm
             'reasonContext.policeReportDate' => ['nullable', 'date_format:' . config('app.date_format')],
             'reasonContext.childBirthTime' => [
                 'nullable',
-                'required_if:reasonContext.reason,' . Reason::NEWBORN_WITHOUT_CERTIFICATE->value,
+                Rule::requiredIf($reason === Reason::NEWBORN_WITHOUT_CERTIFICATE->value),
                 'date_format:H:i',
             ],
             'reasonContext.otherReason' => [
                 'nullable',
-                'required_if:reasonContext.reason,' . Reason::OTHER_HOSPITALIZATION->value,
+                Rule::requiredIf($reason === Reason::OTHER_HOSPITALIZATION->value),
                 'string',
                 'max:255',
             ],

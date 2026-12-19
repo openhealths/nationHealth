@@ -82,6 +82,15 @@
                             </div>
                         </div>
 
+                        @if ($this->hasActiveConfidant())
+                            <div class="mb-8 flex items-start rounded-lg bg-gray-100 p-4 dark:bg-slate-800">
+                                @icon('alert-circle', 'w-5 h-5 text-gray-700 dark:text-gray-300 mr-3 mt-0.5')
+                                <p class="text-sm text-gray-800 dark:text-gray-200">
+                                    {{ __('patients.incapacitated_third_person_only') }}
+                                </p>
+                            </div>
+                        @endif
+
                         <template x-if="! authenticationMethods || authenticationMethods.length === 0">
                             <div class="mb-8 rounded-lg bg-red-100">
                                 <div class="p-4">
@@ -379,7 +388,7 @@
                                                                 <span class="text-red-600"></span>
                                                             </label>
                                                             <input
-                                                                :value="method.confidantPerson.phones?.number"
+                                                                :value="method.confidantPerson.phoneNumber"
                                                                 type="tel"
                                                                 name="phoneNumber"
                                                                 :id="'phoneNumber-' + methodIndex"

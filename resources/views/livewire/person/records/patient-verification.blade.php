@@ -44,9 +44,7 @@
         @endif
 
         {{-- Verification Details Table --}}
-        <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
-            {{ __('ehealth-marking.verification') }}
-        </p>
+        <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">{{ __('ehealth-marking.verification') }}</p>
         <x-tables.index
             :columns="[
                 ['label' => __('patient-verifications.direction'), 'class' => 'w-[20%] uppercase'],
@@ -149,7 +147,7 @@
                     </h3>
 
                     {{-- Form --}}
-                    <form @submit.prevent="showUpdateModal = false" class="space-y-6">
+                    <form @submit.prevent class="space-y-6">
                         {{-- Status --}}
                         <div class="max-w-xs space-y-1.5">
                             <label
@@ -176,7 +174,7 @@
                         </div>
 
                         {{-- Reason --}}
-                        <div class="max-w-xs space-y-1.5">
+                        <div class="max-w-lg space-y-1.5">
                             <label
                                 for="modal-reason"
                                 class="block text-xs font-normal text-gray-500 dark:text-gray-400"
@@ -225,7 +223,7 @@
                                         datepicker-max-date="{{ now()->format(config('app.date_format')) }}"
                                         type="text"
                                         name="deathDate"
-                                        class="datepicker-input with-leading-icon input peer"
+                                        class="datepicker-input with-leading-icon peer input"
                                         placeholder=" "
                                         autocomplete="off"
                                         x-on:changeDate="$event.target.blur()"
@@ -248,7 +246,6 @@
                                 wire:model="form.verificationComment"
                                 rows="5"
                                 class="w-full resize-none rounded-lg border border-gray-200 bg-transparent p-4 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none dark:border-gray-700 dark:text-white"
-                                placeholder="{{ __('patient-verifications.comment_death_confirmed') }}"
                             ></textarea>
 
                             @error('form.verificationComment')

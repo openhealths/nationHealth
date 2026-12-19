@@ -20,7 +20,7 @@ class AlphaNumericWithSymbols implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (!preg_match('/^((?![ЫЪЭЁыъэё@%&$^#`~:,.*|}{?!])[A-ZА-ЯҐЇІЄ0-9№\\/()-]){2,25}$/u', $value)) {
-            $fail(' :attribute має відповідати формату від 2 до 25 символів.');
+            $fail(':Attribute має відповідати формату від 2 до 25 символів.');
         }
     }
 }
