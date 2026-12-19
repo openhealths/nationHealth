@@ -368,6 +368,8 @@ class PersonComponent extends Component
             $response = EHealth::personRequest()->create($this->withoutSettlementTypes($validated));
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when creating a person request');
+            // Return the user to the form, where the data rejected by eHealth is corrected
+            $this->showInformationMessageModal = false;
 
             return;
         }

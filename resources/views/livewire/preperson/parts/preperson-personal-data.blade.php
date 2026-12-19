@@ -1,7 +1,5 @@
 <fieldset class="fieldset">
-    <legend class="legend">
-        {{ __('patients.patient_information') }}
-    </legend>
+    <legend class="legend">{{ __('preperson.patient_data') }}</legend>
 
     <div class="form-row-2">
         <div class="form-group group">
@@ -15,9 +13,7 @@
                     placeholder=" "
                     autocomplete="off"
                 />
-                <label for="patientLastName" class="label">
-                    {{ __('forms.last_name') }}
-                </label>
+                <label for="patientLastName" class="label"> {{ __('forms.last_name') }} </label>
                 <button
                     type="button"
                     class="absolute inset-y-0 end-0 flex items-center pe-3 text-gray-400 hover:text-gray-600"
@@ -28,7 +24,9 @@
                 </button>
             </div>
 
-            @error('form.person.lastName') <p class="text-error">{{ $message }}</p> @enderror
+            @error('form.person.lastName')
+                <p class="text-error">{{ $message }}</p>
+            @enderror
         </div>
 
         <div class="form-group group">
@@ -42,9 +40,7 @@
                     placeholder=" "
                     autocomplete="off"
                 />
-                <label for="patientFirstName" class="label">
-                    {{ __('forms.first_name') }}
-                </label>
+                <label for="patientFirstName" class="label"> {{ __('forms.first_name') }} </label>
                 <button
                     type="button"
                     class="absolute inset-y-0 end-0 flex items-center pe-3 text-gray-400 hover:text-gray-600"
@@ -55,7 +51,9 @@
                 </button>
             </div>
 
-            @error('form.person.firstName') <p class="text-error">{{ $message }}</p> @enderror
+            @error('form.person.firstName')
+                <p class="text-error">{{ $message }}</p>
+            @enderror
         </div>
     </div>
 
@@ -71,9 +69,7 @@
                     placeholder=" "
                     autocomplete="off"
                 />
-                <label for="patientSecondName" class="label">
-                    {{ __('forms.second_name') }}
-                </label>
+                <label for="patientSecondName" class="label"> {{ __('forms.second_name') }} </label>
                 <button
                     type="button"
                     class="absolute inset-y-0 end-0 flex items-center pe-3 text-gray-400 hover:text-gray-600"
@@ -84,7 +80,9 @@
                 </button>
             </div>
 
-            @error('form.person.secondName') <p class="text-error">{{ $message }}</p> @enderror
+            @error('form.person.secondName')
+                <p class="text-error">{{ $message }}</p>
+            @enderror
         </div>
 
         <div class="form-group group">
@@ -99,12 +97,12 @@
                     placeholder=" "
                     autocomplete="off"
                 />
-                <label for="prepersonBirthDate" class="wrapped-label">
-                    {{ __('forms.birth_date') }}
-                </label>
+                <label for="prepersonBirthDate" class="wrapped-label"> {{ __('forms.birth_date') }} </label>
             </div>
 
-            @error('form.person.birthDate') <p class="text-error">{{ $message }}</p> @enderror
+            @error('form.person.birthDate')
+                <p class="text-error">{{ $message }}</p>
+            @enderror
         </div>
     </div>
 
@@ -118,18 +116,14 @@
                 required
             >
                 <option value="" selected>{{ __('forms.select') }} *</option>
-                @foreach($this->dictionaries['GENDER'] as $key => $gender)
+                @foreach ($this->dictionaries['GENDER'] as $key => $gender)
                     <option value="{{ $key }}">{{ $gender }}</option>
                 @endforeach
             </select>
-            <label for="prepersonGender" class="label">
-                {{ __('forms.gender') }}
-            </label>
+            <label for="prepersonGender" class="label"> {{ __('forms.gender') }} </label>
 
             @error('form.person.gender')
-            <p class="text-error">
-                {{ $message }}
-            </p>
+                <p class="text-error">{{ $message }}</p>
             @enderror
         </div>
     </div>

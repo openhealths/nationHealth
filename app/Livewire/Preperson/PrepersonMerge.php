@@ -61,12 +61,20 @@ class PrepersonMerge extends Component
     public int $prepersonId;
 
     /**
-     * eHealth MPI identifier of the preperson whose records will be merged; shown in the drawer title.
+     * eHealth MPI identifier of the preperson whose records will be merged; sent as the merged person.
      *
      * @var string
      */
     #[Locked]
     public string $prepersonUuid;
+
+    /**
+     * The preperson's identifier in the legal entity, shown in the drawer titles as on the preperson's card.
+     *
+     * @var string|null
+     */
+    #[Locked]
+    public ?string $prepersonExternalId = null;
 
     /**
      * Identified patients found in eHealth for the merge drawer, shaped for the Alpine results template.
@@ -141,6 +149,7 @@ class PrepersonMerge extends Component
     {
         $this->prepersonId = $preperson->id;
         $this->prepersonUuid = $preperson->uuid;
+        $this->prepersonExternalId = $preperson->externalId;
 
         $this->loadActiveMergeRequest();
 
@@ -219,6 +228,12 @@ class PrepersonMerge extends Component
             return;
         }
 
+        if (!collect($this->mergeSearchPatients)->contains('id', $personId)) {
+            Session::flash('error', __('preperson.messages.merge_patient_not_found'));
+
+            return;
+        }
+
         $this->selectedPersonId = $personId;
 
         try {
@@ -266,9 +281,9 @@ class PrepersonMerge extends Component
 
         $this->selectedAuthMethodId = $authMethodId;
 
-        // eHealth rejects the merge when the preperson has no episodes, so guard it before the request.
+        // Only records created earlier can be merged: require an active or closed episode, a local draft doesn't count.
         $hasEpisodes = Episode::wherePrepersonId($this->prepersonId)
-            ->where('status', '!=', EpisodeStatus::ENTERED_IN_ERROR->value)
+            ->whereIn('status', [EpisodeStatus::ACTIVE->value, EpisodeStatus::CLOSED->value])
             ->exists();
 
         if (!$hasEpisodes) {
@@ -339,6 +354,10 @@ class PrepersonMerge extends Component
             return false;
         }
 
+        if (!$this->hasMergeRequest()) {
+            return false;
+        }
+
         try {
             Validator::make(
                 ['verificationCode' => $verificationCode],
@@ -353,6 +372,11 @@ class PrepersonMerge extends Component
         return $this->sendApprove(['verification_code' => $verificationCode]);
     }
 
+    public function updatedMergeDocuments(): void
+    {
+        $this->resetValidation('mergeDocuments.*');
+    }
+
     /**
      * Upload the documents eHealth requires for an offline merge and then approve the request.
      *
@@ -363,6 +387,10 @@ class PrepersonMerge extends Component
         if (Auth::user()->cannot('create', MergeRequest::class)) {
             Session::flash('error', __('preperson.policy.approve'));
 
+            return false;
+        }
+
+        if (!$this->hasMergeRequest()) {
             return false;
         }
 
@@ -392,6 +420,10 @@ class PrepersonMerge extends Component
         if (Auth::user()->cannot('create', MergeRequest::class)) {
             Session::flash('error', __('preperson.policy.resend_otp'));
 
+            return false;
+        }
+
+        if (!$this->hasMergeRequest()) {
             return false;
         }
 
@@ -429,6 +461,10 @@ class PrepersonMerge extends Component
         if (Auth::user()->cannot('create', MergeRequest::class)) {
             Session::flash('error', __('preperson.policy.reject'));
 
+            return false;
+        }
+
+        if (!$this->hasMergeRequest()) {
             return false;
         }
 
@@ -477,6 +513,10 @@ class PrepersonMerge extends Component
         if (Auth::user()->cannot('sign', MergeRequest::class)) {
             Session::flash('error', __('preperson.policy.sign'));
 
+            return;
+        }
+
+        if (!$this->hasMergeRequest()) {
             return;
         }
 
@@ -707,6 +747,22 @@ class PrepersonMerge extends Component
         }
 
         return $successCount === $totalFiles;
+    }
+
+    /**
+     * Whether a merge request is in progress, flashing the refusal when there is none.
+     *
+     * @return bool
+     */
+    protected function hasMergeRequest(): bool
+    {
+        if (filled($this->mergeRequest['uuid'] ?? null)) {
+            return true;
+        }
+
+        Session::flash('error', __('preperson.messages.merge_request_not_found'));
+
+        return false;
     }
 
     /**

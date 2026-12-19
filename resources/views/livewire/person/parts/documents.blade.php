@@ -1,8 +1,13 @@
+@use('App\Livewire\Person\Forms\PersonForm')
+
 {{-- Component to input values to the table through the Modal, built with Alpine --}}
 <div class="relative">
     {{-- This required for table overflow scrolling --}}
     <fieldset
         class="fieldset"
+        data-expiration-date-required-types="{{ implode(',', PersonForm::EXPIRATION_DATE_REQUIRED_DOCUMENT_TYPES) }}"
+        data-expiration-date-conditional-type="{{ PersonForm::EXPIRATION_DATE_ISSUED_AT_CONDITIONAL_TYPE }}"
+        data-expiration-date-required-from="{{ PersonForm::EXPIRATION_DATE_ISSUED_AT_REQUIRED_FROM }}"
         {{-- Binding documents to Alpine, it will be re-used in the modal.
                 Note that it's necessary for modal to work properly --}}
         x-data="{
@@ -15,6 +20,9 @@
                   issuingCountryDictionary: $wire.dictionaries['ISSUING_COUNTRY'],
                   uaOnlyTypes: ['{{ implode("', '", config('ehealth.person_documents.document_types_issuing_country_ua_only') ?? []) }}'],
                   notUaTypes: ['{{ implode("', '", config('ehealth.person_documents.document_types_issuing_country_not_ua') ?? []) }}'],
+                  expirationDateRequiredTypes: $el.dataset.expirationDateRequiredTypes.split(','),
+                  expirationDateConditionalType: $el.dataset.expirationDateConditionalType,
+                  expirationDateRequiredFrom: $el.dataset.expirationDateRequiredFrom,
                   noSelfRegistrationAge: {{ config('ehealth.system_global_parameters.no_self_registration_age') }},
                   fullLegalCapacityAge: {{ config('ehealth.system_global_parameters.person_full_legal_capacity_age') }},
                   {{-- Documents proving legal capacity are accepted only for a minor who is old enough to register on their own --}}
@@ -50,6 +58,21 @@
                       today.setHours(0, 0, 0, 0);
 
                       return expirationDate <= today;
+                  },
+
+                  {{-- Some document types need an expiration date, a residence permit only when issued from the cutoff date --}}
+                  get isExpirationDateRequired() {
+                      if (! this.expirationDateRequiredTypes.includes(this.modalDocument.type)) {
+                          return false;
+                      }
+
+                      if (this.modalDocument.type !== this.expirationDateConditionalType) {
+                          return true;
+                      }
+
+                      const [day, month, year] = (this.modalDocument.issuedAt ?? '').split('.');
+
+                      return year?.length === 4 && `${year}-${month}-${day}` >= this.expirationDateRequiredFrom;
                   }
               }"
     >
@@ -113,6 +136,13 @@
                 </tbody>
             </table>
         </div>
+
+        @error('form.person.documents')
+            <p class="text-error">{{ $message }}</p>
+        @enderror
+        @error('form.person.documents.*.type')
+            <p class="text-error">{{ $message }}</p>
+        @enderror
 
         <div>
             {{-- Button to trigger the modal --}}
@@ -276,7 +306,7 @@
                                     <div>
                                         <label for="documentExpirationDate" class="label-modal">
                                             {{ __('forms.valid_until') }}
-                                            <span class="text-red-600"> *</span>
+                                            <span x-show="isExpirationDateRequired" class="text-red-600"> *</span>
                                         </label>
                                         <div class="relative">
                                             @icon('calendar-week', 'w-5 h-5 svg-input absolute left-1 top-1/2! transform -translate-y-1/2 pointer-events-none')

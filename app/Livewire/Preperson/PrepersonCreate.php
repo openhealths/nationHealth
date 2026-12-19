@@ -86,6 +86,8 @@ class PrepersonCreate extends PrepersonComponent
         $record = Arr::toSnakeCase($personData);
         $record['reason_context'] = Arr::toSnakeCase($validated['reasonContext']);
         $record['created_by'] = Auth::user()->activeEmployee()?->id;
+        // The record stays a draft until eHealth registers it, so a refused registration can be continued from the list
+        $record['status'] = Status::DRAFT->value;
 
         try {
             $preperson = DB::transaction(static function () use ($record): Preperson {

@@ -45,8 +45,18 @@ trait InteractsWithAuthenticationMethods
      */
     public function canAddSelfAuthenticationMethod(): bool
     {
-        return $this->canAddAuthenticationMethod()
-            && collect($this->form->person['confidantPersons'] ?? [])->where('isActive', true)->isEmpty();
+        return $this->canAddAuthenticationMethod() && !$this->hasActiveConfidant();
+    }
+
+    /**
+     * Whether an active confidant represents the patient, which makes the patient incapacitated: they are
+     * authenticated only through a confidant, while an ended relationship no longer counts.
+     *
+     * @return bool
+     */
+    public function hasActiveConfidant(): bool
+    {
+        return collect($this->form->person['confidantPersons'] ?? [])->where('isActive', true)->isNotEmpty();
     }
 
     /**
@@ -93,6 +103,8 @@ trait InteractsWithAuthenticationMethods
     {
         $this->selectedAuthMethodUuid = $uuid;
         $this->selectedAuthMethodType = $type;
+        // Renaming starts from the current name of the chosen method, not from the one typed for another method
+        $this->alias = collect($this->authenticationMethods)->firstWhere('uuid', $uuid)['alias'] ?? '';
         $this->authStep = $step;
     }
 
@@ -527,7 +539,9 @@ trait InteractsWithAuthenticationMethods
                     'value' => $this->confidantPersonId,
                     'alias' => $alias,
                 ],
-            ], $this->rulesForInsert())->validate();
+            ], $this->rulesForInsert(), [
+                'authenticationMethod.alias.required_if' => __('validation.custom.person.third_person_alias_required'),
+            ])->validate();
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
@@ -545,6 +559,19 @@ trait InteractsWithAuthenticationMethods
             $authMethods = EHealth::person()->getAuthMethods($this->confidantPersonId)->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when getting confidant authentication methods');
+
+            return;
+        }
+
+        try {
+            // The confidant is a person of their own: their SMS method holds the number the patient is
+            // authenticated through, so it is kept for showing the new method
+            Repository::authenticationMethod()->sync(
+                Person::whereUuid($this->confidantPersonId)->firstOrFail(),
+                $authMethods,
+            );
+        } catch (Throwable $exception) {
+            $this->handleDatabaseErrors($exception, 'Failed to update confidant authentication methods');
 
             return;
         }
@@ -599,12 +626,24 @@ trait InteractsWithAuthenticationMethods
             'confidantPersons.person.names',
             'confidantPersons.person.documents',
             'confidantPersons.person.phones',
+            'confidantPersons.person.authenticationMethods',
         ]);
 
         $confidantPersons = collect($this->loadConfidantPersons($person))->keyBy('person.uuid');
+        $confidants = $person->confidantPersons->pluck('person')->filter()->keyBy('uuid');
 
         $this->authenticationMethods = $person->authenticationMethods
-            ->map(static function (AuthenticationMethodModel $authenticationMethod) use ($confidantPersons): array {
+            // NA stands for the absence of a method, so the patient has to be given a method instead of choosing it
+            ->reject(
+                static fn(AuthenticationMethodModel $authenticationMethod): bool
+                    => $authenticationMethod->type === AuthenticationMethod::NA->value,
+            )
+            ->map(static function (
+                AuthenticationMethodModel $authenticationMethod,
+            ) use (
+                $confidantPersons,
+                $confidants,
+            ): array {
                 $method = $authenticationMethod->toArray();
                 $method['phoneNumber'] = $authenticationMethod->maskedPhoneNumber;
 
@@ -619,12 +658,16 @@ trait InteractsWithAuthenticationMethods
                 }
 
                 $confidant = $relationship['person'];
+                $confidantRecord = $confidants->get($method['value']);
                 $method['confidantPerson'] = [
-                    'name' => $confidant['name'],
+                    'name' => $confidantRecord->surnameWithInitials,
                     'taxId' => $confidant['taxId'],
                     'unzr' => $confidant['unzr'],
                     'documentsPerson' => $confidant['documents'],
-                    'phones' => $confidant['phones'][0] ?? null,
+                    // The patient is authenticated through the confidant's own SMS method, not a contact phone
+                    'phoneNumber' => $confidantRecord->authenticationMethods
+                        ->firstWhere('type', AuthenticationMethod::OTP->value)
+                        ?->maskedPhoneNumber,
                     'relationshipIsActive' => $relationship['isActive'],
                 ];
 

@@ -90,12 +90,19 @@ class PrepersonIndex extends Component
     /**
      * Select the preperson whose information certificate should be displayed.
      *
-     * @param  int  $prepersonId
+     * @param  Preperson  $preperson
      * @return void
      */
-    public function selectCertificate(int $prepersonId): void
+    public function selectCertificate(Preperson $preperson): void
     {
-        $this->certificatePrepersonId = $prepersonId;
+        // Drafts are not registered in eHealth, so they have no ID for the certificate
+        if (Auth::user()->cannot('view', $preperson)) {
+            Session::flash('error', __('preperson.policy.view'));
+
+            return;
+        }
+
+        $this->certificatePrepersonId = $preperson->id;
     }
 
     /**

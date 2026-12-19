@@ -7,7 +7,7 @@
     }"
 >
     <x-dialog-drawer x-model="showMergePatientDrawer" onCloseClick="showMergePatientDrawer = false" maxWidth="4/5">
-        <x-slot name="title">{{ __('preperson.merge.title', ['uuid' => $prepersonUuid]) }}</x-slot>
+        <x-slot name="title">{{ __('preperson.merge.title', ['id' => $prepersonExternalId]) }}</x-slot>
 
         <form
             class="mt-4"
@@ -57,7 +57,12 @@
                                 x-show="patient.birthDate"
                             >
                                 @icon('calendar-outline', 'w-6 h-6')
-                                <span x-text="'{{ __('forms.birth_date_abbreviated') }} ' + patient.birthDate"></span>
+                                <span
+                                    x-text="
+                                        '{{ __('forms.birth_date_abbreviated') }} ' +
+                                            (patient.birthDate ?? '').split('-').reverse().join('.')
+                                    "
+                                ></span>
                             </span>
 
                             <span
