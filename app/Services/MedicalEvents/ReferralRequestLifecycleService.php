@@ -9,8 +9,10 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Core\Arr;
 use App\Enums\Person\DeviceRequestStatus;
 use App\Enums\Person\ServiceRequestStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Exceptions\MedicalEvents\ReferralQualificationException;
 use App\Jobs\RemoteEHealthLinksProcessing;
 use App\Livewire\Referral\Forms\ServiceRequestForm;
 use App\Models\CarePlan;
@@ -578,6 +580,24 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
     }
 
     /**
+     * Find an active referral by its number, for executors without access to the patient's medical records.
+     *
+     * @param  string  $requestUuid
+     * @param  string  $requisition
+     * @return array
+     * @throws EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException
+     */
+    private function findRemoteReferralByNumber(string $requestUuid, string $requisition): array
+    {
+        $referrals = EHealth::serviceRequest()->searchForServiceRequestsByParams([
+            'requisition' => $requisition,
+            'status' => ServiceRequestStatus::ACTIVE->value,
+        ])->validate();
+
+        return collect($referrals['data'] ?? $referrals)->firstWhere('id', $requestUuid) ?? [];
+    }
+
+    /**
      * @param  array<string, mixed>  $remote
      * @return array<string, mixed>
      */
@@ -962,7 +982,7 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
      * @param  string  $referralUuid
      * @param  Employee  $employee
      * @param  string|null  $patientUuid  eHealth patient UUID (subject.identifier.value from search result)
-     * @param  array  $payload  Optional payload for process
+     * @param  array  $payload  Optional payload for process, its program replaces the program of the referral
      * @return array
      */
     public function takeIntoWork(string $referralUuid, Employee $employee, ?string $patientUuid = null, array $payload = []): array
@@ -973,7 +993,14 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
             throw new InvalidArgumentException(__('Направлення не належить поточному пацієнту.'));
         }
 
-        $remote = $this->fetchRemoteReferral($patientUuid, $referralUuid, 'service_request');
+        try {
+            $remote = $this->fetchRemoteReferral($patientUuid, $referralUuid, 'service_request');
+        } catch (EHealthResponseException $exception) {
+            if ($exception->getCode() !== 403 || empty($payload['requisition'])) {
+                throw $exception;
+            }
+            $remote = $this->findRemoteReferralByNumber($referralUuid, $payload['requisition']);
+        }
         if (($remote['id'] ?? null) !== $referralUuid
             || data_get($remote, 'subject.identifier.value') !== $patientUuid) {
             throw new InvalidArgumentException(__('Направлення не належить поточному пацієнту.'));
@@ -986,10 +1013,9 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
             throw new RuntimeException(__('Направлення недоступне для взяття в роботу.'));
         }
 
-        $programId = data_get($remote, 'program.identifier.value')
-            ?? $model?->programId
-            ?? ($payload['program_id'] ?? null)
-            ?? data_get($payload, 'program.identifier.value');
+        $programId = $payload['program_id']
+            ?? (data_get($payload, 'program.identifier.value')
+                ?? (data_get($remote, 'program.identifier.value') ?? $model?->programId));
 
         if (is_string($programId)) {
             $programId = trim($programId) !== '' ? $programId : null;
@@ -1009,17 +1035,12 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
             try {
                 $qualifyResponse = EHealth::serviceRequest()->qualify($referralUuid, [
                     'programs' => [$payload['program']],
-                ])->getData();
-                $resolvedQualify = $this->jobResolver->resolve(
-                    is_array($qualifyResponse) ? $qualifyResponse : []
-                );
-                $this->jobResolver->assertPrequalifyValid($resolvedQualify);
+                ])->validate();
+                $this->jobResolver->assertPrequalifyValid($qualifyResponse);
             } catch (EHealthValidationException $e) {
-                throw new RuntimeException(
-                    __('care-plan.referral_qualify_blocked', [
-                        'reason' => $e->getTranslatedMessage() ?: $e->getFormattedMessage(),
-                    ]),
-                    previous: $e
+                throw new ReferralQualificationException(
+                    $e->getTranslatedMessage() ?: $e->getFormattedMessage(),
+                    $e
                 );
             } catch (Throwable $e) {
                 logger()->warning('Qualify failed (blocking): '.$e->getMessage(), [
@@ -1054,7 +1075,11 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
             $model = Repository::serviceRequest()->cacheExecutionResource(array_replace($remote, $this->extractSignedCreateEntity($response)), $patientUuid, $employee);
         }
         if ($model !== null && $alreadyUsed) {
-            Repository::serviceRequest()->applyExecutionResult($model, $response, $programId);
+            Repository::serviceRequest()->applyExecutionResult(
+                $model,
+                $response,
+                data_get($remote, 'program.identifier.value') ?? $programId
+            );
         }
 
         return $response;
@@ -1136,6 +1161,29 @@ class ReferralRequestLifecycleService extends EHealthRequestLifecycleService
         }
 
         return ['submissionPending' => false, 'status' => $record->fresh()->status];
+    }
+
+    /**
+     * Check the eHealth job of a referral taken into work that has no local record.
+     *
+     * @param  string  $jobLink
+     * @return array
+     * @throws EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException
+     */
+    public function checkRemoteUsage(string $jobLink): array
+    {
+        $job = EHealth::job()->getDetailsByHref($jobLink)->validate();
+        $status = strtolower($job['status']);
+        if (in_array($status, ['pending', 'processing', 'accepted', 'queued'], true)) {
+            return ['submissionPending' => true];
+        }
+        if ($status !== 'processed') {
+            $job['error'] ??= ['message' => __('referrals.messages.operation_failed')];
+
+            throw EHealth::job()->jobError($job);
+        }
+
+        return ['submissionPending' => false, 'status' => ServiceRequestStatus::IN_PROGRESS->value];
     }
 
     /**

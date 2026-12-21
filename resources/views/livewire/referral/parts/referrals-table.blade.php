@@ -16,6 +16,7 @@
     ];
     $stateLabels = array_replace($statusLabels, [
         'in_progress' => __('referrals.state_labels.in_progress'),
+        'usage_pending' => __('referrals.state_labels.usage_pending'),
     ]);
     $badgeClasses = [
         'active' => 'badge-green',
@@ -26,6 +27,7 @@
         'draft' => 'badge-yellow',
         'in_progress' => 'badge-yellow',
         'in_queue' => 'badge-yellow',
+        'usage_pending' => 'badge-yellow',
     ];
 @endphp
 
@@ -52,7 +54,8 @@
             $createdAt = $authoredOn ? Carbon::parse($authoredOn) : null;
             $serviceCode = data_get($referral, 'code.coding.0.code') ?? data_get($referral, 'service.code');
             $serviceName = data_get($referral, 'code.coding.0.display')
-                ?? (data_get($referral, 'code.text') ?? (data_get($referral, 'code.display') ?? data_get($referral, 'service.name')));
+                ?? (data_get($referral, 'code.text') ?? (data_get($referral, 'code.display')
+                ?? (data_get($referral, 'code.display_value') ?? data_get($referral, 'service.name'))));
             $categoryCode = data_get($referral, 'category.coding.0.code') ?? '';
             $categoryKey = 'care-plan.referral_category.' . $categoryCode;
             $categoryLabel = Lang::has($categoryKey) ? __($categoryKey) : ($categoryCode ?: '—');
@@ -71,12 +74,13 @@
                 . Str::substr($identity['first_name'] ?? '', 0, 1) . (empty($identity['first_name']) ? '' : '.') . ' '
                 . Str::substr($identity['second_name'] ?? '', 0, 1) . (empty($identity['second_name']) ? '' : '.'));
             $patientName = $patientName ?: (data_get($referral, 'subject.display') ?: '—');
-            $programName = data_get($referral, 'program.name')
-                ?? (data_get($referral, 'program.display') ?? (data_get($referral, 'medical_program.name') ?? '—'));
+            $programName = $referral['programName']
+                ?? (data_get($referral, 'program.identifier.value') ?? __('referrals.registry.program_not_specified'));
             $status = str_replace('-', '_', $referral['status'] ?? '');
             $status = $status === 'recalled' ? 'revoked' : $status;
             $programStatus = str_replace('-', '_', $referral['program_processing_status'] ?? '');
             $programStatus = $programStatus === 'recalled' ? 'revoked' : $programStatus;
+            $programStatus = isset($pendingUsages[$referralId]) ? 'usage_pending' : $programStatus;
             $hasActions = ($this->canTakeIntoWork($referral) && auth()->user()?->can('service_request:makeinprogress'))
                 || ($this->canManageUsage($referral) && (auth()->user()?->can('service_request:complete') || auth()->user()?->can('service_request:use')));
             $isDraft = $status === 'draft';

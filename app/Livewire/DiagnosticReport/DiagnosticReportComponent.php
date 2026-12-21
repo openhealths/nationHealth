@@ -228,7 +228,6 @@ abstract class DiagnosticReportComponent extends Component
         $this->getDictionary();
 
         try {
-            $this->dictionaries['custom/services'] = dictionary()->services()->flattened()->toArray();
             $this->loadObservationDictionaries($observationConfigRepository);
         } catch (RuntimeException) {
             Log::channel('e_health_errors')

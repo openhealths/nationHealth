@@ -9,6 +9,9 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\Errors\ServiceRequestErrorTranslator;
 use App\Contracts\ApiErrorTranslator;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ServiceRequest extends Request
 {
@@ -57,9 +60,31 @@ class ServiceRequest extends Request
      */
     public function qualify(string $id, array $payload = []): PromiseInterface|EHealthResponse
     {
-        $this->setValidator(\App\Classes\eHealth\Api\Job::validateSubmissionResponse(...));
+        $this->setValidator($this->validateQualification(...));
 
         return $this->post(self::ENDPOINT_SERVICE_REQUESTS . "/{$id}/actions/qualify", $payload);
+    }
+
+    /**
+     * Validate the program verdicts of the Qualify Service Request response.
+     *
+     * @param  EHealthResponse  $response
+     * @return array
+     * @throws ValidationException
+     */
+    protected function validateQualification(EHealthResponse $response): array
+    {
+        $data = $response->getData();
+
+        Validator::make(['programs' => $data], [
+            'programs' => ['required', 'list'],
+            'programs.*.program_id' => ['required', 'uuid'],
+            'programs.*.program_name' => ['required', 'string'],
+            'programs.*.status' => ['required', Rule::in(['VALID', 'INVALID'])],
+            'programs.*.rejection_reason' => ['nullable', 'string'],
+        ])->validate();
+
+        return $data;
     }
 
     /**

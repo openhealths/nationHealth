@@ -10,6 +10,8 @@ use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class Drug extends Request
 {
@@ -41,11 +43,43 @@ class Drug extends Request
      */
     public function getMany(array $filters = []): PromiseInterface|EHealthResponse
     {
+        $this->setValidator($this->validateMany(...));
+
         $mergedQuery = array_merge(
             [self::QUERY_PARAM_PAGE_SIZE => config('ehealth.api.page_size_max')],
             $filters
         );
 
         return $this->get(self::URL, $mergedQuery);
+    }
+
+    /**
+     * Validate the list of drugs with the parameters shown for a prescription.
+     *
+     * @param  EHealthResponse  $response
+     * @return array
+     * @throws ValidationException
+     */
+    protected function validateMany(EHealthResponse $response): array
+    {
+        $data = $response->getData();
+
+        Validator::make(['drugs' => $data], [
+            'drugs' => ['present', 'list'],
+            'drugs.*.id' => ['required', 'uuid'],
+            'drugs.*.name' => ['required', 'string'],
+            'drugs.*.form' => ['nullable', 'string'],
+            'drugs.*.mr_blank_type' => ['nullable', 'string'],
+            'drugs.*.ingredients' => ['required', 'array'],
+            'drugs.*.ingredients.*.name' => ['required', 'string'],
+            'drugs.*.ingredients.*.is_primary' => ['required', 'boolean'],
+            'drugs.*.ingredients.*.dosage' => ['required', 'array'],
+            'drugs.*.ingredients.*.dosage.numerator_value' => ['required', 'numeric'],
+            'drugs.*.ingredients.*.dosage.numerator_unit' => ['required', 'string'],
+            'drugs.*.ingredients.*.dosage.denumerator_value' => ['required', 'numeric'],
+            'drugs.*.ingredients.*.dosage.denumerator_unit' => ['required', 'string'],
+        ])->validate();
+
+        return $data;
     }
 }

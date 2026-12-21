@@ -287,14 +287,7 @@ trait ManagesIncomingReferralSelection
             throw new RuntimeException(__('Не знайдено співробітника для взяття направлення в роботу.'));
         }
 
-        $response = $service->takeIntoWork(
-            $referralUuid,
-            $employee,
-            $this->patientUuid ?: null,
-            array_filter([
-                'program_id' => $local?->programId,
-            ])
-        );
+        $response = $service->takeIntoWork($referralUuid, $employee, $this->patientUuid ?: null);
 
         return !($response['submissionPending'] ?? false);
     }

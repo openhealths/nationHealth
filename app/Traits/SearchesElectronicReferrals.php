@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Traits;
 
 use App\Classes\eHealth\EHealth;
+use App\Enums\Person\ServiceRequestStatus;
 use App\Models\MedicalEvents\Sql\ServiceRequestRequest;
 use App\Models\Employee\Employee;
 use App\Repositories\MedicalEvents\Repository as MedicalEventsRepository;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
+use App\Exceptions\EHealth\EHealthValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Throwable;
@@ -115,9 +119,18 @@ trait SearchesElectronicReferrals
         }
 
         // Search results contain display labels, not the complete clinical resource.
-        $referral = EHealth::serviceRequest()
-            ->getById($this->patientUuid, $uuid, preserveApiKeys: true)
-            ->validate();
+        try {
+            $referral = EHealth::serviceRequest()
+                ->getById($this->patientUuid, $uuid, preserveApiKeys: true)
+                ->validate();
+        } catch (EHealthResponseException $exception) {
+            if ($exception->response->status() !== 403) {
+                throw $exception;
+            }
+
+            $requisition = $this->electronicReferralSearchResults[$uuid]['requisition'];
+            $referral = collect($this->searchActiveByFullNumber($this->patientUuid, $requisition))->firstWhere('id', $uuid) ?? [];
+        }
         if (array_is_list($referral) && count($referral) === 1) {
             $referral = $referral[0];
         }
@@ -145,15 +158,23 @@ trait SearchesElectronicReferrals
         $serviceRequests = [];
         $page = 1;
 
-        do {
-            $response = EHealth::serviceRequest()->getBySearchParams($patientId, [
-                'status' => 'active',
-                'page' => $page,
-            ]);
+        try {
+            do {
+                $response = EHealth::serviceRequest()->getBySearchParams($patientId, [
+                    'status' => 'active',
+                    'page' => $page,
+                ]);
 
-            $serviceRequests = [...$serviceRequests, ...$response->validate()];
-            $page++;
-        } while ($response->isNotLast());
+                $serviceRequests = [...$serviceRequests, ...$response->validate()];
+                $page++;
+            } while ($response->isNotLast());
+        } catch (EHealthResponseException $exception) {
+            if ($exception->response->status() !== 403 || strlen($search) !== 16) {
+                throw $exception;
+            }
+
+            $serviceRequests = $this->searchActiveByFullNumber($patientId, $search);
+        }
 
         return collect($serviceRequests)
             ->filter(static function (array $serviceRequest) use ($search): bool {
@@ -161,6 +182,27 @@ trait SearchesElectronicReferrals
 
                 return $requisition !== '' && str_contains($requisition, $search);
             })
+            ->values()
+            ->toArray();
+    }
+
+    /**
+     * Find active Service Requests of the patient by the full requisition, without access to the patient data.
+     *
+     * @param  string  $patientId
+     * @param  string  $requisition
+     * @return array<int, array<string, mixed>>
+     * @throws EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException
+     */
+    protected function searchActiveByFullNumber(string $patientId, string $requisition): array
+    {
+        $serviceRequests = EHealth::serviceRequest()->searchForServiceRequestsByParams([
+            'requisition' => implode('-', str_split(str_replace('-', '', $requisition), 4)),
+            'status' => ServiceRequestStatus::ACTIVE->value,
+        ])->validate();
+
+        return collect($serviceRequests)
+            ->filter(static fn (array $serviceRequest): bool => data_get($serviceRequest, 'subject.identifier.value') === $patientId)
             ->values()
             ->toArray();
     }

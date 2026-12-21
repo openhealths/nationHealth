@@ -8,6 +8,7 @@ use App\Classes\eHealth\Api\Patient\ServiceRequest as PatientServiceRequestApi;
 use App\Classes\eHealth\EHealthResponse;
 use Tests\Support\ReferralIndexFixture;
 use App\Repositories\MedicalEvents\ServiceRequestRequestRepository;
+use App\Services\Dictionary\DictionaryManager;
 use App\Services\MedicalEvents\ReferralRequestLifecycleService;
 use Livewire\Drawer\Utils;
 use Livewire\Features\SupportTesting\Testable;
@@ -67,9 +68,15 @@ class ReferralIndexBrowserFixture extends ReferralTest
 
         $service = Mockery::mock(ReferralRequestLifecycleService::class);
         $service->shouldReceive('takeIntoWork')->once()
-            ->with('ready', Mockery::any(), 'patient-id', [])->andReturn(['status' => 'in_progress']);
+            ->with('ready', Mockery::any(), 'patient-id', ['program_id' => 'program-id', 'requisition' => 'ABCD-1234-EFGH-5678'])->andReturn(['status' => 'in_progress']);
         $this->instance(ReferralRequestLifecycleService::class, $service);
-        $component->call('process', 'ready', 'patient-id')->assertSet('searchResults.9.status', 'in_progress');
+        $this->partialMock(DictionaryManager::class)->shouldReceive('medicalPrograms')->andReturn(collect([
+            ['id' => 'program-id', 'name' => 'Synthetic program', 'type' => 'SERVICE', 'is_active' => true],
+        ]));
+        $component->call('openTakeIntoWorkModal', 'ready')->assertSet('showTakeIntoWorkModal', true);
+        $fixtures['program'] = $this->capture($component);
+        $component->set('takeIntoWorkForm.programId', 'program-id')->call('process')
+            ->assertSet('searchResults.9.program_processing_status', 'in_progress');
         $fixtures['process'] = $this->capture($component);
 
         // Also exercise the short table where a dropdown cannot fit inside its scroll container.

@@ -241,6 +241,11 @@ return [
     // Medication search drawer
     'medication_search' => 'Пошук ліки',
     'medication_search_placeholder' => 'Оберіть лікарський засіб',
+    'medication_search_prompt' => 'Введіть назву лікарського засобу або оберіть додаткові параметри пошуку',
+    'medication_search_no_results' => 'За вказаними параметрами лікарських засобів не знайдено',
+    'medication_search_failed' => 'Не вдалося отримати перелік лікарських засобів. Спробуйте ще раз.',
+    'medication_unit' => 'Одиниця виміру',
+    'primary_ingredient' => 'основна складова',
     'eprescription_signed_refresh_pending' => 'Електронний рецепт уже створено в ЕСОЗ, але не вдалося оновити дані на сторінці. Оновіть сторінку або синхронізуйте дані. Повторно підписувати рецепт не потрібно.',
     'inn_name' => 'Міжнародна непатентована назва ЛЗ',
     'atc_code' => 'Код анатомо-терапевтично-хімічної класифікації',
@@ -290,6 +295,9 @@ return [
     'remaining_quantity' => 'Доступна кількість',
     'daily_amount' => 'Кількість на добу',
     'status_label' => 'Статус',
+    'device_program_participation' => 'Участь у програмі',
+    'device_participation_open_ended' => 'дату завершення не визначено',
+    'device_max_daily_count' => 'Максимальна добова кількість',
     'device_max_daily_count_hint' => 'За програмою максимальна добова кількість для цього виробу: :count.',
     'medication_qty_packaging' => 'Кількість ЛЗ у рецепті має бути кратною мінімальній упаковці (:count).',
     'medication_remaining_below_packaging' => 'У призначенні залишок :remaining шт., а мінімальна упаковка — :count шт. Збільште кількість у призначенні плану лікування в ЕСОЗ.',
@@ -637,6 +645,11 @@ return [
         'laboratory_procedure' => 'Лабораторна процедура',
         'transfer' => 'Переведення',
         'treatment' => 'Лікування',
+        'counselling' => 'Консультація',
+        'diagnostic_curative' => 'Лікувально-діагностична процедура',
+        'palliative_care' => 'Нестаціонарна паліативна допомога',
+        'rehabilitation' => 'Нестаціонарна медична реабілітація',
+        'transfer_of_care' => 'Переведення до іншого ЗОЗ',
     ],
 
     'referral_priority' => [

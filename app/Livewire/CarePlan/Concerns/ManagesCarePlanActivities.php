@@ -6,6 +6,8 @@ namespace App\Livewire\CarePlan\Concerns;
 
 use App\Classes\eHealth\EHealth;
 use App\Enums\CarePlanStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
 use App\Models\CarePlanActivity;
 use App\Repositories\CarePlanActivityRepository;
 use App\Repositories\CarePlanRepository;
@@ -47,6 +49,18 @@ trait ManagesCarePlanActivities
     /** @var array<int, array<string, mixed>> */
     #[Locked]
     public array $deviceSearchCatalog = [];
+
+    /**
+     * Additional filters of the medication search, by query parameter of the eHealth drug list.
+     *
+     * @var array<string, string>
+     */
+    public array $medicationFilters = [
+        'innm_name' => '',
+        'innm_dosage_form' => '',
+        'medication_code_atc' => '',
+        'mr_blank_type' => '',
+    ];
 
     public function updatedSelectedProgram(): void
     {
@@ -646,30 +660,52 @@ trait ManagesCarePlanActivities
         }
     }
 
+    /**
+     * Search the drug list of the selected program by the drug name and the additional filters.
+     *
+     * @return void
+     */
     public function searchMedications(): void
     {
-        if (empty($this->searchQuery)) {
-            $this->searchResults = [];
+        $this->searchResults = [];
 
+        $filters = array_filter([
+            'innm_dosage_name' => trim($this->searchQuery),
+            'innm_name' => trim($this->medicationFilters['innm_name'] ?? ''),
+            'innm_dosage_form' => $this->medicationFilters['innm_dosage_form'] ?? '',
+            'medication_code_atc' => $this->medicationFilters['medication_code_atc'] ?? '',
+            'mr_blank_type' => $this->medicationFilters['mr_blank_type'] ?? '',
+        ], filled(...));
+
+        if ($filters === []) {
             return;
         }
 
         try {
-            $filters = [
-                'innm_name' => $this->searchQuery,
+            $this->searchResults = EHealth::drug()->getMany([
+                ...$filters,
+                'medical_program_id' => $this->resolveMedicationProgramId(),
                 'page' => $this->searchPage,
                 'page_size' => 15,
-            ];
-
-            $filters['medical_program_id'] = $this->resolveMedicationProgramId();
-
-            $response = EHealth::drug()->getMany($filters);
-
-            $this->searchResults = $response->getData();
-        } catch (Exception $e) {
-            Log::error("Failed to search medications: " . $e->getMessage());
-            $this->searchResults = [];
+            ])->validate();
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Failed to search medications');
+        } catch (ValidationException $exception) {
+            Log::error('Failed to search medications: ' . $exception->getMessage());
+            Session::flash('error', __('care-plan.medication_search_failed'));
         }
+    }
+
+    /**
+     * Clear the medication search with its additional filters and results.
+     *
+     * @return void
+     */
+    public function resetMedicationSearch(): void
+    {
+        $this->reset('medicationFilters');
+        $this->searchQuery = '';
+        $this->searchResults = [];
     }
 
     public function searchMedicalDevices(): void
@@ -1044,12 +1080,13 @@ trait ManagesCarePlanActivities
             return (string) $device['classification_type_name'];
         }
 
-        $classificationTypes = $device['classification_types'] ?? [];
-        if (is_array($classificationTypes) && !empty($classificationTypes[0]['name'])) {
-            return (string) $classificationTypes[0]['name'];
-        }
+        $names = collect($device['classification_types'] ?? [])
+            ->map(fn (array $type): string => (string) ($type['name']
+                ?? ($this->dictionaries[$type['system'] ?? ''][$type['code'] ?? ''] ?? ($type['code'] ?? ''))))
+            ->filter()
+            ->unique();
 
-        return '-';
+        return $names->isNotEmpty() ? $names->implode(', ') : '-';
     }
 
     protected function formatDevicePackaging(array $device): string
@@ -1063,10 +1100,13 @@ trait ManagesCarePlanActivities
             return '-';
         }
 
+        $type = (string) ($packaging['packaging_type'] ?? '');
+        $unit = (string) ($packaging['packaging_unit'] ?? '');
+
         $parts = array_filter([
-            $packaging['packaging_type'] ?? null,
+            $this->dictionaries['device_definition_packaging_type'][$type] ?? $type,
             isset($packaging['packaging_count']) ? (string) $packaging['packaging_count'] : null,
-            $packaging['packaging_unit'] ?? null,
+            $this->dictionaries['device_unit'][$this->normalizeDeviceUnitCode($unit)] ?? $unit,
         ]);
 
         return $parts !== [] ? implode(' ', $parts) : '-';
@@ -1376,6 +1416,7 @@ trait ManagesCarePlanActivities
         $this->deviceSearchTotalEntries = 0;
         $this->deviceSearchModelNumber = '';
         $this->deviceSearchCatalog = [];
+        $this->reset('medicationFilters');
         $this->selectedProduct = null;
         $this->linkedGrounds = [];
         $this->deviceSelectionWarning = '';
