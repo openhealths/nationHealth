@@ -80,7 +80,7 @@
                 <x-tables.index
                     :paginator="$employeeRoles"
                     :columns="[
-                        ['label' => __('employees.doctor_full_name'), 'class' => 'w-1/5'],
+                        ['label' => __('employee-roles.employee_full_name'), 'class' => 'w-1/5'],
                         ['label' => __('employee-roles.speciality_type'), 'class' => 'w-[15%]'],
                         ['label' => __('forms.divisions'), 'class' => 'w-[18%]'],
                         ['label' => __('forms.providing_condition'), 'class' => 'w-[15%]'],
