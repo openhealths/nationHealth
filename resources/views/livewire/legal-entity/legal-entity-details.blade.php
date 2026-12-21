@@ -1,7 +1,8 @@
-@php
-    use App\Enums\JobStatus;
-    use App\Models\LegalEntity;
+@use(App\Enums\JobStatus)
+@use(App\Enums\LegalEntity\EdrStates)
+@use(App\Models\LegalEntity)
 
+@php
     $le = $this->legalEntity;
     $isEdit = $isDetails = true;
 
@@ -16,7 +17,7 @@
             <x-ehealth-marker scope="mixed" />
         </x-slot>
         <x-slot name="title">
-            {{ data_get($le->edr, 'name') ?? data_get($le->edr, 'public_name') ?? __('Unnamed legal entity') }}
+            {{ data_get($le->edr, 'name') ?? (data_get($le->edr, 'public_name') ?? __('Unnamed legal entity')) }}
         </x-slot>
 
         @if (auth()->getDefaultDriver() === 'ehealth')
@@ -65,21 +66,21 @@
                             <tbody>
                                 <tr>
                                     <td class="td-input align-top break-words whitespace-nowrap max-lg:whitespace-normal">
-                                        @if ($le->nhs_verified)
+                                        @if ($le->nhsVerified)
                                             <span class="badge-green">{{ __('forms.verified_NHS') }}</span>
                                         @else
                                             <span class="badge-red">{{ __('forms.not_verified') }}</span>
                                         @endif
                                     </td>
                                     <td class="td-input align-top break-words whitespace-nowrap max-lg:whitespace-normal">
-                                        @if ($le->nhs_reviewed)
+                                        @if ($le->nhsReviewed)
                                             <span class="badge-green">{{ __('forms.yes') }}</span>
                                         @else
                                             <span class="badge-red">{{ __('forms.no') }}</span>
                                         @endif
                                     </td>
                                     <td class="max-lg:px-6 max-lg:py-4 max-lg:align-top max-lg:break-words max-lg:whitespace-normal">
-                                        {{ $le->nhs_comment }}
+                                        {{ $le->nhsComment }}
                                     </td>
                                 </tr>
                             </tbody>
@@ -88,22 +89,22 @@
                             <div>
                                 <dt class="default-label">{{ __('forms.verified_NHS') }}</dt>
                                 <dd>
-                                    <span class="{{ $le->nhs_verified ? 'badge-green' : 'badge-red' }}">
-                                        {{ $le->nhs_verified ? __('forms.verified_NHS') : __('forms.not_verified') }}
+                                    <span class="{{ $le->nhsVerified ? 'badge-green' : 'badge-red' }}">
+                                        {{ $le->nhsVerified ? __('forms.verified_NHS') : __('forms.not_verified') }}
                                     </span>
                                 </dd>
                             </div>
                             <div>
                                 <dt class="default-label">{{ __('forms.reviewed_NHS') }}</dt>
                                 <dd>
-                                    <span class="{{ $le->nhs_reviewed ? 'badge-green' : 'badge-red' }}">
-                                        {{ $le->nhs_reviewed ? __('forms.yes') : __('forms.no') }}
+                                    <span class="{{ $le->nhsReviewed ? 'badge-green' : 'badge-red' }}">
+                                        {{ $le->nhsReviewed ? __('forms.yes') : __('forms.no') }}
                                     </span>
                                 </dd>
                             </div>
                             <div>
                                 <dt class="default-label">{{ __('forms.comment_NSZU') }}</dt>
-                                <dd class="text-sm text-gray-700 dark:text-gray-300">{{ $le->nhs_comment ?? '-' }}</dd>
+                                <dd class="text-sm text-gray-700 dark:text-gray-300">{{ $le->nhsComment ?? '-' }}</dd>
                             </div>
                         </dl>
                     </div>
@@ -111,335 +112,171 @@
             </div>
         </fieldset>
 
-        {{-- E D R --}}
-        <fieldset class="fieldset mt-6">
-            <legend class="legend">{{ __('forms.state_of_the_NMP') }}</legend>
+        @php
+            $edr = $le->edr;
+            $edrAddress = $edr['registration_address'] ?? [];
+            $edrParts = $edrAddress['parts'] ?? [];
+            $edrSections = [
+                '' => [
+                    'edrName' => ['edr.full_name', $edr['name'] ?? null],
+                    'publicName' => ['public_name', $edr['public_name'] ?? null],
+                    'shortName' => ['abbreviated_name', $edr['short_name'] ?? null],
+                    'legalForm' => ['organizational_legal_form', $edrLegalForms[$edr['legal_form'] ?? ''] ?? null],
+                    'edrEdrpou' => ['edr.edrpou', $edr['edrpou'] ?? null],
+                    'edrUuid' => ['edr.uuid', $edr['uuid'] ?? null],
+                ],
+                'address_registration_NMP' => [
+                    'addressCountry' => ['country', __($edrAddress['country'] ?? '-')],
+                    'addressZip' => ['zip_code', $edrAddress['zip'] ?? null],
+                    'addressRegistrationNMP' => ['address', $edrAddress['address'] ?? null],
+                ],
+            ];
+            $edrAddressGroups = [
+                '' => [
+                    'edrAddressAtu' => ['atu', 'atu'],
+                    'edrAddressAtuCode' => ['atu_code', 'atu_code'],
+                ],
+                'building_main' => [
+                    'edrAddressStreet' => ['street', 'street'],
+                    'edrAddressHouseType' => ['type', 'house_type'],
+                    'edrAddressHouse' => ['number', 'house'],
+                ],
+                'building_parts' => [
+                    'edrAddressBuildingType' => ['subtype', 'building_type'],
+                    'edrAddressBuilding' => ['number', 'building'],
+                ],
+                'lodgement' => [
+                    'edrAddressLodgementType' => ['type', 'num_type'],
+                    'edrAddressLodgementNumber' => ['number', 'num'],
+                ],
+            ];
+        @endphp
 
-            <span class="mb-2 block text-xs text-gray-500 dark:text-gray-400"> {{ __('forms.edr.edrStatus') }} </span>
-            <div id="edrStatus" class="{{ $this->edrStatusStyle }} status-alert-full mb-6">
-                <span class="flex-shrink-0">
-                    @icon('check-circle', 'w-5 h-5 text-green-700 mr-3')
+        <fieldset class="fieldset mt-6">
+            <legend class="legend">
+                {{ __('forms.state_of_the_NMP') }}
+            </legend>
+
+            <div id="edrStatus" class="{{ $this->edrStatusStyle }} mb-6">
+                <span aria-hidden="true" class="shrink-0">
+                    @icon($this->edrStatusStyle === EdrStates::REGISTERED->cssClass() ? 'check-circle' : 'alert-circle', 'size-5')
                 </span>
-                <span class="ms-1">{{ $this->edrStatusLabel }}</span>
+                <span>
+                    {{ $this->edrStatusLabel }}
+                </span>
             </div>
 
-            <div class="flex flex-col lg:flex-row lg:gap-x-8">
-                <div class="flex-grow lg:max-w-[60%] lg:min-w-0">
-                    {{-- EDR EDRPOU --}}
-                    <div class="form-group">
-                        <input
-                            id="edrEdrpou"
-                            type="text"
-                            placeholder=" "
-                            name="edrEdrpou"
-                            class="peer input"
-                            value="{{ __($le->edr['edrpou'] ?? '-') }}"
-                            readonly
-                        />
+            <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
+                <div class="min-w-0 space-y-6">
+                    @foreach ($edrSections as $sectionTitle => $fields)
+                        <div>
+                            @if ($sectionTitle)
+                                <h3 class="mb-4 font-medium">
+                                    {{ __('forms.' . $sectionTitle) }}
+                                </h3>
+                            @endif
 
-                        <label for="edrEdrpou" class="label"> {{ __('forms.edr.edrpou') }} </label>
-                    </div>
-
-                    {{-- NAME --}}
-                    <div class="form-group">
-                        <input
-                            id="edrName"
-                            type="text"
-                            placeholder=" "
-                            name="nameLegalEntity"
-                            class="peer input"
-                            value="{{ __($le->edr['name'] ?? '-') }}"
-                            reaodonly
-                        />
-
-                        <label for="edrName" class="label"> {{ __('forms.full_name_division') }} </label>
-                    </div>
-
-                    {{-- EDR UUID --}}
-                    <div class="form-group">
-                        <input
-                            id="edrUuid"
-                            type="text"
-                            placeholder=" "
-                            name="edrUuid"
-                            class="peer input"
-                            value="{{ __($le->edr['uuid'] ?? '-') }}"
-                            readonly
-                        />
-
-                        <label for="edrUuid" class="label"> {{ __('forms.edr.uuid') }} </label>
-                    </div>
-
-                    {{-- PUBLIC NAME --}}
-                    <div class="form-group">
-                        <input
-                            id="publicName"
-                            type="text"
-                            placeholder=" "
-                            class="peer input"
-                            name="publicName"
-                            value="{{ __($le->edr['public_name'] ?? '-') }}"
-                            readonly
-                        />
-
-                        <label for="publicName" class="label"> {{ __('forms.public_name') }} </label>
-                    </div>
-
-                    {{-- SHORT NAME --}}
-                    <div class="form-group">
-                        <input
-                            id="shortName"
-                            type="text"
-                            placeholder=" "
-                            class="peer input"
-                            name="shortName"
-                            value="{{ __($le->edr['short_name'] ?? '-') }}"
-                            readonly
-                        />
-
-                        <label for="shortName" class="label"> {{ __('forms.abbreviated_name') }} </label>
-                    </div>
-
-                    {{-- ORGANIZATIONAL LEGAL FORM --}}
-                    <div class="form-group">
-                        <input
-                            id="legalForm"
-                            type="text"
-                            placeholder=" "
-                            class="peer input"
-                            name="legalForm"
-                            value="{{ __($edrLegalForms[$le->edr['legal_form']] ?? '-') }}"
-                            readonly
-                        />
-
-                        <label for="legalForm" class="label"> {{ __('forms.organizational_legal_form') }} </label>
-                    </div>
-
-                    {{-- ADDRESS REGISTRATION NMP --}}
-                    <h3 class="mt-2 mb-4">{{ __('forms.address_registration_NMP') }}</h3>
-
-                    {{-- COUNTRY --}}
-                    <div class="form-group group">
-                        <input
-                            value="{{ __($le->edr['registration_address']['country'] ?? '-') }}"
-                            type="text"
-                            placeholder=" "
-                            id="addressCountry"
-                            class="input peer"
-                            readonly
-                        />
-
-                        <label for="addressCountry" class="label z-10"> {{ __('forms.country') }} </label>
-                    </div>
-
-                    {{-- ZIP --}}
-                    <div class="form-group group">
-                        <input
-                            value="{{ __($le->edr['registration_address']['zip'] ?? '-') }}"
-                            type="text"
-                            x-mask="99999"
-                            placeholder=" "
-                            id="addressZip"
-                            class="input peer"
-                            readonly
-                        />
-
-                        <label for="addressZip" class="label z-10"> {{ __('forms.zip_code') }} </label>
-                    </div>
-
-                    {{-- FULL ADDRESS --}}
-                    <div class="form-group">
-                        <input
-                            id="addressRegistrationNMP"
-                            type="text"
-                            placeholder=" "
-                            class="peer input"
-                            name="addressRegistrationNMP"
-                            value="{{ __($le->edr['registration_address']['address'] ?? '-') }}"
-                            readonly
-                        />
-
-                        <label for="addressRegistrationNMP" class="label"> {{ __('forms.address') }} </label>
-                    </div>
+                            <dl class="space-y-4">
+                                @foreach ($fields as $fieldId => [$label, $value])
+                                    <div
+                                        id="{{ $fieldId }}"
+                                        class="min-w-0 border-b-2 border-gray-300 pb-2 dark:border-gray-600"
+                                    >
+                                        <dt class="text-xs text-gray-700 dark:text-gray-300">
+                                            {{ __('forms.' . $label) }}
+                                        </dt>
+                                        <dd class="mt-1 text-sm leading-5 wrap-anywhere text-gray-600 dark:text-gray-300">
+                                            {{ filled($value) ? $value : '-' }}
+                                        </dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        </div>
+                    @endforeach
 
                     <div
                         x-data="{ open: false }"
-                        class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+                        class="rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
                     >
-                        <h2>
+                        <h3>
                             <button
                                 type="button"
-                                class="group flex w-full cursor-pointer items-center justify-between px-6 py-4 text-left"
+                                class="group flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-4 text-left sm:px-6"
                                 @click="open = ! open"
                                 :aria-expanded="open"
+                                aria-controls="edrAddressDetails"
                             >
                                 <span class="text-base font-semibold text-gray-900 dark:text-white">
-                                    {{ __('Детальні дані про адресу реєстрації') }}
+                                    {{ __('forms.edr.address_details') }}
                                 </span>
-                                @icon('chevron-down', 'w-5 h-5 text-gray-400 transition-transform group-aria-expanded:rotate-180 shrink-0')
+                                @icon('chevron-down', 'size-5 shrink-0 text-gray-400 transition-transform group-aria-expanded:rotate-180')
                             </button>
-                        </h2>
+                        </h3>
 
-                        <div x-cloak x-show="open" wire:ignore.self>
-                            <div class="border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
-                                <div class="form-row-2">
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            class="input peer"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.atu', '-') ?? '-') }}"
-                                        />
+                        <div
+                            id="edrAddressDetails"
+                            x-cloak
+                            x-show="open"
+                            wire:ignore.self
+                            class="space-y-4 border-t border-gray-100 p-4 sm:p-6 dark:border-gray-700"
+                        >
+                            @foreach ($edrAddressGroups as $groupTitle => $fields)
+                                <div>
+                                    @if ($groupTitle)
+                                        <h4 class="mb-2 text-sm font-medium text-blue-700 dark:text-blue-300">
+                                            {{ __('forms.' . $groupTitle) }}
+                                        </h4>
+                                    @endif
 
-                                        <label class="label">{{ __('forms.atu') }}</label>
-                                    </div>
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            class="input peer"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.atu_code', '-') ?? '-') }}"
-                                        />
-                                        <label class="label">{{ __('forms.atu_code') }}</label>
-                                    </div>
+                                    <dl class="grid gap-4 {{ count($fields) === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }}">
+                                        @foreach ($fields as $fieldId => [$label, $part])
+                                            <div
+                                                id="{{ $fieldId }}"
+                                                class="min-w-0 border-b-2 border-gray-300 pb-2 dark:border-gray-600"
+                                            >
+                                                <dt class="text-xs text-gray-700 dark:text-gray-300">
+                                                    {{ __('forms.' . $label) }}
+                                                </dt>
+                                                <dd class="mt-1 text-sm leading-5 wrap-anywhere text-gray-600 dark:text-gray-300">
+                                                    {{ filled($edrParts[$part] ?? null) ? $edrParts[$part] : '-' }}
+                                                </dd>
+                                            </div>
+                                        @endforeach
+                                    </dl>
                                 </div>
-
-                                {{-- Building MAIN --}}
-                                <h6 class="-mt-6 mb-4 text-sm text-blue-700">{{ __('forms.building_main') }}</h6>
-
-                                <div class="form-row-3">
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            id="edrAddressStreet"
-                                            class="input peer"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.street', '-') ?? '-') }}"
-                                        />
-                                        <label for="edrAddressStreet" class="label">{{ __('forms.street') }}</label>
-                                    </div>
-
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            id="edrAddressHouseType"
-                                            class="input peer"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.house_type', '-') ?? '-') }}"
-                                        />
-                                        <label for="edrAddressHouseType" class="label">{{ __('forms.type') }}</label>
-                                    </div>
-
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            class="input peer"
-                                            id="edrAddressHouse"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.house', '-') ?? '-') }}"
-                                        />
-                                        <label for="edrAddressHouse" class="label">{{ __('forms.number') }}</label>
-                                    </div>
-                                </div>
-
-                                {{-- Building parts --}}
-                                <h6 class="-mt-6 mb-4 text-sm text-blue-700">{{ __('forms.building_parts') }}</h6>
-
-                                <div class="form-row-2">
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            id="edrAddressBuildingType"
-                                            class="input peer"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.building_type', '-') ?? '-') }}"
-                                        />
-                                        <label
-                                            for="edrAddressBuildingType"
-                                            class="label"
-                                        >{{ __('forms.subtype') }}</label>
-                                    </div>
-
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            id="edrAddressBuilding"
-                                            class="input peer"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.building', '-') ?? '-') }}"
-                                        />
-                                        <label for="edrAddressBuilding" class="label">{{ __('forms.number') }}</label>
-                                    </div>
-                                </div>
-
-                                {{-- Building apartment --}}
-                                <h6 class="-mt-6 mb-4 text-sm text-blue-700">{{ __('forms.lodgement') }}</h6>
-
-                                <div class="form-row-2">
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            id="edrAddressLodgementType"
-                                            class="input peer"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.num_type', '-') ?? '-') }}"
-                                        />
-                                        <label
-                                            for="edrAddressLodgementType"
-                                            class="label"
-                                        >{{ __('forms.type') }}</label>
-                                    </div>
-
-                                    <div class="form-group group">
-                                        <input
-                                            type="text"
-                                            id="edrAddressLodgementNumber"
-                                            class="input peer"
-                                            placeholder=" "
-                                            readonly
-                                            value="{{ __(Arr::get($le->edr, 'registration_address.parts.num', '-') ?? '-') }}"
-                                        />
-                                        <label
-                                            for="edrAddressLodgementNumber"
-                                            class="label"
-                                        >{{ __('forms.number') }}</label>
-                                    </div>
-                                </div>
-                            </div>
+                            @endforeach
                         </div>
                     </div>
                 </div>
 
-                <div class="space-y-4 lg:mt-0 lg:min-w-[280px] lg:flex-shrink-0">
-                    <p class="mb-4 text-base font-semibold text-gray-900 dark:text-gray-200">
-                        {{ __('forms.edr.kved') . ':' }}
-                    </p>
-
-                    <div class="space-y-4 text-sm text-gray-900 dark:text-gray-200">
+                <div class="min-w-0 space-y-4 text-sm wrap-anywhere text-gray-900 dark:text-gray-200">
+                    <h3 class="font-semibold">
+                        {{ __('forms.edr.kved') }}:
+                    </h3>
+                    <dl class="space-y-4">
                         <div>
-                            <p class="mb-2 font-semibold text-gray-600 dark:text-gray-400">
-                                {{ __('forms.edr.main_kved') }}
-                            </p>
-                            <p class="ms-2">{{ __($mainKVED['code'] . ' ' . $mainKVED['name'] ?? '') }}</p>
+                            <dt>
+                                {{ __('forms.edr.main_kved') }}:
+                            </dt>
+                            <dd>
+                                {{ $mainKVED ? $mainKVED['code'] . ' ' . $mainKVED['name'] : '-' }}
+                            </dd>
                         </div>
                         <div>
-                            <p class="mb-2 font-semibold text-gray-600 dark:text-gray-400">
-                                {{ __('forms.edr.additional_kveds') }}
-                            </p>
-
-                            @foreach ($additionalKVEDs as $kved)
-                                <p class="ms-2">{{ __($kved['code'] . ' ' . $kved['name'] ?? '') }}</p>
-                            @endforeach
+                            <dt>
+                                {{ __('forms.edr.additional_kveds') }}:
+                            </dt>
+                            @forelse ($additionalKVEDs as $kved)
+                                <dd>
+                                    {{ $kved['code'] }} {{ $kved['name'] }}
+                                </dd>
+                            @empty
+                                <dd>
+                                    -
+                                </dd>
+                            @endforelse
                         </div>
-                    </div>
+                    </dl>
                 </div>
             </div>
         </fieldset>
