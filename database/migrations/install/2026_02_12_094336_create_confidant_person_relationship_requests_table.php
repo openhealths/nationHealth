@@ -23,6 +23,8 @@ return new class extends Migration
             $table->enum('status', ConfidantPersonRelationshipRequestStatus::values());
             $table->string('channel');
             $table->jsonb('documents')->nullable();
+            $table->string('authentication_method')->nullable()
+                ->comment('Method the request is approved with, which neither the listing nor the details carry');
             $table->timestamps();
         });
     }

@@ -9,6 +9,7 @@
 @use('App\Enums\Person\AuthenticationMethod')
 @use('App\Enums\Person\AuthStep')
 @use('App\Enums\Person\Gender')
+@use('App\Enums\Person\ConfidantPersonRelationshipRequestAction')
 @use('App\Enums\Person\ConfidantPersonRelationshipRequestStatus')
 @use('Carbon\Carbon')
 
@@ -879,11 +880,7 @@
                                                             </span>
                                                         </td>
                                                         <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                            @if (empty($req['action']))
-                                                                -
-                                                            @else
-                                                                {{ $req['action'] === 'INSERT' ? __('patients.activate_relationship') : __('patients.deactivate_relationship') }}
-                                                            @endif
+                                                            {{ ConfidantPersonRelationshipRequestAction::tryFrom($req['action'] ?? '')?->label() ?? '-' }}
                                                         </td>
                                                         <td class="td-input align-top font-medium text-gray-900 dark:text-white">
                                                             {{ $req['channel'] === 'MIS' ? __('patients.mis_system') : $req['channel'] }}

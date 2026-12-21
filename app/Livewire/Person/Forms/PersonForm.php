@@ -457,9 +457,15 @@ class PersonForm extends BaseForm
         ]);
     }
 
-    public function rulesForApprove(): array
+    /**
+     * Rules for the SMS code that approves a request.
+     *
+     * @param  bool  $isCodeRequired  Whether the code must be typed in, or is left to the registry to ask for
+     * @return array
+     */
+    public function rulesForApprove(bool $isCodeRequired = true): array
     {
-        return ['verificationCode' => ['required', 'numeric', 'digits:4']];
+        return ['verificationCode' => [$isCodeRequired ? 'required' : 'nullable', 'numeric', 'digits:4']];
     }
 
     /**
@@ -491,7 +497,7 @@ class PersonForm extends BaseForm
         bool $hasLegalCapacityDocument,
         array $documentsRelationship,
     ): array {
-        $rules = [
+        return [
             'confidantPersonId' => [
                 'required',
                 'uuid',
@@ -507,6 +513,47 @@ class PersonForm extends BaseForm
                     }
                 },
             ],
+            ...$this->documentsRelationshipRules($documentsRelationship),
+        ];
+    }
+
+    /**
+     * Get validation rules for replacing the documents that confirm an existing confidant person relationship.
+     *
+     * @param  array  $documentsRelationship
+     * @return array
+     */
+    public function rulesForUpdateConfidantPersonDocuments(array $documentsRelationship): array
+    {
+        return [
+            'confidantPersonRelationUuid' => ['required', 'uuid'],
+            ...$this->documentsRelationshipRules($documentsRelationship),
+        ];
+    }
+
+    /**
+     * Get validation messages for replacing the documents that confirm an existing confidant person relationship. A
+     * stored document kept without being entered anew arrives without its number, as the registry returns it masked.
+     *
+     * @return array
+     */
+    public function messagesForUpdateConfidantPersonDocuments(): array
+    {
+        return [
+            'documentsRelationship.*.number.required' => __('validation.custom.person.confidant_document_must_be_reentered'),
+        ];
+    }
+
+    /**
+     * Get validation rules for the documents that confirm a confidant person relationship, the same whether the
+     * relationship is created or its documents are replaced.
+     *
+     * @param  array  $documentsRelationship
+     * @return array
+     */
+    protected function documentsRelationshipRules(array $documentsRelationship): array
+    {
+        $rules = [
             'documentsRelationship' => ['required', 'array'],
             'documentsRelationship.*.type' => ['required', new InDictionary('DOCUMENT_RELATIONSHIP_TYPE')],
             'documentsRelationship.*.number' => ['required', 'string', 'max:255'],
