@@ -115,7 +115,7 @@
                     @foreach ($verifications as $item)
                         <tr wire:key="verif-{{ $item['employee_id'] }}">
                             <td class="index-table-td-primary">
-                                @if ($item['local_id'])
+                                @if ($item['party_name'])
                                     <div class="mb-1">
                                         {{ $item['party_name'] }}
                                     </div>
@@ -143,21 +143,17 @@
                                 </td>
                             @endforeach
                             <td class="index-table-td-actions">
-                                @if ($item['local_id'])
-                                    <a
-                                        href="{{ route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']]) }}"
-                                        wire:navigate
-                                        class="record-inner-action-btn inline-flex items-center justify-center p-1"
-                                        aria-label="{{ __('employees.show_verification_details') }}"
-                                        title="{{ __('employees.show_verification_details') }}"
-                                    >
-                                        @icon('eye', 'w-5 h-5')
-                                    </a>
-                                @else
-                                    <span title="{{ __('forms.party_not_found_locally') }}">
-                                        —
-                                    </span>
-                                @endif
+                                <a
+                                    href="{{ $item['local_id']
+                                        ? route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']])
+                                        : route('party.verification.show-by-uuid', ['legalEntity' => $legalEntity->id, 'partyUuid' => $item['party_id']]) }}"
+                                    wire:navigate
+                                    class="record-inner-action-btn inline-flex items-center justify-center p-1"
+                                    aria-label="{{ __('employees.show_verification_details') }}"
+                                    title="{{ __('employees.show_verification_details') }}"
+                                >
+                                    @icon('eye', 'w-5 h-5')
+                                </a>
                             </td>
                         </tr>
                     @endforeach
