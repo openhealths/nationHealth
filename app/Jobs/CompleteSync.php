@@ -23,8 +23,6 @@ class CompleteSync extends EHealthJob
      */
     public function handle(): void
     {
-        echo 'Starting CompleteSync for legalEntity : ' . $this->legalEntity->id . PHP_EOL;
-
         parent::handle();
 
         $syncEntity = $this->batch()->options['sync_entity'] ?? null;
@@ -34,6 +32,8 @@ class CompleteSync extends EHealthJob
 
             $this->sendEntityNotification($syncEntity, 'completed');
         }
+
+        $this->workerProgress('Completed');
     }
 
     // Get data from EHealth API (here it mostly dummy method)

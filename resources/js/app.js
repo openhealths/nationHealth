@@ -262,7 +262,7 @@ function initializeDateInputs() {
                     showOnFocus: true
                 });
             } catch (error) {
-                console.warn('Datepicker init failed, falling back to mask only', error);
+                if (import.meta.env.DEV) console.warn('Datepicker init failed, falling back to mask only', error);
                 attachDateMask(datepickerEl);
                 return;
             }

@@ -55,8 +55,6 @@ class ConfidantPersonSync extends EHealthJob
         if (!$this->person->primaryName) {
             Log::info("Confidant Person sync skipped: person {$this->person->id} has no name to search by");
 
-            echo "Confidant Person sync skipped: person {$this->person->id} has no name to search by" . PHP_EOL;
-
             return null;
         }
 
@@ -88,8 +86,6 @@ class ConfidantPersonSync extends EHealthJob
         if (empty($personData)) {
             Log::info("Confidant Person sync failed: person for subject_person " . $this->confidantPerson->subjectPerson->uuid . "not found in EHealth response");
 
-            echo "Confidant Person sync failed: person for subject_person " . $this->confidantPerson->subjectPerson->uuid . "not found in EHealth response" . PHP_EOL;
-
             return;
         }
 
@@ -98,7 +94,6 @@ class ConfidantPersonSync extends EHealthJob
 
         if ($existingPerson) {
             Log::warning("UUID {$personData['id']} already exists on person $existingPerson->id, skipping UUID update for person {$this->person->id}");
-            echo "Warning: UUID {$personData['id']} already exists, skipping update" . PHP_EOL;
         } else {
             // Only update UUID if it doesn't exist on another person
             $this->person->update(['uuid' => $personData['id']]);
@@ -106,7 +101,9 @@ class ConfidantPersonSync extends EHealthJob
 
         $this->confidantPerson->setSyncStatus(JobStatus::COMPLETED);
 
-        echo "Confidant Person with uuid=" . $personData['id'] . " has been synced for Person" . $this->confidantPerson->subjectPerson->id . PHP_EOL;
+        Log::debug('Confidant person synced', [
+            'person_id' => $personData['id'],
+        ]);
     }
 
     /**

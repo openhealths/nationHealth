@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             if (!data.success && !data.errors) {
-                console.log(data);
+                if (import.meta.env.DEV) console.log(data);
                 alert(data.message);
             }
         })

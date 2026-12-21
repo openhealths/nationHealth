@@ -145,10 +145,7 @@ trait BatchLegalEntityQueries
             $pendingJobs = $this->extractPendingJobsFromBatches($batch);
 
             if (empty($pendingJobs)) {
-                // Here do echo only into the job context where legalEntity() is not set
-                if (!legalEntity()) {
-                    echo 'No pending jobs found in batch: ' . $batch->name . ' id: ' . $batch->id . PHP_EOL;
-                }
+                $this->reportBatchProgress('No pending jobs found', $batch);
 
                 return false;
             }
@@ -247,17 +244,31 @@ trait BatchLegalEntityQueries
 
         $newBatch = $batchOptions->dispatch();
 
-        // Here do echo only into the job context where legalEntity() is not set
-        if (!legalEntity()) {
-            echo 'Dispatched new batch: ' . $newBatch->name . ' id: ' . $newBatch->id . PHP_EOL;
-        }
+        $this->reportBatchProgress('Dispatched new batch', $newBatch);
 
         // Delete the old failed batch to prevent clutter
         app(BatchRepository::class)->delete($batch->id);
 
-        // Here do echo only into the job context where legalEntity() is not set
+        $this->reportBatchProgress('Deleted old failed batch', $batch);
+    }
+
+    /**
+     * Display summary of reportBatchProgress
+     *
+     * @param string $stage
+     * @param object $batch
+     * @return void
+     */
+    protected function reportBatchProgress(string $stage, object $batch): void
+    {
+        // This trait also runs in Livewire with a legal entity bound to the request.
         if (!legalEntity()) {
-            echo 'Deleted old failed batch: ' . $batch->name . ' id: ' . $batch->id . PHP_EOL;
+            logger()->debug($stage, ['batch_name' => $batch->name, 'batch_id' => $batch->id]);
+
+            // Batch names can contain identifiers, so only print the stage.
+            if (app()->runningConsoleCommand('queue:work', 'queue:listen')) {
+                echo '[sync] ' . $stage . PHP_EOL;
+            }
         }
     }
 
