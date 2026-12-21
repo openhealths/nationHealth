@@ -1146,14 +1146,14 @@
                                                     </div>
                                                 </div>
                                             @endforeach
-                                            @if (!empty($method['confidantPerson']['phones']))
+                                            @if (!empty($method['confidantPerson']['phoneNumber']))
                                                 <div class="form-group group">
                                                     <input
                                                         type="text"
                                                         class="peer input"
                                                         placeholder=" "
                                                         readonly
-                                                        value="{{ $method['confidantPerson']['phones']['number'] ?? '-' }}"
+                                                        value="{{ $method['confidantPerson']['phoneNumber'] }}"
                                                     />
                                                     <label class="label">{{ __('forms.phone') }}</label>
                                                 </div>
@@ -1172,6 +1172,15 @@
                     @endif
 
                     @can('update', AuthenticationMethodModel::class)
+                        @if ($this->hasActiveConfidant())
+                            <div class="mt-4 flex items-start rounded-lg bg-gray-100 p-4 dark:bg-slate-800">
+                                @icon('alert-circle', 'w-5 h-5 text-gray-700 dark:text-gray-300 mr-3 mt-0.5')
+                                <p class="text-sm text-gray-800 dark:text-gray-200">
+                                    {{ __('patients.incapacitated_third_person_only') }}
+                                </p>
+                            </div>
+                        @endif
+
                         <div class="relative mt-4" x-data="{ openAdd: false }" @click.outside="openAdd = false">
                             @if ($this->canAddSelfAuthenticationMethod() || $this->canAddThirdPersonAuthenticationMethod())
                                 <button

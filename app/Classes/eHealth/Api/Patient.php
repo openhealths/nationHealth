@@ -6,7 +6,9 @@ namespace App\Classes\eHealth\Api;
 
 use App\Classes\eHealth\EHealthRequest as Request;
 use App\Classes\eHealth\EHealthResponse;
+use App\Classes\eHealth\Errors\MedicalEventsErrorTranslator;
 use App\Classes\eHealth\ValidationRuleBuilder;
+use App\Contracts\ApiErrorTranslator;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -48,7 +50,7 @@ class Patient extends Request
             'first_name' => ['required', 'string'],
             'phones' => ['required', 'array'],
             'phones.*.type' => ['required', new InDictionary('PHONE_TYPE')],
-            'phones.*.number' => ['required', 'string']
+            'phones.*.number' => ['required', 'string'],
         ])->validate();
     }
 
@@ -157,7 +159,7 @@ class Patient extends Request
     protected function validateDiagnoses(EHealthResponse $response): array
     {
         $rules = collect($this->diagnosisValidationRules())
-            ->mapWithKeys(static fn (array $rule, string $field): array => ["*.$field" => $rule])
+            ->mapWithKeys(static fn(array $rule, string $field): array => ["*.$field" => $rule])
             ->toArray();
 
         return Validator::make($response->getData(), $rules)->validate();
@@ -174,8 +176,18 @@ class Patient extends Request
             ['rank' => ['nullable', 'integer']],
             ValidationRuleBuilder::identifierRules('condition', true),
             ValidationRuleBuilder::codeableConceptRules('code', true),
-            ValidationRuleBuilder::codeableConceptRules('role', true)
+            ValidationRuleBuilder::codeableConceptRules('role', true),
         );
+    }
+
+    /**
+     * Get the translator of the errors returned for the medical events of the patient.
+     *
+     * @return ApiErrorTranslator
+     */
+    protected function errorTranslator(): ApiErrorTranslator
+    {
+        return new MedicalEventsErrorTranslator();
     }
 
     /**
@@ -191,7 +203,7 @@ class Patient extends Request
                 'id' => 'uuid',
                 'inserted_at' => 'ehealth_inserted_at',
                 'updated_at' => 'ehealth_updated_at',
-                default => $name
+                default => $name,
             };
 
             $replaced[$newName] = $value;

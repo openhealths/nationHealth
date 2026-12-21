@@ -42,7 +42,7 @@ class PersonVerificationDetailPolicy
             Role::DOCTOR,
             Role::RECEPTIONIST,
             Role::ASSISTANT,
-            Role::MED_COORDINATOR
+            Role::MED_COORDINATOR,
         ];
 
         if (!$user->hasAllowedRole($allowedRoles)) {
@@ -57,7 +57,8 @@ class PersonVerificationDetailPolicy
      */
     public function update(User $user, Person $person): Response
     {
-        if ($user->cannot('person_verification:write')) {
+        // The scope alone is held by more roles than may confirm or refute the fact of the person death
+        if ($user->cannot('person_verification:write') || !$user->hasAllowedRole([Role::DOCTOR])) {
             return Response::denyWithStatus(404);
         }
 

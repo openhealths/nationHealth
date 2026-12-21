@@ -623,6 +623,14 @@
             @endif
         </div>
 
+        {{-- Shown outside the section, a minor needs a confidant person even when the section is not opened --}}
+        @error('form.person.confidantPerson')
+            <p class="text-error">{{ $message }}</p>
+        @enderror
+        @error('form.person.confidantPerson.documentsRelationship')
+            <p class="text-error">{{ $message }}</p>
+        @enderror
+
         @if ($canManageConfidantRelationships)
             @include('livewire.person.parts.drawers.add-auth-verification')
             @include('livewire.person.parts.modals.terminate-relationship')

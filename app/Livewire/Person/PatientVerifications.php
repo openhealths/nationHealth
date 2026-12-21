@@ -15,6 +15,7 @@ use App\Traits\FormTrait;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -63,13 +64,6 @@ class PatientVerifications extends Component
     #[Locked]
     public array $appliedFilters = [];
 
-    /**
-     * Employees of the current legal entity the verifications can be filtered by.
-     *
-     * @var array
-     */
-    public array $employees = [];
-
     public array $dictionaryNames = [
         'LANGUAGE',
         'POSITION',
@@ -88,19 +82,9 @@ class PatientVerifications extends Component
     {
         $this->getDictionary();
 
-        $this->employees = Employee::whereLegalEntityId(legalEntity()->id)
-            ->active()
-            ->select(['id', 'uuid', 'party_id', 'position'])
-            ->with('party:id,last_name,first_name,second_name')
-            ->get()
-            ->map(static fn(Employee $employee): array => [
-                'uuid' => $employee->uuid,
-                'name' => $employee->fullName,
-                'position' => $employee->position,
-            ])
-            ->sortBy('name')
-            ->values()
-            ->toArray();
+        if ($this->filterEmployeeId === '' && count($this->employees) === 1) {
+            $this->filterEmployeeId = $this->employees[0]['uuid'];
+        }
 
         if ($this->isEHealthSearch) {
             $this->isEHealthSearch = false;
@@ -156,7 +140,7 @@ class PatientVerifications extends Component
     protected function messages(): array
     {
         return [
-            'filterEmployeeId.exists' => __('patient-verifications.errors.employee_not_found'),
+            'filterEmployeeId.in' => __('patient-verifications.errors.employee_not_found'),
         ];
     }
 
@@ -190,11 +174,34 @@ class PatientVerifications extends Component
                 'bail',
                 'required',
                 'uuid',
-                Rule::exists('employees', 'uuid')->where('legal_entity_id', legalEntity()->id),
+                Rule::in(array_column($this->employees, 'uuid')),
             ],
             'filterStatus' => ['nullable', new InDictionary('PERSON_STATUSES')],
             'filterDracsDeathStatus' => ['nullable', new InDictionary('PERSON_VERIFICATION_STATUSES')],
         ];
+    }
+
+    /**
+     * The user's own doctor positions in the legal entity, as only the patients declared to them may be listed.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function employees(): array
+    {
+        return Employee::forUserInLegalEntity(Auth::user(), legalEntity())
+            ->doctor()
+            ->select(['id', 'uuid', 'party_id', 'position'])
+            ->with('party:id,last_name,first_name,second_name')
+            ->get()
+            ->map(static fn(Employee $employee): array => [
+                'uuid' => $employee->uuid,
+                'name' => $employee->fullName,
+                'position' => $employee->position,
+            ])
+            ->sortBy('name')
+            ->values()
+            ->toArray();
     }
 
     /**

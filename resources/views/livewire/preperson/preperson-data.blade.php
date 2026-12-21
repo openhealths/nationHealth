@@ -1,5 +1,4 @@
 @use('App\Models\MedicalEvents\Sql\Encounter')
-@use('App\Models\Preperson')
 
 <div
     x-data="{
@@ -44,7 +43,7 @@
             <x-ehealth-marker scope="mixed" />
         </x-slot>
         <x-slot name="headerActions">
-            @if (Auth::user()->can('createMedicalEvents', Preperson::class) && Auth::user()->can('create', Encounter::class))
+            @if (Auth::user()->can('createMedicalEvents', $preperson) && Auth::user()->can('create', Encounter::class))
                 <x-buttons.create :href="route('prepersons.encounters.create', [legalEntity(), 'preperson' => $preperson->id])">
                     {{ __('encounters.new') }}
                 </x-buttons.create>

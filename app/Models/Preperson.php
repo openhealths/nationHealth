@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Casts\EHealthDateCast;
+use App\Casts\UtcDateTimeCast;
 use App\Enums\Person\Gender;
 use App\Enums\Preperson\Status;
 use App\Models\Employee\Employee;
@@ -46,13 +47,13 @@ class Preperson extends Model
         'ehealth_inserted_at',
         'ehealth_inserted_by',
         'ehealth_updated_at',
-        'ehealth_updated_by'
+        'ehealth_updated_by',
     ];
 
     protected $hidden = [
         'id',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $casts = [
@@ -60,7 +61,9 @@ class Preperson extends Model
         'emergency_contact' => 'array',
         'reason_context' => 'array',
         'status' => Status::class,
-        'birth_date' => EHealthDateCast::class
+        'birth_date' => EHealthDateCast::class,
+        'ehealth_inserted_at' => UtcDateTimeCast::class,
+        'ehealth_updated_at' => UtcDateTimeCast::class,
     ];
 
     /**
@@ -71,7 +74,7 @@ class Preperson extends Model
     protected function fullName(): Attribute
     {
         return Attribute::make(
-            get: fn (): string => trim("$this->lastName $this->firstName $this->secondName")
+            get: fn(): string => trim("$this->lastName $this->firstName $this->secondName"),
         );
     }
 
@@ -197,7 +200,7 @@ class Preperson extends Model
     {
         return $query->whereHas(
             'createdByEmployee',
-            static fn (Builder $employeeQuery): Builder => $employeeQuery->whereLegalEntityId($legalEntityId)
+            static fn(Builder $employeeQuery): Builder => $employeeQuery->whereLegalEntityId($legalEntityId),
         );
     }
 
@@ -214,7 +217,7 @@ class Preperson extends Model
             '%s.%s.%d',
             config('ehealth.api.mis_edrpou'),
             legalEntity()->edrpou,
-            $this->id
+            $this->id,
         );
     }
 }
