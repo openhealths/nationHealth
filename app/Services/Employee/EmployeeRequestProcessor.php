@@ -658,7 +658,7 @@ class EmployeeRequestProcessor
                 setPermissionsTeamId($legalEntityId);
 
                 foreach (array_intersect($guards, Guard::getNames($user)->all()) as $guard) {
-                    if ($user->unsetRelation('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
+                    if ($user->load('roles')->roles->where('guard_name', $guard)->contains('name', $roleName)) {
                         continue;
                     }
 
