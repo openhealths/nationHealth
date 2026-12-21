@@ -39,16 +39,18 @@
                 if (this.localTimer > 0) this.localTimer--;
             }, 1000);
         },
-        resetTimer() {
-            if (this.localTimer === 0) {
-                this.localTimer = 60;
-                this.startTimer();
-            }
+
+        clearChosenFiles() {
+            this.$root.querySelectorAll('input[type=file]').forEach((input) => (input.value = ''));
         },
     }"
+    {{-- The server forgets the files on every opening, so the names chosen earlier must not stay visible --}}
     x-init="
         $watch('showAuthDrawer', (value) => {
-            if (value) startTimer();
+            if (value) {
+                startTimer();
+                clearChosenFiles();
+            }
         })
     "
 >
@@ -72,7 +74,8 @@
         <legend class="legend">{{ __('patients.code_sms') }}</legend>
 
         @foreach ($this->uploadedDocuments as $key => $document)
-            <div class="flex pb-4" wire:key="{{ $key }}">
+            {{-- Keyed by the upload link, so that a file chosen for an earlier request is not shown for this one --}}
+            <div class="flex pb-4" wire:key="{{ $document['url'] }}">
                 <div class="grow">
                     <label
                         class="mb-3 block text-sm font-medium text-gray-900 dark:text-white"
@@ -118,8 +121,10 @@
                 <label for="authVerificationCode" class="label"> {{ __('forms.confirmation_code_from_SMS') }} </label>
             </div>
 
+            {{-- A new code waits as long as the first one before it can be requested again --}}
             <button
                 type="button"
+                @click="startTimer()"
                 wire:click.prevent="resendCodeOnConfidantPersonRelationship"
                 :disabled="localTimer > 0"
                 class="button-minor gap-2 self-center whitespace-nowrap"

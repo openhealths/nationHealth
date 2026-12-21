@@ -109,6 +109,7 @@ class PersonUpdate extends PersonComponent
      */
     public string $alias = '';
 
+    #[Locked]
     public string $confidantPersonRelationshipRequestId;
 
     /**
@@ -143,6 +144,7 @@ class PersonUpdate extends PersonComponent
      *
      * @var array
      */
+    #[Locked]
     public array $approvedData;
 
     /**

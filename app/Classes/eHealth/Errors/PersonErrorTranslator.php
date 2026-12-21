@@ -67,6 +67,7 @@ final class PersonErrorTranslator extends BaseErrorTranslator
             'One and only one residence address is required' => __('patients.api_errors.single_residence_address_required'),
             'Confidant person is mandatory for minor patients' => __('patients.api_errors.confidant_person_required_for_minor'),
             'Confidant can not be submitted for person who has document that proves legal capacity' => __('patients.api_errors.confidant_prohibited_for_legally_capable_person'),
+            "Confidant person must have active authentication method with type 'OTP'" => __('patients.confidant_person_has_no_otp_auth_method'),
             'Invalid relationship document type for person' => __('validation.custom.person.invalid_relationship_document_for_age'),
             'Your scope does not allow to access this resource. Missing allowances: person_request:write' => __('patients.api_errors.person_request_write_not_allowed'),
             'Person request not found' => __('patients.api_errors.person_request_not_found'),

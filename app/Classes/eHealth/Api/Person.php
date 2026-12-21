@@ -757,8 +757,36 @@ class Person extends Request
         return $validator->validate();
     }
 
+    /**
+     * Validate the answer to creating or deactivating a confidant person relationship request. Its urgent part names
+     * the scanned copies to upload and the authentication method the request is approved with, which the caller
+     * reads next, so it is checked too.
+     *
+     * @param  EHealthResponse  $response
+     * @return array
+     */
     protected function validateCreateConfidantRelationship(EHealthResponse $response): array
     {
+        $validator = Validator::make(['urgent' => $response->getUrgent()], [
+            'urgent' => ['required', 'array'],
+            // The block is empty when the person has no active authentication method
+            'urgent.authentication_method_current' => ['present', 'nullable', 'array'],
+            'urgent.authentication_method_current.type' => [
+                'required_with:urgent.authentication_method_current',
+                Rule::in([AuthenticationMethod::OTP->value, AuthenticationMethod::OFFLINE->value]),
+            ],
+            'urgent.authentication_method_current.phone_number' => ['nullable', 'string'],
+            'urgent.documents' => ['present', 'array'],
+            'urgent.documents.*.type' => ['required', 'string'],
+            'urgent.documents.*.url' => ['required', 'url'],
+        ]);
+
+        if ($validator->fails()) {
+            Log::channel('e_health_errors')->error('Validation failed: ' . implode(', ', $validator->errors()->all()));
+        }
+
+        $validator->validate();
+
         return $this->validateConfidantRelationshipData($response, false);
     }
 

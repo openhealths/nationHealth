@@ -15,141 +15,140 @@
 <div
     data-confidant-scope
     x-data="{
-              isIncapacitated: $wire.entangle('isIncapacitated').live,
-              showSignatureModal: $wire.showSignatureModal,
-              showConfidantPersonDrawer: @if($canManageConfidantRelationships) $wire.entangle('showConfidantPersonDrawer') @else false @endif,
-              showDeactivateConfidantPersonDrawer: @if($canManageConfidantRelationships) $wire.entangle('showDeactivateConfidantPersonDrawer') @else false @endif,
-              showDocumentDrawer: false,
-              showAuthDrawer: @if($canManageConfidantRelationships) $wire.entangle('showAuthDrawer') @else false @endif,
-              showSignatureDrawer: @if($canManageConfidantRelationships) $wire.entangle('showSignatureDrawer') @else false @endif,
-              showTerminateModal: @if($canManageConfidantRelationships) $wire.entangle('showTerminateModal') @else false @endif,
-              deactivateDocIndex: null,
-              selectedPatient: null,
-              confidantPerson: $wire.entangle('newConfidantPerson'),
-              confidantPersons: @if($canManageConfidantRelationships) $wire.entangle('form.person.confidantPersons') @else [] @endif,
-              authenticationMethods: @if($canManageConfidantRelationships) $wire.entangle('form.person.authenticationMethods') @else [] @endif,
-              selectedConfidantIndex: null,
-              documentRelationshipTypes: @js($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE']),
-              documentTypes: @js($this->dictionaries['DOCUMENT_TYPE']),
-              phoneTypes: @js($this->dictionaries['PHONE_TYPE']),
-              newDocument: {
-                  type: '',
-                  typeLabel: '',
-                  number: '',
-                  issuedBy: '',
-                  issuedAt: '',
-                  expiryDate: ''
-              },
-              verificationCode: '',
-              resetSearchFilters() {
-                  this.selectedPatient = null;
-                  $wire.form.firstName = '';
-                  $wire.form.lastName = '';
-                  $wire.form.noLastName = false;
-                  $wire.form.birthDate = '';
-                  $wire.form.secondName = '';
-                  $wire.form.taxId = '';
-                  $wire.form.phoneNumber = '';
-                  $wire.form.documentType = '';
-                  $wire.form.documentNumber = '';
-                  $wire.confidantPerson = [];
-              },
-              timer: 60,
-              isEditing: false,
-              editingIndex: null,
-              isEditingLegalRep: false,
-              editingLegalRepIndex: null,
+        isIncapacitated: $wire.entangle('isIncapacitated').live,
+        showSignatureModal: $wire.showSignatureModal,
+        showConfidantPersonDrawer: @if($canManageConfidantRelationships) $wire.entangle('showConfidantPersonDrawer') @else false @endif,
+        showDeactivateConfidantPersonDrawer: @if($canManageConfidantRelationships) $wire.entangle('showDeactivateConfidantPersonDrawer') @else false @endif,
+        showDocumentDrawer: false,
+        showAuthDrawer: @if($canManageConfidantRelationships) $wire.entangle('showAuthDrawer') @else false @endif,
+        showSignatureDrawer: @if($canManageConfidantRelationships) $wire.entangle('showSignatureDrawer') @else false @endif,
+        showTerminateModal: @if($canManageConfidantRelationships) $wire.entangle('showTerminateModal') @else false @endif,
+        deactivateDocIndex: null,
+        selectedPatient: null,
+        confidantPerson: $wire.entangle('newConfidantPerson'),
+        confidantPersons: @if($canManageConfidantRelationships) $wire.entangle('form.person.confidantPersons') @else [] @endif,
+        authenticationMethods: @if($canManageConfidantRelationships) $wire.entangle('form.person.authenticationMethods') @else [] @endif,
+        selectedConfidantIndex: null,
+        documentRelationshipTypes: @js($this->dictionaries['DOCUMENT_RELATIONSHIP_TYPE']),
+        documentTypes: @js($this->dictionaries['DOCUMENT_TYPE']),
+        phoneTypes: @js($this->dictionaries['PHONE_TYPE']),
+        newDocument: {
+            type: '',
+            typeLabel: '',
+            number: '',
+            issuedBy: '',
+            issuedAt: '',
+            expiryDate: ''
+        },
+        verificationCode: '',
+        resetSearchFilters() {
+            this.selectedPatient = null;
+            $wire.form.firstName = '';
+            $wire.form.lastName = '';
+            $wire.form.noLastName = false;
+            $wire.form.birthDate = '';
+            $wire.form.secondName = '';
+            $wire.form.taxId = '';
+            $wire.form.phoneNumber = '';
+            $wire.form.documentType = '';
+            $wire.form.documentNumber = '';
+        },
+        timer: 60,
+        isEditing: false,
+        editingIndex: null,
+        isEditingLegalRep: false,
+        editingLegalRepIndex: null,
 
-              addNewConfidant() {
-                  if (this.newDocument.type && this.newDocument.number && this.newDocument.issuedBy && this.newDocument.issuedAt) {
-                      // Initialize documentsRelationship array if it doesn't exist
-                      if (!this.confidantPerson.documentsRelationship) {
-                          this.confidantPerson.documentsRelationship = [];
-                      }
+        addNewConfidant() {
+            if (this.newDocument.type && this.newDocument.number && this.newDocument.issuedBy && this.newDocument.issuedAt) {
+                // Initialize documentsRelationship array if it doesn't exist
+                if (!this.confidantPerson.documentsRelationship) {
+                    this.confidantPerson.documentsRelationship = [];
+                }
 
-                      const documentData = {
-                          type: this.newDocument.type,
-                          number: this.newDocument.number,
-                          issuedBy: this.newDocument.issuedBy,
-                          issuedAt: this.newDocument.issuedAt,
-                          activeTo: this.newDocument.expiryDate
-                      };
+                const documentData = {
+                    type: this.newDocument.type,
+                    number: this.newDocument.number,
+                    issuedBy: this.newDocument.issuedBy,
+                    issuedAt: this.newDocument.issuedAt,
+                    activeTo: this.newDocument.expiryDate
+                };
 
-                      if (this.isEditing && this.editingIndex !== null) {
-                          // Update existing document
-                          this.confidantPerson.documentsRelationship[this.editingIndex] = documentData;
-                          this.isEditing = false;
-                          this.editingIndex = null;
-                      } else {
-                          // Add new document
-                          this.confidantPerson.documentsRelationship.push(documentData);
-                      }
+                if (this.isEditing && this.editingIndex !== null) {
+                    // Update existing document
+                    this.confidantPerson.documentsRelationship[this.editingIndex] = documentData;
+                    this.isEditing = false;
+                    this.editingIndex = null;
+                } else {
+                    // Add new document
+                    this.confidantPerson.documentsRelationship.push(documentData);
+                }
 
-                      // Reset form
-                      this.newDocument = {
-                          type: '',
-                          typeLabel: '',
-                          number: '',
-                          issuedBy: '',
-                          issuedAt: '',
-                          expiryDate: ''
-                      };
+                // Reset form
+                this.newDocument = {
+                    type: '',
+                    typeLabel: '',
+                    number: '',
+                    issuedBy: '',
+                    issuedAt: '',
+                    expiryDate: ''
+                };
 
-                      // Trigger entanglement by reassigning the whole object
-                      this.confidantPerson = { ...this.confidantPerson };
-                  }
-              },
+                // Trigger entanglement by reassigning the whole object
+                this.confidantPerson = { ...this.confidantPerson };
+            }
+        },
 
-              editDocument(index) {
-                  if (!this.confidantPerson || !this.confidantPerson.documentsRelationship) return;
+        editDocument(index) {
+            if (!this.confidantPerson || !this.confidantPerson.documentsRelationship) return;
 
-                  const doc = this.confidantPerson.documentsRelationship[index];
-                  this.newDocument.type = doc.type;
-                  this.newDocument.typeLabel = doc.type;
-                  this.newDocument.number = doc.number;
-                  this.newDocument.issuedBy = doc.issuedBy;
-                  this.newDocument.issuedAt = doc.issuedAt;
-                  this.newDocument.expiryDate = doc.activeTo || '';
-                  this.isEditing = true;
-                  this.editingIndex = index;
-                  this.showDocumentDrawer = true;
-              },
+            const doc = this.confidantPerson.documentsRelationship[index];
+            this.newDocument.type = doc.type;
+            this.newDocument.typeLabel = doc.type;
+            this.newDocument.number = doc.number;
+            this.newDocument.issuedBy = doc.issuedBy;
+            this.newDocument.issuedAt = doc.issuedAt;
+            this.newDocument.expiryDate = doc.activeTo || '';
+            this.isEditing = true;
+            this.editingIndex = index;
+            this.showDocumentDrawer = true;
+        },
 
-              editLegalRepresentative(index) {
-                  this.isEditingLegalRep = true;
-                  this.editingLegalRepIndex = index;
-                  this.showConfidantPersonDrawer = true;
-              },
+        editLegalRepresentative(index) {
+            this.isEditingLegalRep = true;
+            this.editingLegalRepIndex = index;
+            this.showConfidantPersonDrawer = true;
+        },
 
-              saveConfidantPerson() {
-                  if (this.isEditingLegalRep && this.editingLegalRepIndex !== null && this.selectedPatient) {
-                      this.showConfidantPersonDrawer = false;
-                      this.isEditingLegalRep = false;
-                      this.editingLegalRepIndex = null;
-                  }
-              },
+        saveConfidantPerson() {
+            if (this.isEditingLegalRep && this.editingLegalRepIndex !== null && this.selectedPatient) {
+                this.showConfidantPersonDrawer = false;
+                this.isEditingLegalRep = false;
+                this.editingLegalRepIndex = null;
+            }
+        },
 
-              resetForm() {
-                  this.newDocument.type = '';
-                  this.newDocument.typeLabel = '';
-                  this.newDocument.number = '';
-                  this.newDocument.issuedBy = '';
-                  this.newDocument.issuedAt = '';
-                  this.newDocument.expiryDate = '';
-                  this.isEditing = false;
-                  this.editingIndex = null;
-                  this.isEditingLegalRep = false;
-                  this.editingLegalRepIndex = null;
-                  this.showDocumentDrawer = false;
-              },
+        resetForm() {
+            this.newDocument.type = '';
+            this.newDocument.typeLabel = '';
+            this.newDocument.number = '';
+            this.newDocument.issuedBy = '';
+            this.newDocument.issuedAt = '';
+            this.newDocument.expiryDate = '';
+            this.isEditing = false;
+            this.editingIndex = null;
+            this.isEditingLegalRep = false;
+            this.editingLegalRepIndex = null;
+            this.showDocumentDrawer = false;
+        },
 
-              addConfidantPersonToForm() {
-                  if (this.confidantPerson && this.confidantPerson.documentsRelationship && this.confidantPerson.documentsRelationship.length > 0) {
-                      // Update the form data directly without backend request
-                      this.$wire.form.person.confidantPerson.documentsRelationship = this.confidantPerson.documentsRelationship;
-                  }
-              }
-          }"
+        addConfidantPersonToForm() {
+            if (this.confidantPerson && this.confidantPerson.documentsRelationship && this.confidantPerson.documentsRelationship.length > 0) {
+                // Update the form data directly without backend request
+                this.$wire.form.person.confidantPerson.documentsRelationship = this.confidantPerson.documentsRelationship;
+            }
+        }
+    }"
     x-effect="
         document.body.classList.toggle(
             'overflow-hidden',

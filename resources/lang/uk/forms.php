@@ -290,6 +290,7 @@ return [
     'documents' => 'Документи',
     'document' => 'Документ',
     'add_document' => 'Додати документ',
+    'edit_document' => 'Редагувати документ',
     'document_type' => 'Тип документа',
     'document_number' => 'Серія/номер документа',
     'serial_and_number' => 'Серія та номер',
