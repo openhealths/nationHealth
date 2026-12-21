@@ -43,93 +43,95 @@
             <p class="text-error -mt-2 mb-4">{{ $message }}</p>
         @enderror
 
-        <table class="table-input w-inherit">
-            <thead class="thead-input">
-                <tr>
-                    <th scope="col" class="th-input">{{ __('forms.document_type') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.institutionName') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.speciality') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.certificateNumber') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.issuedDate') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.valid_until') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.additional_info') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.actions') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <template x-for="(qualification, index) in qualifications" :key="index">
+        <div class="contents overflow-x-auto group-disabled/employee:block">
+            <table class="table-input w-inherit">
+                <thead class="thead-input">
                     <tr>
-                        <td class="td-input" x-text="qualTypeDict[qualification.type] ?? qualification.type"></td>
-                        <td class="td-input" x-text="qualification.institutionName"></td>
-                        <td class="td-input" x-text="qualSpecDict[qualification.speciality] ?? qualification.speciality"></td>
-                        <td class="td-input" x-text="qualification.certificateNumber"></td>
-                        <td class="td-input" x-text="qualification.issuedDate"></td>
-                        <td class="td-input" x-text="qualification.validTo"></td>
-                        <td class="td-input whitespace-pre-line" x-text="qualification.additionalInfo ?? '—'"></td>
-                        <td class="td-input">
-                            <div
-                                x-data="{ openDropdown: false }"
-                                @keydown.escape.prevent.stop="openDropdown = false"
-                                @focusin.window="! $refs.panel.contains($event.target) && (openDropdown = false)"
-                                x-id="['dropdown-button']"
-                                class="relative"
-                            >
-                                {{-- Main button to toggle the dropdown --}}
-                                <button
-                                    x-ref="button"
-                                    @click="openDropdown = ! openDropdown"
-                                    :aria-expanded="openDropdown"
-                                    :aria-controls="$id('dropdown-button')"
-                                    type="button"
-                                    class="cursor-pointer"
-                                >
-                                    @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
-                                </button>
-
-                                {{-- Dropdown Panel --}}
-                                <div
-                                    x-ref="panel"
-                                    x-show="openDropdown"
-                                    x-transition.origin.top.left
-                                    @click.outside="openDropdown = false"
-                                    :id="$id('dropdown-button')"
-                                    class="dropdown-panel absolute"
-                                    style="left: -120%; display: none"
-                                >
-                                    <button
-                                        type="button"
-                                        @click.prevent="
-                                            openModal = true;
-                                            if (newQualification !== false || item !== index) {
-                                                item = index;
-                                                modalQualification = new Qualification(qualification);
-                                                modalQualification.speciality = qualSpecDict[qualification.speciality] ?? qualification.speciality;
-                                                newQualification = false;
-                                            }
-                                            openDropdown = false;
-                                        "
-                                        class="dropdown-button"
-                                    >
-                                        {{ __('forms.edit') }}
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        @click.prevent="
-                                            qualifications.splice(index, 1);
-                                            openDropdown = false;
-                                        "
-                                        class="dropdown-button dropdown-delete"
-                                    >
-                                        {{ __('forms.delete') }}
-                                    </button>
-                                </div>
-                            </div>
-                        </td>
+                        <th scope="col" class="th-input">{{ __('forms.document_type') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.institutionName') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.speciality') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.certificateNumber') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.issuedDate') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.valid_until') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.additional_info') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.actions') }}</th>
                     </tr>
-                </template>
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    <template x-for="(qualification, index) in qualifications" :key="index">
+                        <tr>
+                            <td class="td-input" x-text="qualTypeDict[qualification.type] ?? qualification.type"></td>
+                            <td class="td-input" x-text="qualification.institutionName"></td>
+                            <td class="td-input" x-text="qualSpecDict[qualification.speciality] ?? qualification.speciality"></td>
+                            <td class="td-input" x-text="qualification.certificateNumber"></td>
+                            <td class="td-input" x-text="qualification.issuedDate"></td>
+                            <td class="td-input" x-text="qualification.validTo"></td>
+                            <td class="td-input whitespace-pre-line" x-text="qualification.additionalInfo ?? '—'"></td>
+                            <td class="td-input">
+                                <div
+                                    x-data="{ openDropdown: false }"
+                                    @keydown.escape.prevent.stop="openDropdown = false"
+                                    @focusin.window="! $refs.panel.contains($event.target) && (openDropdown = false)"
+                                    x-id="['dropdown-button']"
+                                    class="relative"
+                                >
+                                    {{-- Main button to toggle the dropdown --}}
+                                    <button
+                                        x-ref="button"
+                                        @click="openDropdown = ! openDropdown"
+                                        :aria-expanded="openDropdown"
+                                        :aria-controls="$id('dropdown-button')"
+                                        type="button"
+                                        class="cursor-pointer"
+                                    >
+                                        @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
+                                    </button>
+
+                                    {{-- Dropdown Panel --}}
+                                    <div
+                                        x-ref="panel"
+                                        x-show="openDropdown"
+                                        x-transition.origin.top.left
+                                        @click.outside="openDropdown = false"
+                                        :id="$id('dropdown-button')"
+                                        class="dropdown-panel absolute"
+                                        style="left: -120%; display: none"
+                                    >
+                                        <button
+                                            type="button"
+                                            @click.prevent="
+                                                openModal = true;
+                                                if (newQualification !== false || item !== index) {
+                                                    item = index;
+                                                    modalQualification = new Qualification(qualification);
+                                                    modalQualification.speciality = qualSpecDict[qualification.speciality] ?? qualification.speciality;
+                                                    newQualification = false;
+                                                }
+                                                openDropdown = false;
+                                            "
+                                            class="dropdown-button"
+                                        >
+                                            {{ __('forms.edit') }}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            @click.prevent="
+                                                qualifications.splice(index, 1);
+                                                openDropdown = false;
+                                            "
+                                            class="dropdown-button dropdown-delete"
+                                        >
+                                            {{ __('forms.delete') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
 
         <div>
             <button

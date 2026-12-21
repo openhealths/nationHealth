@@ -148,7 +148,7 @@
                                         ? route('party.verification.show', ['legalEntity' => $legalEntity->id, 'party' => $item['local_id']])
                                         : route('party.verification.show-by-uuid', ['legalEntity' => $legalEntity->id, 'partyUuid' => $item['party_id']]) }}"
                                     wire:navigate
-                                    class="record-inner-action-btn inline-flex items-center justify-center p-1"
+                                    class="record-inner-action-btn inline-flex items-center justify-center p-1 hover:text-blue-600! focus-visible:text-blue-600!"
                                     aria-label="{{ __('employees.show_verification_details') }}"
                                     title="{{ __('employees.show_verification_details') }}"
                                 >

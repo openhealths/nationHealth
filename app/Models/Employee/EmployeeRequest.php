@@ -162,6 +162,20 @@ class EmployeeRequest extends BaseEmployee
         });
     }
 
+    public function scopeSearchByRequestId(Builder $query, string $requestId): Builder
+    {
+        return $query->where(function (Builder $ids) use ($requestId): void {
+            $ids->whereLike('uuid', addcslashes($requestId, '\\%_') . '%');
+
+            if (ctype_digit($requestId) && (string) (int) $requestId === $requestId) {
+                $ids->orWhere(function (Builder $local) use ($requestId): void {
+                    $local->whereKey((int) $requestId)
+                        ->whereRaw("NULLIF(CAST(uuid AS TEXT), '') IS NULL");
+                });
+            }
+        });
+    }
+
     /**
      * Search by full name words against linked party and/or revision.party JSON.
      * Each word must match at least one name part (same idea as EmployeeIndex).

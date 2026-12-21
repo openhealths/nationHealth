@@ -1,26 +1,88 @@
 @use('App\Enums\JobStatus')
+@use('App\Models\Employee\Employee')
 
 <div>
+    <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
+
     @php
         $permissions = $this->indexPermissions;
+        $fields = [
+            'search' => __('employees.registry.employee_name'),
+            'requestId' => __('employees.registry.request_id'),
+        ];
+        $breadcrumbs = [
+            ['label' => __('forms.home'), 'url' => route('dashboard', [legalEntity()])],
+            [
+                'label' => __('forms.employees'),
+                'url' => auth()->user()->can('viewAny', Employee::class) ? route('employee.index', [legalEntity()]) : null,
+            ],
+            ['label' => __('forms.application_register')],
+        ];
     @endphp
 
-    <x-header-navigation class="items-start">
-        <x-slot name="title">{{ __('forms.application_register') }}</x-slot>
-
-        <div class="mt-3 ml-0 flex flex-col gap-2 self-start sm:flex-row sm:flex-wrap">
-            <x-buttons.sync wire:click="sync" wire:loading.attr="disabled" :disabled="$this->isSync">
-                {{ ($syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value) ? __('forms.sync_retry') : __('forms.sync_all') }}
-            </x-buttons.sync>
-        </div>
+    <x-header-navigation
+        class="items-start"
+        :title="__('employees.registry.title')"
+        :breadcrumbs="$breadcrumbs"
+    >
+        <x-buttons.sync
+            wire:click="sync"
+            wire:loading.attr="disabled"
+            :disabled="$this->isSync"
+            :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+        />
 
         <x-slot name="navigation">
-            <div class="-my-4 flex flex-col">
-                <div class="form-row-4">
-                    <div class="form-group group">
-                        <input type="text" wire:model.live.debounce.500ms="search" class="input peer" placeholder=" " />
-                        <label class="label">{{ __('forms.search_name') }}</label>
-                    </div>
+            <form
+                x-data="{
+                    search: $wire.search,
+                    requestId: $wire.requestId,
+
+                    applyFilters() {
+                        this.$wire.$set('search', this.search.trim(), false);
+                        this.$wire.$set('requestId', this.requestId.trim(), false);
+                        return this.$wire.resetPage();
+                    },
+
+                    resetFilters() {
+                        this.search = '';
+                        this.requestId = '';
+                        this.$wire.$set('status', '', false);
+                        return this.applyFilters();
+                    }
+                }"
+                @submit.prevent="applyFilters()"
+            >
+                <div class="form-row-3 items-end">
+                    @foreach ($fields as $field => $label)
+                        <div class="form-group group" x-data>
+                            <input
+                                id="registry-{{ $field }}"
+                                x-ref="input"
+                                type="text"
+                                x-model="{{ $field }}"
+                                class="input peer pr-8!"
+                                placeholder=" "
+                                autocomplete="off"
+                            />
+                            <label for="registry-{{ $field }}" class="label">
+                                {{ $label }}
+                            </label>
+                            <button
+                                type="button"
+                                class="dropdown-clear right-0!"
+                                x-cloak
+                                x-show="{{ $field }} !== ''"
+                                @click="
+                                    {{ $field }} = '';
+                                    $refs.input.focus();
+                                "
+                                aria-label="{{ __('forms.clear_selection') }} — {{ $label }}"
+                            >
+                                @icon('close', 'size-4')
+                            </button>
+                        </div>
+                    @endforeach
 
                     <div class="form-group group">
                         <select wire:model.live="status" class="input-select peer">
@@ -32,57 +94,68 @@
                         <label class="label">Статус</label>
                     </div>
                 </div>
-            </div>
+
+                <div class="mt-6 flex flex-col gap-4 sm:flex-row">
+                    <x-buttons.search />
+
+                    <button type="button" @click="resetFilters()" class="button-primary-outline-red">
+                        {{ __('employees.registry.reset') }}
+                    </button>
+                </div>
+            </form>
         </x-slot>
     </x-header-navigation>
 
     <div class="shift-content mt-8 flow-root pl-3.5">
-        <div class="max-w-screen-xl">
+        <div class="max-w-7xl">
             @if ($requests->isNotEmpty())
                 <x-tables.index
                     :paginator="$requests"
                     :columns="[
-                        ['label' => __('forms.request_id'), 'class' => 'w-[12%]'],
-                        ['label' => __('forms.full_name'), 'class' => 'w-[20%]'],
-                        ['label' => __('forms.role'), 'class' => 'w-[15%]'],
-                        ['label' => __('forms.division'), 'class' => 'w-[14%]'],
-                        ['label' => __('forms.inserted_at'), 'class' => 'w-[13%]'],
+                        ['label' => __('employees.registry.request_id'), 'class' => 'w-[15%]'],
+                        ['label' => __('forms.full_name'), 'class' => 'w-[17%]'],
+                        ['label' => __('forms.position'), 'class' => 'w-[16%]'],
+                        ['label' => __('forms.division_name'), 'class' => 'w-[15%]'],
+                        ['label' => __('employees.registry.created_at'), 'class' => 'w-[14%]'],
                         ['label' => __('forms.status.label'), 'class' => 'w-[16%]'],
-                        ['label' => __('forms.action'), 'class' => 'w-[10%]'],
+                        ['label' => __('forms.action'), 'class' => 'w-[7%] text-center'],
                     ]"
                 >
                     @foreach ($requests as $request)
-                        <tr wire:key="employee-request-row-{{ $request->id }}">
+                        @php
+                            $data = $request->revision->data ?? [];
+                            $partyData = $data['party'] ?? [];
+                            $fullName = trim(implode(' ', array_filter([
+                                $partyData['last_name'] ?? null,
+                                $partyData['first_name'] ?? null,
+                                $partyData['second_name'] ?? null,
+                            ])));
+                            $positionCode = $data['employee_request_data']['position'] ?? ($data['position'] ?? $request->position);
+                            $positionName = dictionary()->basics()->descriptionAt('POSITION', $positionCode, $request->insertedAt) ?? $positionCode;
+                        @endphp
+
+                        <tr
+                            wire:key="employee-request-row-{{ $request->id }}"
+                            class="font-medium text-gray-900 dark:text-white [&>td]:align-middle!"
+                        >
                             <td>
-                                <span class="font-mono text-xs" title="{{ $request->uuid ?? $request->id }}">
-                                    {{ $request->uuid ?? $request->id }}
-                                </span>
+                                <x-copy-id
+                                    :value="(string) ($request->uuid ?: $request->id)"
+                                    :label="__('employees.registry.copy_id')"
+                                />
                             </td>
                             <td class="index-table-td-primary">
-                                @php
-                                    $data = $request->revision->data ?? [];
-                                    $partyData = $data['party'] ?? [];
-                                    $fullName = trim(($partyData['last_name'] ?? '') . ' ' . ($partyData['first_name'] ?? '') . ' ' . ($partyData['second_name'] ?? ''));
-                                @endphp
-                                <span title="{{ $fullName }}">{{ $fullName ?: 'N/A' }}</span>
+                                {{ $fullName ?: ($request->party?->fullName ?? '—') }}
                             </td>
-
                             <td>
-                                @php
-                                    $posCode = $data['employee_request_data']['position'] ?? ($data['position'] ?? null);
-                                    $posName = dictionary()->basics()->descriptionAt('POSITION', $posCode, $request->inserted_at) ?? $posCode;
-                                @endphp
-                                <span title="{{ $posName }}">{{ $posName ?: 'N/A' }}</span>
+                                {{ $positionName ?: '—' }}
                             </td>
-
                             <td>
-                                <span title="{{ $request->division->name ?? '' }}">
-                                    {{ $request->division->name ?? 'N/A' }}
-                                </span>
+                                {{ $request->division?->name ?? '—' }}
                             </td>
-
-                            <td>{{ ($request->inserted_at ?? $request->created_at)?->format('d.m.Y H:i') ?? '-' }}</td>
-
+                            <td class="whitespace-nowrap">
+                                {{ ($request->insertedAt ?? $request->createdAt)?->format('d.m.Y H:i') ?? '—' }}
+                            </td>
                             <td class="whitespace-nowrap">
                                 @if ($request->isLocalDraft())
                                     <span class="badge-red inline-block whitespace-nowrap">{{ __('forms.status.draft') }}</span>

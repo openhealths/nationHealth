@@ -192,105 +192,107 @@
                     <p class="mb-3 text-sm text-gray-500">{{ __('employees.shared_specialities_notice') }}</p>
             @endif
 
-            <table class="table-input w-full" data-speciality-group="{{ $primaryGroup ? 'position' : 'person' }}">
-                <thead class="thead-input">
-                    <tr>
-                        <th class="th-input">{{ __('forms.speciality') }}</th>
-                        <th class="th-input">{{ __('forms.issued_by') }}</th>
-                        <th class="th-input">{{ __('forms.speciality_level') }}</th>
-                        <th class="th-input">{{ __('forms.qualificationType') }}</th>
-                        <th class="th-input">{{ __('forms.speciality_officio') }}</th>
-                        <th class="th-input">{{ __('forms.certificate_number') }}</th>
-                        <th class="th-input">{{ __('forms.attestation_date') }}</th>
-                        <th class="th-input">{{ __('forms.valid_until') }}</th>
-                        <th class="th-input">{{ __('forms.actions') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <template x-for="{ speciality, index } in specialityEntries(@js($primaryGroup))" :key="index">
+            <div class="contents overflow-x-auto group-disabled/employee:block">
+                <table class="table-input w-full" data-speciality-group="{{ $primaryGroup ? 'position' : 'person' }}">
+                    <thead class="thead-input">
                         <tr>
-                            <td class="td-input" x-text="specDict[speciality.speciality] ?? speciality.speciality"></td>
-                            <td class="td-input" x-text="speciality.attestationName"></td>
-                            <td class="td-input" x-text="levelDict[speciality.level] ?? speciality.level"></td>
-                            <td class="td-input" x-text="specQualDict[speciality.qualificationType] ?? speciality.qualificationType ?? '—'"></td>
-                            <td class="td-input text-left">
-                                <template x-if="isPrimary(speciality)">
-                                    <svg class="h-6 w-6 text-green-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
-                                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 11.917 9.724 16.5 19 7.5" />
-                                    </svg>
-                                </template>
-                                <template x-if="! isPrimary(speciality)">
-                                    <svg class="h-6 w-6 text-red-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
-                                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 17.94 6M18 18 6.06 6" />
-                                    </svg>
-                                </template>
-                            </td>
-                            <td class="td-input" x-text="speciality.certificateNumber"></td>
-                            <td class="td-input" x-text="speciality.attestationDate"></td>
-                            <td class="td-input" x-text="speciality.validToDate"></td>
-                            <td class="td-input">
-                                <div
-                                    x-data="{ openDropdown: false }"
-                                    @keydown.escape.prevent.stop="openDropdown = false"
-                                    @focusin.window="! $refs.panel.contains($event.target) && (openDropdown = false)"
-                                    x-id="['dropdown-button']"
-                                    class="relative"
-                                >
-                                    <button
-                                        x-ref="button"
-                                        @click="openDropdown = ! openDropdown"
-                                        :aria-expanded="openDropdown"
-                                        :aria-controls="$id('dropdown-button')"
-                                        type="button"
-                                        class="cursor-pointer"
-                                        x-show="! speciality.specialityOfficio || ! ($wire.isPositionDataLocked ?? false)"
-                                    >
-                                        @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
-                                    </button>
-
-                                    <div
-                                        x-ref="panel"
-                                        x-show="openDropdown"
-                                        x-transition.origin.top.left
-                                        @click.outside="openDropdown = false"
-                                        :id="$id('dropdown-button')"
-                                        class="dropdown-panel absolute"
-                                        style="left: -120%; display: none"
-                                    >
-                                        <button
-                                            type="button"
-                                            @click.prevent="
-                                                openModal = true;
-                                                if (newSpeciality !== false || item !== index) {
-                                                    item = index;
-                                                    modalSpeciality = new Speciality(speciality);
-                                                    newSpeciality = false;
-                                                    primaryConflict = false;
-                                                }
-                                                openDropdown = false;
-                                            "
-                                            class="dropdown-button"
-                                        >
-                                            {{ __('forms.edit') }}
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            @click.prevent="
-                                                specialities.splice(index, 1);
-                                                openDropdown = false;
-                                            "
-                                            class="dropdown-button dropdown-delete"
-                                        >
-                                            {{ __('forms.delete') }}
-                                        </button>
-                                    </div>
-                                </div>
-                            </td>
+                            <th class="th-input">{{ __('forms.speciality') }}</th>
+                            <th class="th-input">{{ __('forms.issued_by') }}</th>
+                            <th class="th-input">{{ __('forms.speciality_level') }}</th>
+                            <th class="th-input">{{ __('forms.qualificationType') }}</th>
+                            <th class="th-input">{{ __('forms.speciality_officio') }}</th>
+                            <th class="th-input">{{ __('forms.certificate_number') }}</th>
+                            <th class="th-input">{{ __('forms.attestation_date') }}</th>
+                            <th class="th-input">{{ __('forms.valid_until') }}</th>
+                            <th class="th-input">{{ __('forms.actions') }}</th>
                         </tr>
-                    </template>
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        <template x-for="{ speciality, index } in specialityEntries(@js($primaryGroup))" :key="index">
+                            <tr>
+                                <td class="td-input" x-text="specDict[speciality.speciality] ?? speciality.speciality"></td>
+                                <td class="td-input" x-text="speciality.attestationName"></td>
+                                <td class="td-input" x-text="levelDict[speciality.level] ?? speciality.level"></td>
+                                <td class="td-input" x-text="specQualDict[speciality.qualificationType] ?? speciality.qualificationType ?? '—'"></td>
+                                <td class="td-input text-left">
+                                    <template x-if="isPrimary(speciality)">
+                                        <svg class="h-6 w-6 text-green-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+                                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 11.917 9.724 16.5 19 7.5" />
+                                        </svg>
+                                    </template>
+                                    <template x-if="! isPrimary(speciality)">
+                                        <svg class="h-6 w-6 text-red-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+                                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 17.94 6M18 18 6.06 6" />
+                                        </svg>
+                                    </template>
+                                </td>
+                                <td class="td-input" x-text="speciality.certificateNumber"></td>
+                                <td class="td-input" x-text="speciality.attestationDate"></td>
+                                <td class="td-input" x-text="speciality.validToDate"></td>
+                                <td class="td-input">
+                                    <div
+                                        x-data="{ openDropdown: false }"
+                                        @keydown.escape.prevent.stop="openDropdown = false"
+                                        @focusin.window="! $refs.panel.contains($event.target) && (openDropdown = false)"
+                                        x-id="['dropdown-button']"
+                                        class="relative"
+                                    >
+                                        <button
+                                            x-ref="button"
+                                            @click="openDropdown = ! openDropdown"
+                                            :aria-expanded="openDropdown"
+                                            :aria-controls="$id('dropdown-button')"
+                                            type="button"
+                                            class="cursor-pointer"
+                                            x-show="! speciality.specialityOfficio || ! ($wire.isPositionDataLocked ?? false)"
+                                        >
+                                            @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
+                                        </button>
+
+                                        <div
+                                            x-ref="panel"
+                                            x-show="openDropdown"
+                                            x-transition.origin.top.left
+                                            @click.outside="openDropdown = false"
+                                            :id="$id('dropdown-button')"
+                                            class="dropdown-panel absolute"
+                                            style="left: -120%; display: none"
+                                        >
+                                            <button
+                                                type="button"
+                                                @click.prevent="
+                                                    openModal = true;
+                                                    if (newSpeciality !== false || item !== index) {
+                                                        item = index;
+                                                        modalSpeciality = new Speciality(speciality);
+                                                        newSpeciality = false;
+                                                        primaryConflict = false;
+                                                    }
+                                                    openDropdown = false;
+                                                "
+                                                class="dropdown-button"
+                                            >
+                                                {{ __('forms.edit') }}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                @click.prevent="
+                                                    specialities.splice(index, 1);
+                                                    openDropdown = false;
+                                                "
+                                                class="dropdown-button dropdown-delete"
+                                            >
+                                                {{ __('forms.delete') }}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
 
             @if (!$primaryGroup)
                 </details>

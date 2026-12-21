@@ -13,6 +13,16 @@ return [
     'id_copied' => 'ID скопійовано',
     'copy_id_manually' => 'Скопіюйте ID вручну',
 
+    'registry' => [
+        'title' => 'Реєстр заявок',
+        'details' => 'Дані заявки',
+        'employee_name' => 'ПІБ працівника',
+        'request_id' => 'ID заявки',
+        'copy_id' => 'Скопіювати повний ID заявки',
+        'created_at' => 'Дата та час створення',
+        'reset' => 'Скинути фільтри',
+    ],
+
     'employment_status' => [
         'approved' => 'Активний',
         'reorganized' => 'Реорганізований',

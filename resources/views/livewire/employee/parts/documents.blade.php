@@ -45,110 +45,112 @@
             @enderror
         @endforeach
 
-        <table class="table-input w-inherit">
-            <thead class="thead-input">
-                <tr>
-                    <th scope="col" class="td-input">{{ __('forms.document_type') }}</th>
-                    <th scope="col" class="td-input">{{ __('forms.number') }}</th>
-                    <th scope="col" class="td-input">{{ __('forms.issued_by') }}</th>
-                    <th scope="col" class="td-input">{{ __('forms.issued_at') }}</th>
-                    <th scope="col" class="td-input">{{ __('forms.actions') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <template x-for="(document, index) in documents" :key="index">
+        <div class="contents overflow-x-auto group-disabled/employee:block">
+            <table class="table-input w-inherit">
+                <thead class="thead-input">
                     <tr>
-                        <td class="td-input" x-text="dictionary[document.type]"></td>
-                        <td class="td-input" x-text="document.number"></td>
-                        <td class="td-input" x-text="document.issuedBy"></td>
-                        <td class="td-input" x-text="document.issuedAt"></td>
-                        <td class="td-input">
-                            <div
-                                x-data="{
-                               openDropdown: false,
-                               toggle() {
-                                   if (this.openDropdown) {
-                                       return this.close()
+                        <th scope="col" class="td-input">{{ __('forms.document_type') }}</th>
+                        <th scope="col" class="td-input">{{ __('forms.number') }}</th>
+                        <th scope="col" class="td-input">{{ __('forms.issued_by') }}</th>
+                        <th scope="col" class="td-input">{{ __('forms.issued_at') }}</th>
+                        <th scope="col" class="td-input">{{ __('forms.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template x-for="(document, index) in documents" :key="index">
+                        <tr>
+                            <td class="td-input" x-text="dictionary[document.type]"></td>
+                            <td class="td-input" x-text="document.number"></td>
+                            <td class="td-input" x-text="document.issuedBy"></td>
+                            <td class="td-input" x-text="document.issuedAt"></td>
+                            <td class="td-input">
+                                <div
+                                    x-data="{
+                                   openDropdown: false,
+                                   toggle() {
+                                       if (this.openDropdown) {
+                                           return this.close()
+                                       }
+
+                                       this.$refs.button.focus()
+
+                                       this.openDropdown = true
+                                   },
+                                   close(focusAfter) {
+                                       if (! this.openDropdown) return
+
+                                       this.openDropdown = false
+
+                                       focusAfter &amp;&amp; focusAfter.focus()
                                    }
-
-                                   this.$refs.button.focus()
-
-                                   this.openDropdown = true
-                               },
-                               close(focusAfter) {
-                                   if (! this.openDropdown) return
-
-                                   this.openDropdown = false
-
-                                   focusAfter &amp;&amp; focusAfter.focus()
-                               }
-                             }"
-                                @keydown.escape.prevent.stop="close($refs.button)"
-                                @focusin.window="! $refs.panel.contains($event.target) &amp;&amp; close()"
-                                x-id="['dropdown-button']"
-                                class="relative"
-                                bis_skin_checked="1"
-                            >
-                                <button
-                                    x-ref="button"
-                                    @click="toggle()"
-                                    :aria-expanded="openDropdown"
-                                    :aria-controls="$id('dropdown-button')"
-                                    type="button"
-                                    class="cursor-pointer"
-                                    aria-expanded="false"
-                                    aria-controls="dropdown-button-1"
+                                 }"
+                                    @keydown.escape.prevent.stop="close($refs.button)"
+                                    @focusin.window="! $refs.panel.contains($event.target) &amp;&amp; close()"
+                                    x-id="['dropdown-button']"
+                                    class="relative"
+                                    bis_skin_checked="1"
                                 >
-                                    @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
-                                </button>
-
-                                <div class="absolute" style="left: -120%" bis_skin_checked="1">
-                                    <div
-                                        x-ref="panel"
-                                        x-show="openDropdown"
-                                        x-transition.origin.top.left=""
-                                        @click.outside="close($refs.button)"
-                                        :id="$id('dropdown-button')"
-                                        class="dropdown-panel relative"
-                                        style="left: -50%; display: none"
-                                        id="dropdown-button-1"
-                                        bis_skin_checked="1"
+                                    <button
+                                        x-ref="button"
+                                        @click="toggle()"
+                                        :aria-expanded="openDropdown"
+                                        :aria-controls="$id('dropdown-button')"
+                                        type="button"
+                                        class="cursor-pointer"
+                                        aria-expanded="false"
+                                        aria-controls="dropdown-button-1"
                                     >
-                                        <button
-                                            type="button"
-                                            @click.prevent="
-                                                openModal = true;
-                                                if (newDocument !== false || item !== index) {
-                                                    item = index;
-                                                    modalDocument = new Doc(document);
-                                                    newDocument = false;
-                                                }
-                                                issuerInvalid = ! modalDocument.issuedBy?.trim();
-                                                openDropdown = false;
-                                            "
-                                            class="dropdown-button"
-                                        >
-                                            {{ __('forms.edit') }}
-                                        </button>
+                                        @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
+                                    </button>
 
-                                        <button
-                                            type="button"
-                                            @click.prevent="
-                                                documents.splice(index, 1);
-                                                close($refs.button);
-                                            "
-                                            class="dropdown-button dropdown-delete"
+                                    <div class="absolute" style="left: -120%" bis_skin_checked="1">
+                                        <div
+                                            x-ref="panel"
+                                            x-show="openDropdown"
+                                            x-transition.origin.top.left=""
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            class="dropdown-panel relative"
+                                            style="left: -50%; display: none"
+                                            id="dropdown-button-1"
+                                            bis_skin_checked="1"
                                         >
-                                            Видалити
-                                        </button>
+                                            <button
+                                                type="button"
+                                                @click.prevent="
+                                                    openModal = true;
+                                                    if (newDocument !== false || item !== index) {
+                                                        item = index;
+                                                        modalDocument = new Doc(document);
+                                                        newDocument = false;
+                                                    }
+                                                    issuerInvalid = ! modalDocument.issuedBy?.trim();
+                                                    openDropdown = false;
+                                                "
+                                                class="dropdown-button"
+                                            >
+                                                {{ __('forms.edit') }}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                @click.prevent="
+                                                    documents.splice(index, 1);
+                                                    close($refs.button);
+                                                "
+                                                class="dropdown-button dropdown-delete"
+                                            >
+                                                Видалити
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        </td>
-                    </tr>
-                </template>
-            </tbody>
-        </table>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
 
         <div>
             {{-- Button to trigger the modal --}}
