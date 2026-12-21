@@ -89,10 +89,12 @@ class PersonComponent extends Component
     public int $formKey = 1;
 
     /**
-     * List of founded confidant person.
+     * Persons the search for a confidant person found. A person is checked and chosen by what the registry returned,
+     * so the list cannot be changed in the browser.
      *
      * @var array
      */
+    #[Locked]
     public array $confidantPerson = [];
 
     /**
@@ -118,10 +120,11 @@ class PersonComponent extends Component
     public string $leafletContent;
 
     /**
-     * ID selected confidant person.
+     * ID of the chosen confidant person, set only once the person passed the checks.
      *
      * @var string|null
      */
+    #[Locked]
     public ?string $selectedConfidantPersonId = null;
 
     /**
@@ -236,42 +239,20 @@ class PersonComponent extends Component
     }
 
     /**
-     * Choose a confidant person from the provided list.
+     * Choose a confidant person from the persons the search found.
      *
-     * @param  array  $personData
+     * @param  string  $personId
      * @return void
      */
-    public function chooseConfidantPerson(array $personData): void
+    public function chooseConfidantPerson(string $personId): void
     {
-        // Drop whatever the previously inspected person left behind, so that a rejection never shows next
-        // to the person the user is looking at now
-        $this->invalidPersonId = null;
-        $this->invalidPersonReason = null;
-        $this->selectedConfidantPersonId = null;
+        $personData = $this->chooseFromSearchResults($personId, requiresVerification: true);
 
-        try {
-            $this->invalidPersonReason = $this->form->confidantRejectionReason($personData);
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when checking the chosen person as a confidant');
-
+        if ($personData === null) {
             return;
         }
 
-        if ($this->invalidPersonReason !== null) {
-            $this->invalidPersonId = $personData['id'];
-
-            return;
-        }
-
-        $this->selectedConfidantPersonId = $personData['id'];
         $this->form->person['confidantPerson']['personId'] = $personData['id'];
-
-        // Show data about person that will be confidant
-        $person = Person::whereUuid($personData['id'])->with(['documents', 'phones'])->first();
-        $personData['documents'] = $person?->documents->toArray() ?? [];
-        $personData['phones'] = $person?->phones->toArray() ?? [];
-        $this->newConfidantPerson = $personData;
-
         $this->form->person['authenticationMethods'][0]['value'] = $personData['id'];
     }
 

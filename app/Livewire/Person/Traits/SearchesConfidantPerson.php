@@ -48,4 +48,55 @@ trait SearchesConfidantPerson
             return;
         }
     }
+
+    /**
+     * Check the person chosen from the search results and show them as the confidant person once accepted.
+     *
+     * @param  string  $personId
+     * @param  bool  $requiresVerification
+     * @return array|null The chosen person's data, or null when they are not among the results or are rejected
+     */
+    protected function chooseFromSearchResults(string $personId, bool $requiresVerification): ?array
+    {
+        // Drop whatever the previously inspected person left behind, so that a rejection or a failed
+        // eligibility check never shows next to the person the user is looking at now
+        $this->invalidPersonId = null;
+        $this->invalidPersonReason = null;
+        $this->selectedConfidantPersonId = null;
+        $this->newConfidantPerson = ['documentsRelationship' => $this->newConfidantPerson['documentsRelationship'] ?? []];
+
+        // The checks rely on the person's data as the registry returned it, not as the browser sends it
+        $personData = collect($this->confidantPerson)->firstWhere('id', $personId);
+
+        if ($personData === null) {
+            return null;
+        }
+
+        try {
+            $this->invalidPersonReason = $this->form->confidantRejectionReason($personData, $requiresVerification);
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Error when checking the chosen person as a confidant');
+
+            return null;
+        }
+
+        if ($this->invalidPersonReason !== null) {
+            $this->invalidPersonId = $personData['id'];
+
+            return null;
+        }
+
+        $this->selectedConfidantPersonId = $personData['id'];
+
+        $person = Person::whereUuid($personData['id'])->with(['documents', 'phones'])->first();
+        $personData['documents'] = $person?->documents->toArray() ?? [];
+        $personData['phones'] = $person?->phones->toArray() ?? [];
+        // The documents confirm the representation itself, so choosing another person keeps those already entered
+        $this->newConfidantPerson = [
+            ...$personData,
+            'documentsRelationship' => $this->newConfidantPerson['documentsRelationship'] ?? [],
+        ];
+
+        return $personData;
+    }
 }

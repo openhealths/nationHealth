@@ -4,47 +4,47 @@ declare(strict_types=1);
 
 namespace App\Livewire\Person\Records;
 
-use DB;
-use Auth;
-use Throwable;
-use Exception;
-use App\Core\Arr;
-use App\Enums\Status;
-use App\Traits\FormTrait;
-use App\Traits\HasApproval;
-use App\Models\Person\Person;
-use Livewire\WithFileUploads;
-use Livewire\Attributes\Locked;
-use Livewire\Attributes\Computed;
-use App\Enums\Person\AuthStep;
 use App\Classes\eHealth\EHealth;
-use App\Repositories\Repository;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Contracts\View\View;
+use App\Core\Arr;
 use App\Enums\Person\ApprovalStatus;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Session;
-use App\Models\Relations\ConfidantPerson;
-use App\Models\MedicalEvents\Sql\Approval;
 use App\Enums\Person\AuthenticationMethod;
-use App\Exceptions\EHealth\EHealthException;
-use Illuminate\Validation\ValidationException;
-use App\Livewire\Person\Forms\PersonForm as Form;
+use App\Enums\Person\AuthStep;
+use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\MedicalEvents\ApprovalVerificationException;
-use App\Repositories\MedicalEvents\Repository as MERepository;
+use App\Livewire\Person\Forms\PersonForm as Form;
 use App\Livewire\Person\Traits\InteractsWithAuthenticationMethods;
 use App\Livewire\Person\Traits\InteractsWithEmergencyContact;
 use App\Livewire\Person\Traits\ManagesConfidantPersonRelationships;
+use App\Models\MedicalEvents\Sql\Approval;
+use App\Models\Person\Person;
+use App\Models\Relations\ConfidantPerson;
+use App\Repositories\MedicalEvents\Repository as MERepository;
+use App\Repositories\Repository;
+use App\Traits\FormTrait;
+use App\Traits\HasApproval;
+use Auth;
+use DB;
+use Exception;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Livewire\WithFileUploads;
+use Throwable;
 
 class PersonalData extends BasePatientComponent
 {
     use FormTrait;
+    use HasApproval;
     use InteractsWithAuthenticationMethods;
     use InteractsWithEmergencyContact;
     use ManagesConfidantPersonRelationships;
     use WithFileUploads;
-    use HasApproval;
 
     public Form $form;
 
@@ -60,8 +60,21 @@ class PersonalData extends BasePatientComponent
 
     public bool $isIncapacitated = false;
 
+    /**
+     * Persons the search for a confidant person found. A person is checked and chosen by what the registry returned,
+     * so the list cannot be changed in the browser.
+     *
+     * @var array
+     */
+    #[Locked]
     public array $confidantPerson = [];
 
+    /**
+     * ID of the chosen confidant person, set only once the person passed the checks.
+     *
+     * @var string|null
+     */
+    #[Locked]
     public ?string $selectedConfidantPersonId = null;
 
     public ?string $invalidPersonId = null;
@@ -104,6 +117,7 @@ class PersonalData extends BasePatientComponent
 
     public string $confidantPersonId;
 
+    #[Locked]
     public string $confidantPersonRelationshipRequestId;
 
     public array $documentsRelationship = [];
@@ -118,6 +132,7 @@ class PersonalData extends BasePatientComponent
 
     public array $confidantPersonRelationshipRequests = [];
 
+    #[Locked]
     public array $approvedData;
 
     public bool $showTerminateModal = false;
@@ -144,7 +159,7 @@ class PersonalData extends BasePatientComponent
         'PERSONS_RELATIONSHIP_VERIFICATION_STATUSES',
         'PHONE_TYPE',
         'SETTLEMENT_TYPE',
-        'STREET_TYPE'
+        'STREET_TYPE',
     ];
 
     public bool $showConfirmationUpdateModal = false;
@@ -191,7 +206,7 @@ class PersonalData extends BasePatientComponent
             'confidantPersons.person.documents',
             'confidantPersons.person.phones',
             'confidantPersons.documentsRelationship',
-            ...($this->canViewPersonalData ? ['addresses', 'phones'] : [])
+            ...($this->canViewPersonalData ? ['addresses', 'phones'] : []),
         ]);
 
         $this->firstName = $patient->primaryName?->firstName ?? '';
@@ -212,7 +227,7 @@ class PersonalData extends BasePatientComponent
                 'birthCountry',
                 'birthSettlement',
                 'gender',
-                'confidantPersons'
+                'confidantPersons',
             ]);
         }
 
@@ -295,7 +310,7 @@ class PersonalData extends BasePatientComponent
         }
 
         $existingApprovals = Approval::getByModel($person)
-            ->whereHas('grantedTo', fn ($query) => $query->whereValue($employee?->uuid))
+            ->whereHas('grantedTo', fn($query) => $query->whereValue($employee?->uuid))
             ->whereNotNull('uuid')
             ->whereFuture('expires_at');
 
@@ -338,9 +353,9 @@ class PersonalData extends BasePatientComponent
             }
         }
 
-        $authorizeWith = collect($this->authenticationMethods)->firstWhere('type', AuthenticationMethod::OTP->value) ??
-            collect($this->authenticationMethods)->firstWhere('type', AuthenticationMethod::THIRD_PERSON->value) ??
-            collect($this->authenticationMethods)->firstWhere('type', AuthenticationMethod::OFFLINE->value) ?? null;
+        $authorizeWith = collect($this->authenticationMethods)->firstWhere('type', AuthenticationMethod::OTP->value)
+            ?? collect($this->authenticationMethods)->firstWhere('type', AuthenticationMethod::THIRD_PERSON->value)
+            ?? collect($this->authenticationMethods)->firstWhere('type', AuthenticationMethod::OFFLINE->value) ?? null;
 
         if (!$authorizeWith) {
             Session::flash('error', __('patients.errors.authMethod.not_found'));
@@ -358,7 +373,7 @@ class PersonalData extends BasePatientComponent
             'granted_to' => ['value' => $employee->uuid, 'type' => ['coding' => [['code' => 'employee']]]],
             'created_by' => ['value' => $employee->uuid, 'type' => ['coding' => [['code' => 'employee']]]],
             'person' => ['value' => $this->uuid, 'type' => ['coding' => [['code' => 'person']]]],
-            'authorize_with' => $authorizeWith
+            'authorize_with' => $authorizeWith,
         ];
 
         Session::forget('error');
@@ -366,13 +381,13 @@ class PersonalData extends BasePatientComponent
         try {
             $this->createApproval($person, $payloadData);
         } catch (Throwable $error) {
-            Session::flash('error', __('patients.errors.approval_creation_failed').': '.Session::get('error', __('messages.database_error')));
+            Session::flash('error', __('patients.errors.approval_creation_failed') . ': ' . Session::get('error', __('messages.database_error')));
 
             Log::error('Approval creation failed', [
                 'person_uuid' => $person->uuid,
                 'employee_uuid' => $employee->uuid,
                 'payload_data' => $payloadData,
-                'error' => $error->getMessage()
+                'error' => $error->getMessage(),
             ]);
 
             return;
@@ -447,6 +462,9 @@ class PersonalData extends BasePatientComponent
 
             return false;
         }
+
+        // Results of an earlier upload, possibly for another request, must not decide this one
+        $this->uploadedFiles = [];
 
         foreach ($this->form->uploadedDocuments as $key => $document) {
             try {
