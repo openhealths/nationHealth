@@ -9,6 +9,7 @@ use App\Classes\eHealth\Api\Responses\Collections\EmployeeDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Livewire\Actions\Logout;
 use App\Enums\Status;
+use App\Enums\User\LogoutReason;
 use App\Enums\User\Role;
 use App\Livewire\Employee\EmployeeIndex;
 use App\Models\Employee\Employee;
@@ -173,15 +174,19 @@ class EmployeeIndexDeactivateLogoutTest extends TestCase
         $this->instance(EmployeeApi::class, $employeeApi);
     }
 
-    private function mockLogout(bool $shouldBeCalled): void
+    /**
+     * @param  bool  $shouldBeCalled
+     * @return void
+     */
+    protected function mockLogout(bool $shouldBeCalled): void
     {
         $logout = Mockery::mock(Logout::class);
 
         if ($shouldBeCalled) {
             $logout->shouldReceive('__invoke')
                 ->once()
-                ->with(true, __('employees.dismissalSuccess'))
-                ->andReturn(redirect()->route('login'));
+                ->with(true, LogoutReason::EMPLOYEE_DISMISSED)
+                ->andReturn(redirect()->route('mis.login'));
         } else {
             $logout->shouldNotReceive('__invoke');
         }

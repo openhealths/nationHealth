@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Icd10Controller;
+use App\Http\Middleware\ShowLogoutNotice;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
@@ -104,7 +105,7 @@ Route::middleware('guest')->group(function () {
 
     // Local MIS authentication: email/password login plus its password-reset lifecycle
     Route::prefix('mis')->group(function () {
-        Route::get('login', MisLogin::class)->name('mis.login');
+        Route::get('login', MisLogin::class)->middleware(ShowLogoutNotice::class)->name('mis.login');
         Route::get('forgot-password', ForgotPassword::class)->name('forgot.password');
         Route::get('reset-password/{token}', ResetPassword::class)->name('password.reset');
     });
@@ -117,7 +118,7 @@ Route::middleware('guest')->group(function () {
 
     // Login to eHealth for development environment only
     if (App::isLocal()) {
-        Route::get('dev/login', LoginDev::class)->name('dev.login');
+        Route::get('dev/login', LoginDev::class)->middleware(ShowLogoutNotice::class)->name('dev.login');
     }
 });
 

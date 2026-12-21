@@ -7,6 +7,7 @@ namespace App\Livewire\LegalEntity;
 use Log;
 use Exception;
 use Illuminate\Support\Arr;
+use App\Enums\User\LogoutReason;
 use App\Livewire\Actions\Logout;
 use App\Models\Employee\Employee;
 use Illuminate\Support\Facades\DB;
@@ -189,6 +190,13 @@ class EditLegalEntity extends LegalEntity
         return $this->convertArrayKeysToCamelCase($documents);
     }
 
+    /**
+     * Update the legal entity and log out the current owner after a replacement.
+     *
+     * @param  string  $keyContainer
+     * @param  string  $password
+     * @return RedirectResponse|Redirector|null
+     */
     public function updateLegalEntity(string $keyContainer = '', string $password = ''): RedirectResponse|Redirector|null
     {
         $this->legalEntityForm->useSigningSecrets($keyContainer, $password);
@@ -220,7 +228,7 @@ class EditLegalEntity extends LegalEntity
             try {
                 parent::legalEntityCreate();
 
-                return app(Logout::class)(message: __('forms.replace_successful'));
+                return app(Logout::class)(reason: LogoutReason::OWNER_REPLACED);
             } catch (Exception $err) {
                 Log::error(__('Change Owner', [], 'en'), ['error' => $err->getMessage()]);
 
