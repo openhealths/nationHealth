@@ -156,8 +156,13 @@ class PartyVerify extends Component
     public function loadVerificationDetails(): void
     {
         try {
-            $this->showVerificationDetails(EHealth::party()->getDetails($this->partyUuid));
-        } catch (Throwable) {
+            $response = EHealth::party()->getDetails($this->partyUuid);
+            $this->showVerificationDetails($response);
+        } catch (EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException $exception) {
+            Log::error('Party verification details request failed.', [
+                'party_uuid' => $this->partyUuid,
+                'error' => $exception->getMessage(),
+            ]);
             $this->verificationDetails = [];
         }
     }
@@ -274,6 +279,20 @@ class PartyVerify extends Component
                 'type' => 'success',
             ]);
 
+        } catch (EHealthConnectionException $e) {
+            Log::error('[PARTY UPDATE CONNECTION ERROR]', [
+                'party_uuid' => $this->partyUuid,
+                'message' => $e->getMessage(),
+            ]);
+
+            $this->dispatch('flashMessage', [
+                'message' => __('messages.connection_exception'),
+                'type' => 'error',
+                'persistent' => true,
+            ]);
+
+            $this->dispatch('status-updated-close-modal');
+
         } catch (EHealthValidationException $e) {
             Log::error('[PARTY UPDATE VALIDATION ERROR]', [
                 'party_uuid' => $this->partyUuid,
@@ -311,7 +330,7 @@ class PartyVerify extends Component
 
             $this->dispatch('status-updated-close-modal');
 
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('[PARTY UPDATE SYSTEM ERROR]', [
                 'party_uuid' => $this->partyUuid,
                 'message' => $e->getMessage(),

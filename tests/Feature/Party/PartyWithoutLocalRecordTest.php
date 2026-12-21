@@ -239,6 +239,41 @@ class PartyWithoutLocalRecordTest extends TestCase
         $this->assertNull($other->fresh()->verificationStatus);
     }
 
+    public function test_details_page_stays_available_when_the_verification_details_request_fails(): void
+    {
+        $failures = [
+            'server error' => fn () => Http::response(['error' => ['message' => 'down']], 500),
+            'no connection' => fn () => throw new ConnectionException('timeout'),
+            'malformed' => fn () => Http::response(['data' => ['details' => 'not-an-array']]),
+        ];
+
+        foreach ($failures as $name => $failure) {
+            $uuid = (string) Str::uuid();
+            $this->fakeEHealth([], fn () => $this->employeesResponse([$uuid => 'Відсутня'], 1, 1), party: $failure);
+
+            $this->detailsPage($uuid)
+                ->assertOk()
+                ->assertSee('Відсутня Особа Тестівна')
+                ->assertSet('verificationDetails', [])
+                ->assertSee(__('forms.verification_details_not_loaded'));
+        }
+    }
+
+    public function test_update_reports_a_lost_connection(): void
+    {
+        $uuid = (string) Str::uuid();
+        $details = ['verification_status' => 'NOT_VERIFIED', 'details' => array_fill_keys(['drfo', 'dracs_death', 'mvs_passport', 'dms_passport', 'dracs_name_change'], ['verification_status' => 'NOT_VERIFIED'])];
+        $this->fakeEHealth([], fn () => $this->employeesResponse([$uuid => 'Відсутня'], 1, 1), party: fn (Request $request) => $request->method() === 'PATCH'
+            ? throw new ConnectionException('timeout')
+            : Http::response(['data' => $details]));
+
+        $this->detailsPage($uuid)
+            ->set('reason', 'MANUAL_NO_DEATH_RECORD')
+            ->call('updateStatus')
+            ->assertDispatched('flashMessage', fn (string $event, array $params): bool => ($params[0]['message'] ?? $params['message'] ?? null) === __('messages.connection_exception'))
+            ->assertDispatched('status-updated-close-modal');
+    }
+
     public function test_party_uuid_can_not_be_replaced_from_the_browser(): void
     {
         $uuid = (string) Str::uuid();
@@ -283,9 +318,10 @@ class PartyWithoutLocalRecordTest extends TestCase
      * @param  list<string>  $partyUuids
      * @param  Closure  $employees
      * @param  string  $deathStatus
+     * @param  Closure|null  $party  Response to the party verification details and update requests.
      * @return void
      */
-    protected function fakeEHealth(array $partyUuids, Closure $employees, string $deathStatus = 'VERIFICATION_NEEDED'): void
+    protected function fakeEHealth(array $partyUuids, Closure $employees, string $deathStatus = 'VERIFICATION_NEEDED', ?Closure $party = null): void
     {
         Http::swap(new HttpFactory());
         $directions = ['drfo', 'dracs_death', 'mvs_passport', 'dms_passport', 'dracs_name_change'];
@@ -294,7 +330,7 @@ class PartyWithoutLocalRecordTest extends TestCase
             'details' => array_fill_keys($directions, ['verification_status' => $deathStatus]),
         ];
 
-        Http::fake(function (Request $request) use ($partyUuids, $employees, $details) {
+        Http::fake(function (Request $request) use ($partyUuids, $employees, $details, $party) {
             $path = parse_url($request->url(), PHP_URL_PATH);
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
@@ -308,7 +344,7 @@ class PartyWithoutLocalRecordTest extends TestCase
                     'paging' => ['page_number' => 1, 'total_pages' => 1, 'total_entries' => count($partyUuids)],
                 ]),
                 $path === '/api/employees' => $employees($query),
-                default => Http::response(['data' => $details]),
+                default => $party ? $party($request) : Http::response(['data' => $details]),
             };
         });
 
