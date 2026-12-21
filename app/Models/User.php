@@ -520,61 +520,33 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
         );
     }
 
-    /**
-     * Employee this user would author a medical conclusion as.
-     *
-     * Candidates are this party's DOCTOR/SPECIALIST records in the current legal entity
-     * — login merges every role's scopes, so the session is not a single employee.
-     * When a type is given, only the roles TV 3.8 permits for that conclusion here
-     * are considered.
-     *
-     * A birth conclusion is further restricted by position
-     * (EMAL_VALIDATION_AUTHOR_CATEGORIES_BY_POSITION: P5, P6, P8, P34, P103). Among
-     * those, an employee linked to this user is preferred so a pediatrician login is
-     * not overwritten by an earlier endocrinologist record on the same party.
-     */
-    public function getCompositionAuthorEmployee(?CompositionType $type = null): ?Employee
+    /** @return Collection<int, string> */
+    public function conclusionAuthorUuids(CompositionType $type): Collection
     {
-        return $this->getCompositionAuthorEmployees($type)->first();
+        // List actions check the same authors for every row. Include the request and entity in once's cache key.
+        $request = request();
+        $entityId = legalEntity()?->id;
+
+        return once(function () use ($type, $request, $entityId) {
+            return $this->getConclusionAuthorEmployees($type)->pluck('uuid');
+        });
     }
 
     /** @return Collection<int, Employee> */
-    public function getCompositionAuthorEmployees(?CompositionType $type = null): Collection
+    public function getConclusionAuthorEmployees(CompositionType $type): Collection
     {
-        $roles = $type === null
-            ? [Role::DOCTOR, Role::SPECIALIST]
-            : $type->allowedAuthorRoles(legalEntity()?->type?->name);
-
-        if ($roles === []) {
+        $role = legalEntity()?->compositionAuthorRole($type);
+        if ($role === null) {
             return collect();
         }
 
-        $candidates = $this->getWriterEmployeeCandidates(...$roles);
-        $linked = $this->linkedEmployeesAmong($candidates);
-        $pool = $linked->concat($candidates)->unique('id')->values();
-
+        $employees = $this->getWriterEmployeeCandidates($role)->whereNotNull('uuid')->values();
         if ($type === CompositionType::NEWBORN) {
-            $allowedPositions = CompositionCategory::LIVE_BIRTH->allowedAuthorPositions();
-            $pool = $this->employeesWithAuthorPositions($pool, $allowedPositions);
+            $employees = $this->employeesWithAuthorPositions($employees, CompositionCategory::LIVE_BIRTH->allowedAuthorPositions());
         }
 
-        return $pool;
-    }
-
-    /**
-     * Every employee of this user that may act on a medical conclusion here.
-     *
-     * Authorship is compared against all of them, because the conclusion may have been
-     * authored under a different one of this user's roles than the one currently in play.
-     *
-     * @return array<int, string>
-     */
-    public function getCompositionEmployeeUuids(): array
-    {
-        return $this->getWriterEmployeeCandidates(Role::DOCTOR, Role::SPECIALIST)
-            ->pluck('uuid')
-            ->filter()
-            ->all();
+        // A party can have several eligible employees. Prefer the one linked to this login.
+        return $employees->count() > 1 ? $this->linkedEmployeesAmong($employees)->concat($employees)->unique('id')->values() : $employees;
     }
 
     /**

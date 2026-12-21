@@ -19,6 +19,9 @@ enum CompositionStatus: string
 {
     use EnumUtils;
 
+    // A local draft has no eHealth identifier and cannot be signed yet.
+    case DRAFT = 'DRAFT';
+
     /** Чернетка — created but not yet signed. */
     case PRELIMINARY = 'PRELIMINARY';
 
@@ -34,6 +37,7 @@ enum CompositionStatus: string
     public function label(): string
     {
         return match ($this) {
+            self::DRAFT => __('compositions.status.draft'),
             self::PRELIMINARY => __('compositions.status.preliminary'),
             self::FINAL => __('compositions.status.final'),
             self::AMENDED => __('compositions.status.amended'),
@@ -46,13 +50,14 @@ enum CompositionStatus: string
         return match ($this) {
             self::FINAL => 'badge-green',
             self::AMENDED => 'badge-yellow',
-            self::PRELIMINARY => 'badge-dark',
+            self::DRAFT, self::PRELIMINARY => 'badge-dark',
             self::ENTERED_IN_ERROR => 'badge-red',
         };
     }
 
     /**
-     * Resolve a status received from eHealth, tolerating the hyphenated spelling.
+     * Accept both spellings of the error status. DRAFT exists only locally and must
+     * never be accepted as an eHealth response status.
      */
     public static function fromEHealth(?string $status): ?self
     {
@@ -60,11 +65,33 @@ enum CompositionStatus: string
             return null;
         }
 
-        return self::tryFrom(str_replace('-', '_', strtoupper($status)));
+        $status = self::tryFrom(str_replace('-', '_', strtoupper($status)));
+
+        return $status === self::DRAFT ? null : $status;
     }
 
     /**
-     * Only an unsigned conclusion may still be signed (TV 3.8.1.7, 3.8.2.9).
+     * @return list<string> Canonical eHealth codes, excluding unsent local drafts.
+     */
+    public static function remoteValues(): array
+    {
+        return array_values(array_diff(self::values(), [self::DRAFT->value]));
+    }
+
+    /**
+     * A refresh can skip intermediate states, but a delayed response cannot reopen a signed or closed record.
+     */
+    public function canSyncTo(self $next): bool
+    {
+        return match ($this) {
+            self::DRAFT, self::PRELIMINARY => $next !== self::DRAFT,
+            self::FINAL => in_array($next, [self::FINAL, self::AMENDED, self::ENTERED_IN_ERROR], true),
+            self::AMENDED, self::ENTERED_IN_ERROR => $next === $this,
+        };
+    }
+
+    /**
+     * Only a preliminary conclusion already created in eHealth can be signed (TV 3.8.1.7, 3.8.2.9).
      */
     public function isSignable(): bool
     {

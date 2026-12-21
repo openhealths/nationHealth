@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Livewire\Components;
 
 use App\Classes\eHealth\EHealth;
+use App\Enums\Composition\CompositionJobStatus;
 use App\Enums\JobStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Jobs\RemoteEHealthLinksProcessing;
 use App\Models\EhealthLink;
+use App\Models\MedicalEvents\Sql\Composition;
+use App\Models\MedicalEvents\Sql\CompositionLink;
+use App\Repositories\MedicalEvents\Repository;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Session;
@@ -19,6 +23,23 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Reactive;
 use Livewire\Component;
 
+/**
+ * TODO: Make SubmissionStatus primarily presentational. Let parent components supply
+ * the status and job details and handle requests to refresh or open details.
+ * Keep the shared status block and details modal here.
+ *
+ * The component currently chooses between three processing strategies:
+ *
+ * if ($this->compositionId !== null)  Read results stored by the background worker.
+ * elseif ($this->carePlanId !== null) Refresh the local plan and fetch job details from eHealth.
+ * else                               Fetch job details from eHealth and finalize completed submissions.
+ *
+ * Keeping these decisions in the parents lets each workflow change its recovery
+ * and authorization rules without adding more branches to the shared component.
+ *
+ * @deprecated For new workflows, handle submission logic in the parent component
+ *             and keep the shared status UI presentational.
+ */
 class SubmissionStatus extends Component
 {
     /**
@@ -54,7 +75,7 @@ class SubmissionStatus extends Component
     public ?string $editUrl = null;
 
     /**
-     * Processing details of the submission job, fetched from eHealth each time they are opened.
+     * The composition worker keeps local job details. Other submissions fetch them from eHealth.
      *
      * @var array
      */
@@ -64,7 +85,7 @@ class SubmissionStatus extends Component
     public bool $showDetails = false;
 
     #[Locked]
-    public ?int $compositionOperationId = null;
+    public ?int $compositionId = null;
 
     #[Locked]
     public ?int $carePlanId = null;
@@ -77,9 +98,10 @@ class SubmissionStatus extends Component
      * @param  int  $recordId
      * @param  string  $recordStatusLabel
      * @param  string|null  $editUrl
+     * @param  int|null  $submissionId
      * @return void
      */
-    public function mount(string $recordType, int $recordId, string $recordStatusLabel, ?string $editUrl = null, ?int $compositionOperationId = null): void
+    public function mount(string $recordType, int $recordId, string $recordStatusLabel, ?string $editUrl = null, ?int $submissionId = null): void
     {
         if ($recordType === \App\Models\CarePlan::class) {
             $this->carePlanId = $recordId;
@@ -87,11 +109,10 @@ class SubmissionStatus extends Component
 
             return;
         }
-        if ($compositionOperationId !== null) {
-            $this->compositionOperationId = $compositionOperationId;
-            $operation = $this->compositionOperation();
-            $this->jobId = $operation->remoteJobId;
-            $this->statusLabel = \App\Enums\Composition\CompositionJobStatus::from($operation->status)->label();
+        if ($recordType === Composition::class) {
+            $this->compositionId = $recordId;
+            $this->submissionId = $submissionId;
+            $this->refreshCompositionSubmission();
             $this->editUrl = null;
 
             return;
@@ -112,7 +133,7 @@ class SubmissionStatus extends Component
     }
 
     /**
-     * Fetch the current processing details of the submission job from eHealth and show them.
+     * Show the worker's saved result for a composition or fetch the job details from eHealth.
      *
      * @return void
      */
@@ -124,15 +145,13 @@ class SubmissionStatus extends Component
         if ($this->jobId === null) {
             return;
         }
-        if ($this->compositionOperationId !== null) {
-            $operation = $this->compositionOperation();
-            app(\App\Repositories\MedicalEvents\CompositionOperationRepository::class)->queue($operation);
-            $this->statusLabel = \App\Enums\Composition\CompositionJobStatus::from($operation->status)->label();
+        if ($this->compositionId !== null) {
+            $operation = $this->refreshCompositionSubmission();
             $this->job = [
                 'id' => $operation->remoteJobId,
                 'status' => $this->statusLabel,
-                'created' => $operation->composition ? [['entity' => __('compositions.medical_conclusion'), 'id' => $operation->composition->uuid]] : [],
-                'error' => $operation->error,
+                'created' => $operation->resultCompositionUuid ? [['entity' => __('compositions.medical_conclusion'), 'id' => $operation->resultCompositionUuid]] : [],
+                'error' => $operation->errorMessage ?: null,
             ];
             $this->showDetails = true;
             $this->dispatch('composition-submission-updated');
@@ -188,7 +207,10 @@ class SubmissionStatus extends Component
 
     public function checkStatus(): void
     {
-        if ($this->carePlanId !== null) {
+        if ($this->compositionId !== null) {
+            $this->refreshCompositionSubmission();
+            $this->dispatch('composition-submission-updated');
+        } elseif ($this->carePlanId !== null) {
             $this->refreshCarePlanSubmission();
         }
     }
@@ -212,8 +234,14 @@ class SubmissionStatus extends Component
         }
     }
 
-    protected function compositionOperation(): \App\Models\MedicalEvents\Sql\CompositionOperation
+    protected function refreshCompositionSubmission(): CompositionLink
     {
-        return app(\App\Repositories\MedicalEvents\CompositionOperationRepository::class)->findForStatus($this->compositionOperationId, Auth::user());
+        $operation = Repository::composition()->findSubmissionForStatusOrFail($this->compositionId, $this->submissionId);
+        $this->authorize('viewSubmission', [Composition::class, $operation]);
+        $this->submissionId = $operation->id;
+        $this->jobId = $operation->remoteJobId;
+        $this->statusLabel = CompositionJobStatus::from($operation->resultStatus)->label();
+
+        return $operation;
     }
 }

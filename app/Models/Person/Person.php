@@ -24,10 +24,12 @@ use App\Models\Relations\PersonName;
 use App\Models\Relations\PersonVerificationDetail;
 use App\Models\MedicalEvents\Sql\Approval;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Str;
 
 class Person extends BasePerson
 {
@@ -179,6 +181,17 @@ class Person extends BasePerson
     public function approvals(): MorphMany
     {
         return $this->morphMany(Approval::class, 'approvable');
+    }
+
+    #[Scope]
+    protected function matchingNameOrUuid(Builder $query, string $term): Builder
+    {
+        if (Str::isUuid($term)) {
+            return $query->whereUuid($term);
+        }
+
+        return $query->whereHas('names', static fn(Builder $names) => $names
+            ->whereLike('last_name', "%{$term}%")->orWhereLike('first_name', "%{$term}%"));
     }
 
     /**

@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Preperson extends Model
 {
@@ -76,6 +77,11 @@ class Preperson extends Model
         return Attribute::make(
             get: fn(): string => trim("$this->lastName $this->firstName $this->secondName"),
         );
+    }
+
+    protected function isActive(): Attribute
+    {
+        return Attribute::get(fn(): bool => $this->status === Status::ACTIVE);
     }
 
     /**
@@ -186,6 +192,17 @@ class Preperson extends Model
     public function updatedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'ehealth_updated_by', 'uuid');
+    }
+
+    #[Scope]
+    protected function matchingNameOrUuid(Builder $query, string $term): Builder
+    {
+        if (Str::isUuid($term)) {
+            return $query->whereUuid($term);
+        }
+
+        return $query->where(static fn(Builder $names) => $names
+            ->whereLike('last_name', "%{$term}%")->orWhereLike('first_name', "%{$term}%"));
     }
 
     /**

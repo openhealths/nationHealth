@@ -5,9 +5,10 @@ declare(strict_types=1);
 use App\Livewire\CarePlan\CarePlanCreate;
 use App\Livewire\ClinicalImpression\ClinicalImpressionIndex;
 use App\Livewire\ClinicalImpression\ClinicalImpressionView;
-use App\Livewire\Composition\CompositionCreate;
-use App\Livewire\Composition\CompositionCreateNewbornNew;
-use App\Livewire\Composition\CompositionTempDisabilityCreate;
+use App\Livewire\Composition\CompositionCreateNewborn;
+use App\Livewire\Composition\CompositionCreateTempDisability;
+use App\Livewire\Composition\CompositionEdit;
+use App\Livewire\Composition\CompositionView;
 use App\Livewire\Condition\ConditionIndex;
 use App\Livewire\Condition\ConditionView;
 use App\Livewire\Declaration\DeclarationCreate;
@@ -248,15 +249,20 @@ Route::prefix('persons')->whereNumber('person')
                 Route::get('/compositions', PatientCompositions::class)
                     ->can('viewAny', Composition::class)
                     ->name('compositions');
-                Route::get('/compositions/temp-disability/create', CompositionTempDisabilityCreate::class)
+                Route::get('/compositions/temp-disability/create', CompositionCreateTempDisability::class)
                     ->can('createTempDisability', Composition::class)
                     ->name('compositions.temp-disability.create');
-                Route::get('/compositions/newborn/create', CompositionCreate::class)
+                Route::get('/compositions/newborn/create', CompositionCreateNewborn::class)
                     ->can('createNewborn', Composition::class)
                     ->name('compositions.newborn.create');
-                Route::get('/compositions/newborn/create-new', CompositionCreateNewbornNew::class)
-                    ->can('createNewborn', Composition::class)
-                    ->name('compositions.newborn.create-new');
+                Route::get('/compositions/{composition}', CompositionView::class)
+                    ->whereNumber('composition')
+                    ->can('view', ['composition', 'person'])
+                    ->name('compositions.view');
+                Route::get('/compositions/{composition}/edit', CompositionEdit::class)
+                    ->whereNumber('composition')
+                    ->can('update', ['composition', 'person'])
+                    ->name('compositions.edit');
             });
         });
 

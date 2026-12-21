@@ -15,7 +15,11 @@ before(async () => {
     fixtures = JSON.parse(fs.readFileSync('storage/cli-testing/referral-browser-fixtures.json', 'utf8'));
     const manifest = JSON.parse(fs.readFileSync('public/build/manifest.json', 'utf8'));
     css = fs.readFileSync('public/build/' + manifest['resources/css/app.css'].file, 'utf8');
-    registration = buildSync({ entryPoints: ['resources/js/index.js'], bundle: true, write: false, format: 'iife' }).outputFiles[0].text;
+    registration = buildSync({
+        entryPoints: ['resources/js/index.js'], bundle: true, write: false, format: 'iife',
+        // The print preview imports its stylesheet as text through Vite's ?inline option.
+        loader: { '.css': 'text' },
+    }).outputFiles[0].text;
     browser = await chromium.launch({
         headless: true,
         ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH

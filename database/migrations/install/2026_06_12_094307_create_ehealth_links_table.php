@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\JobStatus;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -33,6 +34,10 @@ return new class extends Migration
 
             $table->unique(['linkable_type', 'linkable_id', 'ehealth_job_id'], 'ehealth_links_linkable_job_unique');
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX composition_job_href_unique ON ehealth_links (href) WHERE entity = 'job' AND href LIKE '/composition/job/%'");
+        }
     }
 
     /**

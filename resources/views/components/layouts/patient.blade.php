@@ -158,7 +158,7 @@
                             @can('viewAny', Composition::class)
                                 <a
                                     href="{{ route("$routePrefix.compositions", [legalEntity(), $routeParamKey => $recordId]) }}"
-                                    class="summary-tab {{ request()->routeIs("$routePrefix.compositions") ? 'summary-tab-active' : 'summary-tab-inactive' }}"
+                                    class="summary-tab {{ $isCurrentRoute("$routePrefix.compositions") ? 'summary-tab-active' : 'summary-tab-inactive' }}"
                                 >
                                     {{ __('patients.medical_reports') }}
                                 </a>

@@ -8,6 +8,8 @@ use App\Enums\MergeRequest\Status;
 use App\Enums\Person\AuthenticationMethod;
 use App\Models\Person\Person;
 use Eloquence\Behaviours\HasCamelCasing;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -59,5 +61,11 @@ class MergeRequest extends Model
     public function masterPerson(): BelongsTo
     {
         return $this->belongsTo(Person::class, 'master_person_id');
+    }
+
+    #[Scope]
+    protected function signedFor(Builder $query, Person $patient): Builder
+    {
+        return $query->whereMasterPersonId($patient->id)->whereStatus(Status::SIGNED->value);
     }
 }

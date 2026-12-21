@@ -10,20 +10,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (!Schema::hasTable('composition_operations')) {
-            Schema::create('composition_operations', static function (Blueprint $table): void {
+        if (!Schema::hasTable('composition_relations')) {
+            Schema::create('composition_relations', static function (Blueprint $table): void {
                 $table->id();
-                $table->foreignId('composition_id')->nullable()->index()->constrained('compositions')->nullOnDelete();
-                $table->foreignId('ehealth_job_id')->constrained('ehealth_jobs');
-                $table->string('remote_job_id')->unique();
-                $table->string('operation');
-                $table->string('composition_type')->nullable();
-                $table->foreignId('person_id')->nullable()->index()->constrained('persons')->nullOnDelete();
-                $table->foreignId('preperson_id')->nullable()->index()->constrained('prepersons')->nullOnDelete();
-                $table->uuid('encounter_uuid')->nullable();
-                $table->uuid('episode_uuid')->nullable();
-                $table->uuid('author_uuid')->nullable();
-                $table->timestamps();
+                $table->foreignId('composition_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('identifier_id')->unique()->constrained();
+                $table->string('code');
+                $table->unsignedInteger('position');
+                $table->unique(['composition_id', 'position']);
             });
         }
         if (!Schema::hasTable('composition_integrations')) {
@@ -36,8 +30,10 @@ return new class extends Migration
                 $table->string('task_status')->nullable();
                 $table->string('record_number')->nullable();
                 $table->text('status_message')->nullable();
-                $table->timestampTz('ehealth_updated_at')->nullable();
+                $table->timestampTz('ehealth_updated_at', 6)->nullable();
                 $table->timestamps();
+                $table->string('status_code')->nullable();
+                $table->jsonb('details')->nullable();
             });
         }
     }
@@ -45,6 +41,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('composition_integrations');
-        Schema::dropIfExists('composition_operations');
+        Schema::dropIfExists('composition_relations');
     }
 };

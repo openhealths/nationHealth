@@ -29,8 +29,7 @@ use App\Models\MedicalEvents\Sql\ServiceRequestRequest;
 use App\Models\User;
 use App\Notifications\RemoteEHealthLinksNotification;
 use App\Repositories\MedicalEvents\Repository;
-use Carbon\CarbonImmutable;
-use DateTimeInterface;
+use App\Traits\PollsEHealthJobs;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Support\Facades\Auth;
@@ -44,24 +43,14 @@ use Throwable;
 
 class RemoteEHealthLinksProcessing extends EHealthJob
 {
+    use PollsEHealthJobs;
+
     public const string BATCH_NAME = 'RemoteEHealthLinksProcessing';
 
     public const string SCOPE_REQUIRED = 'approval:create';
 
-    protected const int TIME_TO_RETRY = 5; // Time in seconds to wait before retrying the job
-
-    protected const int MAX_TIME_TO_RETRY = 300; // Longest time in seconds to wait between polls of a pending job
-
-    protected const int POLLING_HOURS = 24; // How long the job is polled while eHealth keeps it pending
-
-    /**
-     * Exceptions allowed before the job fails, so polls released while the job is pending are not counted against it.
-     *
-     * @var int
-     */
-    public int $maxExceptions = 3;
-
     protected bool $stillPending = false;
+
     public function __construct(
         public EhealthLink $eHealthLink,
         public ?LegalEntity $legalEntity,
@@ -72,22 +61,23 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     }
 
     /**
-     * Mark the signed record as submitted before it is sent to eHealth, so it is not signed again while the result is unknown.
+     * Reserve a submission before sending it so an uncertain response cannot cause a duplicate.
      *
      * @param  SubmittedToEHealth  $record
-     * @param  array  $requestData  Data that was signed
+     * @param  array  $requestData  Request snapshot or workflow metadata
+     * @param  JobStatus  $initialStatus
      * @return EhealthLink
      */
-    public static function startSubmission(SubmittedToEHealth $record, array $requestData): EhealthLink
+    public static function startSubmission(SubmittedToEHealth $record, array $requestData, JobStatus $initialStatus = JobStatus::PENDING): EhealthLink
     {
         return $record->ehealthLinks()->create([
             'ehealth_job_id' => EhealthJobModel::create([
                 'processing_method' => ResponseStatus::ASYNC->name,
-                'status' => JobStatus::PENDING->value,
+                'status' => $initialStatus->value,
                 'request_data' => $requestData,
             ])->id,
             'entity' => 'job',
-            'status' => JobStatus::PENDING->value,
+            'status' => $initialStatus->value,
         ]);
     }
 
@@ -206,16 +196,6 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     }
 
     /**
-     * Keep polling the job while eHealth keeps it pending, rather than for a fixed number of attempts.
-     *
-     * @return DateTimeInterface
-     */
-    public function retryUntil(): DateTimeInterface
-    {
-        return CarbonImmutable::now()->addHours(self::POLLING_HOURS);
-    }
-
-    /**
      * Get data from EHealth API.
      *
      * @param  string  $token
@@ -296,9 +276,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
 
         if (in_array($status, ['pending', 'processing', 'accepted', 'queued'], true)) {
             $this->stillPending = true;
-
-            // The wait doubles with each poll, so a job eHealth processes for long is not polled every few seconds
-            $this->release(min(self::TIME_TO_RETRY * 2 ** ($this->attempts() - 1), self::MAX_TIME_TO_RETRY));
+            $this->releaseForPolling();
 
             return;
         }

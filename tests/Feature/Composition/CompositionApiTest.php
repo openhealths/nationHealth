@@ -71,7 +71,7 @@ class CompositionApiTest extends TestCase
             self::PATIENT_ID,
             self::COMPOSITION_ID,
             self::EPISODE_ID,
-            self::ENCOUNTER_ID
+            self::ENCOUNTER_ID,
         );
 
         $this->assertRequest('GET', $this->contextPath());
@@ -81,7 +81,7 @@ class CompositionApiTest extends TestCase
     {
         $this->fakeSuccess([]);
 
-        $this->makeApi()->search(['subject' => self::PATIENT_ID, 'type' => 'TEMP_DISABILITY']);
+        $this->makeApi()->getBySearchParams(['subject' => self::PATIENT_ID, 'type' => 'TEMP_DISABILITY']);
 
         $this->assertRequest('GET', '/api/patients/searchComposition');
 
@@ -117,7 +117,7 @@ class CompositionApiTest extends TestCase
             self::PATIENT_ID,
             self::COMPOSITION_ID,
             self::EPISODE_ID,
-            self::ENCOUNTER_ID
+            self::ENCOUNTER_ID,
         );
 
         $this->assertRequest('GET', $this->contextPath() . '/printForm');
@@ -149,7 +149,7 @@ class CompositionApiTest extends TestCase
             self::PATIENT_ID,
             self::COMPOSITION_ID,
             self::EPISODE_ID,
-            self::ENCOUNTER_ID
+            self::ENCOUNTER_ID,
         );
 
         $this->assertRequest('GET', $this->contextPath() . '/integrationData');

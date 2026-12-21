@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Composition;
 
+use App\Dto\Composition\Model as CompositionData;
+use App\Dto\Composition\TempDisability\Ehealth as TempDisabilityData;
+use App\Dto\Composition\TempDisability\Form as FormData;
+use App\Exceptions\MedicalEvents\CompositionGuardException;
 use App\Livewire\Composition\Forms\CompositionTempDisabilityForm;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Support\Facades\Validator;
@@ -16,6 +20,8 @@ use Tests\TestCase;
  */
 class CompositionTempDisabilityFormTest extends TestCase
 {
+    use UsesCompositionDictionaries;
+
     public function test_a_category_outside_the_disability_set_is_rejected(): void
     {
         $this->assertTrue($this->validate(['category' => 'LIVE_BIRTH'])->fails());
@@ -89,24 +95,61 @@ class CompositionTempDisabilityFormTest extends TestCase
         $this->assertArrayHasKey('treatmentViolationDate', $validator->errors()->toArray());
     }
 
-    /**
-     * TV 3.8.2.13 — the refining conclusion inherits period and flags from the one it
-     * clarifies, which arrives in getComposition shape.
-     */
+    public function test_family_care_limit_counts_the_first_day_across_months_unless_a_new_case_starts(): void
+    {
+        $form = $this->makeForm();
+        $form->category = 'FAMILY_CARE';
+        $form->eventPeriodStart = '03.09.2026';
+        $form->eventPeriodEnd = '05.09.2026';
+        $form->assertContinuationAllowed('30.08.2026', '02.09.2026');
+
+        $form->eventPeriodEnd = '06.09.2026';
+        $form->assertContinuationAllowed('30.08.2026', '01.09.2026');
+        $form->isForceRenew = true;
+        $form->assertContinuationAllowed('30.08.2026', '02.09.2026');
+
+        $form->isForceRenew = false;
+        $this->expectException(CompositionGuardException::class);
+        $this->expectExceptionMessage(__('compositions.errors.case_limit', ['limit' => 7]));
+        $form->assertContinuationAllowed('30.08.2026', '02.09.2026');
+    }
+
+    public function test_a_gap_prevents_reusing_a_violation_from_the_previous_case(): void
+    {
+        $form = $this->makeForm();
+        $form->prefill($this->previous(), true);
+        $form->eventPeriodEnd = '17.07.2026';
+        $form->treatmentViolation = 'hospital_leave';
+        $form->treatmentViolationDate = '01.07.2026';
+        $form->assertContinuationAllowed('01.07.2026', '14.07.2026');
+
+        $form->eventPeriodStart = '16.07.2026';
+        $this->expectException(CompositionGuardException::class);
+        $this->expectExceptionMessage(__('compositions.errors.violation_before_case'));
+        $form->assertContinuationAllowed('01.07.2026', '14.07.2026');
+    }
+
+    private function previous(string $category = 'SICKNESS'): FormData
+    {
+        $data = new FormData();
+        $data->category = $category;
+        $data->relatesToTargetUuid = '5f21c9a6-0000-4000-8000-000000000001';
+        $data->sectionFocusUuid = 'bbbbbbbb-0000-4000-8000-000000000002';
+        $data->eventPeriodStart = '01.07.2026';
+        $data->eventPeriodEnd = '14.07.2026';
+        $data->isAccident = true;
+        $data->isIntoxicated = $data->isForeignTreatment = $data->isForceRenew = false;
+        $data->treatmentViolation = 'hospital_leave';
+        $data->treatmentViolationDate = '05.07.2026';
+
+        return $data;
+    }
+
     public function test_prefill_reads_the_period_and_flags_of_the_previous_conclusion(): void
     {
         $form = $this->makeForm();
 
-        $form->prefillFromPrevious([
-            'identifier' => ['value' => '5f21c9a6-0000-4000-8000-000000000001'],
-            'event' => [['period' => ['start' => '2026-07-01T00:00:01Z', 'end' => '2026-07-14T20:59:59Z']]],
-            'extension' => [
-                ['valueCode' => 'IS_ACCIDENT', 'valueBoolean' => true],
-                ['valueCode' => 'TREATMENT_VIOLATION', 'valueString' => 'hospital_leave'],
-                ['valueCode' => 'TREATMENT_VIOLATION_DATE', 'valueDate' => '2026-07-05'],
-                ['valueCode' => 'INFORM_WITH', 'valueUuid' => 'aaaaaaaa-0000-4000-8000-000000000001'],
-            ],
-        ]);
+        $form->prefill($this->previous(), false);
 
         $this->assertSame('01.07.2026', $form->eventPeriodStart);
         $this->assertSame('14.07.2026', $form->eventPeriodEnd);
@@ -114,26 +157,18 @@ class CompositionTempDisabilityFormTest extends TestCase
         $this->assertFalse($form->isIntoxicated);
         $this->assertSame('hospital_leave', $form->treatmentViolation);
         $this->assertSame('05.07.2026', $form->treatmentViolationDate);
-        $this->assertSame('aaaaaaaa-0000-4000-8000-000000000001', $form->informWithUuid);
+        $this->assertNull($form->informWithUuid);
         $this->assertSame(
             '5f21c9a6-0000-4000-8000-000000000001',
             $form->relatesToTargetUuid,
-            'The refining conclusion must point back at the one it replaces.'
+            'The refining conclusion must point back at the one it replaces.',
         );
     }
 
     public function test_continuation_does_not_inherit_a_violation_from_the_previous_period(): void
     {
         $form = $this->makeForm();
-        $form->prefillForContinuation([
-            'identifier' => ['value' => '5f21c9a6-0000-4000-8000-000000000001'],
-            'event' => [['period' => ['start' => '2026-07-01T00:00:01Z', 'end' => '2026-07-14T20:59:59Z']]],
-            'extension' => [
-                ['valueCode' => 'IS_ACCIDENT', 'valueBoolean' => true],
-                ['valueCode' => 'TREATMENT_VIOLATION', 'valueString' => 'hospital_leave'],
-                ['valueCode' => 'TREATMENT_VIOLATION_DATE', 'valueDate' => '2026-07-05'],
-            ],
-        ]);
+        $form->prefill($this->previous(), true);
 
         $this->assertSame('15.07.2026', $form->eventPeriodStart);
         $this->assertSame('', $form->eventPeriodEnd);
@@ -145,14 +180,11 @@ class CompositionTempDisabilityFormTest extends TestCase
 
     public function test_related_conclusions_preserve_the_care_recipient(): void
     {
-        foreach (['prefillFromPrevious', 'prefillForContinuation'] as $method) {
+        foreach ([false,true] as $continue) {
             $form = $this->makeForm();
             $form->subjectUuid = 'aaaaaaaa-0000-4000-8000-000000000001';
             $form->sectionFocusUuid = $form->subjectUuid;
-            $form->{$method}([
-                'subject' => ['value' => $form->subjectUuid],
-                'section' => ['focus' => ['value' => 'bbbbbbbb-0000-4000-8000-000000000002']],
-            ]);
+            $form->prefill($this->previous('CHILD_CARE'), $continue);
 
             $this->assertSame('bbbbbbbb-0000-4000-8000-000000000002', $form->sectionFocusUuid);
         }
@@ -163,10 +195,7 @@ class CompositionTempDisabilityFormTest extends TestCase
         $form = $this->makeForm();
         $form->subjectUuid = 'aaaaaaaa-0000-4000-8000-000000000001';
         $form->sectionFocusUuid = $form->subjectUuid;
-        $form->prefillFromPrevious([
-            'subject' => ['value' => 'bbbbbbbb-0000-4000-8000-000000000002'],
-            'section' => ['focus' => ['value' => 'bbbbbbbb-0000-4000-8000-000000000002']],
-        ]);
+        $form->prefill($this->previous(), false);
 
         $this->assertSame($form->subjectUuid, $form->sectionFocusUuid);
     }
@@ -181,14 +210,32 @@ class CompositionTempDisabilityFormTest extends TestCase
         $form->eventPeriodStart = '01.08.2026';
         $form->eventPeriodEnd = '10.08.2026';
         $form->isAccident = true;
+        $form->relatesToTargetUuid = '7cc4498e-ff06-4415-a1d6-d762d3d15e1f';
+        $form->relatesToCode = 'replaces';
+        $form->treatmentViolation = 'hospital_leave';
+        $form->treatmentViolationDate = '04.08.2026';
 
-        $payload = $form->toPayload(
-            '43cc2161-1c2b-481b-a618-77e35817f850'
-        );
+        $payload = objectMapper()->map($form, TempDisabilityData::class)->toArray();
 
         $this->assertSame('SICKNESS', $payload['category']['coding'][0]['code']);
         $this->assertSame('2026-08-01T00:00:01Z', $payload['event'][0]['period']['start']);
         $this->assertTrue(collect($payload['extension'])->firstWhere('valueCode', 'IS_ACCIDENT')['valueBoolean']);
+        $draft = objectMapper()->map($form, CompositionData::class);
+        $this->assertCount(1, $draft->event);
+        $this->assertSame($payload['event'][0]['code']['coding'], $draft->event[0]->code->toArray()['coding']);
+        $this->assertSame($payload['event'][0]['period'], $draft->event[0]->period);
+        $this->assertCount(1, $draft->relatesTo);
+        $this->assertSame($payload['relatesTo']['targetIdentifier']['value'], $draft->relatesTo[0]->targetIdentifier->value);
+        $this->assertNull($draft->relatesTo[0]->targetIdentifier->type->text);
+        $this->assertSame($payload['relatesTo']['code'], $draft->relatesTo[0]->code);
+        $this->assertSame('2026-08-04', $draft->treatmentViolationDate);
+        $this->assertTrue($draft->isAccident);
+        $this->assertFalse($draft->isIntoxicated);
+        $this->assertNotContains('IS_INTOXICATED', array_column($payload['extension'], 'valueCode'));
+
+        $form->treatmentViolation = null;
+        $corrected = objectMapper()->map($form, CompositionData::class);
+        $this->assertNull($corrected->treatmentViolationDate, 'A date excluded by validation must not survive a cleared violation.');
     }
 
     private function makeForm(): CompositionTempDisabilityForm
@@ -223,9 +270,8 @@ class CompositionTempDisabilityFormTest extends TestCase
             'isForceRenew' => false,
         ], $overrides);
 
-        return Validator::make(
-            $data,
-            $form->compositionRules([], ['reject_recommendation', 'hospital_leave'])
-        );
+        $form->fill($data);
+
+        return Validator::make($form->all(), $form->rules());
     }
 }

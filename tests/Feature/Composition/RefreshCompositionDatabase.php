@@ -12,4 +12,8 @@ trait RefreshCompositionDatabase
     use DatabaseTransactions;
     use UsesCompositionDictionaries;
 
+    protected function setUpRefreshCompositionDatabase(): void
+    {
+        \Illuminate\Support\Facades\Bus::fake();
+    }
 }

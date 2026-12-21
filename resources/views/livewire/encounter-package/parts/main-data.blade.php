@@ -10,9 +10,6 @@
             );
         },
     }"
-    @if ($this->prepersonId && !$this->isDischarge && !$this->isHospitalizationRefusal)
-        x-init="$wire.set('form.encounter.typeCode', 'patient_identity')"
-    @endif
 >
     <div
         class="form-row-2"

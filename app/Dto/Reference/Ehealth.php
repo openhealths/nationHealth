@@ -36,6 +36,21 @@ class Ehealth
         return self::reference($uuid, ResourceType::LEGAL_ENTITY);
     }
 
+    public static function encounter(string $uuid): self
+    {
+        return self::reference($uuid, ResourceType::ENCOUNTER);
+    }
+
+    public static function patient(string $uuid, bool $unidentified): self
+    {
+        return self::reference($uuid, $unidentified ? ResourceType::PREPERSON : ResourceType::PERSON);
+    }
+
+    public static function composition(string $uuid): self
+    {
+        return self::reference($uuid, ResourceType::COMPOSITION);
+    }
+
     /**
      * Reference to the resource of the given type, identified by its UUID.
      *

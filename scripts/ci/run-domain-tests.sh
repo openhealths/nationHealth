@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run PHPUnit suites owned for:
-# Auth · Employee · Party · Declaration · Equipment · Care Plan · Care Plan Activity · ePrescription · Service Request · Device Request · Healthcare Service
+# Auth · Employee · Party · Declaration · Equipment · Care Plan · Care Plan Activity · ePrescription · Service Request · Device Request · Healthcare Service · Composition
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -90,14 +90,13 @@ DOMAIN_PATHS=(
   tests/Feature/Equipment
 )
 
-# Composition is a later module in the review stack; run its regressions once that slice is present.
-if [[ -f tests/Feature/Composition/CompositionFhirFidelityTest.php ]]; then
+if [[ -d tests/Feature/Composition ]]; then
   DOMAIN_PATHS+=(
-    tests/Feature/Composition/CompositionFhirFidelityTest.php
-    tests/Feature/Composition/CompositionReadRelationsTest.php
-    tests/Feature/Composition/CompositionCreateNewbornTest.php
-    tests/Feature/Composition/CompositionTempDisabilityFormTest.php
-    tests/Feature/Composition/CompositionTempDisabilityCreateTest.php
+    tests/Feature/Composition
+    tests/Unit/Composition
+    tests/Unit/Enums/CompositionEnumsTest.php
+    tests/Unit/Core/EHealthJobPollingTest.php
+    tests/Feature/Person/PersonSearchTest.php
     tests/Feature/Person/PatientRegistryUatTest.php
   )
 fi

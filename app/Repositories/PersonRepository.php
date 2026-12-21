@@ -8,8 +8,12 @@ use App\Core\Arr;
 use App\Models\Person\Person;
 use App\Models\Person\PersonRequest;
 use App\Models\Relations\PersonVerificationDetail;
+use App\Rules\PhoneNumber;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class PersonRepository
@@ -30,6 +34,57 @@ class PersonRepository
     public function getById(int $personId): Person
     {
         return Person::findOrFail($personId);
+    }
+
+    /**
+     * The registry can show local patients without a UUID. The picker needs an eHealth
+     * identifier, so those records must not prevent a remote search.
+     *
+     * @param  array{person: array, names: array, documents: array, phone: ?string}  $filters
+     * @return list<array>
+     */
+    public function search(array $filters, bool $registeredOnly = false): array
+    {
+        return Person::with(['phones', 'names', 'documents'])
+            ->when($registeredOnly, static fn($query) => $query->whereNotNull('uuid'))
+            ->matchingSearch($filters)
+            ->get(['id', 'uuid', 'gender', 'birth_country', 'birth_settlement', 'birth_date', 'tax_id', 'verification_status'])
+            ->toArray();
+    }
+
+    /**
+     * Match the selected eHealth result by UUID. Save a new patient, names and phones together.
+     * For an existing patient, fill only missing details because the search response can be partial.
+     *
+     * @param  array<string, mixed>  $result  Validated snake_case search row with the eHealth UUID in id.
+     * @throws Throwable If local validation or persistence fails, the transaction is rolled back.
+     */
+    public function saveSearchResult(array $result): Person
+    {
+        return DB::transaction(function () use ($result): Person {
+            $person = Person::firstOrCreate(
+                ['uuid' => $result['id']],
+                fn(): array => $this->newPersonAttributes($result),
+            );
+
+            if ($person->wasRecentlyCreated) {
+                $person->names()->createMany(array_map(
+                    static fn(array $name): array => Arr::only(
+                        $name,
+                        ['language', 'first_name', 'last_name', 'second_name', 'no_last_name'],
+                    ),
+                    $result['names'],
+                ));
+                $person->phones()->createMany(array_map(
+                    static fn(array $phone): array => Arr::only($phone, ['type', 'number']),
+                    $result['phones'] ?? [],
+                ));
+            } else {
+                $this->fillMissingSearchData($person, $result);
+            }
+
+            return $person;
+        });
     }
 
     public function searchBySurname(string $surname): array
@@ -134,6 +189,24 @@ class PersonRepository
     }
 
     /**
+     * Run local checks only when firstOrCreate needs to insert a patient. An existing patient
+     * may already own the returned tax ID. The local phone format is stricter than eHealth's.
+     *
+     * @return array<string, mixed> Patient columns only. Names and phones are saved separately.
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    protected function newPersonAttributes(array $result): array
+    {
+        Validator::make($result, [
+            'tax_id' => ['nullable', 'string', Rule::unique(Person::class, 'tax_id')],
+            'names.*.no_last_name' => ['sometimes', 'boolean'],
+            'phones.*.number' => ['required', new PhoneNumber()],
+        ], [], ['phones.*.number' => __('forms.phone_number')])->validate();
+
+        return Arr::only($result, ['birth_date', 'birth_country', 'birth_settlement', 'gender', 'tax_id']);
+    }
+
+    /**
      * Fill in the birthdate and last names the person was stored without. The person search leaves out the values
      * that were not searched for or did not match, so a later search may bring the ones missing so far.
      *
@@ -141,7 +214,7 @@ class PersonRepository
      * @param  array  $personData
      * @return void
      */
-    public function fillMissingSearchData(Person $person, array $personData): void
+    protected function fillMissingSearchData(Person $person, array $personData): void
     {
         if ($person->birthDate === null && !empty($personData['birth_date'])) {
             $person->update(['birth_date' => $personData['birth_date']]);

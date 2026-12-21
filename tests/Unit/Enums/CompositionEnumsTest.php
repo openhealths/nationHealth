@@ -69,7 +69,7 @@ class CompositionEnumsTest extends TestCase
     {
         $this->assertSame(
             ['PRELIMINARY', 'FINAL', 'AMENDED', 'ENTERED_IN_ERROR'],
-            CompositionStatus::values()
+            CompositionStatus::remoteValues(),
         );
     }
 
@@ -85,13 +85,15 @@ class CompositionEnumsTest extends TestCase
     public function status_resolution_returns_null_for_unknown_and_empty_input(): void
     {
         $this->assertNull(CompositionStatus::fromEHealth(null));
+        $this->assertNull(CompositionStatus::fromEHealth('DRAFT'));
         $this->assertNull(CompositionStatus::fromEHealth(''));
         $this->assertNull(CompositionStatus::fromEHealth('SOMETHING_ELSE'));
     }
 
     #[Test]
-    public function only_a_draft_can_be_signed_and_only_a_signed_one_can_be_cancelled(): void
+    public function only_a_preliminary_conclusion_can_be_signed_and_only_a_final_one_can_be_cancelled(): void
     {
+        $this->assertFalse(CompositionStatus::DRAFT->isSignable());
         $this->assertTrue(CompositionStatus::PRELIMINARY->isSignable());
         $this->assertFalse(CompositionStatus::FINAL->isSignable());
 
@@ -106,7 +108,7 @@ class CompositionEnumsTest extends TestCase
     {
         $this->assertSame(
             [CompositionCategory::LIVE_BIRTH],
-            CompositionCategory::forType(CompositionType::NEWBORN)
+            CompositionCategory::forType(CompositionType::NEWBORN),
         );
     }
 
@@ -114,8 +116,8 @@ class CompositionEnumsTest extends TestCase
     public function disability_categories_match_the_dictionary_codes(): void
     {
         $codes = array_map(
-            static fn (CompositionCategory $category) => $category->value,
-            CompositionCategory::forType(CompositionType::TEMP_DISABILITY)
+            static fn(CompositionCategory $category) => $category->value,
+            CompositionCategory::forType(CompositionType::TEMP_DISABILITY),
         );
 
         $this->assertSame(
@@ -131,7 +133,7 @@ class CompositionEnumsTest extends TestCase
                 'PROSTHETIC',
                 'RESTORATION',
             ],
-            $codes
+            $codes,
         );
     }
 
@@ -141,7 +143,7 @@ class CompositionEnumsTest extends TestCase
         foreach (['STILL_BIRTH', 'INDUSTRIAL_ACCIDENT', 'PROSTHETIC_APPLIANCE', 'CARE_OF_SICK_FAMILY_MEMBER'] as $code) {
             $this->assertNull(
                 CompositionCategory::tryFrom($code),
-                "$code is not a COMPOSITION_CATEGORIES value and must not be reintroduced."
+                "$code is not a COMPOSITION_CATEGORIES value and must not be reintroduced.",
             );
         }
     }
@@ -170,35 +172,37 @@ class CompositionEnumsTest extends TestCase
     }
 
     #[Test]
-    public function a_live_birth_conclusion_requires_obstetric_or_paediatric_positions(): void
+    public function authorised_positions_depend_on_the_clinical_category(): void
     {
-        $this->assertSame(
+        $this->assertEqualsCanonicalizing(
             ['P5', 'P6', 'P8', 'P34', 'P103'],
-            CompositionCategory::LIVE_BIRTH->allowedAuthorPositions()
+            CompositionCategory::LIVE_BIRTH->allowedAuthorPositions(),
         );
-        $this->assertSame([], CompositionCategory::SICKNESS->allowedAuthorPositions());
+
+        $this->assertContains('P56', CompositionCategory::SICKNESS->allowedAuthorPositions());
+        $this->assertNotContains('P56', CompositionCategory::PREGNANCY->allowedAuthorPositions());
     }
 
     #[Test]
-    public function a_birth_conclusion_is_filed_against_a_preperson(): void
+    public function type_options_pair_ehealth_codes_with_ukrainian_labels(): void
     {
-        $this->assertSame('preperson', CompositionType::NEWBORN->subjectResource());
-        $this->assertSame('person', CompositionType::TEMP_DISABILITY->subjectResource());
+        app()->setLocale('uk');
+        $this->assertSame([
+            'NEWBORN' => 'Висновок про народження',
+            'TEMP_DISABILITY' => 'Висновок про тимчасову непрацездатність',
+        ], CompositionType::options());
     }
 
     #[Test]
-    public function each_type_defaults_to_its_own_category_and_reason_dictionary(): void
+    public function each_type_has_its_own_cancellation_reason_dictionary(): void
     {
-        $this->assertSame(CompositionCategory::LIVE_BIRTH, CompositionType::NEWBORN->defaultCategory());
-        $this->assertSame(CompositionCategory::SICKNESS, CompositionType::TEMP_DISABILITY->defaultCategory());
-
         $this->assertSame(
             'COMPOSITION_CANCELLATION_REASONS_NEWBORN',
-            CompositionType::NEWBORN->cancellationReasonDictionary()
+            CompositionType::NEWBORN->cancellationReasonDictionary(),
         );
         $this->assertSame(
             'COMPOSITION_CANCELLATION_REASONS_TEMP_DISABILITY',
-            CompositionType::TEMP_DISABILITY->cancellationReasonDictionary()
+            CompositionType::TEMP_DISABILITY->cancellationReasonDictionary(),
         );
     }
 }
