@@ -39,6 +39,7 @@ class EmployeePersonalDataAccessTest extends TestCase
     {
         parent::setUp();
 
+        $this->withoutVite();
         $this->legalEntity = $this->legalEntity();
         $this->instance('legalEntity', $this->legalEntity);
         $this->party = $this->party();

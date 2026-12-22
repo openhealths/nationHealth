@@ -250,8 +250,16 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         $this->assertSame(RevisionStatus::APPLIED, $newer->revision->fresh()->status);
         $this->assertSame(RequestStatus::APPROVED, $older->fresh()->status);
         $this->assertSame(RevisionStatus::OUTDATED, $older->revision->fresh()->status);
-        $this->assertSame(RequestStatus::EXPIRED, $unlisted->fresh()->status);
+        $this->assertSame(RequestStatus::SIGNED, $unlisted->fresh()->status);
         $this->assertSame(RevisionStatus::OUTDATED, $unlisted->revision->fresh()->status);
+
+        app(EmployeeRequestProcessor::class)->processBatch([
+            ['uuid' => $unlisted->uuid, 'status' => 'APPROVED', 'employee_id' => $employee->uuid],
+        ], $legalEntity);
+
+        $this->assertSame(RequestStatus::APPROVED, $unlisted->fresh()->status);
+        $this->assertSame(RevisionStatus::OUTDATED, $unlisted->revision->fresh()->status);
+        $this->assertSame('Новий', $employee->party->fresh()->firstName);
     }
 
     #[Test]
@@ -653,10 +661,10 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         app(EmployeeRequestProcessor::class)->markOlderPendingEditsSuperseded($applied);
 
         $olderFresh = $olderPending->fresh(['revision']);
-        $this->assertSame(RequestStatus::EXPIRED, $olderFresh->status);
-        $this->assertNotNull($olderFresh->appliedAt);
+        $this->assertSame(RequestStatus::NEW, $olderFresh->status);
+        $this->assertNull($olderFresh->appliedAt);
         $this->assertSame(RevisionStatus::OUTDATED, $olderFresh->revision->status);
-        $this->assertSame(RequestStatus::EXPIRED, $sameTimestampOlder->fresh()->status);
+        $this->assertSame(RequestStatus::NEW, $sameTimestampOlder->fresh()->status);
         $this->assertSame(RevisionStatus::OUTDATED, $sameTimestampOlder->revision->fresh()->status);
         foreach ([$sameTimestampNewer, $newerPending, $foreignRequest, $otherRequest, $draft] as $untouched) {
             $this->assertSame(RequestStatus::NEW, $untouched->fresh()->status);

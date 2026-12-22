@@ -20,6 +20,7 @@ use App\Models\MedicalEvents\Sql\Approval;
 use App\Exceptions\MedicalEvents\ApprovalVerificationException;
 use Illuminate\Support\Facades\DB;
 use App\Enums\Employee\RequestStatus;
+use App\Enums\Employee\RevisionStatus;
 use App\Models\Employee\EmployeeRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -84,6 +85,27 @@ readonly class EmployeeRepository
             ->whereLegalEntityId($employee->legalEntityId)
             ->whereNull('uuid')
             ->whereNull('applied_at')
+            ->with('revision')
+            ->latest()
+            ->latest('id')
+            ->get()
+            ->first(fn (EmployeeRequest $request): bool => $this->requestMatchesEmployee($request, $employee));
+    }
+
+    /**
+     * Find the newest request of the position that was sent to eHealth and has no synchronized decision.
+     * Requests superseded by a newer applied request are skipped.
+     *
+     * @param  Employee  $employee
+     * @return EmployeeRequest|null
+     */
+    public function latestSentRequestForEmployee(Employee $employee): ?EmployeeRequest
+    {
+        return EmployeeRequest::whereEmployeeId($employee->id)
+            ->whereLegalEntityId($employee->legalEntityId)
+            ->pendingEhealth()
+            ->whereNotNull('uuid')
+            ->whereRelation('revision', 'status', '!=', RevisionStatus::OUTDATED)
             ->with('revision')
             ->latest()
             ->latest('id')

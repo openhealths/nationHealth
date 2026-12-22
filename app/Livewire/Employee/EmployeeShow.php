@@ -6,6 +6,7 @@ namespace App\Livewire\Employee;
 
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
+use App\Repositories\Repository;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Illuminate\Support\Collection;
@@ -32,6 +33,10 @@ class EmployeeShow extends EmployeeComponent
         $this->employee = $employee;
         $this->employeeId = $employee->id;
         $this->form->hydrate($this->employee);
+
+        if (Repository::employee()->latestSentRequestForEmployee($employee)) {
+            session()->flash('info', __('employees.sent_request_not_synced'));
+        }
     }
 
     public function boot(): void

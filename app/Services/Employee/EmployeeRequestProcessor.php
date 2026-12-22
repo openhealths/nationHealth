@@ -172,6 +172,7 @@ class EmployeeRequestProcessor
      * The request gets applied_at in the application timezone and the COMPLETED sync status;
      * its inserted_at keeps the creation time.
      * A party without UUID in the revision gets the party UUID of the matched eHealth employee.
+     * A request superseded by a newer applied one only gets its status, its content is not applied.
      *
      * @param  EmployeeRequest  $request  The local request entity.
      * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation);
@@ -184,6 +185,16 @@ class EmployeeRequestProcessor
             'request_uuid' => $request->uuid,
             'eHealth_status' => $eHealthData['status'] ?? 'N/A',
         ]);
+
+        if ($request->revision?->status === RevisionStatus::OUTDATED) {
+            $request->update([
+                'status' => LocalStatus::APPROVED,
+                'applied_at' => $this->remoteAppliedAt($eHealthData),
+                'sync_status' => JobStatus::COMPLETED->value,
+            ]);
+
+            return;
+        }
 
         DB::transaction(function () use ($request, $eHealthData) {
             // 1. Prepare Local Data (Source of Truth for content)
@@ -341,8 +352,12 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * After a newer edit is applied, close older still-pending edits for the same employee
-     * in this LE so login/sync cannot re-apply yesterday's phones/documents.
+     * After a newer edit is applied, mark the revisions of older still-pending edits for the same employee
+     * in this LE as outdated so login/sync cannot re-apply yesterday's phones/documents.
+     * The request status stays pending until eHealth returns the actual decision.
+     *
+     * @param  EmployeeRequest  $applied
+     * @return void
      */
     public function markOlderPendingEditsSuperseded(EmployeeRequest $applied): void
     {
@@ -367,10 +382,6 @@ class EmployeeRequestProcessor
             ->get();
 
         foreach ($olderPending as $oldRequest) {
-            $oldRequest->update([
-                'status' => LocalStatus::EXPIRED,
-                'applied_at' => now(),
-            ]);
             $oldRequest->revision?->update(['status' => RevisionStatus::OUTDATED]);
         }
     }
