@@ -176,24 +176,6 @@ class EmployeeImmutableDataTest extends TestCase
         $this->editor('position')->call('save')->assertHasNoErrors();
     }
 
-    #[Test]
-    public function start_date_is_limited_to_one_year_ahead(): void
-    {
-        $form = $this->editor('position')->instance()->form;
-        $rules = $form->rulesForSave($form->getComponent())['startDate'];
-
-        $dates = [
-            '01.01.2099' => false,
-            now()->addYear()->addDay()->format('d.m.Y') => false,
-            now()->addYear()->format('d.m.Y') => true,
-            now()->subYears(5)->format('d.m.Y') => true,
-        ];
-
-        foreach ($dates as $date => $valid) {
-            $this->assertSame($valid, validator(['startDate' => $date], ['startDate' => $rules])->passes(), $date);
-        }
-    }
-
     protected function editor(string $editor): Testable
     {
         return match ($editor) {

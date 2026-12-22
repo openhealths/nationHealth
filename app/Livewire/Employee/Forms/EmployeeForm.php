@@ -128,12 +128,7 @@ class EmployeeForm extends BaseForm
         return [
             'position' => $positionRules,
             'employeeType' => ['required', 'string', Rule::in(array_keys($this->employeeTypes()))],
-            'startDate' => [
-                'bail',
-                'required',
-                new DateFormat(),
-                'before_or_equal:' . now()->addYear()->format(config('app.date_format')),
-            ],
+            'startDate' => ['required', new DateFormat()],
             'endDate' => [
                 'nullable',
                 Rule::when(
