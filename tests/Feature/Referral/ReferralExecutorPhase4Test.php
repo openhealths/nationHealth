@@ -475,7 +475,7 @@ class ReferralExecutorPhase4Test extends TestCase
         $api->shouldReceive('getById')->once()->with($this->person->uuid, $record->uuid)
             ->andReturn($this->remoteResponse($resource));
         $lifecycle = Mockery::mock(ReferralRequestLifecycleService::class);
-        $lifecycle->shouldReceive('takeIntoWork')->once()->with($record->uuid, Mockery::type(Employee::class), $this->person->uuid, Mockery::type('array'))
+        $lifecycle->shouldReceive('takeIntoWork')->once()->with($record->uuid, Mockery::type(Employee::class), $this->person->uuid)
             ->andReturn(['status' => 'active']);
 
         $this->assertTrue($component->selectElectronicReferralByNumber(' 0000111122223333 ', $lifecycle));
@@ -718,10 +718,8 @@ class ReferralExecutorPhase4Test extends TestCase
 
         $mockApi = Mockery::mock(ServiceRequestApi::class)->makePartial();
         $qualifyResponse = Mockery::mock(EHealthResponse::class);
-        $qualifyResponse->shouldReceive('getData')->andReturn([
-            'data' => [
-                ['status' => 'INVALID', 'rejection_reason' => 'limit exceeded'],
-            ],
+        $qualifyResponse->shouldReceive('validate')->andReturn([
+            ['status' => 'INVALID', 'rejection_reason' => 'limit exceeded'],
         ]);
         $mockApi->shouldReceive('qualify')
             ->once()

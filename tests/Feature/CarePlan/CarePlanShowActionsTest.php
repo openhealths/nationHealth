@@ -905,7 +905,7 @@ class CarePlanShowActionsTest extends TestCase
             'allowGroupSelection' => true, 'selectionEvent' => 'care-plan-service-selected',
         ])->set('filterCategory', 'laboratory_procedure')->call('search')
             ->assertSee('Аналіз; вітамін B12')->assertDontSee('Реабілітаційна послуга')
-            ->call('resetFilters')->assertSee('Аналіз; вітамін B12')->assertSee('Реабілітаційна послуга')
+            ->call('resetFilters')->call('toggleGroup', $groupId)->assertSee('Аналіз; вітамін B12')->assertSee('Реабілітаційна послуга')
             ->call('selectService', $groupId)->assertDispatched('care-plan-service-selected', function ($event, $parameters) use ($groupId): bool {
                 return $parameters['service']['id'] === $groupId && $parameters['service']['type'] === 'service_group';
             });

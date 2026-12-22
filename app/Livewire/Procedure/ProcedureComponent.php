@@ -146,8 +146,6 @@ class ProcedureComponent extends Component
 
         $this->dictionaries['eHealth/ICD10_AM/condition_codes'] = $icd10Cache;
 
-        $this->dictionaries['custom/services'] = dictionary()->services()->flattened()->toArray();
-
         $this->dictionaries['eHealth/assistive_products'] = dictionary()->basics()
             ->byName('eHealth/assistive_products')
             ->flattenedChildValues(true)

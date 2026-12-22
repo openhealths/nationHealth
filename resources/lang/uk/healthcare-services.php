@@ -41,6 +41,7 @@ return [
     'available_time_attributes' => [
         'start_time' => 'час відчинення',
         'end_time' => 'час зачинення',
+        'days_of_week' => 'дні тижня',
     ],
     'available_time_days' => [
         'mon' => 'понеділок',

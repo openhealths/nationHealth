@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use App\Models\User;
 use App\Models\License;
 use Livewire\Component;
+use App\Enums\User\LogoutReason;
 use App\Enums\User\Role;
 use App\Rules\TaxId;
 use App\Traits\FormTrait;
@@ -1150,7 +1151,9 @@ abstract class LegalEntity extends Component
      * Handle success response from API request.
      *
      * @param  array  $response  The response from the API request
+     * @param  array  $requestData
      * @return RedirectResponse|Redirector|null
+     * @throws Exception
      */
     protected function handleSuccessResponse(array $response, array $requestData = []): RedirectResponse|Redirector|null
     {
@@ -1187,7 +1190,7 @@ abstract class LegalEntity extends Component
             if (! $this->isOwnerChanged) {
                 Log::info("LegalEntity: New OWNER has been successfully registered!");
 
-                return app(Logout::class)(message: __('forms.le_create_successfully'));
+                return app(Logout::class)(reason: LogoutReason::LEGAL_ENTITY_CREATED);
             }
             Log::info("LegalEntity: New OWNER has been successfully replaced (on the eHEalth's side)!");
 

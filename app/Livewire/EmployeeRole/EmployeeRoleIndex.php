@@ -149,6 +149,17 @@ class EmployeeRoleIndex extends EmployeeRoleComponent
     {
         $this->syncStatus = $this->getSyncStatus();
 
+        // The filters come from the URL, so an invalid one is shown under its field and kept out of the list query
+        try {
+            $this->validate($this->filterValidationRules());
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->validator->getMessageBag());
+            $this->reset(array_keys($exception->validator->failed()));
+            $this->isEHealthSearch = false;
+
+            return;
+        }
+
         if ($this->isEHealthSearch) {
             $this->isEHealthSearch = false;
             $this->applySearchFilters();

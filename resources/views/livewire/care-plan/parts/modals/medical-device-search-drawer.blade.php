@@ -81,6 +81,7 @@
                     <th scope="col" class="px-4 py-3 font-medium">{{ __('care-plan.name') }}</th>
                     <th scope="col" class="px-4 py-3 font-medium">{{ __('care-plan.type') }}</th>
                     <th scope="col" class="px-4 py-3 font-medium">{{ __('care-plan.packaging') }}</th>
+                    <th scope="col" class="px-4 py-3 font-medium">{{ __('care-plan.device_program_participation') }}</th>
                     <th scope="col" class="px-4 py-3 font-medium">{{ __('care-plan.code') }}</th>
                     <th scope="col" class="px-4 py-3 font-medium">{{ __('care-plan.uuid') }}</th>
                     <th scope="col" class="px-4 py-3 text-right font-medium">Дія</th>
@@ -90,6 +91,12 @@
                 @forelse ($searchResults as $device)
                     @php
                         $deviceSelectId = $device['display_uuid'] ?? $device['id'] ?? $device['uuid'] ?? '';
+                        $packagingUnit = $device['packaging']['packaging_unit'] ?? '';
+                        $participants = $deviceProgramId === ''
+                            ? collect()
+                            : collect($device['program_devices'] ?? [])->filter(
+                                static fn (array $participant): bool => ($participant['medical_program_id'] ?? $deviceProgramId) === $deviceProgramId
+                            );
                     @endphp
                     <tr
                         class="hover:bg-gray-50 dark:hover:bg-gray-700/50"
@@ -105,6 +112,26 @@
                         </td>
                         <td class="px-4 py-3 text-gray-500">{{ $device['display_type'] ?? '-' }}</td>
                         <td class="px-4 py-3 text-gray-500">{{ $device['display_packaging'] ?? '-' }}</td>
+                        <td class="px-4 py-3 text-gray-500">
+                            @forelse ($participants as $participant)
+                                <div class="mb-2 last:mb-0">
+                                    <div class="whitespace-nowrap">
+                                        {{ convertToAppDateFormat($participant['start_date'] ?? null) ?: '-' }} –
+                                        {{ convertToAppDateFormat($participant['end_date'] ?? null) ?: __('care-plan.device_participation_open_ended') }}
+                                    </div>
+                                    <div class="text-xs">
+                                        {{ __('care-plan.device_max_daily_count') }}:
+                                        @if (isset($participant['max_daily_count']))
+                                            {{ $participant['max_daily_count'] }} {{ $dictionaries['device_unit'][$packagingUnit] ?? $packagingUnit }}
+                                        @else
+                                            -
+                                        @endif
+                                    </div>
+                                </div>
+                            @empty
+                                -
+                            @endforelse
+                        </td>
                         <td class="px-4 py-3 font-mono text-xs">{{ $device['display_code'] ?? '-' }}</td>
                         <td
                             class="px-4 py-3 font-mono text-xs text-gray-500 dark:text-gray-400"
@@ -124,7 +151,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-4 py-8 text-center text-gray-400 italic">
+                        <td colspan="7" class="px-4 py-8 text-center text-gray-400 italic">
                             @if ($deviceProgramId === '')
                                 {{ __('care-plan.device_search_no_catalog_without_program') }}
                             @elseif (empty($searchQuery) && empty($deviceSearchModelNumber))

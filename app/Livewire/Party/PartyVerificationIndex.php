@@ -13,6 +13,7 @@ use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
@@ -179,7 +180,7 @@ class PartyVerificationIndex extends Component
     }
 
     /**
-     * Adds local party data to the validated eHealth items.
+     * Adds party names to the validated eHealth items: local ones first, the missing ones from eHealth.
      *
      * @param  array<int, array<string, mixed>>  $items
      * @return list<array<string, mixed>>
@@ -191,16 +192,49 @@ class PartyVerificationIndex extends Component
             ->whereHas('employees', fn ($query) => $query->where('legal_entity_id', $this->legalEntity->id))
             ->get()
             ->keyBy('uuid');
+        $missingUuids = array_diff(array_unique(array_column($items, 'party_id')), $parties->keys()->all());
+        $remoteParties = $missingUuids === [] ? collect() : $this->remoteParties($missingUuids);
 
         return collect($items)
             ->map(fn (array $item) => [
                 'employee_id' => $item['employee_id'],
                 'party_id' => $item['party_id'],
-                'party_name' => $parties->get($item['party_id'])?->fullName ?? $item['party_id'],
+                'party_name' => ($parties->get($item['party_id']) ?? $remoteParties->get($item['party_id']))?->fullName,
                 'local_id' => $parties->get($item['party_id'])?->id,
                 'verification_status' => $item['verification_status'],
                 'details' => $item['details'] ?? [],
             ])
             ->all();
+    }
+
+    /**
+     * Requests party names with one Get Employees list request: by party_id for a single party,
+     * otherwise the first page of the legal entity. A party absent in the response stays without a name.
+     *
+     * @param  array<int, string>  $partyUuids
+     * @return Collection<string, Party> Unsaved parties of the legal entity keyed by uuid.
+     */
+    protected function remoteParties(array $partyUuids): Collection
+    {
+        $filters = ['legal_entity_id' => $this->legalEntity->uuid];
+
+        if (count($partyUuids) === 1) {
+            $filters['party_id'] = array_first($partyUuids);
+        }
+
+        try {
+            return collect(EHealth::employee()->getMany($filters)->validate())
+                ->pluck('party')
+                ->mapInto(Party::class)
+                ->keyBy('uuid');
+        } catch (EHealthConnectionException|EHealthResponseException|EHealthValidationException|ValidationException $exception) {
+            Log::error('Party names request for the verification list failed.', [
+                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
+                'legal_entity_id' => $this->legalEntity->id,
+            ]);
+
+            return collect();
+        }
     }
 }

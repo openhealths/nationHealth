@@ -1,12 +1,7 @@
 @use(App\Enums\Preperson\Reason)
 
 <fieldset class="fieldset">
-    <legend class="legend">
-        {{ __('preperson.reason') }}
-    </legend>
-    <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">
-        {{ __('ehealth-marking.reason_note') }}
-    </p>
+    <legend class="legend">{{ __('preperson.reason') }}</legend>
 
     <div class="mb-6 flex flex-col gap-3 rounded-xl border border-red-100 bg-red-50 p-6 dark:border-red-900/30 dark:bg-red-950/20">
         <div class="flex items-center gap-2">
@@ -53,7 +48,7 @@
                     placeholder=" "
                     autocomplete="off"
                 />
-                <label for="ambulanceCardNumber" class="label"> {{ __('preperson.ambulance_card_number') }} </label>
+                <label for="ambulanceCardNumber" class="label"> {{ __('preperson.ambulance_card_number') }} * </label>
                 <button
                     type="button"
                     class="absolute inset-y-0 end-0 flex items-center pe-3 text-gray-400 hover:text-gray-600"
@@ -124,7 +119,7 @@
     <div class="form-row-2" x-show="reason === 'NEWBORN_WITHOUT_CERTIFICATE'" x-cloak>
         <div class="form-group w-full">
             <label for="childBirthTime" class="label">
-                <span>{{ __('preperson.child_birth_time') }}</span>
+                <span>{{ __('preperson.child_birth_time') }} *</span>
             </label>
             <div class="relative w-full">
                 <div class="pointer-events-none absolute inset-y-0 start-0 flex items-center">

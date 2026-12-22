@@ -20,6 +20,11 @@ class ServiceCatalog extends Component
     use WithPagination;
     use FormTrait;
 
+    /**
+     * Number of catalog rows on a page that are still shown expanded after a search.
+     */
+    protected const int EXPANDED_ROWS_LIMIT = 200;
+
     public string $filterCode = '';
     public string $filterName = '';
     public string $filterCategory = '';
@@ -32,6 +37,14 @@ class ServiceCatalog extends Component
     public string $selectionEvent = 'service-selected';
     public array $allowedCategories = [];
     public bool $requestAllowedOnly = false;
+
+    /**
+     * Groups the user has opened (true) or closed (false), by group ID.
+     *
+     * @var array<string, bool>
+     */
+    #[Locked]
+    public array $toggledGroups = [];
 
     public array $dictionaryNames = ['SERVICE_CATEGORY'];
 
@@ -90,6 +103,53 @@ class ServiceCatalog extends Component
         );
     }
 
+    /**
+     * Start from the first page with untouched groups once a filter value changes.
+     *
+     * @param  string  $property
+     * @return void
+     */
+    public function updated(string $property): void
+    {
+        if (str_starts_with($property, 'filter')) {
+            $this->resetPage();
+            $this->toggledGroups = [];
+        }
+    }
+
+    /**
+     * Open or close a catalog group. Only the rows of opened groups are rendered.
+     *
+     * @param  string  $groupId
+     * @return void
+     */
+    public function toggleGroup(string $groupId): void
+    {
+        $this->toggledGroups[$groupId] = !$this->isExpanded($groupId);
+    }
+
+    /**
+     * Whether the content of a catalog group is shown.
+     *
+     * @param  string  $groupId
+     * @return bool
+     */
+    public function isExpanded(string $groupId): bool
+    {
+        return $this->toggledGroups[$groupId] ?? $this->isExpandedByDefault;
+    }
+
+    /**
+     * Whether the found branches are shown expanded: a search narrows the page to a limited number of rows.
+     *
+     * @return bool
+     */
+    #[Computed]
+    public function isExpandedByDefault(): bool
+    {
+        return $this->hasActiveFilters() && $this->countRows($this->services->items()) <= self::EXPANDED_ROWS_LIMIT;
+    }
+
     public function search(): void
     {
         // Reset to first page when searching
@@ -104,14 +164,15 @@ class ServiceCatalog extends Component
             'filterCategory',
             'filterServiceIsActive',
             'filterGroupIsActive',
-            'filterRequestAllowed'
+            'filterRequestAllowed',
+            'toggledGroups'
         ]);
 
         $this->resetPage();
     }
 
     /**
-     * Whether a search or a filter narrows the catalog, so the found branches are shown expanded.
+     * Whether a search or a filter narrows the catalog.
      *
      * @return bool
      */
@@ -123,6 +184,19 @@ class ServiceCatalog extends Component
             || $this->filterServiceIsActive !== ''
             || $this->filterGroupIsActive !== ''
             || $this->filterRequestAllowed !== '';
+    }
+
+    /**
+     * Count the rows of fully expanded catalog nodes.
+     *
+     * @param  array  $items
+     * @return int
+     */
+    private function countRows(array $items): int
+    {
+        return collect($items)->sum(
+            fn (array $item): int => 1 + count($item['services'] ?? []) + $this->countRows($item['groups'] ?? [])
+        );
     }
 
     /**

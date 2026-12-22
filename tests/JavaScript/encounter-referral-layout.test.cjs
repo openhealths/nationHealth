@@ -273,9 +273,9 @@ test('the book opens the reusable service catalog with all filters and expandabl
     await catalog.locator('select').first().waitFor({ state: 'visible' });
     assert.equal(await catalog.locator('select:visible').count(), 3);
     const root = catalog.locator('tr').filter({ hasText: 'Медичні послуги' });
-    await root.locator('button[aria-expanded]').click();
+    assert.equal(await root.locator('button[aria-expanded="true"]').count(), 1);
     const group = catalog.locator('tr').filter({ hasText: 'Діагностичні процедури' }).first();
-    await group.locator('button[aria-expanded]').click();
+    assert.equal(await group.locator('button[aria-expanded="true"]').count(), 1);
     const service = catalog.locator('tr').filter({ hasText: 'Неврологічне обстеження' });
     await service.waitFor({ state: 'visible' });
     assert.match(await service.textContent(), /N0002/);

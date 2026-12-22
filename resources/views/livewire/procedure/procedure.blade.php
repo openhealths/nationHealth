@@ -174,6 +174,7 @@
                 zIndex="50"
             >
                 <livewire:dictionary.service-catalog
+                    lazy
                     :legal-entity="legalEntity()"
                     :selection-mode="true"
                     selection-event="procedure-service-selected"
@@ -282,3 +283,12 @@
         }
     }
 </script>
+
+{{-- The services reach the page once through an @script instead of travelling with the component state --}}
+@unless (Livewire::isLivewireRequest())
+    @script
+        <script>
+            Alpine.store('custom/services', @json(dictionary()->services()->flattened()));
+        </script>
+    @endscript
+@endunless

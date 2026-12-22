@@ -26,6 +26,15 @@
                   });
               },
 
+              {{-- The list keeps a single method, and it may come back empty from the server --}}
+              get authenticationType() {
+                  return this.authenticationMethods[0]?.type ?? '';
+              },
+
+              set authenticationType(type) {
+                  this.authenticationMethods = [{ ...this.authenticationMethods[0], type }];
+              },
+
               get availableAuthMethods() {
                   const allMethods = [
                       {
@@ -61,7 +70,7 @@
         <div class="form-group group">
             <label for="relationType" class="sr-only"> {{ __('forms.authentication') }} </label>
             <select
-                x-model="authenticationMethods[0].type"
+                x-model="authenticationType"
                 x-init="$nextTick(() => (authenticationMethods = JSON.parse(JSON.stringify(authenticationMethods))))"
                 id="relationType"
                 class="input-select peer @error('form.person.authenticationMethods.*.type') input-error @enderror"
@@ -75,6 +84,9 @@
                 </template>
             </select>
 
+            @error('form.person.authenticationMethods')
+                <p class="text-error">{{ $message }}</p>
+            @enderror
             @error('form.person.authenticationMethods.*.type')
                 <p class="text-error">{{ $message }}</p>
             @enderror

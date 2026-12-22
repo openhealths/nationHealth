@@ -1,4 +1,12 @@
-<div x-data="referralIndex($wire)" @if ($pendingCompletions !== []) wire:poll.5s="checkPendingCompletions" @endif>
+<div
+    x-data="referralIndex($wire)"
+    data-livewire-background-actions="checkPendingUsage"
+    @if ($pendingCompletions !== []) wire:poll.5s="checkPendingCompletions" @endif
+>
+    @if ($pendingUsages !== [])
+        <div wire:key="pending-usage-poll" wire:poll.5s="checkPendingUsage"></div>
+    @endif
+
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
 
     <x-header-navigation class="items-start">
@@ -156,6 +164,7 @@
         </div>
     </div>
 
+    @include('livewire.referral.parts.take-into-work-modal')
     @include('livewire.referral.parts.referral-status-modals')
 
     <!-- Cancel Usage Modal -->

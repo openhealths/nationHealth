@@ -755,7 +755,8 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     /**
      * Get all of this user's employees (within the current legal entity) matching any of the given
-     * roles, ordered by role priority (most valuable role first).
+     * roles, ordered by role priority (most valuable role first). A single-role login limits them
+     * to the employees of the login role when that role is one of the given roles.
      *
      * @param  Role  ...$priorityRoles  Ordered role from most valuable to least
      * @return Collection<int, Employee>
@@ -763,6 +764,8 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     protected function getWriterEmployeeCandidates(Role ...$priorityRoles): Collection
     {
         $roleValues = array_map(static fn (Role $role) => $role->value, $priorityRoles);
+        $loginRole = session('single_role_login');
+        $roleValues = in_array($loginRole, $roleValues, true) ? [$loginRole] : $roleValues;
 
         $employees = $this->party?->employees()
             ->whereLegalEntityId(legalEntity()->id)
@@ -773,7 +776,17 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
                     ->orWhereDate('end_date', '>', today())
             )
             ->whereIn('employee_type', $roleValues)
-            ->get(['id', 'uuid', 'party_id', 'employee_type', 'position', 'division_id'])
+            ->get([
+                'id',
+                'uuid',
+                'party_id',
+                'employee_type',
+                'position',
+                'division_id',
+                'division_uuid',
+                'legal_entity_id',
+                'legal_entity_uuid',
+            ])
             ->each(fn (Employee $employee) => $employee->setRelation('party', $this->party));
 
         return ($employees ?? collect())->sortBy(

@@ -9,18 +9,14 @@
         nextKey: 0,
         editingKey: null,
         draft: {},
-        scanName: '',
-        invalidScan: false,
         attempted: false,
         editorOpen: false,
-        smsOpen: false,
-        signatureOpen: false,
         today: '{{ now()->toDateString() }}',
 
         init() {
             this.$watch('documentsOpen', (visible) => {
                 this.resetDraft();
-                if (! visible) this.editorOpen = this.smsOpen = this.signatureOpen = false;
+                if (! visible) this.editorOpen = false;
             });
         },
 
@@ -30,6 +26,7 @@
             const person = relationship.person;
             const identity = person.documents?.[0];
             this.selectedRelationship = {
+                uuid: relationship.uuid,
                 name: person.name,
                 personId: person.uuid,
                 birthDate: person.birthDate,
@@ -55,12 +52,14 @@
         },
 
         get hasChanges() {
-            return this.documentRows.some((row) => row.scanName);
+            const storedRows = this.documentRows.filter((row) => row.original);
+            return this.documentRows.some((row) => row.changed)
+                || storedRows.length < (this.selectedRelationship?.proofDocuments ?? []).length;
         },
 
         resetDraft() {
             this.documentRows = (this.selectedRelationship?.proofDocuments ?? []).map((document, key) => ({
-                key, original: { ...document }, value: { ...document }, scanName: '',
+                key, original: { ...document }, value: { ...document }, changed: false,
             }));
             this.nextKey = this.documentRows.length;
         },
@@ -70,21 +69,29 @@
             const value = row?.value ?? {};
             this.draft = {
                 ...value,
+                // The registry returns a stored number masked, so a document taken over is typed in whole again
+                number: row && ! row.changed ? '' : value.number,
                 issuedAt: value.issuedAt?.split('-').reverse().join('.') ?? '',
                 expirationDate: value.expirationDate?.split('-').reverse().join('.') ?? '',
             };
-            this.scanName = row?.scanName ?? '';
-            this.invalidScan = false;
             this.attempted = false;
             this.editorOpen = true;
         },
 
-        chooseScan(input) {
-            const file = input.files[0];
-            if (! file) return;
-            this.invalidScan = ! /\.jpe?g$/i.test(file.name) || (file.type && file.type !== 'image/jpeg') || file.size > 10 * 1024 * 1024 || ! file.size;
-            this.scanName = this.invalidScan ? '' : file.name;
-            input.value = '';
+        sendDocuments() {
+            // The request replaces all documents of the relationship, so every document left in the table is sent. A
+            // stored one comes back from the registry without its full number and issuer, so if it is kept without
+            // being entered anew it is sent empty and the validation asks to enter it or remove it
+            const documents = this.documentRows.map(({ value, changed }) => (changed ? {
+                type: value.type,
+                number: value.number,
+                issuedBy: value.issuedBy,
+                issuedAt: value.issuedAt.split('-').reverse().join('.'),
+                activeTo: value.expirationDate?.split('-').reverse().join('.') ?? '',
+            } : { type: value.type, number: '', issuedBy: '', issuedAt: '', activeTo: '' }));
+            this.$wire.updateConfidantPersonDocuments(this.selectedRelationship.uuid, documents).then(() => {
+                if (this.$wire.showAuthDrawer) this.documentsOpen = false;
+            });
         },
 
         isoDate(value) {
@@ -101,7 +108,7 @@
 
         get canStage() {
             const { type, number, issuedBy } = this.draft;
-            return Boolean(type && number?.trim() && issuedBy?.trim() && this.datesValid && this.scanName);
+            return Boolean(type && number?.trim() && issuedBy?.trim() && this.datesValid);
         },
 
         stageDocument() {
@@ -113,13 +120,14 @@
                 expirationDate: this.isoDate(this.draft.expirationDate),
             };
             const row = this.documentRows.find((entry) => entry.key === this.editingKey);
-            if (row) Object.assign(row, { value, scanName: this.scanName });
-            else this.documentRows.push({ key: this.nextKey++, original: null, value, scanName: this.scanName });
+            if (row) Object.assign(row, { value, changed: true });
+            else this.documentRows.push({ key: this.nextKey++, original: null, value, changed: true });
             this.editorOpen = false;
         },
 
         undoDocument(row) {
-            if (row.original) Object.assign(row, { value: { ...row.original }, scanName: '' });
+            // A changed stored document gets its stored values back, any other one leaves the request
+            if (row.original && row.changed) Object.assign(row, { value: { ...row.original }, changed: false });
             else this.documentRows = this.documentRows.filter((entry) => entry.key !== row.key);
         }
     }"
@@ -221,7 +229,7 @@
                         <td x-text="row.value.expirationDate?.split('-').reverse().join('.') || '—'"></td>
                         <td class="px-2! align-middle!">
                             <span
-                                x-show="row.scanName"
+                                x-show="row.changed"
                                 :class="row.original
                                     ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
                                     : 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'"
@@ -243,7 +251,6 @@
                                     {{ __('forms.update') }}
                                 </button>
                                 <button
-                                    x-show="row.scanName"
                                     type="button"
                                     class="dropdown-item dropdown-delete border-t border-gray-200 py-3! whitespace-nowrap text-red-600! dark:border-gray-600 dark:text-red-400!"
                                     @click="
@@ -275,7 +282,13 @@
                 <button type="button" class="button-primary-outline-red" @click="resetDraft()">
                     {{ __('patients.document_preview.reset') }}
                 </button>
-                <button type="button" class="button-primary" @click="smsOpen = true">
+                <button
+                    type="button"
+                    class="button-primary"
+                    wire:loading.attr="disabled"
+                    wire:target="updateConfidantPersonDocuments"
+                    @click="sendDocuments()"
+                >
                     {{ __('patients.document_preview.update') }}
                 </button>
             </div>
@@ -285,31 +298,7 @@
             {{ __('forms.back') }}
         </button>
 
+        {{-- The code from the SMS, the scanned copies and the signature are asked by the drawers the request continues in --}}
         @include('livewire.person.parts.drawers.relationship-document-editor')
-
-        <x-patient.sms-verification-drawer
-            model="smsOpen"
-            idPrefix="relationshipDocument"
-            :noTeleport="true"
-            :stopClickPropagation="true"
-            maxWidth="3/5"
-            topClass="top-[57px]"
-            overlayWidth="100%"
-            zIndex="46"
-            :phone="$this->phoneNumber"
-            onBack="smsOpen = false"
-            onConfirm="smsOpen = false; $nextTick(() => { signatureOpen = true; })"
-            onResend="startTimer()"
-        />
-
-        <x-signature-drawer
-            model="signatureOpen"
-            :noTeleport="true"
-            :stopClickPropagation="true"
-            maxWidth="3/5"
-            topClass="top-[57px]"
-            overlayWidth="100%"
-            zIndex="50"
-        />
     </x-dialog-drawer>
 </div>

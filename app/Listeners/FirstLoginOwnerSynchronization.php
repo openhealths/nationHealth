@@ -49,8 +49,11 @@ class FirstLoginOwnerSynchronization implements ShouldQueue
             return;
         }
 
-        // TODO: remove it after testing
-        echo 'First login synchronization started. ' . 'legalEntity:' . $event->legalEntity->id. PHP_EOL;
+        if (app()->runningConsoleCommand('queue:work', 'queue:listen')) {
+            echo '[sync] FirstLoginSync: Started' . PHP_EOL;
+        }
+
+        Log::debug('First login synchronization started', ['legal_entity_id' => $event->legalEntity->id]);
 
         $initialJob = $needsDetailsSync
             ? new LegalEntityDetailsSync(
@@ -83,20 +86,16 @@ class FirstLoginOwnerSynchronization implements ShouldQueue
      */
     public function failed(EHealthUserLogin $event, Throwable $exception): void
     {
-        $errorMessage = "FirstLoginOwnerSyncronization failed for legal entity ID: {$event->legalEntity->id}";
-        $errorDetails = "Error: {$exception->getMessage()}";
+        if (app()->runningConsoleCommand('queue:work', 'queue:listen')) {
+            echo '[sync] FirstLoginSync: Failed' . PHP_EOL;
+        }
 
-        // Log the error
+        $errorMessage = "FirstLoginOwnerSyncronization failed for legal entity ID: {$event->legalEntity->id}";
         Log::error($errorMessage, [
             'legal_entity_id' => $event->legalEntity->id,
             'error_message' => $exception->getMessage(),
             'trace' => $exception->getTraceAsString(),
             'listener' => self::class,
         ]);
-
-        // Output to console
-        echo $errorMessage . PHP_EOL;
-        echo $errorDetails . PHP_EOL;
-        echo "Stack trace: " . $exception->getTraceAsString() . PHP_EOL;
     }
 }

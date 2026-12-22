@@ -836,6 +836,14 @@ class PatientSummary extends BasePatientComponent
         }
 
         $this->loadMergedPersons();
+
+        if ($this->mergedPersons === []) {
+            Session::flash('info', __('preperson.messages.no_merged_persons'));
+
+            return;
+        }
+
+        Session::flash('success', __('preperson.messages.merged_persons_synced'));
     }
 
     /**

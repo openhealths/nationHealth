@@ -119,7 +119,7 @@
                     @if ($relationship['isActive'])
                         <span class="badge-green">{{ __('patients.active_status') }}</span>
                     @else
-                        <span class="badge-dark">{{ __('patients.inactive_status') }}</span>
+                        <span class="badge-red">{{ __('patients.inactive_status') }}</span>
                     @endif
                 </td>
                 <td class="index-table-td-actions">
@@ -139,7 +139,6 @@
                         </button>
                         @if ($relationship['isActive'] && $relationship['uuid'])
                             @can('create', ConfidantPerson::class)
-                                {{-- Hidden until updating relationship documents is sent to the server
                                 <button
                                     type="button"
                                     class="dropdown-item"
@@ -152,16 +151,14 @@
                                     @icon('edit2', 'size-4 shrink-0')
                                     {{ __('patients.representative_preview.update') }}
                                 </button>
-                                --}}
                                 <button
                                     type="button"
                                     class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!"
-                                    data-person-id="{{ $confidant['uuid'] }}"
                                     data-index="{{ $key }}"
                                     @click="
                                         close();
-                                        $wire.selectedConfidantPersonId = $el.dataset.personId;
                                         selectedConfidantIndex = $el.dataset.index;
+                                        confidantPerson = { documentsRelationship: [] };
                                         showDeactivateConfidantPersonDrawer = true;
                                     "
                                 >
@@ -174,7 +171,9 @@
                 </td>
             </tr>
         @endforeach
+        {{-- Keyed by the counts, so that a changed list renders the row anew and its visibility is checked again --}}
         <tr
+            wire:key="confidant-persons-empty-{{ count($confidantPersons) }}-{{ $activeCount }}"
             data-all="{{ count($confidantPersons) }}"
             data-current="{{ $activeCount }}"
             data-expired="{{ count($confidantPersons) - $activeCount }}"
@@ -193,7 +192,8 @@
                 @click="
                     resetForm();
                     resetSearchFilters();
-                    confidantPerson.documentsRelationship = [];
+                    confidantPerson = { documentsRelationship: [] };
+                    $wire.set('invalidPersonId', null, false);
                     showConfidantPersonDrawer = true;
                 "
             >

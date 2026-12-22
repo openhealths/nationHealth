@@ -25,6 +25,7 @@ final class PersonErrorTranslator extends BaseErrorTranslator
             'Must contain required item' => __('patients.api_errors.required_item_missing'),
             'Person can have only new passport NATIONAL_ID or old PASSPORT' => __('patients.api_errors.national_id_or_passport_only'),
             'Person not found' => __('patients.api_errors.person_not_found'),
+            'Person is not active' => __('patients.api_errors.person_not_active'),
             'Such person exists. Update this person' => __('patients.api_errors.person_already_exists'),
             'Incorrect person age for such an action' => __('patients.api_errors.person_age_not_allowed'),
             'Person that logged in, person that is changed and person that sign should be the same' => __('patients.api_errors.logged_changed_signed_person_mismatch'),
@@ -32,6 +33,7 @@ final class PersonErrorTranslator extends BaseErrorTranslator
             'This fiduciary person is present more than {count} times in the system' => __('patients.api_errors.third_person_limit_exceeded'),
             "Such person can't be updated. Deduplication update score is lower than system value (less changes should be made)" => __('patients.api_errors.deduplication_update_score_too_low'),
             'This phone number is present more than {count} times in the system' => __('patients.api_errors.phone_number_limit_exceeded'),
+            "Person's phone number is present more than {count} times in the system" => __('patients.api_errors.phone_number_limit_exceeded'),
             "Phone number doesn't belong to third person" => __('patients.api_errors.phone_number_not_of_third_person'),
             "Such person id is already used in existing person's authorization methods" => __('patients.api_errors.person_id_used_in_authentication_methods'),
             'Your scope does not allow to access this resource. Missing allowances: person:read' => __('patients.api_errors.person_read_not_allowed'),
@@ -65,6 +67,7 @@ final class PersonErrorTranslator extends BaseErrorTranslator
             'One and only one residence address is required' => __('patients.api_errors.single_residence_address_required'),
             'Confidant person is mandatory for minor patients' => __('patients.api_errors.confidant_person_required_for_minor'),
             'Confidant can not be submitted for person who has document that proves legal capacity' => __('patients.api_errors.confidant_prohibited_for_legally_capable_person'),
+            "Confidant person must have active authentication method with type 'OTP'" => __('patients.confidant_person_has_no_otp_auth_method'),
             'Invalid relationship document type for person' => __('validation.custom.person.invalid_relationship_document_for_age'),
             'Your scope does not allow to access this resource. Missing allowances: person_request:write' => __('patients.api_errors.person_request_write_not_allowed'),
             'Person request not found' => __('patients.api_errors.person_request_not_found'),
@@ -85,7 +88,7 @@ final class PersonErrorTranslator extends BaseErrorTranslator
             'Verification reason ({reason}) is not allowed for person DRACS death status' => __('patients.api_errors.verification_reason_not_allowed_for_death_status'),
             'Death date must not be in the future' => __('patients.api_errors.death_date_in_future'),
             'Death date must not be present with MANUAL_NOT_CONFIRMED verification_reason' => __('patients.api_errors.death_date_with_manual_not_confirmed'),
-            'Your scope does not allow to access this resource. Missing allowances: person_verification:read' => __('patients.api_errors.person_verification_read_not_allowed')
+            'Your scope does not allow to access this resource. Missing allowances: person_verification:read' => __('patients.api_errors.person_verification_read_not_allowed'),
         ];
     }
 }

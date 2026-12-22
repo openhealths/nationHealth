@@ -189,12 +189,17 @@ class PrepersonPolicy
     }
 
     /**
-     * Determine whether the user can create medical events for prepersons. Only the roles that create and update
+     * Determine whether the user can create medical events for the preperson. Only the roles that create and update
      * prepersons create them, others only view the medical events.
      */
-    public function createMedicalEvents(User $user): Response
+    public function createMedicalEvents(User $user, Preperson $preperson): Response
     {
         if (!$this->hasWriteRole($user)) {
+            return Response::denyWithStatus(404);
+        }
+
+        // An inactive preperson, whose death is registered or who was deactivated without medical data, takes no new data
+        if ($preperson->status !== PrepersonStatus::ACTIVE) {
             return Response::denyWithStatus(404);
         }
 

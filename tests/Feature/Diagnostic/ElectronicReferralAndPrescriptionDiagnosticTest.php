@@ -324,6 +324,7 @@ class ElectronicReferralAndPrescriptionDiagnosticTest extends TestCase
     {
         $response = Mockery::mock(EHealthResponse::class);
         $response->shouldReceive('getData')->andReturn($data);
+        $response->shouldReceive('validate')->andReturn($data);
 
         return $response;
     }

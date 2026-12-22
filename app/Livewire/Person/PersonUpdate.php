@@ -34,6 +34,14 @@ class PersonUpdate extends PersonComponent
     public string $uuid;
 
     /**
+     * Tax number the patient record already has, which the update cannot change.
+     *
+     * @var string|null
+     */
+    #[Locked]
+    public ?string $recordedTaxId = null;
+
+    /**
      * List of available auth methods.
      *
      * @var array
@@ -101,6 +109,7 @@ class PersonUpdate extends PersonComponent
      */
     public string $alias = '';
 
+    #[Locked]
     public string $confidantPersonRelationshipRequestId;
 
     /**
@@ -135,6 +144,7 @@ class PersonUpdate extends PersonComponent
      *
      * @var array
      */
+    #[Locked]
     public array $approvedData;
 
     /**
@@ -149,6 +159,7 @@ class PersonUpdate extends PersonComponent
         $this->canManageConfidantRelationships = true;
         $this->personId = $person->id;
         $this->uuid = $person->uuid;
+        $this->recordedTaxId = $person->taxId;
         $this->baseMount();
 
         // Updating a person sends the request straight from the form, it has no leaflet step to answer this on
@@ -218,12 +229,14 @@ class PersonUpdate extends PersonComponent
         $this->form->person['id'] = $this->uuid;
 
         try {
-            $validated = $this->form->validate($this->form->rulesForUpdate());
+            $validated = $this->form->validate($this->form->rulesForUpdate($this->recordedTaxId));
             $this->formKey++;
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setAddressAwareErrorBag($exception);
             $this->formKey++;
+            // Return the user to the form, where the invalid data is corrected
+            $this->showAuthMethodModal = false;
 
             return;
         }
@@ -233,6 +246,8 @@ class PersonUpdate extends PersonComponent
             $response = EHealth::personRequest()->create($this->withoutSettlementTypes($validated));
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when updating a person request');
+            // Return the user to the form, where the data rejected by eHealth is corrected
+            $this->showAuthMethodModal = false;
 
             return;
         }

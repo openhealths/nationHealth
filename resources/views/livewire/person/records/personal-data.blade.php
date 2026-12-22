@@ -9,6 +9,7 @@
 @use('App\Enums\Person\AuthenticationMethod')
 @use('App\Enums\Person\AuthStep')
 @use('App\Enums\Person\Gender')
+@use('App\Enums\Person\ConfidantPersonRelationshipRequestAction')
 @use('App\Enums\Person\ConfidantPersonRelationshipRequestStatus')
 @use('Carbon\Carbon')
 
@@ -32,7 +33,7 @@
                     style="margin: 0 !important"
                 >
                     {{ __('forms.actions') }}
-                    @icon('menu', 'w-4 h-4')
+                    @icon('menu', 'size-4')
                 </button>
 
                 <div
@@ -52,7 +53,7 @@
                                 href="{{ route('declaration.create', [legalEntity(), 'person' => $personId]) }}"
                                 class="dropdown-item"
                             >
-                                @icon('file-text', 'w-4 h-4 shrink-0')
+                                @icon('file-text', 'size-4 shrink-0')
                                 {{ __('patients.sign_declaration') }}
                             </a>
                         @endcan
@@ -61,7 +62,7 @@
                                 href="{{ route('diagnostic-report.create', [legalEntity(), 'person' => $personId]) }}"
                                 class="dropdown-item"
                             >
-                                @icon('activity', 'w-4 h-4 shrink-0')
+                                @icon('activity', 'size-4 shrink-0')
                                 {{ __('diagnostic-reports.create') }}
                             </a>
                         @endcan
@@ -70,7 +71,7 @@
                                 href="{{ route('procedure.create', [legalEntity(), 'person' => $personId]) }}"
                                 class="dropdown-item"
                             >
-                                @icon('settings', 'w-4 h-4 shrink-0')
+                                @icon('settings', 'size-4 shrink-0')
                                 {{ __('procedures.create') }}
                             </a>
                         @endcan
@@ -79,7 +80,7 @@
                                 href="{{ route('persons.episodes.create', [legalEntity(), 'person' => $personId]) }}"
                                 class="dropdown-item"
                             >
-                                @icon('book', 'w-4 h-4 shrink-0')
+                                @icon('book', 'size-4 shrink-0')
                                 {{ __('episodes.create') }}
                             </a>
                         @endcan
@@ -88,7 +89,7 @@
                                 href="{{ route('persons.encounters.create', [legalEntity(), 'person' => $personId, 'type' => 'discharge']) }}"
                                 class="dropdown-item"
                             >
-                                @icon('hospital-bed', 'w-4 h-4 shrink-0')
+                                @icon('hospital-bed', 'size-4 shrink-0')
                                 {{ __('patients.discharge_patient') }}
                             </a>
                         @endcan
@@ -97,7 +98,7 @@
                                 href="{{ route('persons.encounters.create', [legalEntity(), 'person' => $personId, 'type' => 'hospitalization_refusal']) }}"
                                 class="dropdown-item"
                             >
-                                @icon('cancel', 'w-4 h-4 shrink-0')
+                                @icon('cancel', 'size-4 shrink-0')
                                 {{ __('patients.hospitalization_refusal') }}
                             </a>
                         @endcan
@@ -177,7 +178,6 @@
                  $wire.form.phoneNumber = '';
                  $wire.form.documentType = '';
                  $wire.form.documentNumber = '';
-                 $wire.confidantPerson = [];
              },
              editDocument(index) {
                  if (! this.confidantPerson?.documentsRelationship) {
@@ -287,7 +287,7 @@
                                     wire:loading.attr="disabled"
                                     wire:target="syncPersonDataFromEHealth"
                                 >
-                                    @icon('refresh', 'w-4 h-4')
+                                    @icon('refresh', 'size-4')
                                     <span>{{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}</span>
                                 </button>
                             @endcan
@@ -584,7 +584,7 @@
                                         wire:loading.attr="disabled"
                                         wire:target="syncPersonDataFromEHealth"
                                     >
-                                        @icon('refresh', 'w-4 h-4')
+                                        @icon('refresh', 'size-4')
                                         <span>{{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}</span>
                                     </button>
                                 @endcan
@@ -689,7 +689,7 @@
                                         style="margin: 0 !important"
                                         wire:click.prevent="openEmergencyContactModal"
                                     >
-                                        @icon('phone', 'w-4 h-4')
+                                        @icon('phone', 'size-4')
                                         <span>{{ __('patients.emergency_contact_request.get_contact') }}</span>
                                     </button>
                                 @endcan
@@ -703,7 +703,7 @@
                                         wire:loading.attr="disabled"
                                         wire:target="syncPersonDataFromEHealth"
                                     >
-                                        @icon('refresh', 'w-4 h-4')
+                                        @icon('refresh', 'size-4')
                                         <span>{{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}</span>
                                     </button>
                                 @endcan
@@ -837,7 +837,7 @@
                                         class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
                                         style="margin: 0 !important"
                                     >
-                                        @icon('refresh', 'w-4 h-4')
+                                        @icon('refresh', 'size-4')
                                         <span>{{ __('patients.sync_requests') }}</span>
                                     </button>
                                 </div>
@@ -880,11 +880,7 @@
                                                             </span>
                                                         </td>
                                                         <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                            @if (empty($req['action']))
-                                                                -
-                                                            @else
-                                                                {{ $req['action'] === 'INSERT' ? __('patients.activate_relationship') : __('patients.deactivate_relationship') }}
-                                                            @endif
+                                                            {{ ConfidantPersonRelationshipRequestAction::tryFrom($req['action'] ?? '')?->label() ?? '-' }}
                                                         </td>
                                                         <td class="td-input align-top font-medium text-gray-900 dark:text-white">
                                                             {{ $req['channel'] === 'MIS' ? __('patients.mis_system') : $req['channel'] }}
@@ -976,7 +972,7 @@
                             wire:click.prevent="syncAuthMethods"
                             style="margin: 0 !important"
                         >
-                            @icon('refresh', 'w-4 h-4')
+                            @icon('refresh', 'size-4')
                             <span>{{ __('patients.sync_auth_methods') }}</span>
                         </button>
                     </div>
@@ -1146,14 +1142,14 @@
                                                     </div>
                                                 </div>
                                             @endforeach
-                                            @if (!empty($method['confidantPerson']['phones']))
+                                            @if (!empty($method['confidantPerson']['phoneNumber']))
                                                 <div class="form-group group">
                                                     <input
                                                         type="text"
                                                         class="peer input"
                                                         placeholder=" "
                                                         readonly
-                                                        value="{{ $method['confidantPerson']['phones']['number'] ?? '-' }}"
+                                                        value="{{ $method['confidantPerson']['phoneNumber'] }}"
                                                     />
                                                     <label class="label">{{ __('forms.phone') }}</label>
                                                 </div>
@@ -1172,6 +1168,15 @@
                     @endif
 
                     @can('update', AuthenticationMethodModel::class)
+                        @if ($this->hasActiveConfidant())
+                            <div class="mt-4 flex items-start rounded-lg bg-gray-100 p-4 dark:bg-slate-800">
+                                @icon('alert-circle', 'w-5 h-5 text-gray-700 dark:text-gray-300 mr-3 mt-0.5')
+                                <p class="text-sm text-gray-800 dark:text-gray-200">
+                                    {{ __('patients.incapacitated_third_person_only') }}
+                                </p>
+                            </div>
+                        @endif
+
                         <div class="relative mt-4" x-data="{ openAdd: false }" @click.outside="openAdd = false">
                             @if ($this->canAddSelfAuthenticationMethod() || $this->canAddThirdPersonAuthenticationMethod())
                                 <button
@@ -1179,7 +1184,7 @@
                                     type="button"
                                     class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
                                 >
-                                    @icon('plus', 'w-4 h-4')
+                                    @icon('plus', 'size-4')
                                     <span>{{ __('patients.add_authentication_method') }}</span>
                                 </button>
                             @endif

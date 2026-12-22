@@ -27,47 +27,31 @@
                             <td class="td-input" x-text="doc.issuedAt"></td>
                             <td class="td-input" x-text="doc.activeTo || '-'"></td>
                             <td class="td-input text-center">
-                                <div
-                                    class="relative"
-                                    x-data="{ openDropdown: false }"
-                                    @click.outside="openDropdown = false"
-                                >
-                                    <button @click="openDropdown = ! openDropdown" type="button" class="cursor-pointer">
-                                        @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                    </button>
-
-                                    <div
-                                        x-show="openDropdown"
-                                        x-transition
-                                        x-cloak
-                                        class="absolute right-0 z-10 w-36 rounded border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
+                                {{-- The menu floats above the scrolled table, so it is not cut off on the last row --}}
+                                <x-patient.record-actions>
+                                    <button
+                                        type="button"
+                                        class="dropdown-item"
+                                        @click="
+                                            close();
+                                            editDocument(index);
+                                        "
                                     >
-                                        <div class="py-1">
-                                            <button
-                                                type="button"
-                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                @click="
-                                                    editDocument(index);
-                                                    openDropdown = false;
-                                                "
-                                            >
-                                                @icon('edit', 'w-4 h-4')
-                                                {{ __('forms.edit') }}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-gray-50 dark:text-red-400 dark:hover:bg-gray-600"
-                                                @click="
-                                                    confidantPerson.documentsRelationship.splice(index, 1);
-                                                    openDropdown = false;
-                                                "
-                                            >
-                                                @icon('delete', 'w-4 h-4')
-                                                {{ __('forms.delete') }}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
+                                        @icon('edit', 'size-4 shrink-0')
+                                        {{ __('forms.edit') }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="dropdown-item dropdown-delete text-red-600! dark:text-red-400!"
+                                        @click="
+                                            close();
+                                            confidantPerson.documentsRelationship.splice(index, 1);
+                                        "
+                                    >
+                                        @icon('delete', 'size-4 shrink-0')
+                                        {{ __('forms.delete') }}
+                                    </button>
+                                </x-patient.record-actions>
                             </td>
                         </tr>
                     </template>

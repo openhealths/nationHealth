@@ -7,6 +7,7 @@ namespace Tests\Feature\LegalEntity;
 use App\Classes\eHealth\Api\LegalEntity as LegalEntityApi;
 use App\Classes\eHealth\Api\License as LicenseApi;
 use App\Classes\eHealth\EHealthResponse;
+use App\Enums\User\LogoutReason;
 use App\Jobs\LegalEntityDetailsSync;
 use App\Livewire\Actions\Logout;
 use App\Livewire\LegalEntity\CreateLegalEntity;
@@ -186,6 +187,9 @@ class LegalEntityLicenseActivityTest extends TestCase
         return $cases;
     }
 
+    /**
+     * @return void
+     */
     public function test_reregistration_without_activity_keeps_it_empty_after_repeated_license_sync(): void
     {
         $primary = $this->entity->licenses()->create($this->licenseData('Попередній напрям діяльності'));
@@ -207,7 +211,8 @@ class LegalEntityLicenseActivityTest extends TestCase
         $component->shouldReceive('createUser')->once()->andReturn(new User());
         $component->shouldReceive('createEmployeeRequest')->once()->andReturnNull();
         $logout = Mockery::mock(Logout::class);
-        $logout->shouldReceive('__invoke')->once()->andReturnNull();
+        $logout->shouldReceive('__invoke')->once()->with(true, LogoutReason::LEGAL_ENTITY_CREATED)
+            ->andReturn(redirect()->route('mis.login'));
         $this->instance(Logout::class, $logout);
 
         // Keep the real creation response handling and persistence; stub external signing and owner setup.

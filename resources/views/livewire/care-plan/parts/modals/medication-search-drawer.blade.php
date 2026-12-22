@@ -30,7 +30,7 @@
         {{-- Action Buttons --}}
         <div class="mb-6 flex flex-wrap gap-2">
             <x-buttons.search />
-            <button type="button" wire:click="$set('searchQuery', '')" class="button-primary-outline-red">
+            <button type="button" wire:click="resetMedicationSearch" class="button-primary-outline-red">
                 {{ __('forms.reset_all_filters') }}
             </button>
             <x-buttons.additional-filters @click="showFilter = ! showFilter" />
@@ -39,49 +39,102 @@
         {{-- Filters --}}
         <div x-show="showFilter" x-cloak x-transition class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div class="form-group group">
-                <label class="label"> {{ __('care-plan.inn_name') }} </label>
-                <select class="input-select peer w-full">
-                    <option selected value="">{{ __('care-plan.medication_search_placeholder') }}</option>
-                </select>
+                <input
+                    type="text"
+                    id="medicationFilterInnmName"
+                    class="input peer w-full"
+                    placeholder=" "
+                    autocomplete="off"
+                    wire:model="medicationFilters.innm_name"
+                />
+                <label for="medicationFilterInnmName" class="label">{{ __('care-plan.inn_name') }}</label>
             </div>
             <div class="form-group group">
-                <label class="label"> {{ __('care-plan.atc_code') }} </label>
-                <select class="input-select peer w-full">
-                    <option selected value="">{{ __('care-plan.code') }}</option>
+                <select
+                    id="medicationFilterAtcCode"
+                    class="input-select peer w-full"
+                    wire:model="medicationFilters.medication_code_atc"
+                >
+                    <option value="">{{ __('forms.select') }}</option>
+                    @foreach (config('ehealth.medications_atc_code') as $code)
+                        <option value="{{ $code }}">{{ $code }}</option>
+                    @endforeach
                 </select>
+                <label for="medicationFilterAtcCode" class="label">{{ __('care-plan.atc_code') }}</label>
             </div>
             <div class="form-group group">
-                <label class="label"> {{ __('care-plan.dosage_form') }} </label>
-                <select class="input-select peer w-full">
-                    <option selected value="">{{ __('care-plan.tablets') }}</option>
+                <select
+                    id="medicationFilterForm"
+                    class="input-select peer w-full"
+                    wire:model="medicationFilters.innm_dosage_form"
+                >
+                    <option value="">{{ __('forms.select') }}</option>
+                    @foreach ($dictionaries['MEDICATION_FORM'] ?? [] as $code => $name)
+                        <option value="{{ $code }}">{{ $name }}</option>
+                    @endforeach
                 </select>
+                <label for="medicationFilterForm" class="label">{{ __('care-plan.release_form') }}</label>
             </div>
             <div class="form-group group">
-                <label class="label"> {{ __('care-plan.prescription_form_type') }} </label>
-                <select class="input-select peer w-full">
-                    <option selected value="">{{ __('care-plan.type') }}</option>
+                <select
+                    id="medicationFilterBlankType"
+                    class="input-select peer w-full"
+                    wire:model="medicationFilters.mr_blank_type"
+                >
+                    <option value="">{{ __('forms.select') }}</option>
+                    @foreach ($dictionaries['MR_BLANK_TYPES'] ?? [] as $code => $name)
+                        <option value="{{ $code }}">{{ $name }}</option>
+                    @endforeach
                 </select>
+                <label for="medicationFilterBlankType" class="label">{{ __('care-plan.prescription_form_type') }}</label>
             </div>
         </div>
     </form>
 
     {{-- Results --}}
     <div class="mb-6 space-y-4">
-        @forelse ($searchResults as $drug)
-            <fieldset class="fieldset">
-                <legend class="legend">{{ $drug['name'] ?? 'Лікарський засіб' }}</legend>
+        @forelse (array_filter($searchResults, static fn (array $result): bool => isset($result['ingredients'])) as $drug)
+            @php
+                $units = $dictionaries['MEDICATION_UNIT'] ?? [];
+                $ingredients = collect($drug['ingredients'])->sortByDesc('is_primary');
+                $unit = $ingredients->first()['dosage']['denumerator_unit'];
+                $form = $drug['form'] ?? '';
+                $blankType = $drug['mr_blank_type'] ?? '';
+            @endphp
+            <fieldset class="fieldset" wire:key="medication-search-{{ $drug['id'] }}">
+                <legend class="legend">{{ $drug['name'] }}</legend>
 
                 <div class="mb-4 space-y-1 text-sm text-gray-700 dark:text-gray-300">
+                    <div>
+                        <span class="text-gray-500">{{ __('care-plan.inn_name') }}:</span>
+                        <ul>
+                            @foreach ($ingredients as $ingredient)
+                                @php
+                                    $dosage = $ingredient['dosage'];
+                                    $strength = $dosage['numerator_value'] . ' ' . ($units[$dosage['numerator_unit']] ?? $dosage['numerator_unit']);
+                                    $perUnit = $dosage['denumerator_value'] . ' ' . ($units[$dosage['denumerator_unit']] ?? $dosage['denumerator_unit']);
+                                @endphp
+                                <li>
+                                    {{ $ingredient['name'] }}, {{ $strength }} / {{ $perUnit }}
+                                    @if ($ingredient['is_primary'])
+                                        ({{ __('care-plan.primary_ingredient') }})
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
                     <p>
-                        <span class="text-gray-500">{{ __('care-plan.inn_basic') }}:</span>
-                        {{ $drug['innm_name'] ?? 'МНН відсутнє' }}
+                        <span class="text-gray-500">{{ __('care-plan.release_form') }}:</span>
+                        {{ ($dictionaries['MEDICATION_FORM'][$form] ?? $form) ?: '-' }}
                     </p>
                     <p>
-                        <span class="text-gray-500">{{ __('care-plan.dosage_form') }}:</span>
-                        {{ $drug['dosage_form'] ?? 'Форма випуску відсутня' }}
+                        <span class="text-gray-500">{{ __('care-plan.prescription_form_type') }}:</span>
+                        {{ ($dictionaries['MR_BLANK_TYPES'][$blankType] ?? $blankType) ?: '-' }}
                     </p>
-                    <p><span class="text-gray-500">Код АТХ:</span> {{ $drug['medication_code_atc'] ?? '-' }}</p>
-                    <p><span class="text-gray-500">Одиниця виміру:</span> {{ $drug['package_unit'] ?? '-' }}</p>
+                    <p>
+                        <span class="text-gray-500">{{ __('care-plan.medication_unit') }}:</span>
+                        {{ $units[$unit] ?? $unit }}
+                    </p>
                 </div>
 
                 <button
@@ -94,10 +147,10 @@
             </fieldset>
         @empty
             <div class="py-8 text-center text-gray-400 italic">
-                @if (empty($searchQuery))
-                    Введіть запит для пошуку лікарських засобів
+                @if (blank($searchQuery) && array_filter($medicationFilters) === [])
+                    {{ __('care-plan.medication_search_prompt') }}
                 @else
-                    Нічого не знайдено за запитом "{{ $searchQuery }}"
+                    {{ __('care-plan.medication_search_no_results') }}
                 @endif
             </div>
         @endforelse

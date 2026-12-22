@@ -25,7 +25,9 @@
                                 id="isInformed"
                                 class="default-checkbox"
                             />
-                            <label class="default-p" for="isInformed"> {{ __('patients.informed') }} </label>
+                            <label class="default-p" for="isInformed">
+                                {{ __('patients.process_disclosure_data_consent') }}
+                            </label>
                         </div>
                     </div>
 

@@ -31,7 +31,6 @@
             equipmentOptions: @js($equipmentOptions),
             diagnosticReportEmployees: @js($employees),
             diagnosticReportCategoriesDictionary: $wire.dictionaries['eHealth/diagnostic_report_categories'],
-            servicesDictionary: $wire.dictionaries['custom/services'],
             openServiceCatalog: false,
             selectedServiceFromCatalog: null,
             showSignatureModal: false,
@@ -163,6 +162,7 @@
                 zIndex="50"
             >
                 <livewire:dictionary.service-catalog
+                    lazy
                     :legal-entity="legalEntity()"
                     :selection-mode="true"
                     selection-event="diagnostic-report-service-selected"
@@ -289,3 +289,12 @@
         }
     }
 </script>
+
+{{-- The services reach the page once through an @script instead of travelling with the component state --}}
+@unless (Livewire::isLivewireRequest())
+    @script
+        <script>
+            Alpine.store('custom/services', @json(dictionary()->services()->flattened()));
+        </script>
+    @endscript
+@endunless

@@ -179,7 +179,7 @@ class ProcedureEdit extends ProcedureComponent
             return '';
         }
 
-        $services = collect($this->dictionaries['custom/services'] ?? []);
+        $services = dictionary()->services()->flattened();
         $procedureCategories = array_keys($this->dictionaries['eHealth/procedure_categories'] ?? []);
         $service = $services->firstWhere('id', $referral->serviceId);
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Auth\SessionBinder;
+use App\Enums\User\LogoutReason;
 use App\Livewire\Actions\Logout;
 use App\Models\User;
 use Closure;
@@ -22,7 +23,8 @@ class EnsureSingleSession
     }
 
     /**
-     * Terminate the session as soon as it stops being the only one bound to the user.
+     * Terminate the session as soon as it stops being the only one bound to the user
+     * and report the reason for a forced logout.
      *
      * @param  Request  $request
      * @param  Closure  $next
@@ -50,7 +52,7 @@ class EnsureSingleSession
             'user_agent' => $request->userAgent()
         ]);
 
-        return $logout()->with('error', __('auth.session_terminated'));
+        return $logout(reason: LogoutReason::SESSION_TERMINATED);
     }
 
     /**

@@ -11,6 +11,8 @@
         showRegisterDeathModal: false,
         showRegisterDeathDateModal: false,
         deathPrepersonId: null,
+        showDeleteDraftModal: false,
+        deleteDraftId: null,
         editSnapshot: null,
         openEdit(id) {
             this.$wire.startEdit(id).then(() => {
@@ -54,7 +56,7 @@
                             type="text"
                             name="searchId"
                             id="searchId"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             autocomplete="off"
                         />
@@ -67,7 +69,7 @@
                             type="text"
                             name="searchName"
                             id="searchName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             autocomplete="off"
                         />
@@ -82,7 +84,7 @@
                                 type="text"
                                 name="searchBirthDate"
                                 id="searchBirthDate"
-                                class="datepicker-input with-leading-icon input peer"
+                                class="datepicker-input with-leading-icon peer input"
                                 placeholder=" "
                                 autocomplete="off"
                             />
@@ -159,7 +161,7 @@
                                 @icon('file-lines', 'w-4 h-4')
                                 <span class="text-sm">{{ __('patients.view_record') }}</span>
                             </a>
-                            @if (Auth::user()->can('createMedicalEvents', Preperson::class) && Auth::user()->can('create', Encounter::class))
+                            @if (Auth::user()->can('createMedicalEvents', $preperson) && Auth::user()->can('create', Encounter::class))
                                 <a
                                     href="{{ route('prepersons.encounters.create', [legalEntity(), $preperson->id]) }}"
                                     class="flex cursor-pointer items-center gap-1.5 font-medium text-blue-600 hover:text-blue-800"
@@ -168,7 +170,7 @@
                                     <span class="text-sm">{{ __('encounters.start') }}</span>
                                 </a>
                             @endif
-                            @if (Auth::user()->can('createMedicalEvents', Preperson::class) && Auth::user()->can('create', Episode::class))
+                            @if (Auth::user()->can('createMedicalEvents', $preperson) && Auth::user()->can('create', Episode::class))
                                 <a
                                     href="{{ route('prepersons.episodes.create', [legalEntity(), $preperson->id]) }}"
                                     class="flex cursor-pointer items-center gap-1.5 font-medium text-blue-600 hover:text-blue-800"
@@ -263,7 +265,7 @@
                                                     @can('delete', $preperson)
                                                         <button
                                                             type="button"
-                                                            wire:click="deleteDraft({{ $preperson->id }})"
+                                                            @click="openDropdown = false; deleteDraftId = {{ $preperson->id }}; showDeleteDraftModal = true"
                                                             class="dropdown-button !flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20"
                                                         >
                                                             @icon('trash', 'w-4 h-4')
@@ -304,6 +306,7 @@
 
     @include('livewire.preperson.modals.register-death')
     @include('livewire.preperson.modals.register-death-date')
+    @include('livewire.preperson.modals.delete-draft')
 
     <livewire:components.x-message :key="now()->timestamp" />
 </div>

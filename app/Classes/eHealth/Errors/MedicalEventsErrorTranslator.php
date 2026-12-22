@@ -160,6 +160,8 @@ final class MedicalEventsErrorTranslator extends BaseErrorTranslator
             'Employee does not related to user' => __('medical-events.api_errors.employee_not_related_to_user'),
             'You can assign service request only to your legal entity' => __('medical-events.api_errors.service_request_assign_own_legal_entity_only'),
             'Condition with such id is not found' => __('medical-events.api_errors.condition_not_found'),
+            'Condition is not found' => __('medical-events.api_errors.condition_not_found'),
+            'Diagnostic report is not found' => __('medical-events.api_errors.diagnostic_report_not_found'),
             'must be a datetime greater than or equal {date}' => __('medical-events.api_errors.datetime_not_before'),
             'must be a datetime greater than {date}' => __('medical-events.api_errors.datetime_after'),
             'must be a datetime less than or equal {date}' => __('medical-events.api_errors.datetime_not_after'),
@@ -351,6 +353,7 @@ final class MedicalEventsErrorTranslator extends BaseErrorTranslator
             'The last device association not found' => __('medical-events.api_errors.last_device_association_not_found'),
             'The last device association must be in attached status' => __('medical-events.api_errors.last_device_association_must_be_attached'),
             'The last device association must be in implanted status' => __('medical-events.api_errors.last_device_association_must_be_implanted'),
+            'Service request category is forbidden for employee with type {type}' => __('referrals.messages.category_forbidden_for_employee'),
             'The last device association must be in unattached status' => __('medical-events.api_errors.last_device_association_must_be_unattached'),
             'There is no observation with such id' => __('medical-events.api_errors.observation_not_found'),
             'User is not allowed to register the device for the employee' => __('medical-events.api_errors.device_registration_not_allowed_for_employee'),
@@ -363,7 +366,7 @@ final class MedicalEventsErrorTranslator extends BaseErrorTranslator
             '{resource} cannot be measured in {unit}' => __('medical-events.api_errors.unit_not_allowed'),
             '{resource} in status "entered_in_error" can not be referenced' => __('medical-events.api_errors.record_entered_in_error_reference'),
             '{resource} in "entered_in_error" status can not be referenced' => __('medical-events.api_errors.record_entered_in_error_reference'),
-            '{resource} in "entered_in_error" status can not be used as an evidence' => __('medical-events.api_errors.record_entered_in_error_evidence')
+            '{resource} in "entered_in_error" status can not be used as an evidence' => __('medical-events.api_errors.record_entered_in_error_evidence'),
         ];
     }
 }

@@ -80,7 +80,8 @@ class ServiceCatalogSearchTest extends TestCase
             ->assertSet('paginators.page', 1)->assertSee('Огляд; неврологічний')->assertDontSee('Артрографія');
         $component->set('filterCode', '')->set('filterName', 'неврологічний артрографія')->call('search')
             ->assertDontSee('Огляд; неврологічний')->assertDontSee('Артрографія')
-            ->call('resetFilters')->assertSet('filterCode', '')->assertSet('filterName', '')->assertSee('Артрографія');
+            ->call('resetFilters')->assertSet('filterCode', '')->assertSet('filterName', '')->assertDontSee('Артрографія')
+            ->call('toggleGroup', 'root')->call('toggleGroup', 'examinations')->assertSee('Артрографія');
     }
 
     public function test_a_group_code_combines_with_a_service_name(): void

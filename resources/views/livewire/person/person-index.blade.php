@@ -63,16 +63,18 @@
 
                     <div class="mt-2 flex flex-wrap items-center justify-between gap-4 pb-4">
                         <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
-                            @if ($patient['birthDate'])
+                            @if (!empty($patient['birthDate']))
                                 <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                    @icon('calendar-outline', 'w-5 h-5')
-                                    <span>{{ __('forms.birth_date_abbreviated') }} {{ $patient['birthDate'] }}</span>
+                                    @icon('calendar-outline', 'size-5')
+                                    <span>
+                                        {{ __('forms.birth_date_abbreviated') }} {{ convertToAppDateFormat($patient['birthDate']) }}
+                                    </span>
                                 </span>
                             @endif
 
                             @if (isset($patient['phones'][0]['number']))
                                 <span class="flex min-w-0 items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                                    @icon('tabler-phone', 'w-5 h-5')
+                                    @icon('tabler-phone', 'size-5')
                                     <a
                                         href="tel:{{ $patient['phones'][0]['number'] }}"
                                         class="truncate hover:underline"
@@ -86,10 +88,10 @@
                             @if (isset($patient['gender']))
                                 <span class="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
                                     @if ($patient['gender'] === Gender::MALE->value)
-                                        @icon('men', 'w-5 h-5')
+                                        @icon('men', 'size-5')
                                         <span>{{ __('patients.male') }}</span>
                                     @elseif ($patient['gender'] === Gender::FEMALE->value)
-                                        @icon('women', 'w-5 h-5')
+                                        @icon('women', 'size-5')
                                         <span>{{ __('patients.female') }}</span>
                                     @endif
                                 </span>
@@ -244,7 +246,7 @@
                                                                 title="{{ __('forms.delete') }}"
                                                                 type="button"
                                                             >
-                                                                @icon('delete', 'w-5 h-5')
+                                                                @icon('delete', 'size-5')
                                                             </button>
                                                         @endcan
                                                     @endif
@@ -298,7 +300,7 @@
                                                                 class="dropdown-item"
                                                                 @click="close($refs.button)"
                                                             >
-                                                                @icon('edit-user-outline', 'w-5 h-5 text-gray-500')
+                                                                @icon('edit-user-outline', 'size-5 text-gray-500')
                                                                 {{ __('forms.edit') }}
                                                             </a>
                                                         @endcan
@@ -309,7 +311,7 @@
                                                                 class="dropdown-item"
                                                                 @click="close($refs.button)"
                                                             >
-                                                                @icon('file-text', 'w-5 h-5 text-gray-500')
+                                                                @icon('file-text', 'size-5 text-gray-500')
                                                                 {{ __('patients.sign_declaration') }}
                                                             </a>
                                                         @endcan
@@ -320,7 +322,7 @@
                                                                 class="dropdown-item"
                                                                 @click="close($refs.button)"
                                                             >
-                                                                @icon('activity', 'w-5 h-5 text-gray-500')
+                                                                @icon('activity', 'size-5 text-gray-500')
                                                                 {{ __('diagnostic-reports.create') }}
                                                             </a>
                                                         @endcan
@@ -331,7 +333,7 @@
                                                                 class="dropdown-item"
                                                                 @click="close($refs.button)"
                                                             >
-                                                                @icon('settings', 'w-5 h-5 text-gray-500')
+                                                                @icon('settings', 'size-5 text-gray-500')
                                                                 {{ __('procedures.create') }}
                                                             </a>
                                                         @endcan
@@ -342,7 +344,7 @@
                                                                 class="dropdown-item"
                                                                 @click="close($refs.button)"
                                                             >
-                                                                @icon('book', 'w-5 h-5 text-gray-500')
+                                                                @icon('book', 'size-5 text-gray-500')
                                                                 {{ __('episodes.create') }}
                                                             </a>
                                                         @endcan
@@ -353,7 +355,7 @@
                                                                 class="dropdown-item"
                                                                 @click="close($refs.button)"
                                                             >
-                                                                @icon('hospital-bed', 'w-5 h-5 text-gray-500')
+                                                                @icon('hospital-bed', 'size-5 text-gray-500')
                                                                 {{ __('patients.discharge_patient') }}
                                                             </a>
                                                         @endcan
@@ -364,7 +366,7 @@
                                                                 class="dropdown-item"
                                                                 @click="close($refs.button)"
                                                             >
-                                                                @icon('cancel', 'w-5 h-5 text-gray-500')
+                                                                @icon('cancel', 'size-5 text-gray-500')
                                                                 {{ __('patients.hospitalization_refusal') }}
                                                             </a>
                                                         @endcan
@@ -379,9 +381,11 @@
                     </div>
                 </fieldset>
             @empty
-                <div class="shift-content max-w-6xl">
-                    <x-nothing-found />
-                </div>
+                @if ($hasSearched)
+                    <div class="shift-content max-w-6xl">
+                        <x-nothing-found />
+                    </div>
+                @endif
             @endforelse
         </div>
 

@@ -50,6 +50,10 @@
         </div>
     </template>
 
+    @error('form.person.noTaxId')
+        <p class="text-error mb-4">{{ $message }}</p>
+    @enderror
+
     <div x-show="! noTaxId" class="form-row-3" x-transition x-cloak>
         <div class="form-group group">
             <input

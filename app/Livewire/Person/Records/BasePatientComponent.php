@@ -100,14 +100,14 @@ abstract class BasePatientComponent extends Component
 
     /**
      * Whether the user can create medical events for this patient. For a preperson they are created only by the roles
-     * that create and update prepersons.
+     * that create and update prepersons, and only while the preperson is active.
      *
      * @return bool
      */
     #[Computed]
     public function canCreateMedicalEvents(): bool
     {
-        return $this->prepersonId === null || Auth::user()->can('createMedicalEvents', Preperson::class);
+        return $this->prepersonId === null || Auth::user()->can('createMedicalEvents', $this->patient());
     }
 
     /**

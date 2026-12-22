@@ -35,7 +35,7 @@ async function mount(t, fixture = 'search', width = 1440, dark = false) {
             const payload = route.request().postDataJSON();
             calls.push(payload);
             const method = payload.components[0].calls[0]?.method;
-            const state = fixtures[method === 'process' ? 'process' : method === 'search' ? 'search' : 'refresh'];
+            const state = fixtures[{ openTakeIntoWorkModal: 'program', process: 'process', search: 'search' }[method] ?? 'refresh'];
             return route.fulfill({ json: { components: [{ snapshot: JSON.stringify(state.snapshot), effects: state.effects }], assets: [] } });
         }
         return route.fulfill({ contentType: 'text/html', body: `<!doctype html>
@@ -155,10 +155,15 @@ for (const width of [390, 768, 1440]) {
                 await menu.waitFor({ state: 'hidden' });
                 await button.click();
                 await menu.locator('button').filter({ hasText: 'Взяти в роботу' }).click();
+                await page.locator('#takeIntoWorkProgram').selectOption('program-id');
+                await page.locator('#referral-take-into-work-modal button[type="submit"]').click();
                 await page.waitForFunction(() => document.querySelector('[data-referral-id="ready"]')?.textContent.includes('У роботі'));
-                const [action] = calls[1].components[0].calls;
+                const [opening] = calls[1].components[0].calls;
+                assert.equal(opening.method, 'openTakeIntoWorkModal');
+                assert.deepEqual(opening.params, ['ready']);
+                const [action] = calls[2].components[0].calls;
                 assert.equal(action.method, 'process');
-                assert.deepEqual(action.params, ['ready', 'patient-id']);
+                assert.equal(calls[2].components[0].updates['takeIntoWorkForm.programId'], 'program-id');
                 await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
                 await page.locator('[data-referral-id="ready"] button[data-referral-action]').click();
                 const updatedMenu = page.locator('[data-referral-menu="ready"]');

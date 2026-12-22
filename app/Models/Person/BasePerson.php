@@ -24,7 +24,7 @@ abstract class BasePerson extends Model
 
     protected $hidden = [
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $fillable = [
@@ -41,12 +41,12 @@ abstract class BasePerson extends Model
         'unzr',
         'emergency_contact',
         'patient_signed',
-        'process_disclosure_data_consent'
+        'process_disclosure_data_consent',
     ];
 
     protected $casts = [
         'emergency_contact' => 'array',
-        'birth_date' => EHealthDateCast::class
+        'birth_date' => EHealthDateCast::class,
     ];
 
     /**
@@ -95,7 +95,7 @@ abstract class BasePerson extends Model
     protected function primaryName(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->names->firstWhere('language', 'uk') ?? $this->names->first()
+            get: fn() => $this->names->firstWhere('language', 'uk') ?? $this->names->first(),
         );
     }
 
@@ -113,7 +113,37 @@ abstract class BasePerson extends Model
                 return $name
                     ? trim($name->lastName . ' ' . $name->firstName . ' ' . $name->secondName)
                     : '';
-            }
+            },
+        );
+    }
+
+    /**
+     * Get the person's surname with the initials of the first name and the patronymic, e.g. "Петров А.А.".
+     * A name recorded from the registry arrives already shortened in the first name, so it is returned as it is.
+     *
+     * @return Attribute
+     */
+    protected function surnameWithInitials(): Attribute
+    {
+        return Attribute::make(
+            get: function (): string {
+                $name = $this->primaryName;
+
+                if ($name === null) {
+                    return '';
+                }
+
+                if (blank($name->lastName)) {
+                    return trim((string) $name->firstName);
+                }
+
+                $initials = collect([$name->firstName, $name->secondName])
+                    ->filter()
+                    ->map(static fn(string $namePart): string => mb_substr($namePart, 0, 1) . '.')
+                    ->implode('');
+
+                return trim($name->lastName . ' ' . $initials);
+            },
         );
     }
 
@@ -127,7 +157,7 @@ abstract class BasePerson extends Model
     protected function age(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->birth_date ? CarbonImmutable::parse($this->birth_date)->age : null
+            get: fn() => $this->birth_date ? CarbonImmutable::parse($this->birth_date)->age : null,
         );
     }
 

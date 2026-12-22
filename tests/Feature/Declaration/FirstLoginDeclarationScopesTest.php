@@ -127,7 +127,7 @@ class FirstLoginDeclarationScopesTest extends TestCase
         $user->shouldNotReceive('hasPermissionTo');
         $user->shouldNotReceive('hasAllowedRole');
         $event = new EHealthUserLogin($user, $legalEntity, 'test-user', $scopes, true);
-        $this->expectOutputRegex('/First login synchronization started/');
+        $this->expectOutputString('');
 
         new FirstLoginOwnerSynchronization()->handle($event);
 

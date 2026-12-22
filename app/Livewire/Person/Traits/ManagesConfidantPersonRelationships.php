@@ -7,6 +7,7 @@ namespace App\Livewire\Person\Traits;
 use App\Classes\eHealth\EHealth;
 use App\Classes\eHealth\EHealthResponse;
 use App\Core\Arr;
+use App\Enums\Person\AuthenticationMethod;
 use App\Enums\Person\ConfidantPersonRelationshipRequestAction;
 use App\Enums\Person\ConfidantPersonRelationshipRequestStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
@@ -31,35 +32,16 @@ trait ManagesConfidantPersonRelationships
 {
     use SearchesConfidantPerson;
 
-    public function chooseConfidantPerson(array $personData): void
+    public function chooseConfidantPerson(string $personId): void
     {
-        // Drop whatever the previously inspected person left behind, so that a rejection or a failed
-        // eligibility check never shows next to the person the user is looking at now
-        $this->invalidPersonId = null;
-        $this->invalidPersonReason = null;
-        $this->selectedConfidantPersonId = null;
-
-        try {
-            // A relationship with an already registered patient does not need the person to be verified
-            $this->invalidPersonReason = $this->form->confidantRejectionReason($personData, requiresVerification: false);
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when checking the chosen person as a confidant');
+        if (Auth::user()->cannot('create', ConfidantPerson::class)) {
+            Session::flash('error', __('patients.policy.create_confidant'));
 
             return;
         }
 
-        if ($this->invalidPersonReason !== null) {
-            $this->invalidPersonId = $personData['id'];
-
-            return;
-        }
-
-        $this->selectedConfidantPersonId = $personData['id'];
-
-        $person = Person::whereUuid($personData['id'])->with(['documents', 'phones'])->first();
-        $personData['documents'] = $person?->documents->toArray() ?? [];
-        $personData['phones'] = $person?->phones->toArray() ?? [];
-        $this->newConfidantPerson = $personData;
+        // A relationship with an already registered patient does not need the person to be verified
+        $this->chooseFromSearchResults($personId, requiresVerification: false);
     }
 
     public function removeConfidantPerson(): void
@@ -95,7 +77,10 @@ trait ManagesConfidantPersonRelationships
             return;
         }
 
-        $this->confidantPersonId = $this->selectedConfidantPersonId ?? '';
+        // A drawer opened again clears the person it shows, while the person checked earlier stays on the server
+        $isChosenPersonShown = isset($this->newConfidantPerson['id'])
+            && $this->newConfidantPerson['id'] === $this->selectedConfidantPersonId;
+        $this->confidantPersonId = $isChosenPersonShown ? $this->selectedConfidantPersonId : '';
         $this->documentsRelationship = $this->newConfidantPerson['documentsRelationship'] ?? [];
 
         try {
@@ -153,12 +138,35 @@ trait ManagesConfidantPersonRelationships
 
     public function approveFromRequest(string $requestId): void
     {
-        $this->showAuthDrawer = true;
-        $this->confidantPersonRelationshipRequestId = $requestId;
-        $this->confidantRequestAuthenticationMethod = [];
+        if (Auth::user()->cannot('create', ConfidantPerson::class)) {
+            Session::flash('error', __('patients.policy.approve_confidant'));
 
-        $this->uploadedDocuments = ConfidantPersonRelationshipRequest::whereUuid($requestId)
-            ->value('documents') ?? [];
+            return;
+        }
+
+        // Only a request of this patient is continued, as the identifier comes from the browser
+        $request = ConfidantPersonRelationshipRequest::whereUuid($requestId)
+            ->whereIn('person_id', Person::whereUuid($this->uuid)->select('id'))
+            ->first(['uuid', 'documents', 'authentication_method']);
+
+        if ($request === null) {
+            Session::flash('error', __('patients.api_errors.confidant_relationship_request_not_found'));
+
+            return;
+        }
+
+        $this->confidantPersonRelationshipRequestId = $request->uuid;
+        // Kept from the creation, as neither the listing nor the request details returned by the registry carry it
+        $authenticationMethod = $request->getAttribute('authentication_method');
+        $this->confidantRequestAuthenticationMethod = $authenticationMethod
+            ? ['type' => $authenticationMethod->value]
+            : [];
+        // The files and the code typed in for an earlier request must not be sent with this one
+        $this->form->uploadedDocuments = [];
+        $this->form->verificationCode = '';
+        $this->resetValidation();
+        $this->uploadedDocuments = $request->getAttribute('documents') ?? [];
+        $this->showAuthDrawer = true;
     }
 
     public function approveConfidantPersonRelationshipRequest(): void
@@ -169,8 +177,19 @@ trait ManagesConfidantPersonRelationships
             return;
         }
 
+        $authenticationType = data_get($this->confidantRequestAuthenticationMethod, 'type');
+        // A request authorized with documents sends no SMS, so it is approved with the scanned copies alone
+        $approvedWithDocuments = $authenticationType === AuthenticationMethod::OFFLINE->value;
+        // A request not created here, or created before the method was kept, does not tell how it is authorized, so
+        // the registry decides whether the code is needed and it is sent only when typed in
+        $isCodeRequired = $authenticationType === AuthenticationMethod::OTP->value;
+
         try {
-            $validated = $this->form->validate($this->form->rulesForApprove());
+            // The storage accepts only the scanned copies in the format and size the registry allows
+            $validated = $this->form->validate([
+                ...($approvedWithDocuments ? [] : $this->form->rulesForApprove($isCodeRequired)),
+                ...$this->form->rulesForFiles(),
+            ]);
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
@@ -186,7 +205,9 @@ trait ManagesConfidantPersonRelationships
             $this->approvedData = EHealth::person()->approveConfidantPersonRelationshipRequest(
                 $this->uuid,
                 $this->confidantPersonRelationshipRequestId,
-                ['verification_code' => (int) $validated['verificationCode']],
+                ($validated['verificationCode'] ?? '') === ''
+                    ? []
+                    : ['verification_code' => (int) $validated['verificationCode']],
             )->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when approving confidant person relationship');
@@ -212,6 +233,9 @@ trait ManagesConfidantPersonRelationships
             $this->confidantPersonRelationshipRequests,
         );
 
+        // An approved request is not approved again, and the code drawer left on top of the signing one would close
+        // it with any click on it
+        $this->showAuthDrawer = false;
         $this->showSignatureDrawer = true;
     }
 
@@ -314,7 +338,7 @@ trait ManagesConfidantPersonRelationships
     public function deactivateConfidantPerson(string $confidantPersonRelationUuid, array $documents): void
     {
         if (Auth::user()->cannot('create', ConfidantPerson::class)) {
-            Session::flash('error', __('patients.policy.sign_confidant'));
+            Session::flash('error', __('patients.policy.deactivate_confidant'));
 
             return;
         }
@@ -339,8 +363,11 @@ trait ManagesConfidantPersonRelationships
                 $confidantPersonRelationUuid,
             );
 
-            if ($authResult['error']) {
-                Session::flash('error', $authResult['error']);
+            if ($authResult['error'] !== null) {
+                Session::flash('error', match ($authResult['error']) {
+                    'relationship_not_found' => __('patients.errors.confidant_relationship_not_found'),
+                    'auth_method_not_found' => __('patients.errors.confidant_deactivation_auth_method_not_found'),
+                });
 
                 return;
             }
@@ -356,12 +383,63 @@ trait ManagesConfidantPersonRelationships
                 return;
             }
         } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when deactivating auth method');
+            $exception->handle('Error when deactivating confidant person relationship');
 
             return;
         }
 
         $this->showDeactivateConfidantPersonDrawer = false;
+        $this->showAuthDrawer = true;
+    }
+
+    /**
+     * Send the documents entered anew to confirm an existing relationship, and continue with the approval of the
+     * request.
+     *
+     * @param  string  $confidantPersonRelationUuid
+     * @param  array  $documentsRelationship
+     * @return void
+     */
+    public function updateConfidantPersonDocuments(string $confidantPersonRelationUuid, array $documentsRelationship): void
+    {
+        if (Auth::user()->cannot('create', ConfidantPerson::class)) {
+            Session::flash('error', __('patients.policy.update_confidant_documents'));
+
+            return;
+        }
+
+        try {
+            $validated = Validator::make(
+                [
+                    'confidantPersonRelationUuid' => $confidantPersonRelationUuid,
+                    'documentsRelationship' => $documentsRelationship,
+                ],
+                $this->form->rulesForUpdateConfidantPersonDocuments($documentsRelationship),
+                $this->form->messagesForUpdateConfidantPersonDocuments(),
+            )->validate();
+        } catch (ValidationException $exception) {
+            Session::flash('error', $exception->validator->errors()->first());
+            $this->setErrorBag($exception->validator->getMessageBag());
+
+            return;
+        }
+
+        try {
+            $response = EHealth::person()->updateConfidantRelationship(
+                $this->uuid,
+                $validated['confidantPersonRelationUuid'],
+                $validated['documentsRelationship'],
+            );
+
+            if (!$this->storeNewRequest($response)) {
+                return;
+            }
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Error when updating confidant person relationship documents');
+
+            return;
+        }
+
         $this->showAuthDrawer = true;
     }
 
@@ -379,6 +457,9 @@ trait ManagesConfidantPersonRelationships
         $this->confidantPersonRelationshipRequestId = $request['uuid'];
         $this->uploadedDocuments = $urgent['documents'];
         $this->confidantRequestAuthenticationMethod = $urgent['authentication_method_current'] ?? [];
+        // The files and the code typed in for an earlier request must not be sent with this one
+        $this->form->uploadedDocuments = [];
+        $this->form->verificationCode = '';
         $this->confidantPersonRelationshipRequests = [
             [...$request, 'status' => ConfidantPersonRelationshipRequestStatus::from($request['status'])],
             ...$this->confidantPersonRelationshipRequests,
@@ -389,6 +470,7 @@ trait ManagesConfidantPersonRelationships
                 ...$request,
                 'person_id' => Person::whereUuid($this->uuid)->value('id'),
                 'documents' => $urgent['documents'],
+                'authentication_method' => $urgent['authentication_method_current']['type'] ?? null,
             ]);
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Failed to create confidant person relationship request');
@@ -440,9 +522,10 @@ trait ManagesConfidantPersonRelationships
      */
     protected function finishSignedRequest(array $signedRequest): void
     {
-        $startsRelationship = $signedRequest['action'] === ConfidantPersonRelationshipRequestAction::INSERT->value;
+        $action = ConfidantPersonRelationshipRequestAction::from($signedRequest['action']);
+        $endsRelationship = $action === ConfidantPersonRelationshipRequestAction::DEACTIVATE;
 
-        if (!$startsRelationship) {
+        if ($endsRelationship) {
             $this->showTerminateModal = true;
         }
 
@@ -452,7 +535,7 @@ trait ManagesConfidantPersonRelationships
             ConfidantPersonRelationshipRequest::whereUuid($this->confidantPersonRelationshipRequestId)
                 ->update(['status' => ConfidantPersonRelationshipRequestStatus::COMPLETED]);
 
-            if (!$startsRelationship) {
+            if ($endsRelationship) {
                 ConfidantPerson::whereUuid($signedRequest['confidant_person_relationship']['id'])
                     ->update(['active_to' => now()]);
             }
@@ -478,8 +561,15 @@ trait ManagesConfidantPersonRelationships
             return;
         }
 
-        if ($startsRelationship) {
-            Session::flash('success', __('patients.messages.new_confidant_person_added'));
+        // An ended relationship is reported by the modal shown above
+        $successMessage = match ($action) {
+            ConfidantPersonRelationshipRequestAction::INSERT => __('patients.messages.new_confidant_person_added'),
+            ConfidantPersonRelationshipRequestAction::UPDATE => __('patients.messages.confidant_relationship_documents_updated'),
+            ConfidantPersonRelationshipRequestAction::DEACTIVATE => null,
+        };
+
+        if ($successMessage !== null) {
+            Session::flash('success', $successMessage);
         }
     }
 
