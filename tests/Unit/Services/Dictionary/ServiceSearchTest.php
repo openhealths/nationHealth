@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 class ServiceSearchTest extends TestCase
 {
-    public function test_digit_only_query_retries_nk025_suffix_and_keeps_leaf_without_request_allowed(): void
+    public function test_digit_only_query_retries_nk025_suffix(): void
     {
         $calls = [];
         $fetch = static function (array $params) use (&$calls): array {
@@ -20,6 +20,7 @@ class ServiceSearchTest extends TestCase
                     'code' => '37003-00',
                     'name' => 'Обстеження',
                     'is_active' => true,
+                    'request_allowed' => true,
                 ]];
             }
 
@@ -33,7 +34,7 @@ class ServiceSearchTest extends TestCase
         $this->assertSame('37003-00', $results[0]['code']);
     }
 
-    public function test_flatten_keeps_nested_services_and_skips_inactive_leaves(): void
+    public function test_flatten_keeps_nested_services_and_skips_inactive_and_not_requestable_leaves(): void
     {
         $flat = ServiceSearch::flattenRequestable([
             [
@@ -47,12 +48,21 @@ class ServiceSearchTest extends TestCase
                         'code' => '37003-00',
                         'name' => 'Активна',
                         'is_active' => true,
+                        'request_allowed' => true,
                     ],
                     [
                         'id' => 'svc-inactive',
                         'code' => '37004-00',
                         'name' => 'Неактивна',
                         'is_active' => false,
+                        'request_allowed' => true,
+                    ],
+                    [
+                        'id' => 'svc-not-requestable',
+                        'code' => '37005-00',
+                        'name' => 'Заборонена в направленні',
+                        'is_active' => true,
+                        'request_allowed' => false,
                     ],
                 ],
             ],
@@ -104,7 +114,7 @@ class ServiceSearchTest extends TestCase
             ],
         ];
 
-        $results = ServiceSearch::search('інсул', static fn (array $p): array => $mockTree);
+        $results = ServiceSearch::search('інсул', static fn(array $p): array => $mockTree);
 
         $this->assertCount(1, $results);
         $this->assertSame('96200-06', $results[0]['code']);
@@ -122,7 +132,7 @@ class ServiceSearchTest extends TestCase
             ],
         ];
 
-        $results = ServiceSearch::search('неіснуючапослуга999', static fn (array $p): array => $mockTree);
+        $results = ServiceSearch::search('неіснуючапослуга999', static fn(array $p): array => $mockTree);
 
         $this->assertSame([], $results);
     }

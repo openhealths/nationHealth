@@ -16,6 +16,7 @@ use App\Policies\DeviceRequestRequestPolicy;
 use App\Repositories\MedicalEvents\Repository as MedicalEventsRepository;
 use App\Repositories\Repository;
 use App\Services\Dictionary\Collections\BasicDictionaryCollection;
+use App\Services\Dictionary\MedicationProgramPicker;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -71,7 +72,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
     public function permittedTypes(bool $withProgram): array
     {
         $name = $withProgram ? 'prescribable_device_codes' : 'assistive_devices';
-        $rows = $this->collectPages(fn (int $page) => EHealth::configuration()->getDictionaries([
+        $rows = $this->collectPages(fn(int $page) => EHealth::configuration()->getDictionaries([
             'name' => $name, 'is_active' => true, 'page' => $page,
         ]));
         $types = [];
@@ -83,7 +84,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
                 }
                 foreach ($this->dictionary($system) as $code => $label) {
                     if (!isset($entry['codes']) || in_array((string) $code, $entry['codes'], true)) {
-                        $types[$system.'|'.$code] = ['system' => $system, 'code' => (string) $code, 'label' => $label];
+                        $types[$system . '|' . $code] = ['system' => $system, 'code' => (string) $code, 'label' => $label];
                     }
                 }
             }
@@ -119,6 +120,28 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
         }
 
         return $encounter;
+    }
+
+    /**
+     * Refuse a program that limits diagnoses when the primary diagnosis of the encounter is not among them.
+     *
+     * @param  array<string, mixed>  $program
+     * @throws ValidationException
+     */
+    public function assertDiagnosisAllowed(array $program, Encounter $encounter): void
+    {
+        if (MedicationProgramPicker::matchesDiagnosis($program, [])) {
+            return;
+        }
+
+        $codings = MedicalEventsRepository::encounter()->primaryDiagnosisConditions($encounter)
+            ->flatMap(static fn($condition) => $condition->code?->coding ?? collect())
+            ->map(static fn($coding): array => ['system' => $coding->system, 'code' => $coding->code])
+            ->all();
+
+        if (!MedicationProgramPicker::matchesDiagnosis($program, $codings)) {
+            $this->invalid('program_id', __('medication-programs.diagnosis_mismatch'));
+        }
     }
 
     public function carePlanContext(Person $person, string $carePlanUuid, string $activityUuid): array
@@ -166,8 +189,8 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
         } else {
             $codings = [['system' => $data['device_code_system'] ?? '', 'code' => $data['device_id'] ?? '']];
         }
-        $codings = array_map(static fn (array $coding): array => $coding['coding'][0] ?? $coding, $codings);
-        if (!collect($codings)->contains(fn (array $coding): bool => isset($permitted[($coding['system'] ?? '').'|'.($coding['code'] ?? '')]))) {
+        $codings = array_map(static fn(array $coding): array => $coding['coding'][0] ?? $coding, $codings);
+        if (!collect($codings)->contains(fn(array $coding): bool => isset($permitted[($coding['system'] ?? '') . '|' . ($coding['code'] ?? '')]))) {
             $this->invalid('device_id', $programId !== '' ? __('device-requests.validation.type_not_prescribable') : __('device-requests.validation.assistive_only_without_program'));
         }
         $settings = $program['medical_program_settings'] ?? $program['settings'] ?? [];
@@ -176,7 +199,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
         }
         if ($programId !== '') {
             $assistive = $this->permittedTypes(false);
-            if (collect($codings)->contains(fn (array $coding): bool => isset($assistive[$coding['system'].'|'.$coding['code']]))) {
+            if (collect($codings)->contains(fn(array $coding): bool => isset($assistive[$coding['system'] . '|' . $coding['code']]))) {
                 $this->invalid('program_id', __('device-requests.validation.assistive_requires_no_program'));
             }
         }
@@ -187,7 +210,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
         $packages = [];
         $parameters = [];
         foreach ($codings as $coding) {
-            $devices = $this->collectPages(fn (int $page) => EHealth::deviceDefinition()->getMany([
+            $devices = $this->collectPages(fn(int $page) => EHealth::deviceDefinition()->getMany([
                 'classification_type_system' => $coding['system'], 'classification_type_code' => $coding['code'],
                 'medical_program_id' => $programId ?: null, 'is_active' => true, 'page' => $page,
             ]));
@@ -217,21 +240,21 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
                     $packages[] = ['count' => (int) $packaging['packaging_count'], 'unit' => strtolower($packaging['packaging_unit']), 'maxDailyCount' => $programDevice['max_daily_count'] ?? null];
                 }
             }
-            $configs = $this->collectPages(fn (int $page) => EHealth::configuration()->getDevices([
+            $configs = $this->collectPages(fn(int $page) => EHealth::configuration()->getDevices([
                 'code' => $coding['code'], 'system' => $coding['system'], 'is_active' => true, 'page' => $page,
             ]));
             foreach ($configs as $config) {
                 $deviceSettings = $this->configurationSettings($config);
                 foreach ($deviceSettings['DEVICE_REQUIRED_PARAMETERS'] ?? [] as $requirement) {
                     foreach ($requirement['check'] ?? [] as $parameter) {
-                        $key = $parameter['system'].'|'.$parameter['code'];
+                        $key = $parameter['system'] . '|' . $parameter['code'];
                         $parameters[$key] ??= $parameter + ['required' => true, 'allowed' => []];
                         $parameters[$key]['required'] = true;
                     }
                 }
                 foreach ($deviceSettings['DEVICE_PARAMETER_ALLOWED_VALUES'] ?? [] as $rule) {
                     $condition = $rule['condition'];
-                    $key = $condition['system'].'|'.$condition['code'];
+                    $key = $condition['system'] . '|' . $condition['code'];
                     $parameters[$key] ??= $condition + ['required' => false, 'allowed' => []];
                     $values = $rule['check'] ?? [];
                     $parameters[$key]['allowed'] = !empty($parameters[$key]['hasAllowedValues'])
@@ -242,14 +265,14 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
         }
         // Optional parameters remain available even when this device has no configuration.
         foreach ($this->dictionary('device_request_code_parameter') as $code => $label) {
-            $key = 'device_request_code_parameter|'.$code;
+            $key = 'device_request_code_parameter|' . $code;
             $parameters[$key] ??= ['system' => 'device_request_code_parameter', 'code' => (string) $code, 'required' => false, 'allowed' => []];
             $parameters[$key]['label'] = $label;
         }
-        $parameterConfigs = $this->collectPages(fn (int $page) => EHealth::configuration()->getDeviceParameters(['is_active' => true, 'page' => $page]));
+        $parameterConfigs = $this->collectPages(fn(int $page) => EHealth::configuration()->getDeviceParameters(['is_active' => true, 'page' => $page]));
         $parameterDictionaries = [];
         foreach ($parameters as &$parameter) {
-            $configs = array_filter($parameterConfigs, fn (array $config): bool => ($config['code'] ?? $config['parameter_code'] ?? '') === $parameter['code'] && ($config['system'] ?? $config['parameter_system'] ?? '') === $parameter['system']);
+            $configs = array_filter($parameterConfigs, fn(array $config): bool => ($config['code'] ?? $config['parameter_code'] ?? '') === $parameter['code'] && ($config['system'] ?? $config['parameter_system'] ?? '') === $parameter['system']);
             $parameter['type'] = 'string';
             $parameter['values'] = [];
             foreach ($configs as $config) {
@@ -273,21 +296,21 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
 
     private function parametersForModel(array $parameters, array $properties): array
     {
-        $groups = collect($properties)->groupBy(static fn (array $property): string =>
-            $property['type']['system'].'|'.$property['type']['code']);
+        $groups = collect($properties)->groupBy(static fn(array $property): string
+            => $property['type']['system'] . '|' . $property['type']['code']);
         foreach ($groups as $key => $group) {
-            $index = collect($parameters)->search(static fn (array $parameter): bool =>
-                data_get($parameter, 'code.coding.0.system').'|'.data_get($parameter, 'code.coding.0.code') === $key);
-            $field = 'parameter_values.'.$key;
+            $index = collect($parameters)->search(static fn(array $parameter): bool
+                => data_get($parameter, 'code.coding.0.system') . '|' . data_get($parameter, 'code.coding.0.code') === $key);
+            $field = 'parameter_values.' . $key;
             if ($index === false) {
                 if ($group->count() > 1) {
                     $this->invalid($field, __('device-requests.validation.model_property_required'));
                 }
                 continue;
             }
-            $valueField = collect(array_keys($parameters[$index]))->first(static fn (string $field): bool => str_starts_with($field, 'value_'));
+            $valueField = collect(array_keys($parameters[$index]))->first(static fn(string $field): bool => str_starts_with($field, 'value_'));
             $value = $this->propertyValueForComparison($parameters[$index][$valueField]);
-            $property = $group->first(fn (array $property): bool => array_key_exists($valueField, $property)
+            $property = $group->first(fn(array $property): bool => array_key_exists($valueField, $property)
                 && $this->propertyValueForComparison($property[$valueField]) === $value);
             if ($property === null) {
                 $this->invalid($field, __('errors.ehealth.messages.device_parameter_property_mismatch'));
@@ -309,8 +332,8 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
         }
         unset($value['text'], $value['unit']);
         if (isset($value['coding'])) {
-            $value['coding'] = array_map(static fn (array $coding): array =>
-                array_intersect_key($coding, array_flip(['system', 'code'])), $value['coding']);
+            $value['coding'] = array_map(static fn(array $coding): array
+                => array_intersect_key($coding, array_flip(['system', 'code'])), $value['coding']);
         }
         foreach ($value as $key => $part) {
             if ($part === null) {
@@ -338,7 +361,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
             || ($daily !== null && $quantity > $daily * $start->diffInDays($end))) {
             $this->invalid('quantity', __('device-requests.validation.quantity_limit'));
         }
-        if ($withProgram && !collect($packages)->contains(fn (array $package): bool => $unit === $package['unit']
+        if ($withProgram && !collect($packages)->contains(fn(array $package): bool => $unit === $package['unit']
             && $quantity % $package['count'] === 0
             && (!isset($package['maxDailyCount']) || $quantity <= $package['maxDailyCount'] * $start->diffInDays($end)))) {
             $this->invalid('quantity', __('device-requests.validation.quantity_packaging'));
@@ -405,12 +428,12 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
             $reasons = MedicalEventsRepository::deviceRequest()->reasonOptions($person);
             $seen = [];
             foreach ($data['reason_reference'] as $index => $reason) {
-                $key = $reason['type'].'|'.$reason['uuid'];
+                $key = $reason['type'] . '|' . $reason['uuid'];
                 if (!isset($reasons[$reason['type']][$reason['uuid']])) {
-                    $this->invalid('reason_reference.'.$index.'.uuid', __('device-requests.validation.reason_unavailable'));
+                    $this->invalid('reason_reference.' . $index . '.uuid', __('device-requests.validation.reason_unavailable'));
                 }
                 if (isset($seen[$key])) {
-                    $this->invalid('reason_reference.'.$index.'.uuid', __('device-requests.validation.reason_duplicate'));
+                    $this->invalid('reason_reference.' . $index . '.uuid', __('device-requests.validation.reason_duplicate'));
                 }
                 $seen[$key] = true;
             }
@@ -419,6 +442,11 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
         $employee = $this->authorizeAction($legalEntity, 'device_request:write', $encounter->performer?->value);
         $this->encounter($person, $employee, $data['encounter_uuid']);
         $options = $this->prescribingOptions($data);
+
+        if ($data['program_id'] !== '') {
+            $this->assertDiagnosisAllowed($options['program'], $encounter);
+        }
+
         $period = $this->occurrenceDates($data);
         $start = $period['start'];
         $end = $period['end'];
@@ -466,7 +494,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
             $remaining,
             isset($settings['max_daily_count']) ? (int) $settings['max_daily_count'] : null,
             $start,
-            $end
+            $end,
         );
         $methods = $this->authMethods($person);
         $method = collect($methods)->firstWhere('id', $data['inform_with'] ?? null);
@@ -508,8 +536,8 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
         $result = [];
         foreach ($definitions as $key => $definition) {
             $value = $values[$key] ?? null;
-            $field = 'parameter_values.'.$key;
-            if (is_array($value) && collect($value)->flatten()->every(static fn ($item): bool => $item === null || $item === '')) {
+            $field = 'parameter_values.' . $key;
+            if (is_array($value) && collect($value)->flatten()->every(static fn($item): bool => $item === null || $item === '')) {
                 $value = null;
             }
             if ($value === null || $value === '') {
@@ -537,8 +565,8 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
                 if (is_array($value)) {
                     $value['system'] ??= 'eHealth/ucum/units';
                 }
-                Validator::make(['parameter_values' => [$key => $value]], [$field.'.value' => 'required|numeric', $field.'.code' => 'required|string', $field.'.system' => 'required|string'], [], [
-                    $field.'.value' => __('device-requests.form.value'), $field.'.code' => __('device-requests.form.unit'), $field.'.system' => __('device-requests.form.unit_system'),
+                Validator::make(['parameter_values' => [$key => $value]], [$field . '.value' => 'required|numeric', $field . '.code' => 'required|string', $field . '.system' => 'required|string'], [], [
+                    $field . '.value' => __('device-requests.form.value'), $field . '.code' => __('device-requests.form.unit'), $field . '.system' => __('device-requests.form.unit_system'),
                 ])->validate();
                 $parameter['value_quantity'] = ['value' => $value['value'] + 0, 'code' => $value['code'], 'system' => $value['system']];
             } elseif ($type === 'range') {
@@ -548,13 +576,13 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
                     }
                 }
                 Validator::make(['parameter_values' => [$key => $value]], [
-                    $field.'.low.value' => 'required|numeric', $field.'.high.value' => 'required|numeric|gte:'.$field.'.low.value',
-                    $field.'.low.code' => 'required|string', $field.'.high.code' => 'required|same:'.$field.'.low.code',
-                    $field.'.low.system' => 'required|string', $field.'.high.system' => 'required|same:'.$field.'.low.system',
+                    $field . '.low.value' => 'required|numeric', $field . '.high.value' => 'required|numeric|gte:' . $field . '.low.value',
+                    $field . '.low.code' => 'required|string', $field . '.high.code' => 'required|same:' . $field . '.low.code',
+                    $field . '.low.system' => 'required|string', $field . '.high.system' => 'required|same:' . $field . '.low.system',
                 ], [], [
-                    $field.'.low.value' => __('device-requests.form.minimum'), $field.'.high.value' => __('device-requests.form.maximum'),
-                    $field.'.low.code' => __('device-requests.form.unit'), $field.'.high.code' => __('device-requests.form.unit'),
-                    $field.'.low.system' => __('device-requests.form.unit_system'), $field.'.high.system' => __('device-requests.form.unit_system'),
+                    $field . '.low.value' => __('device-requests.form.minimum'), $field . '.high.value' => __('device-requests.form.maximum'),
+                    $field . '.low.code' => __('device-requests.form.unit'), $field . '.high.code' => __('device-requests.form.unit'),
+                    $field . '.low.system' => __('device-requests.form.unit_system'), $field . '.high.system' => __('device-requests.form.unit_system'),
                 ])->validate();
                 $parameter['value_range'] = [];
                 foreach (['low', 'high'] as $bound) {
@@ -567,7 +595,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
             }
             if ($definition['allowed'] !== []) {
                 $allowed = $type === 'boolean'
-                    ? in_array($parameter['value_boolean'], array_map(fn ($item) => filter_var($item, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE), $definition['allowed']), true)
+                    ? in_array($parameter['value_boolean'], array_map(fn($item) => filter_var($item, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE), $definition['allowed']), true)
                     : (is_scalar($value)
                         ? in_array((string) $value, array_map('strval', $definition['allowed']), true)
                         : in_array($value, $definition['allowed'], true));
@@ -591,7 +619,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
     public function actionContent(Person $person, LegalEntity $legalEntity, string $id, string $action, string $reason, string $text): array
     {
         abort_unless(in_array($action, ['revoke', 'mark_in_error'], true), 404);
-        $this->authorizeAction($legalEntity, 'device_request:'.$action);
+        $this->authorizeAction($legalEntity, 'device_request:' . $action);
         $remote = $this->details($person, $id);
         $this->assertTransition($remote, $action);
         if (data_get($remote, 'requester_legal_entity.identifier.value') !== $legalEntity->uuid) {
@@ -627,7 +655,7 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
     public function submitAction(Person $person, LegalEntity $legalEntity, string $id, string $action, ?string $signedData = null): array
     {
         abort_unless(in_array($action, ['complete', 'revoke', 'mark_in_error'], true), 404);
-        $this->authorizeAction($legalEntity, 'device_request:'.$action);
+        $this->authorizeAction($legalEntity, 'device_request:' . $action);
         $remote = $this->details($person, $id);
         $this->assertTransition($remote, $action);
         abort_unless(data_get($remote, 'requester_legal_entity.identifier.value') === $legalEntity->uuid, 403);
@@ -710,10 +738,10 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
     {
         $prefix = __('device-requests.messages.created_prefix', ['requisition' => $requisition]);
         if (in_array($authType, ['OTP', 'THIRD_PERSON'], true)) {
-            return $prefix.__($withProgram ? 'device-requests.messages.created_program_otp' : 'device-requests.messages.created_otp');
+            return $prefix . __($withProgram ? 'device-requests.messages.created_program_otp' : 'device-requests.messages.created_otp');
         }
 
-        return $prefix.__($withProgram ? 'device-requests.messages.created_program_offline' : 'device-requests.messages.created_offline');
+        return $prefix . __($withProgram ? 'device-requests.messages.created_program_offline' : 'device-requests.messages.created_offline');
     }
 
     public function printoutHtml(Person $person, string $id): string
@@ -757,24 +785,24 @@ class DeviceRequestLifecycleService extends EHealthRequestLifecycleService imple
 
     public function preQualify(array $payload): array
     {
-        return $this->callEHealth('Prequalify', static fn (): array => app(DeviceRequest::class)->preQualify($payload)->getData());
+        return $this->callEHealth('Prequalify', static fn(): array => app(DeviceRequest::class)->preQualify($payload)->getData());
     }
 
     public function createDraft(array $payload): array
     {
-        return $this->callEHealth('Create Draft', static fn (): array => app(DeviceRequest::class)->createDeviceRequest($payload)->getData());
+        return $this->callEHealth('Create Draft', static fn(): array => app(DeviceRequest::class)->createDeviceRequest($payload)->getData());
     }
 
     public function sign(string $id, array $payload): array
     {
         $payload = $this->normalizeSignedPayload($payload);
 
-        return $this->callEHealth('Sign', static fn (): array => app(DeviceRequest::class)->signDeviceRequest($id, $payload)->getData());
+        return $this->callEHealth('Sign', static fn(): array => app(DeviceRequest::class)->signDeviceRequest($id, $payload)->getData());
     }
 
     public function reject(string $id, array $payload): array
     {
-        return $this->callEHealth('Reject', static fn (): array => app(DeviceRequest::class)->rejectDeviceRequest($id, $payload)->getData());
+        return $this->callEHealth('Reject', static fn(): array => app(DeviceRequest::class)->rejectDeviceRequest($id, $payload)->getData());
     }
 
     protected function requestType(): string

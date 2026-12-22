@@ -15,6 +15,8 @@
         @endif
     @elseif (isset($value['identifier']))
         {{ data_get($value, 'identifier.value', '-') }}
+    @elseif (isset($value['value']) && ($value['system'] ?? null) === 'device_unit')
+        {{ $value['value'] }} {{ dictionary()->basics()->byName('device_unit', false)->asCodeDescription()->get($value['code']) }}
     @elseif (isset($value['value']))
         {{ $value['value'] }} {{ $value['unit'] ?? $value['code'] ?? '' }}
     @elseif (isset($value['text']))

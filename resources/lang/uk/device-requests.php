@@ -157,7 +157,6 @@ return [
         'entity' => 'Заклад',
         'doctor' => 'Лікар',
         'patient' => 'Пацієнт',
-        'unit_short' => 'Одиниця',
         'note' => 'Примітка',
         'status_explanation' => 'Пояснення зміни статусу',
         'dispensed_at' => 'Дата відпуску',

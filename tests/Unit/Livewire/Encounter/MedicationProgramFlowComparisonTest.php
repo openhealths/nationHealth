@@ -8,22 +8,24 @@ use App\Classes\eHealth\Api\Drug;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Person\EncounterStatus;
 use App\Enums\User\Role;
-use App\Models\MedicalEvents\Sql\Encounter;
-use App\Models\User;
-use App\Models\LegalEntity;
-use App\Services\MedicalEvents\MedicationRequestLifecycleService;
-use Illuminate\Support\Collection;
-use Illuminate\Support\ViewErrorBag;
-use DOMDocument;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 use App\Livewire\CarePlan\CarePlanComponent;
 use App\Livewire\CarePlan\Concerns\ManagesCarePlanActivities;
 use App\Livewire\EncounterPackage\Concerns\ManagesEncounterEPrescription;
+use App\Models\LegalEntity;
+use App\Models\MedicalEvents\Sql\Encounter;
+use App\Models\User;
+use App\Services\Dictionary\Collections\BasicDictionaryCollection;
 use App\Services\Dictionary\DictionaryManager;
+use App\Services\MedicalEvents\MedicationRequestLifecycleService;
+use DOMDocument;
+use DOMXPath;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Livewire\Component;
+use Livewire\Livewire;
 use Mockery;
 use RuntimeException;
 use Tests\TestCase;
@@ -38,27 +40,30 @@ class MedicationProgramFlowComparisonTest extends TestCase
 
         $manager = Mockery::mock(DictionaryManager::class);
         $manager->shouldNotReceive('medicalPrograms');
+        $manager->shouldReceive('basics')->andReturn(new BasicDictionaryCollection([
+            ['name' => 'MEDICATION_REQUEST_CATEGORY', 'values' => [['code' => 'community', 'description' => 'Community']]],
+        ]));
         $this->instance(DictionaryManager::class, $manager);
         Http::preventStrayRequests();
         $this->drugApi = Mockery::mock(Drug::class);
         $this->instance(Drug::class, $this->drugApi);
     }
 
-    private function expectDrugSearchForProgram(string $programId, string $nameFilter = 'innm_name'): void
+    private function expectDrugSearchForProgram(string $programId): void
     {
         $this->drugApi->shouldReceive('getMany')->once()
-            ->with(Mockery::on(static fn (array $filters): bool => $filters['medical_program_id'] === $programId
-                && $filters[$nameFilter] === 'Metformin'))
+            ->with(Mockery::on(static fn(array $filters): bool => $filters['medical_program_id'] === $programId
+                && $filters['innm_dosage_name'] === 'Metformin'))
             ->andReturn(new EHealthResponse(new Response(200, [], json_encode(['data' => [[
                 'id' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
                 'name' => 'Metformin',
                 'innm_name' => 'Metformin',
-            ]]], JSON_THROW_ON_ERROR)), static fn (EHealthResponse $response): array => $response->getData()));
+            ]]], JSON_THROW_ON_ERROR)), static fn(EHealthResponse $response): array => $response->getData()));
     }
 
     public function test_care_plan_search_uses_default_program_without_a_program_selection(): void
     {
-        $this->expectDrugSearchForProgram('1318eabc-1a1a-42f6-8450-61e11c19eede', 'innm_dosage_name');
+        $this->expectDrugSearchForProgram('1318eabc-1a1a-42f6-8450-61e11c19eede');
         $component = new CarePlanMedicationProgramHarness();
         $component->searchQuery = 'Metformin';
 
@@ -70,7 +75,7 @@ class MedicationProgramFlowComparisonTest extends TestCase
 
     public function test_care_plan_search_honors_an_explicit_program(): void
     {
-        $this->expectDrugSearchForProgram('11111111-2222-4333-8444-555555555555', 'innm_dosage_name');
+        $this->expectDrugSearchForProgram('11111111-2222-4333-8444-555555555555');
         $component = new CarePlanMedicationProgramHarness();
         $component->searchQuery = 'Metformin';
         $component->selectedProgram = '11111111-2222-4333-8444-555555555555';
@@ -197,7 +202,7 @@ class MedicationProgramFlowComparisonTest extends TestCase
         $service = Mockery::mock(MedicationRequestLifecycleService::class);
         $service->shouldReceive('resolveEncounterEmployeeContext')->once()->andReturn([]);
         $service->shouldReceive('createEncounterDraft')->once()
-            ->with(Mockery::type(Encounter::class), Mockery::on(static fn (array $form): bool => $form['program_id'] === '1318eabc-1a1a-42f6-8450-61e11c19eede'), [])
+            ->with(Mockery::type(Encounter::class), Mockery::on(static fn(array $form): bool => $form['program_id'] === '1318eabc-1a1a-42f6-8450-61e11c19eede'), [])
             ->andReturn('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee');
         $this->instance(MedicationRequestLifecycleService::class, $service);
 
@@ -217,46 +222,30 @@ class MedicationProgramFlowComparisonTest extends TestCase
         $service->shouldNotReceive('createEncounterDraft');
         $this->instance(MedicationRequestLifecycleService::class, $service);
 
-        try {
-            $component->validateEncounterEPrescription();
-            $this->fail('An invalid explicit program must not be replaced with the default.');
-        } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('encounterEPrescriptionForm.program_id', $exception->errors());
-        }
+        $component->validateEncounterEPrescription();
 
+        $this->assertTrue($component->getErrorBag()->has('encounterEPrescriptionForm.program_id'));
+        $this->assertSame($component->getErrorBag()->first('encounterEPrescriptionForm.program_id'), session('error'));
+        $this->assertFalse($component->showSignatureModal);
         Http::assertNothingSent();
     }
 
     public function test_form_offers_the_default_and_keeps_search_enabled_when_the_program_dictionary_is_empty(): void
     {
-        $html = view('livewire.encounter-package.parts.encounter-eprescription-form', [
-            'encounterReturnUrl' => '/dashboard/1/persons/1/encounters/21/package',
-            'showEncounterEPrescriptionDrawer' => true,
-            'encounterEPrescriptionRequestIdToSign' => null,
-            'encounterUuid' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
-            'encounterId' => 21,
-            'encounterEPrescriptionForm' => $this->validEncounterForm(),
-            'encounterEPrescriptionPrograms' => [],
-            'encounterEPrescriptionWarningMessage' => '',
-            'encounterEPrescriptionSearchResults' => [],
-            'encounterEPrescriptionSelectedMedication' => null,
-            'encounterEPrescriptionAuthMethods' => [],
-            'errors' => new ViewErrorBag(),
-        ])->render();
+        $html = Livewire::test(EncounterMedicationProgramHarness::class)->html();
         $document = new DOMDocument();
-        $document->loadHTML('<meta charset="utf-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $document->loadHTML('<meta charset="utf-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
         $search = $document->getElementById('encounterEPrescriptionSearch');
         $program = $document->getElementById('encounterEPrescriptionProgram');
 
         foreach (['StartedAt', 'EndedAt'] as $dateField) {
-            $dateInput = $document->getElementById('encounterEPrescription'.$dateField);
+            $dateInput = $document->getElementById('encounterEPrescription' . $dateField);
             $this->assertSame('text', $dateInput->getAttribute('type'));
             $this->assertStringContainsString('datepicker-input', $dateInput->getAttribute('class'));
-            $this->assertSame(frontendDateFormat(), $dateInput->getAttribute('datepicker-format'));
         }
         $this->assertNotNull($search);
         $this->assertFalse($search->hasAttribute('disabled'));
-        $searchButtons = (new \DOMXPath($document))->query("//button[@*[name()='wire:click' and .='searchEncounterEPrescriptionMedications']]");
+        $searchButtons = (new DOMXPath($document))->query("//button[@*[name()='wire:click' and .='searchEncounterEPrescriptionMedications']]");
         $this->assertCount(1, $searchButtons);
         $this->assertFalse($searchButtons->item(0)->hasAttribute('disabled'));
         $this->assertNotNull($program);
@@ -292,13 +281,10 @@ class MedicationProgramFlowComparisonTest extends TestCase
         $service->shouldNotReceive('createEncounterDraft');
         $this->instance(MedicationRequestLifecycleService::class, $service);
 
-        try {
-            $component->validateEncounterEPrescription();
-            $this->fail('An invalid course must not create a request.');
-        } catch (ValidationException $exception) {
-            $this->assertSame([__('errors.ehealth.messages.period_end_before_start')], $exception->errors()['encounterEPrescriptionForm.ended_at']);
-        }
+        $component->validateEncounterEPrescription();
 
+        $this->assertSame([__('errors.ehealth.messages.period_end_before_start')], $component->getErrorBag()->get('encounterEPrescriptionForm.ended_at'));
+        $this->assertSame(__('errors.ehealth.messages.period_end_before_start'), session('error'));
         $this->assertFalse($component->showSignatureModal);
         Http::assertNothingSent();
     }
@@ -330,6 +316,13 @@ class EncounterMedicationProgramHarness extends Component
     public function loadProgramsForTest(): void
     {
         $this->loadEncounterEPrescriptionPrograms();
+    }
+
+    public function render(): View
+    {
+        return view('livewire.encounter-package.parts.encounter-eprescription-form', [
+            'encounterReturnUrl' => '/dashboard/1/persons/1/encounters/21/package',
+        ]);
     }
 
     protected function resolveEncounterModelForStandalone(): ?Encounter

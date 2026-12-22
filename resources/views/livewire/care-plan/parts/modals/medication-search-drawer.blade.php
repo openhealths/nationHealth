@@ -20,7 +20,7 @@
                 </div>
                 <input
                     type="text"
-                    class="input peer w-full ps-10"
+                    class="peer input w-full ps-10"
                     placeholder="{{ __('care-plan.medication_search_placeholder') }}"
                     wire:model="searchQuery"
                 />
@@ -42,7 +42,7 @@
                 <input
                     type="text"
                     id="medicationFilterInnmName"
-                    class="input peer w-full"
+                    class="peer input w-full"
                     placeholder=" "
                     autocomplete="off"
                     wire:model="medicationFilters.innm_name"
@@ -57,7 +57,9 @@
                 >
                     <option value="">{{ __('forms.select') }}</option>
                     @foreach (config('ehealth.medications_atc_code') as $code)
-                        <option value="{{ $code }}">{{ $code }}</option>
+                        <option value="{{ $code }}">
+                            {{ preg_match('/\p{Cyrillic}/u', $code) ? __('dictionaries.drug_list.atc_code_in_cyrillic', ['code' => $code]) : $code }}
+                        </option>
                     @endforeach
                 </select>
                 <label for="medicationFilterAtcCode" class="label">{{ __('care-plan.atc_code') }}</label>
@@ -86,20 +88,30 @@
                         <option value="{{ $code }}">{{ $name }}</option>
                     @endforeach
                 </select>
-                <label for="medicationFilterBlankType" class="label">{{ __('care-plan.prescription_form_type') }}</label>
+                <label
+                    for="medicationFilterBlankType"
+                    class="label"
+                >{{ __('care-plan.prescription_form_type') }}</label>
             </div>
         </div>
     </form>
 
     {{-- Results --}}
     <div class="mb-6 space-y-4">
-        @forelse (array_filter($searchResults, static fn (array $result): bool => isset($result['ingredients'])) as $drug)
+        @forelse (array_filter($searchResults, static fn(array $result): bool => isset($result['ingredients'])) as $drug)
             @php
                 $units = $dictionaries['MEDICATION_UNIT'] ?? [];
                 $ingredients = collect($drug['ingredients'])->sortByDesc('is_primary');
                 $unit = $ingredients->first()['dosage']['denumerator_unit'];
                 $form = $drug['form'] ?? '';
                 $blankType = $drug['mr_blank_type'] ?? '';
+                $packages = $drug['packages'] ?? [];
+
+                // The drug's own program limit comes first, its packages repeat it when the drug has none
+                $maxDailyDosage = collect($drug['program_medications'] ?? [])
+                    ->concat(collect($packages)->pluck('program_medications')->collapse())
+                    ->whereNotNull('max_daily_dosage')
+                    ->value('max_daily_dosage');
             @endphp
             <fieldset class="fieldset" wire:key="medication-search-{{ $drug['id'] }}">
                 <legend class="legend">{{ $drug['name'] }}</legend>
@@ -132,9 +144,57 @@
                         {{ ($dictionaries['MR_BLANK_TYPES'][$blankType] ?? $blankType) ?: '-' }}
                     </p>
                     <p>
+                        <span class="text-gray-500">{{ __('dictionaries.drug_list.dosage_form_is_dosed') }}:</span>
+                        {{ isset($drug['dosage_form_is_dosed']) ? ($drug['dosage_form_is_dosed'] ? __('forms.yes') : __('forms.no')) : '-' }}
+                    </p>
+                    <p>
                         <span class="text-gray-500">{{ __('care-plan.medication_unit') }}:</span>
                         {{ $units[$unit] ?? $unit }}
                     </p>
+                    @if (!empty($drug['daily_dosage']))
+                        <p>
+                            <span class="text-gray-500">{{ __('dictionaries.drug_list.daily_dosage') }}:</span>
+                            {{ $drug['daily_dosage'] }} {{ $units[$unit] }}
+                        </p>
+                    @endif
+                    @if ($maxDailyDosage)
+                        <p>
+                            <span class="text-gray-500">{{ __('dictionaries.drug_list.max_daily_dosage') }}:</span>
+                            {{ $maxDailyDosage }} {{ $units[$unit] }}
+                        </p>
+                    @endif
+                    @if ($packages)
+                        <div>
+                            <span class="text-gray-500">{{ __('dictionaries.drug_list.package.label') }}:</span>
+                            <ul class="space-y-2">
+                                @foreach ($packages as $package)
+                                    @php
+                                        $container = $package['container_dosage'];
+                                        $containerUnit = $units[$container['numerator_unit']];
+                                    @endphp
+                                    <li class="pl-4">
+                                        <p>
+                                            {{ __('dictionaries.drug_list.package.container_quantity') }}: {{ $container['numerator_value'] }} {{ $containerUnit }}
+                                        </p>
+                                        <p>
+                                            {{ __('dictionaries.drug_list.package.primary_packages_count') }}: {{ $container['denumerator_value'] }} {{ $units[$container['denumerator_unit']] }}
+                                        </p>
+                                        <p>
+                                            {{ __('dictionaries.drug_list.package.min_sale_quantity') }}: {{ $package['package_min_qty'] }} {{ $containerUnit }}
+                                        </p>
+                                        <p>
+                                            {{ __('dictionaries.drug_list.package.package_quantity') }}: {{ $package['package_qty'] }} {{ $containerUnit }}
+                                        </p>
+                                        @if (!empty($package['max_request_dosage']))
+                                            <p>
+                                                {{ __('dictionaries.drug_list.package.max_request_quantity') }}: {{ $package['max_request_dosage'] }} {{ $containerUnit }}
+                                            </p>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                 </div>
 
                 <button

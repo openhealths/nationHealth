@@ -1,8 +1,9 @@
+{{-- Shared by the referral registry and the encounter, each passes its own action as `submitAction` --}}
 <x-modal id="referral-take-into-work-modal" wire:model="showTakeIntoWorkModal" maxWidth="3xl">
     @if ($showTakeIntoWorkModal)
         <form
             wire:key="take-into-work-{{ $takeIntoWorkForm->referralUuid }}"
-            wire:submit="process"
+            wire:submit="{{ $submitAction }}"
             role="dialog"
             aria-modal="true"
             aria-labelledby="referral-take-into-work-title"
@@ -35,7 +36,12 @@
             </div>
             <div class="mt-8 flex flex-wrap items-center justify-start gap-4">
                 <button type="button" @click="show = false" class="button-minor">{{ __('forms.cancel') }}</button>
-                <button type="submit" wire:loading.attr="disabled" wire:target="process" class="button-primary">
+                <button
+                    type="submit"
+                    wire:loading.attr="disabled"
+                    wire:target="{{ $submitAction }}"
+                    class="button-primary"
+                >
                     {{ __('referrals.actions.take_in_work') }}
                 </button>
             </div>

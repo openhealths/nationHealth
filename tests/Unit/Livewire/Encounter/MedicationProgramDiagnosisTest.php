@@ -10,6 +10,7 @@ use App\Models\MedicalEvents\Sql\Coding;
 use App\Models\MedicalEvents\Sql\Condition;
 use App\Models\MedicalEvents\Sql\Encounter;
 use App\Repositories\MedicalEvents\EncounterRepository;
+use App\Services\Dictionary\Collections\BasicDictionaryCollection;
 use App\Services\Dictionary\DictionaryManager;
 use App\Services\MedicalEvents\MedicationRequestLifecycleService;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,6 +31,9 @@ class MedicationProgramDiagnosisTest extends TestCase
         ]];
         $manager = Mockery::mock(DictionaryManager::class);
         $manager->shouldReceive('medicalPrograms')->andReturn(collect([$program]));
+        $manager->shouldReceive('basics')->andReturn(new BasicDictionaryCollection([
+            ['name' => 'MEDICATION_REQUEST_CATEGORY', 'values' => [['code' => 'community', 'description' => 'Community']]],
+        ]));
         $this->instance(DictionaryManager::class, $manager);
         $concept = new CodeableConcept();
         $concept->setRelation('coding', new Collection([new Coding(['system' => 'eHealth/ICD10_AM/condition_codes', 'code' => $diagnosisCode])]));

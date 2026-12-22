@@ -56,7 +56,7 @@
                             type="text"
                             id="requisition"
                             placeholder=" "
-                            class="input peer pr-8"
+                            class="peer input pr-8"
                             x-model="requisition"
                             @input="
                                 requisition = maskRequisition($event.target.value);
@@ -104,7 +104,7 @@
                                 type="text"
                                 id="patient"
                                 placeholder=" "
-                                class="input peer pr-8"
+                                class="peer input pr-8"
                                 x-model="patient"
                                 @keydown.enter.prevent
                                 autocomplete="off"
@@ -164,7 +164,7 @@
         </div>
     </div>
 
-    @include('livewire.referral.parts.take-into-work-modal')
+    @include('livewire.referral.parts.take-into-work-modal', ['submitAction' => 'process'])
     @include('livewire.referral.parts.referral-status-modals')
 
     <!-- Cancel Usage Modal -->

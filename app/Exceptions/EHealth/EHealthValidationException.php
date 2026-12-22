@@ -201,6 +201,7 @@ class EHealthValidationException extends EHealthException
             '$.quantity.value' => __('care-plan.ehealth_fields.quantity_value'),
             'requester.identifier.value' => __('care-plan.ehealth_fields.requester'),
             'context' => __('care-plan.encounter'),
+            'context.identifier.value' => __('care-plan.encounter'),
             '$.encounter.identifier.value' => __('care-plan.encounter'),
             'encounter.identifier.value' => __('care-plan.encounter'),
             'data.context' => __('care-plan.encounter'),

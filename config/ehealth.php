@@ -64,7 +64,7 @@ return [
             'token_scopes' => env('EHEALTH_OAUTH_TOKEN_SCOPES', 'auth_token_scopes'),
             'tokens' => env('EHEALTH_OAUTH_TOKENS', '/oauth/tokens'),
             'user' => env('EHEALTH_OAUTH_USER', '/oauth/user'),
-            'logout' => env('EHEALTH_OAUTH_LOGOUT', '/auth/logout')
+            'logout' => env('EHEALTH_OAUTH_LOGOUT', '/auth/logout'),
         ],
         'timeout' => 10,
         'queueTimeout' => 60,
@@ -80,19 +80,19 @@ return [
     'auth' => [
         'delay_seconds' => 900,     // Window in seconds within which failed login attempts are counted
         'max_login_attempts' => 5,  // Amount of the wrong attempt before locking out
-        'lockout_seconds' => 300    // Amount of the seconds the account stays locked out
+        'lockout_seconds' => 300,    // Amount of the seconds the account stays locked out
     ],
 
     'legal_entity_localized_names' => [
-            LegalEntity::TYPE_EMERGENCY => 'legal-entity.types.emergency',
-            LegalEntity::TYPE_MIS => 'legal-entity.types.mis',
-            LegalEntity::TYPE_MSP => 'legal-entity.types.msp',
-            LegalEntity::TYPE_MSP_PHARMACY => 'legal-entity.types.msp_pharmacy',
-            LegalEntity::TYPE_NHS => 'legal-entity.types.nhs',
-            LegalEntity::TYPE_OUTPATIENT => 'legal-entity.types.outpatient',
-            LegalEntity::TYPE_PHARMACY => 'legal-entity.types.pharmacy',
-            LegalEntity::TYPE_PRIMARY_CARE => 'legal-entity.types.primary_care',
-            LegalEntity::TYPE_MSP_LIMITED => 'legal-entity.types.msp_limited'
+        LegalEntity::TYPE_EMERGENCY => 'legal-entity.types.emergency',
+        LegalEntity::TYPE_MIS => 'legal-entity.types.mis',
+        LegalEntity::TYPE_MSP => 'legal-entity.types.msp',
+        LegalEntity::TYPE_MSP_PHARMACY => 'legal-entity.types.msp_pharmacy',
+        LegalEntity::TYPE_NHS => 'legal-entity.types.nhs',
+        LegalEntity::TYPE_OUTPATIENT => 'legal-entity.types.outpatient',
+        LegalEntity::TYPE_PHARMACY => 'legal-entity.types.pharmacy',
+        LegalEntity::TYPE_PRIMARY_CARE => 'legal-entity.types.primary_care',
+        LegalEntity::TYPE_MSP_LIMITED => 'legal-entity.types.msp_limited',
     ],
 
     'legal_entity_types' => include config_path('scopes/legal_entity_types.php'),
@@ -100,25 +100,25 @@ return [
     // https://e-health-ua.atlassian.net/wiki/spaces/EH/pages/583402982/Legal_Entity_Type+vs+Employee_Type+validation+rules
     'legal_entity_employee_types' => [
         'MSP' => [
-            'OWNER', 'HR', 'DOCTOR', 'ADMIN', 'RECEPTIONIST', 'LABORANT'
+            'OWNER', 'HR', 'DOCTOR', 'ADMIN', 'RECEPTIONIST', 'LABORANT',
         ],
         'MSP_LIMITED' => [
-            'REORGANIZATION_OWNER', 'OWNER', 'ADMIN', 'DOCTOR'
+            'REORGANIZATION_OWNER', 'OWNER', 'ADMIN', 'DOCTOR',
         ],
         'PRIMARY_CARE' => [
-            'REORGANIZATION_OWNER', 'OWNER', 'HR', 'DOCTOR', 'ASSISTANT', 'ADMIN', 'RECEPTIONIST', 'MED_ADMIN', 'LABORANT'
+            'REORGANIZATION_OWNER', 'OWNER', 'HR', 'DOCTOR', 'ASSISTANT', 'ADMIN', 'RECEPTIONIST', 'MED_ADMIN', 'LABORANT',
         ],
         // 'MSP_PHARMACY' => [
         //     'OWNER', 'HR', 'DOCTOR', 'ADMIN', 'PHARMACIST', 'RECEPTIONIST'
         // ],
         'PHARMACY' => [
-            'PHARMACY_OWNER', 'OWNER', 'PHARMACIST', 'HR'
+            'PHARMACY_OWNER', 'OWNER', 'PHARMACIST', 'HR',
         ],
         'OUTPATIENT' => [
-            'REORGANIZATION_OWNER', 'OWNER', 'HR', 'ASSISTANT', 'SPECIALIST', 'ADMIN', 'RECEPTIONIST', 'MED_ADMIN', 'LABORANT', 'MED_COORDINATOR'
+            'REORGANIZATION_OWNER', 'OWNER', 'HR', 'ASSISTANT', 'SPECIALIST', 'ADMIN', 'RECEPTIONIST', 'MED_ADMIN', 'LABORANT', 'MED_COORDINATOR',
         ],
         'EMERGENCY' => [
-            'REORGANIZATION_OWNER', 'OWNER', 'HR', 'SPECIALIST', 'ASSISTANT', 'ADMIN'
+            'REORGANIZATION_OWNER', 'OWNER', 'HR', 'SPECIALIST', 'ASSISTANT', 'ADMIN',
         ],
     ],
 
@@ -155,16 +155,16 @@ return [
         'employee_role' => 50,
         'declaration' => [
             'minute' => 9,
-            'hour' => 99
+            'hour' => 99,
         ],
         'declaration_request' => [
             'minute' => 19,
-            'hour' => 149
+            'hour' => 149,
         ],
         'legal_entity_legators' => 2,
         'legal_entity_by_id' => 200,
         'person_authentication_method' => 20,
-        'remote_job' => 1399
+        'remote_job' => 1399,
     ],
 
     /*
@@ -187,19 +187,19 @@ return [
         'OWNER' => [
             'position' => [
                 'P1', 'P2', 'P3', 'P32', 'P4', 'P5', 'P6', 'P18', 'P19', 'P22', 'P23', 'P24', 'P25', 'P26', 'P229',
-                'P230', 'P231', 'P232', 'P233', 'P234', 'P235', 'P236', 'P237', 'P238', 'P239', 'P247', 'P249', 'P257'
-            ]
+                'P230', 'P231', 'P232', 'P233', 'P234', 'P235', 'P236', 'P237', 'P238', 'P239', 'P247', 'P249', 'P257',
+            ],
         ],
         'PHARMACY_OWNER' => [
             'position' => ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P18', 'P19', 'P22', 'P23', 'P24', 'P25', 'P26', 'P32',
-                           'P229', 'P230', 'P231', 'P232', 'P233', 'P234', 'P235', 'P236', 'P237', 'P238', 'P239',
-                           'P240', 'P247', 'P249', 'P257'],
+                'P229', 'P230', 'P231', 'P232', 'P233', 'P234', 'P235', 'P236', 'P237', 'P238', 'P239',
+                'P240', 'P247', 'P249', 'P257'],
         ],
         'PHARMACIST' => [
             'position' => ['P16', 'P19', 'P20', 'P21', 'P217', 'P218', 'P219', 'P220', 'P221', 'P222', 'P223', 'P259',
-                           'P260', 'P261', 'P262', 'P263', 'P264', 'P265'],
+                'P260', 'P261', 'P262', 'P263', 'P264', 'P265'],
             'speciality_type' => ['PHARMACEUTICS_ORGANIZATION', 'PROVISOR', 'ANALYTICAL_AND_CONTROL_PHARMACY',
-                                  'CLINICAL_PROVISOR', 'PHARMACIST', 'PHARMACEUTICAL_COSMETOLOGY', 'NURSING_PRACTICE'],
+                'CLINICAL_PROVISOR', 'PHARMACIST', 'PHARMACEUTICAL_COSMETOLOGY', 'NURSING_PRACTICE'],
             'education_degree' => ['EXPERT', 'MASTER', 'BACHELOR', 'JUNIOR_EXPERT', 'JUNIOR_BACHELOR'],
             'qualification_type' => ['REATTESTATION', 'SPECIALIZATION', 'STAZHUVANNYA', 'POSTGRADUATE'],
             'speciality_level' => ['FIRST', 'SECOND', 'HIGHEST', 'NOT_APPLICABLE'],
@@ -207,30 +207,30 @@ return [
         ],
         'ADMIN' => [
             'position' => [
-                'P5', 'P6', 'P14', 'P18', 'P19'
-            ]
+                'P5', 'P6', 'P14', 'P18', 'P19',
+            ],
         ],
         'HR' => [
-            'position' => ['P14']
+            'position' => ['P14'],
         ],
         'ASSISTANT' => [
             'position' => ['P17', 'P66', 'P169', 'P170', 'P171', 'P173', 'P174', 'P175', 'P176', 'P177', 'P178', 'P179',
-                           'P180', 'P181', 'P182', 'P183', 'P184', 'P185', 'P186', 'P187', 'P188', 'P189', 'P190',
-                           'P191', 'P192', 'P193', 'P194', 'P195', 'P196', 'P197', 'P198', 'P199', 'P200', 'P201',
-                           'P202', 'P203', 'P204', 'P205', 'P206', 'P207', 'P208', 'P209', 'P210', 'P211', 'P212',
-                           'P213', 'P214', 'P215', 'P216', 'P250', 'P251', 'P252', 'P253', 'P256', 'P284', 'P285', 'P286'],
+                'P180', 'P181', 'P182', 'P183', 'P184', 'P185', 'P186', 'P187', 'P188', 'P189', 'P190',
+                'P191', 'P192', 'P193', 'P194', 'P195', 'P196', 'P197', 'P198', 'P199', 'P200', 'P201',
+                'P202', 'P203', 'P204', 'P205', 'P206', 'P207', 'P208', 'P209', 'P210', 'P211', 'P212',
+                'P213', 'P214', 'P215', 'P216', 'P250', 'P251', 'P252', 'P253', 'P256', 'P284', 'P285', 'P286'],
             'speciality_type' => ['ORTHOPEDIC_DENTISTRY', 'X_RAY_RADIOLOGY', 'SANOLOGY', 'STOMATOLOGY',
-                                  'GENERAL_MEDICINE', 'MEDICAL_CASE_EMERGENCY_MEDICINE',
-                                  'PUBLIC_HEALTH_AND_PREVENTIVE_MEDICINE', 'CLINICAL_LABORATORY', 'HYGIENE_LABORATORY',
-                                  'PATHOLOGY_LABORATORY', 'OBSTETRICS', 'NURSING', 'OPERATING_NURSING',
-                                  'MEDICAL_STATISTICS', 'PHYSICAL_THERAPEUTICS', 'ERGOTHERAPEUTICS', 'PSYCHOLOGY',
-                                  'SPECIAL_EDUCATION', 'PHILOLOGY', 'THERAPY_OF_SPEECH_AND_LANGUAGE', 'PSYCHOTHERAPY',
-                                  'CLINICAL_PSYCHOLOGY', 'ANESTHESIOLOGY_AND_RESUSCITATION', 'OPTOMETRY',
-                                  'PROSTHETICS_AND_ORTHOTICS', 'TRAUMATOLOGY_AND_ORTHOPEDICS',
-                                  'DENTISTRY_ORTHOPEDIC', 'LABORATORY_DIAGNOSTICS', 'PREVENTIVE_DENTISTRY'],
+                'GENERAL_MEDICINE', 'MEDICAL_CASE_EMERGENCY_MEDICINE',
+                'PUBLIC_HEALTH_AND_PREVENTIVE_MEDICINE', 'CLINICAL_LABORATORY', 'HYGIENE_LABORATORY',
+                'PATHOLOGY_LABORATORY', 'OBSTETRICS', 'NURSING', 'OPERATING_NURSING',
+                'MEDICAL_STATISTICS', 'PHYSICAL_THERAPEUTICS', 'ERGOTHERAPEUTICS', 'PSYCHOLOGY',
+                'SPECIAL_EDUCATION', 'PHILOLOGY', 'THERAPY_OF_SPEECH_AND_LANGUAGE', 'PSYCHOTHERAPY',
+                'CLINICAL_PSYCHOLOGY', 'ANESTHESIOLOGY_AND_RESUSCITATION', 'OPTOMETRY',
+                'PROSTHETICS_AND_ORTHOTICS', 'TRAUMATOLOGY_AND_ORTHOPEDICS',
+                'DENTISTRY_ORTHOPEDIC', 'LABORATORY_DIAGNOSTICS', 'PREVENTIVE_DENTISTRY'],
             'education_degree' => ['EXPERT', 'MASTER', 'BACHELOR', 'JUNIOR_EXPERT', 'JUNIOR_BACHELOR'],
             'qualification_type' => ['CLINICAL_RESIDENCY', 'INTERNSHIP', 'REATTESTATION', 'SPECIALIZATION',
-                                     'STAZHUVANNYA', 'POSTGRADUATE', 'TOPIC_IMPROVEMENT'],
+                'STAZHUVANNYA', 'POSTGRADUATE', 'TOPIC_IMPROVEMENT'],
             'speciality_level' => ['FIRST', 'SECOND', 'HIGHEST', 'BASIC', 'NOT_APPLICABLE'],
             'speciality_qualification_type' => ['AWARDING', 'DEFENSE'],
         ],
@@ -239,22 +239,22 @@ return [
             'speciality_type' => ['FAMILY_DOCTOR', 'PEDIATRICIAN', 'THERAPIST', 'INTERNAL_DISEASES'],
             'education_degree' => ['EXPERT', 'MASTER', 'BACHELOR', 'JUNIOR_EXPERT'],
             'qualification_type' => ['CLINICAL_RESIDENCY', 'INTERNSHIP', 'REATTESTATION', 'SPECIALIZATION',
-                                     'STAZHUVANNYA', 'POSTGRADUATE', 'TOPIC_IMPROVEMENT'],
+                'STAZHUVANNYA', 'POSTGRADUATE', 'TOPIC_IMPROVEMENT'],
             'speciality_level' => ['FIRST', 'SECOND', 'HIGHEST', 'BASIC', 'NOT_APPLICABLE'],
             'speciality_qualification_type' => ['AWARDING', 'DEFENSE'],
         ],
         'LABORANT' => [
             'position' => ['P17', 'P170', 'P173', 'P241', 'P242', 'P243', 'P244', 'P251', 'P256', 'P271', 'P272',
-                           'P273', 'P274', 'P276', 'P277', 'P278', 'P279', 'P281'],
+                'P273', 'P274', 'P276', 'P277', 'P278', 'P279', 'P281'],
             'speciality_type' => ['VIROLOGY', 'MICROBIOLOGY', 'LABORATORY_GENETICS', 'LABORATORY_IMMUNOLOGY',
-                                  'CLINICAL_DIAGNOSTIC', 'PARASITOLOGY', 'BACTERIOLOGY', 'CLINICAL_BIOCHEMISTRY',
-                                  'CLINICAL_LABORATORY', 'HYGIENE_LABORATORY', 'PATHOLOGY_LABORATORY',
-                                  'GENERAL_MEDICINE', 'PUBLIC_HEALTH_AND_PREVENTIVE_MEDICINE', 'CYTOMORPHOLOGY',
-                                  'CLINICAL_DIAGNOSTICS', 'LABORATORY_DIAGNOSTICS_VIROLOGY_MICROBIOLOGY',
-                                  'LABORATORY_DIAGNOSTICS'],
+                'CLINICAL_DIAGNOSTIC', 'PARASITOLOGY', 'BACTERIOLOGY', 'CLINICAL_BIOCHEMISTRY',
+                'CLINICAL_LABORATORY', 'HYGIENE_LABORATORY', 'PATHOLOGY_LABORATORY',
+                'GENERAL_MEDICINE', 'PUBLIC_HEALTH_AND_PREVENTIVE_MEDICINE', 'CYTOMORPHOLOGY',
+                'CLINICAL_DIAGNOSTICS', 'LABORATORY_DIAGNOSTICS_VIROLOGY_MICROBIOLOGY',
+                'LABORATORY_DIAGNOSTICS'],
             'education_degree' => ['MASTER', 'EXPERT', 'BACHELOR', 'JUNIOR_EXPERT'],
             'qualification_type' => ['REATTESTATION', 'SPECIALIZATION', 'CLINICAL_RESIDENCY', 'INTERNSHIP',
-                                     'STAZHUVANNYA', 'POSTGRADUATE', 'TOPIC_IMPROVEMENT'],
+                'STAZHUVANNYA', 'POSTGRADUATE', 'TOPIC_IMPROVEMENT'],
             'speciality_level' => ['FIRST', 'SECOND', 'SPECIALIST', 'HIGHEST', 'NOT_APPLICABLE'],
             'speciality_qualification_type' => ['AWARDING', 'DEFENSE'],
         ],
@@ -270,32 +270,32 @@ return [
             'position' => ['P27', 'P28', 'P29', 'P30', 'P31', 'P237', 'P238', 'P239'],
         ],
         'RECEPTIONIST' => [
-            'position' => ['P15']
+            'position' => ['P15'],
         ],
         'SPECIALIST' => [
             'position' => ['P5', 'P6', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P33', 'P34', 'P35', 'P36', 'P37', 'P38',
-                           'P39', 'P40', 'P41', 'P42', 'P43', 'P44', 'P45', 'P46', 'P47', 'P48', 'P49', 'P50', 'P51',
-                           'P52', 'P53', 'P54', 'P55', 'P56', 'P57', 'P58', 'P59', 'P60', 'P61', 'P62', 'P63', 'P64',
-                           'P65', 'P67', 'P68', 'P69', 'P70', 'P71', 'P72', 'P73', 'P74', 'P75', 'P76', 'P77', 'P78',
-                           'P79', 'P80', 'P81', 'P82', 'P83', 'P84', 'P85', 'P86', 'P87', 'P88', 'P89', 'P90', 'P91',
-                           'P92', 'P93', 'P94', 'P95', 'P96', 'P97', 'P98', 'P99', 'P100', 'P101', 'P102', 'P103',
-                           'P104', 'P105', 'P106', 'P107', 'P108', 'P109', 'P110', 'P111', 'P112', 'P113', 'P114',
-                           'P115', 'P116', 'P117', 'P118', 'P119', 'P120', 'P121', 'P122', 'P123', 'P124', 'P125',
-                           'P126', 'P127', 'P128', 'P129', 'P130', 'P131', 'P132', 'P133', 'P134', 'P135', 'P136',
-                           'P137', 'P138', 'P139', 'P140', 'P141', 'P142', 'P143', 'P144', 'P145', 'P146', 'P147',
-                           'P148', 'P149', 'P150', 'P151', 'P152', 'P153', 'P154', 'P155', 'P156', 'P157', 'P158',
-                           'P159', 'P160', 'P161', 'P162', 'P163', 'P164', 'P165', 'P166', 'P167', 'P228', 'P248',
-                           'P245', 'P246', 'P258', 'P266', 'P267', 'P268', 'P269', 'P270', 'P282', 'P283'],
+                'P39', 'P40', 'P41', 'P42', 'P43', 'P44', 'P45', 'P46', 'P47', 'P48', 'P49', 'P50', 'P51',
+                'P52', 'P53', 'P54', 'P55', 'P56', 'P57', 'P58', 'P59', 'P60', 'P61', 'P62', 'P63', 'P64',
+                'P65', 'P67', 'P68', 'P69', 'P70', 'P71', 'P72', 'P73', 'P74', 'P75', 'P76', 'P77', 'P78',
+                'P79', 'P80', 'P81', 'P82', 'P83', 'P84', 'P85', 'P86', 'P87', 'P88', 'P89', 'P90', 'P91',
+                'P92', 'P93', 'P94', 'P95', 'P96', 'P97', 'P98', 'P99', 'P100', 'P101', 'P102', 'P103',
+                'P104', 'P105', 'P106', 'P107', 'P108', 'P109', 'P110', 'P111', 'P112', 'P113', 'P114',
+                'P115', 'P116', 'P117', 'P118', 'P119', 'P120', 'P121', 'P122', 'P123', 'P124', 'P125',
+                'P126', 'P127', 'P128', 'P129', 'P130', 'P131', 'P132', 'P133', 'P134', 'P135', 'P136',
+                'P137', 'P138', 'P139', 'P140', 'P141', 'P142', 'P143', 'P144', 'P145', 'P146', 'P147',
+                'P148', 'P149', 'P150', 'P151', 'P152', 'P153', 'P154', 'P155', 'P156', 'P157', 'P158',
+                'P159', 'P160', 'P161', 'P162', 'P163', 'P164', 'P165', 'P166', 'P167', 'P228', 'P248',
+                'P245', 'P246', 'P258', 'P266', 'P267', 'P268', 'P269', 'P270', 'P282', 'P283'],
             'speciality_type' => $specialistSpecialityTypes,
             'education_degree' => ['EXPERT', 'MASTER', 'BACHELOR', 'JUNIOR_EXPERT'],
             'qualification_type' => ['CLINICAL_RESIDENCY', 'INTERNSHIP', 'REATTESTATION', 'SPECIALIZATION',
-                                     'STAZHUVANNYA', 'POSTGRADUATE', 'TOPIC_IMPROVEMENT'],
+                'STAZHUVANNYA', 'POSTGRADUATE', 'TOPIC_IMPROVEMENT'],
             'speciality_level' => ['FIRST', 'SECOND', 'HIGHEST', 'BASIC', 'NOT_APPLICABLE'],
             'speciality_qualification_type' => ['AWARDING', 'DEFENSE'],
         ],
         'MED_ADMIN' => [
             'position' => ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P23', 'P24', 'P25', 'P26', 'P32', 'P229',
-                           'P230', 'P231', 'P249', 'P257'],
+                'P230', 'P231', 'P249', 'P257'],
 
             'speciality_type' => $specialistSpecialityTypes,
             'education_degree' => ['EXPERT', 'MASTER', 'BACHELOR', 'JUNIOR_EXPERT'],
@@ -367,7 +367,7 @@ return [
 
     'emailers' => [
         'credentialsQueueTimeout' => 60,
-        'failCredentialsTries' => 3
+        'failCredentialsTries' => 3,
     ],
 
     'frontend_date_format' => [
@@ -378,18 +378,20 @@ return [
 
     'migrations' => [
         'install' => [
-            'path' => 'database/migrations/install'
+            'path' => 'database/migrations/install',
         ],
         'update' => [
             'version' => [
                 'prev' => '',
-                'curr' => env('APP_VERSION', '0.1')
+                'curr' => env('APP_VERSION', '0.1'),
             ],
-            'path' => 'database/migrations/update'
-        ]
+            'path' => 'database/migrations/update',
+        ],
     ],
 
     // https://docs.google.com/spreadsheets/d/1LeeQv42c3soY2_LLNzaAk7OqG5Hel38X2_n8sclXytA/edit?gid=369113903#gid=369113903
+    // Some codes are registered with Cyrillic look-alike letters and are found only by that exact spelling,
+    // so both spellings are listed on purpose.
     'medications_atc_code' => [
         'A10AC01', 'C09DB01', 'S01ED01', 'N03AG01', 'R03AC02', 'R03АС02', 'C01BD01', 'C09AA02', 'C03AA03', 'C09AA04',
         'B01AC22', 'C01BB02', 'C09AA01', 'N03AX09', 'S03AA07', 'L02BA01', 'C03DA01', 'L04AD02', 'M04AC01', 'C09DA04',
@@ -407,6 +409,6 @@ return [
         'S01EC01', 'S01AA26', 'B01AF02', 'C09BA05', 'S01EB01', 'C07AB02', 'С07AB02', 'C03BA04', 'A10BK03', 'C09АА02',
         'С09АА02', 'N04BA02', 'N06AB05', 'С01DА02', 'C09CA08', 'J01CA04', 'C09DB02', 'A10AB06', 'J05AB14', 'N03AA02',
         'C08CA06', 'C09DB04', 'R03BB04', 'S03AA', 'A10BB01', 'А10ВВ01', 'N07AA02', 'C10BX05', 'H02AB09', 'C03CA01',
-        'С03СА01', 'R03AK08', 'N04AA02', 'C07AB03', 'A10AB05', 'A10AE06', 'A03FA01',
-    ]
+        'С03СА01', 'R03AK08', 'N04AA02', 'C07AB03', 'A10AB05', 'A10AE06', 'A03FA01', 'N02AF', 'N02AF01', 'N02AF02',
+    ],
 ];

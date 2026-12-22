@@ -47,7 +47,7 @@ class Drug extends Request
 
         $mergedQuery = array_merge(
             [self::QUERY_PARAM_PAGE_SIZE => config('ehealth.api.page_size_max')],
-            $filters
+            $filters,
         );
 
         return $this->get(self::URL, $mergedQuery);
@@ -70,6 +70,21 @@ class Drug extends Request
             'drugs.*.name' => ['required', 'string'],
             'drugs.*.form' => ['nullable', 'string'],
             'drugs.*.mr_blank_type' => ['nullable', 'string'],
+            'drugs.*.dosage_form_is_dosed' => ['nullable', 'boolean'],
+            'drugs.*.daily_dosage' => ['nullable', 'numeric'],
+            'drugs.*.program_medications' => ['nullable', 'array'],
+            'drugs.*.program_medications.*.max_daily_dosage' => ['nullable', 'numeric'],
+            'drugs.*.packages' => ['nullable', 'array'],
+            'drugs.*.packages.*.container_dosage' => ['required', 'array'],
+            'drugs.*.packages.*.container_dosage.numerator_value' => ['required', 'numeric'],
+            'drugs.*.packages.*.container_dosage.numerator_unit' => ['required', 'string'],
+            'drugs.*.packages.*.container_dosage.denumerator_value' => ['required', 'numeric'],
+            'drugs.*.packages.*.container_dosage.denumerator_unit' => ['required', 'string'],
+            'drugs.*.packages.*.package_qty' => ['required', 'numeric'],
+            'drugs.*.packages.*.package_min_qty' => ['required', 'numeric'],
+            'drugs.*.packages.*.max_request_dosage' => ['nullable', 'numeric'],
+            'drugs.*.packages.*.program_medications' => ['nullable', 'array'],
+            'drugs.*.packages.*.program_medications.*.max_daily_dosage' => ['nullable', 'numeric'],
             'drugs.*.ingredients' => ['required', 'array'],
             'drugs.*.ingredients.*.name' => ['required', 'string'],
             'drugs.*.ingredients.*.is_primary' => ['required', 'boolean'],

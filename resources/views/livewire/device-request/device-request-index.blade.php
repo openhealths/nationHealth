@@ -166,7 +166,7 @@
                         <div class="form-group group">
                             <input
                                 id="device-request-filter-{{ $key }}"
-                                class="input peer"
+                                class="peer input"
                                 wire:model="filters.parameters.{{ $key }}"
                                 placeholder=" "
                                 autocomplete="off"
@@ -202,7 +202,7 @@
                             <div class="form-group group">
                                 <input
                                     id="device-request-filter-{{ $key }}"
-                                    class="input peer"
+                                    class="peer input"
                                     wire:model="filters.parameters.{{ $key }}"
                                     placeholder=" "
                                     autocomplete="off"
@@ -220,7 +220,7 @@
                                     <input
                                         id="device-request-filter-{{ $key }}-{{ $bound }}"
                                         type="datetime-local"
-                                        class="input peer"
+                                        class="peer input"
                                         wire:model="filters.parameters.{{ $key }}_{{ $bound }}"
                                     />
                                     <label for="device-request-filter-{{ $key }}-{{ $bound }}" class="label">
@@ -280,7 +280,10 @@
                                 </span>
                             </td>
                             <td>
-                                {{ data_get($record, 'quantity.value', '-') }} {{ data_get($record, 'quantity.unit', data_get($record, 'quantity.code')) }}
+                                {{ data_get($record, 'quantity.value', '-') }}
+                                @if (data_get($record, 'quantity.code'))
+                                    {{ dictionary()->basics()->byName('device_unit', false)->asCodeDescription()->get($record['quantity']['code']) }}
+                                @endif
                             </td>
                             <td>{{ data_get($record, 'program.display_value', '-') }}</td>
                             <td>{{ data_get($record, 'requester.display_value', '-') }}</td>

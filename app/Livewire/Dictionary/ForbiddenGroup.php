@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Livewire\Dictionary;
 
 use App\Classes\eHealth\EHealth;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
 use App\Models\Icd10;
 use App\Models\LegalEntity;
 use App\Traits\FormTrait;
-use App\Exceptions\EHealth\EHealthConnectionException;
-use App\Exceptions\EHealth\EHealthException;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -64,7 +64,7 @@ class ForbiddenGroup extends Component
             // The same code means a different diagnosis in ICD-10 and ICPC-2, while the ICPC-2 reasons share its codes
             $icd10Descriptions = Icd10::whereIn(
                 'code',
-                collect($details['forbidden_group_codes'])->where('system', 'eHealth/ICD10_AM/condition_codes')->pluck('code')
+                collect($details['forbidden_group_codes'])->where('system', 'eHealth/ICD10_AM/condition_codes')->pluck('code'),
             )->pluck('description', 'code');
             $icpc2Descriptions = dictionary()->basics()
                 ->byName('eHealth/ICPC2/condition_codes', false)
@@ -79,10 +79,12 @@ class ForbiddenGroup extends Component
             unset($codeItem);
 
             // A forbidden entry is either a service or a service group, and it may be inactive in the catalog already
-            $catalogNames = $this->catalogNames(dictionary()->services()->all());
+            $catalogEntries = $this->catalogEntries(dictionary()->services()->all());
 
             foreach ($details['forbidden_group_services'] as &$serviceItem) {
-                $serviceItem['name'] = $catalogNames[$serviceItem['service_id'] ?? $serviceItem['service_group_id']];
+                $entry = $catalogEntries[$serviceItem['service_id'] ?? $serviceItem['service_group_id']];
+                $serviceItem['code'] = $entry['code'];
+                $serviceItem['name'] = $entry['name'];
             }
 
             return $details;
@@ -100,27 +102,27 @@ class ForbiddenGroup extends Component
     }
 
     /**
-     * Map the id of every service and service group in the catalog to its name, inactive ones included.
+     * Map the id of every service and service group in the catalog to its code and name, inactive ones included.
      *
      * @param  array  $items
      * @return array
      */
-    private function catalogNames(array $items): array
+    protected function catalogEntries(array $items): array
     {
-        $names = [];
+        $entries = [];
 
         foreach ($items as $item) {
-            $names[$item['id']] = $item['name'];
-            $names += $this->catalogNames([...$item['groups'] ?? [], ...$item['services'] ?? []]);
+            $entries[$item['id']] = ['code' => $item['code'], 'name' => $item['name']];
+            $entries += $this->catalogEntries([...$item['groups'] ?? [], ...$item['services'] ?? []]);
         }
 
-        return $names;
+        return $entries;
     }
 
     public function render(): View
     {
         return view('livewire.dictionary.forbidden-group', [
-            'forbiddenDetails' => $this->forbiddenDetails
+            'forbiddenDetails' => $this->forbiddenDetails,
         ]);
     }
 }

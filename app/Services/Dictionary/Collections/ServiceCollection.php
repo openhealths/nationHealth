@@ -37,6 +37,19 @@ class ServiceCollection extends Collection
     }
 
     /**
+     * Get the service groups of every level, each with its nested groups and services.
+     *
+     * An inactive group hides its subgroups, as in flattened().
+     *
+     * @param  bool  $onlyActive
+     * @return Collection
+     */
+    public function serviceGroups(bool $onlyActive = true): Collection
+    {
+        return $this->flatMap(fn(array $group): array => $this->withSubgroups($group, $onlyActive))->values();
+    }
+
+    /**
      * Recursively flatten the structure of a service element.
      *
      * Processes nested service groups and services recursively,
@@ -62,23 +75,45 @@ class ServiceCollection extends Collection
                 'type' => array_key_exists('category', $item) ? 'service' : 'service_group',
                 'request_allowed' => $item['request_allowed'] ?? false,
                 'is_active' => $item['is_active'] ?? true,
-            ]
+            ],
         ]);
 
         // Process groups if they exist
         if (isset($item['groups'])) {
             $groupItems = collect($item['groups'])
-                ->flatMap(fn (array $group) => $this->flattenServiceItem($group));
+                ->flatMap(fn(array $group) => $this->flattenServiceItem($group));
             $result = $result->merge($groupItems);
         }
 
         // Process services if they exist
         if (isset($item['services'])) {
             $serviceItems = collect($item['services'])
-                ->flatMap(fn (array $service) => $this->flattenServiceItem($service));
+                ->flatMap(fn(array $service) => $this->flattenServiceItem($service));
             $result = $result->merge($serviceItems);
         }
 
         return $result;
+    }
+
+    /**
+     * Get the group followed by its subgroups of every level.
+     *
+     * @param  array  $group
+     * @param  bool  $onlyActive
+     * @return array
+     */
+    protected function withSubgroups(array $group, bool $onlyActive): array
+    {
+        if ($onlyActive && !($group['is_active'] ?? false)) {
+            return [];
+        }
+
+        $groups = [$group];
+
+        foreach ($group['groups'] ?? [] as $subgroup) {
+            array_push($groups, ...$this->withSubgroups($subgroup, $onlyActive));
+        }
+
+        return $groups;
     }
 }

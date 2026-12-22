@@ -8,22 +8,25 @@ use App\Classes\eHealth\EHealth;
 use App\Enums\MedicalProgram\Type as MedicalProgramType;
 use App\Enums\Person\EncounterStatus;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Exceptions\MedicalEvents\ClinicalStorageException;
 use App\Models\MedicalEvents\Sql\Encounter;
 use App\Models\Person\Person;
 use App\Repositories\MedicalEvents\Repository as MedicalEventsRepository;
 use App\Services\Dictionary\MedicationProgramPicker;
+use App\Services\MedicalEvents\Mappers\MedicationRequestMapper;
 use App\Services\MedicalEvents\MedicalRequestOwnership;
 use App\Services\MedicalEvents\MedicationRequestLifecycleService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Throwable;
-use Illuminate\Validation\Rule;
-use Livewire\Attributes\Computed;
-use InvalidArgumentException;
 
 trait ManagesEncounterEPrescription
 {
@@ -55,6 +58,39 @@ trait ManagesEncounterEPrescription
 
     /** @var array<string, mixed>|null */
     public ?array $encounterEPrescriptionSelectedMedication = null;
+
+    public bool $encounterEPrescriptionNothingFound = false;
+
+    /**
+     * Wording of the drug form and unit codes shown by the form.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function encounterEPrescriptionDictionaries(): array
+    {
+        return dictionary()->basics()
+            ->getMultipleFormatted(['MEDICATION_FORM', 'MEDICATION_UNIT'], onlyActive: false)
+            ->toArray();
+    }
+
+    /**
+     * Unit the quantity and doses are entered in, worded as in the dictionary.
+     *
+     * @return string
+     */
+    #[Computed]
+    public function encounterEPrescriptionUnitLabel(): string
+    {
+        $unit = $this->encounterEPrescriptionForm['medication_unit'] ?? '';
+
+        // Until a drug is selected the form holds a placeholder rather than a unit code
+        if ($unit === '' || $this->encounterEPrescriptionSelectedMedication === null) {
+            return $unit;
+        }
+
+        return $this->encounterEPrescriptionDictionaries['MEDICATION_UNIT'][$unit];
+    }
 
     #[Computed]
     public function encounterEPrescriptionCategories(): array
@@ -108,6 +144,7 @@ trait ManagesEncounterEPrescription
 
         $this->encounterEPrescriptionSearchQuery = '';
         $this->encounterEPrescriptionSearchResults = [];
+        $this->encounterEPrescriptionNothingFound = false;
         $this->encounterEPrescriptionSelectedMedication = null;
         $this->encounterEPrescriptionWarningMessage = '';
         $this->resetEncounterEPrescriptionValidation();
@@ -127,7 +164,7 @@ trait ManagesEncounterEPrescription
             $this->invalidateEncounterEPrescriptionDraft();
         }
         if ($key !== null) {
-            $this->resetValidation('encounterEPrescriptionForm.'.$key);
+            $this->resetValidation('encounterEPrescriptionForm.' . $key);
         }
         $this->encounterEPrescriptionWarningMessage = '';
     }
@@ -154,6 +191,7 @@ trait ManagesEncounterEPrescription
     public function searchEncounterEPrescriptionMedications(): void
     {
         $selectedProgramId = MedicationProgramPicker::resolve($this->encounterEPrescriptionForm['program_id'] ?? null);
+        $this->encounterEPrescriptionNothingFound = false;
 
         $query = trim($this->encounterEPrescriptionSearchQuery);
         if (mb_strlen($query) < 3) {
@@ -164,7 +202,7 @@ trait ManagesEncounterEPrescription
         }
 
         $filters = [
-            'innm_name' => $query,
+            'innm_dosage_name' => $query,
             'page' => 1,
             'page_size' => 20,
         ];
@@ -184,12 +222,13 @@ trait ManagesEncounterEPrescription
                         'packages' => is_array($drug['packages'] ?? null) ? $drug['packages'] : [],
                     ];
                 })
-                ->filter(static fn (array $drug): bool => $drug['id'] !== '')
+                ->filter(static fn(array $drug): bool => $drug['id'] !== '')
                 ->values()
                 ->all();
+            $this->encounterEPrescriptionNothingFound = $this->encounterEPrescriptionSearchResults === [];
             $this->encounterEPrescriptionWarningMessage = '';
         } catch (Throwable $exception) {
-            Log::error('EncounterEdit: medication search failed for standalone eRx: '.$exception->getMessage());
+            Log::error('EncounterEdit: medication search failed for standalone eRx: ' . $exception->getMessage());
             $this->encounterEPrescriptionSearchResults = [];
             $this->encounterEPrescriptionWarningMessage = __('Не вдалося виконати пошук лікарських засобів. Спробуйте ще раз.');
         }
@@ -198,7 +237,7 @@ trait ManagesEncounterEPrescription
     public function selectEncounterEPrescriptionMedication(string $medicationId): void
     {
         $selectedMedication = collect($this->encounterEPrescriptionSearchResults)
-            ->first(static fn (array $drug): bool => (string) ($drug['id'] ?? '') === $medicationId);
+            ->first(static fn(array $drug): bool => (string) ($drug['id'] ?? '') === $medicationId);
 
         if (!is_array($selectedMedication)) {
             $this->encounterEPrescriptionWarningMessage = __('Не вдалося обрати лікарський засіб. Спробуйте пошукати ще раз.');
@@ -211,8 +250,8 @@ trait ManagesEncounterEPrescription
         $this->resetValidation('encounterEPrescriptionForm.medication_id');
         $this->encounterEPrescriptionSelectedMedication = $selectedMedication;
         try {
-            $this->encounterEPrescriptionForm['medication_unit'] = (new \App\Services\MedicalEvents\Mappers\MedicationRequestMapper())->medicationUnit($selectedMedication);
-        } catch (\InvalidArgumentException $exception) {
+            $this->encounterEPrescriptionForm['medication_unit'] = new MedicationRequestMapper()->medicationUnit($selectedMedication);
+        } catch (InvalidArgumentException $exception) {
             $this->encounterEPrescriptionForm['medication_unit'] = '';
             $this->encounterEPrescriptionWarningMessage = $exception->getMessage();
 
@@ -239,6 +278,7 @@ trait ManagesEncounterEPrescription
         $this->encounterEPrescriptionForm['medication_id'] = '';
         $this->encounterEPrescriptionSelectedMedication = null;
         $this->encounterEPrescriptionSearchResults = [];
+        $this->encounterEPrescriptionNothingFound = false;
         $encounter = $this->resolveEncounterModelForStandalone();
         if ($encounter !== null) {
             $this->validateEncounterEPrescriptionProgram($encounter);
@@ -312,7 +352,7 @@ trait ManagesEncounterEPrescription
 
             $employeeContext = app(MedicationRequestLifecycleService::class)->resolveEncounterEmployeeContext(
                 $encounter,
-                Auth::user()?->activeDoctorEmployee()?->id
+                Auth::user()?->activeDoctorEmployee()?->id,
             );
 
             $formData = $this->encounterEPrescriptionForm;
@@ -329,16 +369,16 @@ trait ManagesEncounterEPrescription
             $exception->report();
             $this->encounterEPrescriptionWarningMessage = $exception->getTranslatedMessage();
             Session::flash('error', $this->encounterEPrescriptionWarningMessage);
-        } catch (\App\Exceptions\MedicalEvents\ClinicalStorageException $exception) {
+        } catch (ClinicalStorageException $exception) {
             $this->encounterEPrescriptionWarningMessage = $exception->getMessage();
             Session::flash('error', $this->encounterEPrescriptionWarningMessage);
-        } catch (\Illuminate\Database\QueryException $exception) {
-            $storageException = \App\Exceptions\MedicalEvents\ClinicalStorageException::fromQueryException($exception, 'createEncounterEPrescription');
+        } catch (QueryException $exception) {
+            $storageException = ClinicalStorageException::fromQueryException($exception, 'createEncounterEPrescription');
             $this->encounterEPrescriptionWarningMessage = $storageException->getMessage();
             Session::flash('error', $this->encounterEPrescriptionWarningMessage);
         } catch (Throwable $exception) {
-            Log::error('EncounterEdit: failed to create encounter eRx: '.$exception->getMessage());
-            $this->encounterEPrescriptionWarningMessage = __('Не вдалося створити заявку на рецепт: ').$exception->getMessage();
+            Log::error('EncounterEdit: failed to create encounter eRx: ' . $exception->getMessage());
+            $this->encounterEPrescriptionWarningMessage = __('Не вдалося створити заявку на рецепт: ') . $exception->getMessage();
             Session::flash('error', $this->encounterEPrescriptionWarningMessage);
         }
     }
@@ -363,7 +403,7 @@ trait ManagesEncounterEPrescription
         try {
             $requestRecord = app(MedicalRequestOwnership::class)->medicationForEncounter(
                 $this->encounterEPrescriptionRequestIdToSign,
-                $encounter
+                $encounter,
             );
             app(MedicationRequestLifecycleService::class)->buildSignPayload($encounter, $requestRecord, '');
             $this->actionType = 'sign_eprescription';
@@ -409,7 +449,7 @@ trait ManagesEncounterEPrescription
             $requestRecord = app(MedicalRequestOwnership::class)
                 ->medicationForEncounter(
                     (string) $this->encounterEPrescriptionRequestIdToSign,
-                    $encounter
+                    $encounter,
                 );
 
             $validated = $this->form->validate($this->form->signingRules());
@@ -417,7 +457,7 @@ trait ManagesEncounterEPrescription
             $informWith = (string) ($this->encounterEPrescriptionForm['inform_with'] ?? $requestRecord->informWith ?? '');
             if ($informWith !== '' && !str_contains($informWith, '|')) {
                 $matchedAuth = collect($this->encounterEPrescriptionAuthMethods)
-                    ->first(static fn (array $method): bool => (string) ($method['uuid'] ?? '') === $informWith);
+                    ->first(static fn(array $method): bool => (string) ($method['uuid'] ?? '') === $informWith);
                 if (is_array($matchedAuth)) {
                     $informWith = (string) ($matchedAuth['value'] ?? $informWith);
                 }
@@ -434,7 +474,7 @@ trait ManagesEncounterEPrescription
                     'signer_tax_id' => Auth::user()?->party?->taxId,
                 ],
                 $informWith,
-                0.0
+                0.0,
             );
 
             $this->showSignatureModal = false;
@@ -469,8 +509,8 @@ trait ManagesEncounterEPrescription
             $this->showSignatureModal = false;
             $this->actionType = null;
         } catch (Throwable $exception) {
-            Log::error('EncounterEdit: failed to sign encounter eRx: '.$exception->getMessage());
-            $message = __('Не вдалося підписати рецепт: ').$exception->getMessage();
+            Log::error('EncounterEdit: failed to sign encounter eRx: ' . $exception->getMessage());
+            $message = __('Не вдалося підписати рецепт: ') . $exception->getMessage();
             Session::flash('error', $message);
             $this->showSignatureModal = false;
             $this->actionType = null;
@@ -503,12 +543,12 @@ trait ManagesEncounterEPrescription
                 return [
                     'uuid' => $uuid,
                     'type' => $type,
-                    'label' => trim($type.($phone !== '' ? ' · '.$phone : '')),
+                    'label' => trim($type . ($phone !== '' ? ' · ' . $phone : '')),
                     'value' => $value,
                 ];
-            })->filter(static fn (array $m): bool => $m['uuid'] !== '')->values()->all();
+            })->filter(static fn(array $m): bool => $m['uuid'] !== '')->values()->all();
         } catch (Throwable $exception) {
-            Log::warning('EncounterEdit: failed to load auth methods for eRx: '.$exception->getMessage());
+            Log::warning('EncounterEdit: failed to load auth methods for eRx: ' . $exception->getMessage());
         }
     }
 
@@ -531,8 +571,8 @@ trait ManagesEncounterEPrescription
             $message = __('medication-programs.unavailable');
         } elseif (!MedicationProgramPicker::matchesDiagnosis($program, [])) {
             $codings = MedicalEventsRepository::encounter()->primaryDiagnosisConditions($encounter)
-                ->flatMap(static fn ($condition) => $condition->code?->coding ?? collect())
-                ->map(static fn ($coding): array => ['system' => $coding->system, 'code' => $coding->code])
+                ->flatMap(static fn($condition) => $condition->code?->coding ?? collect())
+                ->map(static fn($coding): array => ['system' => $coding->system, 'code' => $coding->code])
                 ->all();
             if (!MedicationProgramPicker::matchesDiagnosis($program, $codings)) {
                 $message = __('medication-programs.diagnosis_mismatch');
@@ -554,17 +594,17 @@ trait ManagesEncounterEPrescription
     {
         try {
             $programs = dictionary()->medicalPrograms()
-                ->filter(static fn (array $program): bool => strtoupper((string) ($program['type'] ?? '')) === MedicalProgramType::MEDICATION->value);
+                ->filter(static fn(array $program): bool => strtoupper((string) ($program['type'] ?? '')) === MedicalProgramType::MEDICATION->value);
 
             $this->encounterEPrescriptionPrograms = MedicationProgramPicker::forCurrentUser($programs)
-                ->reject(static fn (array $program): bool => ($program['id'] ?? '') === MedicationProgramPicker::DEFAULT_ID)
-                ->filter(static fn (array $program): bool => ($program['medication_request_allowed'] ?? true) !== false
+                ->reject(static fn(array $program): bool => ($program['id'] ?? '') === MedicationProgramPicker::DEFAULT_ID)
+                ->filter(static fn(array $program): bool => ($program['medication_request_allowed'] ?? true) !== false
                     && !data_get($program, 'medical_program_settings.care_plan_required', false))
-                ->map(static fn (array $program): array => [
+                ->map(static fn(array $program): array => [
                     'id' => (string) ($program['id'] ?? ''),
                     'name' => (string) ($program['name'] ?? ''),
                 ])
-                ->filter(static fn (array $program): bool => $program['id'] !== '' && $program['name'] !== '')
+                ->filter(static fn(array $program): bool => $program['id'] !== '' && $program['name'] !== '')
                 ->values()
                 ->all();
         } catch (Throwable $exception) {
@@ -606,8 +646,6 @@ trait ManagesEncounterEPrescription
 
         return abs($quotient - round($quotient)) < 1e-6;
     }
-    protected function afterEncounterEPrescriptionSigned(): void
-    {
-    }
+    protected function afterEncounterEPrescriptionSigned(): void {}
 
 }

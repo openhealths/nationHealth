@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Livewire\EncounterPackage\Concerns;
 
 use App\Classes\eHealth\EHealth;
-use App\Exceptions\EHealth\EHealthValidationException;
 use App\Enums\JobStatus;
+use App\Exceptions\EHealth\EHealthValidationException;
+use App\Exceptions\MedicalEvents\ReferralQualificationException;
+use App\Livewire\Referral\Forms\TakeIntoWorkForm;
 use App\Models\MedicalEvents\Sql\ServiceRequestRequest;
 use App\Models\Person\Person;
 use App\Repositories\MedicalEvents\Repository;
@@ -40,9 +42,15 @@ trait ManagesIncomingReferralSelection
     #[Locked]
     public ?string $pendingElectronicReferralUuid = null;
 
+    /** Program confirmation of the referral which is about to be taken into work. */
+    public TakeIntoWorkForm $takeIntoWorkForm;
+
+    public bool $showTakeIntoWorkModal = false;
+
     /**
      * Called when the doctor picks an electronic referral from the dropdown.
-     * Runs eHealth use/qualify here so signing the encounter stays on Cipher only.
+     * A referral not yet taken into work first opens the program window and returns "program".
+     * Qualify and Use run before signing, so signing the encounter stays on Cipher only.
      */
     public function selectElectronicReferral(string $referralUuid, ReferralRequestLifecycleService $lifecycle): bool|string
     {
@@ -69,32 +77,19 @@ trait ManagesIncomingReferralSelection
         $this->form->encounter['referralType'] = 'electronic';
         $this->form->encounter['referralNumber'] = (string) ($referral['requisition'] ?? $referralUuid);
 
-        try {
-            if (!$this->ensureReferralTakenIntoWork($lifecycle, $referralUuid)) {
-                $this->pendingElectronicReferralUuid = $referralUuid;
-                Session::flash('info', __('encounters.messages.referral_use_pending'));
+        $local = Repository::serviceRequest()->findByUuid($referralUuid);
 
-                return 'pending';
-            }
-            $this->preparedElectronicReferralUuid = $referralUuid;
-            $this->confirmedElectronicReferralUuid = $referralUuid;
+        // The program is confirmed before Use Service Request, so a referral already sent to it needs no window
+        if ($local !== null && (int) $local->personId === $this->personId
+            && !Repository::serviceRequest()->canComplete($local)
+            && Repository::serviceRequest()->latestCompletion($local, 'service_request:use')?->status !== JobStatus::PENDING->value) {
+            $this->takeIntoWorkForm->fillFromReferral(['id' => $referralUuid, 'program' => ['identifier' => ['value' => $local->programId]]]);
+            $this->showTakeIntoWorkModal = true;
 
-            return true;
-        } catch (Throwable $exception) {
-            $this->preparedElectronicReferralUuid = null;
-            $this->selectedReferralUuid = null;
-            report($exception);
-            $message = $exception instanceof EHealthValidationException
-                ? $exception->getFormattedMessage()
-                : $exception->getMessage();
-            $this->addError('form.encounter.referralNumber', $message);
-            Session::flash(
-                'error',
-                __('encounters.messages.referral_use_failed', ['message' => $message])
-            );
-
-            return false;
+            return 'program';
         }
+
+        return $this->takeReferralIntoWork($lifecycle, $referralUuid);
     }
 
     /**
@@ -196,6 +191,89 @@ trait ManagesIncomingReferralSelection
         }
     }
 
+    /**
+     * Take the picked referral into work under the program confirmed in the window.
+     *
+     * @param  ReferralRequestLifecycleService  $lifecycle
+     * @return void
+     */
+    public function takeSelectedReferralIntoWork(ReferralRequestLifecycleService $lifecycle): void
+    {
+        if (Auth::user()->cannot('use', ServiceRequestRequest::class)) {
+            Session::flash('error', __('service-requests.policy.use'));
+
+            return;
+        }
+
+        $referralUuid = $this->takeIntoWorkForm->referralUuid;
+
+        if ($referralUuid === null) {
+            Session::flash('error', __('referrals.messages.action_unavailable'));
+
+            return;
+        }
+
+        $this->takeIntoWorkForm->validate($this->takeIntoWorkForm->rulesForTakingIntoWork());
+
+        $result = $this->takeReferralIntoWork($lifecycle, $referralUuid, $this->takeIntoWorkForm->programId);
+
+        // A refused program keeps the window open
+        if ($result !== 'program') {
+            $this->showTakeIntoWorkModal = false;
+        }
+
+        if ($result === true) {
+            Session::flash('success', __('referrals.messages.taken_into_work'));
+        }
+    }
+
+    /**
+     * Send the picked referral to eHealth and record the outcome of the selection.
+     *
+     * @param  ReferralRequestLifecycleService  $lifecycle
+     * @param  string  $referralUuid
+     * @param  string  $programId  Program confirmed in the window, empty to keep the program of the referral
+     * @return bool|string
+     */
+    protected function takeReferralIntoWork(ReferralRequestLifecycleService $lifecycle, string $referralUuid, string $programId = ''): bool|string
+    {
+        try {
+            if (!$this->ensureReferralTakenIntoWork($lifecycle, $referralUuid, $programId)) {
+                $this->pendingElectronicReferralUuid = $referralUuid;
+                Session::flash('info', __('encounters.messages.referral_use_pending'));
+
+                return 'pending';
+            }
+            $this->preparedElectronicReferralUuid = $referralUuid;
+            $this->confirmedElectronicReferralUuid = $referralUuid;
+
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            // eHealth refused the chosen program, another one can be chosen in the open window
+            if ($exception instanceof ReferralQualificationException && $this->showTakeIntoWorkModal) {
+                $this->addError('takeIntoWorkForm.programId', $exception->getMessage());
+                Session::flash('error', $exception->getMessage());
+
+                return 'program';
+            }
+
+            $this->preparedElectronicReferralUuid = null;
+            $this->selectedReferralUuid = null;
+            $message = $exception instanceof EHealthValidationException
+                ? $exception->getFormattedMessage()
+                : $exception->getMessage();
+            $this->addError('form.encounter.referralNumber', $message);
+            Session::flash(
+                'error',
+                __('encounters.messages.referral_use_failed', ['message' => $message]),
+            );
+
+            return false;
+        }
+    }
+
     /** Clear the previous choice before resolving a different referral, including its pending receipt. */
     private function resetIncomingReferralSelection(): void
     {
@@ -203,7 +281,8 @@ trait ManagesIncomingReferralSelection
         $this->confirmedElectronicReferralUuid = null;
         $this->pendingElectronicReferralUuid = null;
         $this->selectedReferralUuid = null;
-        $this->resetValidation('form.encounter.referralNumber');
+        $this->showTakeIntoWorkModal = false;
+        $this->resetValidation(['form.encounter.referralNumber', 'takeIntoWorkForm.programId']);
     }
 
     /** Read every requisition page and keep only usable matches for the locked patient context. */
@@ -250,13 +329,13 @@ trait ManagesIncomingReferralSelection
         $this->referralsLoaded = false;
         $this->loadAvailableReferrals();
         $this->availableReferrals = collect($this->availableReferrals)
-            ->filter(static fn (array $referral): bool => isset($results[$referral['id']]))
+            ->filter(static fn(array $referral): bool => isset($results[$referral['id']]))
             ->map(static function (array $referral) use ($results): array {
                 $identity = $results[$referral['id']]['identity'] ?? [];
                 $referral['identity'] = trim(implode(' ', array_filter([
                     $identity['last_name'] ?? '',
-                    filled($identity['first_name'] ?? null) ? Str::substr($identity['first_name'], 0, 1).'.' : '',
-                    filled($identity['second_name'] ?? null) ? Str::substr($identity['second_name'], 0, 1).'.' : '',
+                    filled($identity['first_name'] ?? null) ? Str::substr($identity['first_name'], 0, 1) . '.' : '',
+                    filled($identity['second_name'] ?? null) ? Str::substr($identity['second_name'], 0, 1) . '.' : '',
                     isset($identity['age']) ? __('encounters.referral_patient_age', ['age' => $identity['age']]) : '',
                 ])));
 
@@ -268,7 +347,7 @@ trait ManagesIncomingReferralSelection
      * Take an active electronic referral into work (eHealth use / qualify).
      * The lifecycle verifies current eHealth processing status and executor.
      */
-    private function ensureReferralTakenIntoWork(ReferralRequestLifecycleService $service, string $referralUuid): bool
+    private function ensureReferralTakenIntoWork(ReferralRequestLifecycleService $service, string $referralUuid, string $programId): bool
     {
         $local = Repository::serviceRequest()->findByUuid($referralUuid);
         if ($local === null || (int) $local->personId !== $this->personId) {
@@ -287,7 +366,8 @@ trait ManagesIncomingReferralSelection
             throw new RuntimeException(__('Не знайдено співробітника для взяття направлення в роботу.'));
         }
 
-        $response = $service->takeIntoWork($referralUuid, $employee, $this->patientUuid ?: null);
+        $payload = $programId !== '' ? ['program_id' => $programId] : [];
+        $response = $service->takeIntoWork($referralUuid, $employee, $this->patientUuid ?: null, $payload);
 
         return !($response['submissionPending'] ?? false);
     }

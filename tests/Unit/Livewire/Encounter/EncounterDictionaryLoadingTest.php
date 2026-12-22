@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Services\Dictionary\Collections\BasicDictionaryCollection;
 use App\Services\Dictionary\Collections\DeviceDefinitionCollection;
 use App\Services\Dictionary\Collections\RuleEngineRuleCollection;
-use App\Services\Dictionary\Collections\ServiceCollection;
 use App\Services\Dictionary\DictionaryManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
@@ -49,10 +48,10 @@ class EncounterDictionaryLoadingTest extends TestCase
         Http::preventStrayRequests();
         $manager = Mockery::mock(DictionaryManager::class);
         $manager->shouldReceive('basics')->once()->andReturn(new BasicDictionaryCollection([
+            ['name' => 'eHealth/assistive_devices', 'values' => []],
             ['name' => 'eHealth/ICF/classifiers', 'values' => []],
             ['name' => 'eHealth/assistive_products', 'values' => []],
         ]));
-        $manager->shouldReceive('services')->once()->andReturn(new ServiceCollection());
         $manager->shouldReceive('deviceDefinitions')->once()->andReturn(new DeviceDefinitionCollection());
         $manager->shouldNotReceive('ruleEngineRules');
         $this->instance(DictionaryManager::class, $manager);

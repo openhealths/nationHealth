@@ -1,3 +1,4 @@
+@use('App\Livewire\EncounterPackage\EncounterPackageCreate')
 @use('App\Livewire\EncounterPackage\EncounterPackageEdit')
 @use('App\Livewire\EncounterPackage\EncounterPackageView')
 @use('App\Enums\User\Role')
@@ -16,10 +17,10 @@
         $incomingReferralRecord = collect([
             ...$availableReferrals,
             ...array_values($electronicReferralSearchResults),
-        ])->first(static fn (array $record): bool => in_array($incomingReferralNumber, [$record['id'] ?? '', $record['requisition'] ?? ''], true));
+        ])->first(static fn(array $record): bool => in_array($incomingReferralNumber, [$record['id'] ?? '', $record['requisition'] ?? ''], true));
         $incomingReferral = [
             'requestNumber' => $incomingReferralNumber,
-            'itemName' => trim(($incomingReferralRecord['service']['code'] ?? '').' - '.($incomingReferralRecord['service']['name'] ?? ''), ' -') ?: '—',
+            'itemName' => trim(($incomingReferralRecord['service']['code'] ?? '') . ' - ' . ($incomingReferralRecord['service']['name'] ?? ''), ' -') ?: '—',
             'categoryLabel' => $incomingReferralRecord['category'] ?? '—',
         ];
     }
@@ -51,11 +52,11 @@
     if (!$isReadonly && $employeeType === Role::MED_COORDINATOR->value) {
         $mainGroups = array_values(array_filter(
             $mainGroups,
-            static fn (array $group): bool => in_array(
+            static fn(array $group): bool => in_array(
                 $group['id'],
                 ['referral', 'main-data', 'hospitalization', 'conditions', 'reasons', 'actions', 'additional-data'],
-                true
-            )
+                true,
+            ),
         ));
     }
 
@@ -68,14 +69,14 @@
     ] : [];
 
     $participantEmployeeNames = collect([...$this->employees, ...$this->diagnosticReportEmployees])
-        ->filter(static fn (array $employee): bool => !empty($employee['uuid']))
+        ->filter(static fn(array $employee): bool => !empty($employee['uuid']))
         ->pluck('name', 'uuid')
         ->all();
 
     $escapeForAlpineAttribute = static function (mixed $value): string {
         return e(json_encode(
             $value,
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP,
         ));
     };
 @endphp
@@ -139,7 +140,10 @@
         </div>
     </x-slot>
 
-    <div class="breadcrumb-form shift-content align-field-rows p-4" data-required-choice-message="{{ __('forms.field_empty') }}">
+    <div
+        class="breadcrumb-form shift-content align-field-rows p-4"
+        data-required-choice-message="{{ __('forms.field_empty') }}"
+    >
         @php
             $allBlockIds = array_column($mainGroups, 'id');
             $initialActiveSections = isset($encounterId) ? [] : $allBlockIds;
@@ -148,9 +152,15 @@
         <div
             @scroll-to-error.window="
                 setTimeout(() => {
-                    const errorElement = Array.from($el.querySelectorAll('.text-error, .is-invalid, [aria-invalid=\'true\']')).find(element => {
+                    const errorElement = Array.from(
+                        $el.querySelectorAll('.text-error, .is-invalid, [aria-invalid=\'true\']'),
+                    ).find((element) => {
                         const hidden = element.closest('[hidden], [x-cloak], [style*=\'display: none\']');
-                        return ! hidden || (hidden.hasAttribute('data-section-content') && hidden.parentElement.getClientRects().length);
+                        return (
+                            ! hidden ||
+                            (hidden.hasAttribute('data-section-content') &&
+                                hidden.parentElement.getClientRects().length)
+                        );
                     });
                     if (! errorElement) return;
                     const block = errorElement.closest('[id^=\'block-\']');
@@ -160,15 +170,20 @@
                             activeSections.push(sectionId);
                         }
                     }
-                    $nextTick(() => requestAnimationFrame(() => {
-                        errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        const controls = 'button[aria-haspopup]:enabled, input:not([type=hidden]):not([tabindex=\'-1\']):enabled, select:enabled, textarea:enabled';
-                        const previous = errorElement.previousElementSibling;
-                        const field = errorElement.closest('.form-group') ?? errorElement.parentElement;
-                        const input = errorElement.matches(controls) ? errorElement :
-                            (previous?.matches(controls) ? previous : previous?.querySelector(controls)) ?? field?.querySelector(controls);
-                        input?.focus({ preventScroll: true });
-                    }));
+                    $nextTick(() =>
+                        requestAnimationFrame(() => {
+                            errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            const controls =
+                                'button[aria-haspopup]:enabled, input:not([type=hidden]):not([tabindex=\'-1\']):enabled, select:enabled, textarea:enabled';
+                            const previous = errorElement.previousElementSibling;
+                            const field = errorElement.closest('.form-group') ?? errorElement.parentElement;
+                            const input = errorElement.matches(controls)
+                                ? errorElement
+                                : ((previous?.matches(controls) ? previous : previous?.querySelector(controls)) ??
+                                  field?.querySelector(controls));
+                            input?.focus({ preventScroll: true });
+                        }),
+                    );
                 }, 50)
             "
             x-data="{
@@ -181,9 +196,9 @@
                         $escapeForAlpineAttribute(
                             auth()->user()
                                 ->getEncounterWriterEmployee(
-                                    data_get($this->form->encounter, 'classCode')
+                                    data_get($this->form->encounter, 'classCode'),
                                 )
-                                ?->uuid
+                                ?->uuid,
                         )
                     !!},
                     name: {!! $escapeForAlpineAttribute($employeeFullName) !!},
@@ -462,7 +477,7 @@
             <!-- Sidebar Navigation (Right) -->
             <nav
                 aria-label="{{ __('encounters.sections') }}"
-                class="custom-scrollbar mt-4 w-full min-w-0 shrink-0 space-y-6 self-start lg:sticky lg:top-24 lg:mt-0 lg:max-h-[calc(100dvh-7rem)] lg:w-75 lg:overflow-y-auto lg:overscroll-contain lg:pr-2"
+                class="mt-4 custom-scrollbar w-full min-w-0 shrink-0 space-y-6 self-start lg:sticky lg:top-24 lg:mt-0 lg:max-h-[calc(100dvh-7rem)] lg:w-75 lg:overflow-y-auto lg:overscroll-contain lg:pr-2"
             >
                 <div class="space-y-1">
                     @foreach ($mainGroups as $item)
@@ -506,12 +521,17 @@
         <x-signature-modal method="sign" :except-actions="['cancel_encounter']" />
     @endif
 
+    {{-- Only a new interaction takes its incoming referral into work --}}
+    @if ($this instanceof EncounterPackageCreate)
+        @include('livewire.referral.parts.take-into-work-modal', ['submitAction' => 'takeSelectedReferralIntoWork'])
+    @endif
+
     @if ($this instanceof EncounterPackageEdit && $this->canBeCancelled)
         @include('livewire.encounter-package.encounter-cancellation', [
             'formPath' => 'cancellationForm',
             'description' => array_filter($this->selectedRecords)
                 ? __('encounters.records_cancel_modal_description')
-                : __('encounters.cancel_modal_description')
+                : __('encounters.cancel_modal_description'),
         ])
     @endif
 
@@ -538,13 +558,16 @@
                     field.after(error);
 
                     function refresh() {
-                        input.required = required && !trigger.matches(':disabled') && Boolean(trigger.getClientRects().length);
+                        input.required =
+                            required && !trigger.matches(':disabled') && Boolean(trigger.getClientRects().length);
                         panel.setAttribute('aria-required', String(required));
                         const invalid = touched && input.validity.valueMissing;
                         error.hidden = !invalid;
 
                         if (invalid) {
-                            error.textContent = document.querySelector('[data-required-choice-message]')?.dataset.requiredChoiceMessage || input.validationMessage;
+                            error.textContent =
+                                document.querySelector('[data-required-choice-message]')?.dataset
+                                    .requiredChoiceMessage || input.validationMessage;
                             trigger.setAttribute('aria-invalid', 'true');
                             trigger.setAttribute('aria-describedby', error.id);
                         } else if (trigger.getAttribute('aria-describedby') === error.id) {
@@ -553,15 +576,17 @@
                         }
                     }
 
-                    effect(() => read(([value, isRequired]) => {
-                        const next = String(value ?? '');
-                        if (input.value && !next) touched = true;
-                        input.value = next;
-                        required = isRequired;
-                        refresh();
-                    }));
+                    effect(() =>
+                        read(([value, isRequired]) => {
+                            const next = String(value ?? '');
+                            if (input.value && !next) touched = true;
+                            input.value = next;
+                            required = isRequired;
+                            refresh();
+                        }),
+                    );
 
-                    input.addEventListener('invalid', event => {
+                    input.addEventListener('invalid', (event) => {
                         event.preventDefault();
                         touched = true;
                         refresh();
@@ -578,10 +603,13 @@
                 });
 
                 Alpine.directive('check-required-choices', (button, _, { cleanup }) => {
-                    const validate = event => {
+                    const validate = (event) => {
                         const scope = button.form ?? button.closest('fieldset');
                         for (const input of scope?.querySelectorAll('input[data-required-choice]') ?? []) {
-                            if (input.closest('.encounter-listbox')?.getClientRects().length && !input.reportValidity()) {
+                            if (
+                                input.closest('.encounter-listbox')?.getClientRects().length &&
+                                !input.reportValidity()
+                            ) {
                                 event.preventDefault();
                                 event.stopImmediatePropagation();
                                 break;

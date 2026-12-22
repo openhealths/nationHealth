@@ -14,6 +14,7 @@ use App\Models\Person\Person;
 use App\Repositories\MedicalEvents\Repository as MedicalEventsRepository;
 use App\Repositories\Repository;
 use App\Services\Dictionary\DictionaryManager;
+use App\Services\Dictionary\MedicationProgramPicker;
 use App\Services\MedicalEvents\DeviceRequestLifecycleService;
 use App\Services\MedicalEvents\EHealthJobResolver;
 use Carbon\CarbonImmutable;
@@ -139,8 +140,9 @@ class DeviceRequestForm extends Component
                 $this->request['encounter_uuid'] = $encounterUuid;
             }
 
-            $this->programs = app(DictionaryManager::class)->medicalPrograms()
-                ->where('type', 'DEVICE')->where('is_active', true)->values()->all();
+            $this->programs = MedicationProgramPicker::forCurrentUser(
+                app(DictionaryManager::class)->medicalPrograms()->where('type', 'DEVICE'),
+            )->values()->all();
             $this->authMethods = $service->authMethods($person);
             $default = collect($this->authMethods)->firstWhere('type', 'OTP') ?? ($this->authMethods[0] ?? []);
             $this->request['inform_with'] = $default['id'] ?? '';
@@ -229,6 +231,9 @@ class DeviceRequestForm extends Component
         }
         if (in_array($key, ['started_at', 'ended_at'], true) && $this->request['device_id'] !== '') {
             $this->refreshOptions();
+        }
+        if (in_array($key, ['program_id', 'encounter_uuid'], true)) {
+            $this->checkProgramDiagnosis();
         }
     }
 
@@ -404,6 +409,12 @@ class DeviceRequestForm extends Component
 
         try {
             $this->request['uuid'] = $this->requestUuid;
+
+            // The offered programs are limited to the user's role and speciality, so nothing else may be saved
+            if (filled($this->request['program_id']) && !in_array($this->request['program_id'], array_column($this->programs, 'id'), true)) {
+                throw ValidationException::withMessages(['program_id' => __('device-requests.validation.program_unavailable')]);
+            }
+
             $prepared = $service->prepare($this->person, $this->legalEntity, $this->request, $this->carePlanUuid, $this->activityUuid);
 
             if ($this->draftId !== null) {
@@ -490,6 +501,26 @@ class DeviceRequestForm extends Component
         } finally {
             $lock->release();
             $this->showSignatureModal = false;
+        }
+    }
+
+    /**
+     * Tell as soon as a program or an encounter is chosen that the diagnosis does not fit the program.
+     */
+    private function checkProgramDiagnosis(): void
+    {
+        $this->resetErrorBag('request.program_id');
+        $program = collect($this->programs)->firstWhere('id', $this->request['program_id']);
+
+        if ($program === null || empty($this->request['encounter_uuid'])) {
+            return;
+        }
+
+        try {
+            $encounter = MedicalEventsRepository::deviceRequest()->encounterForPerson($this->person, $this->request['encounter_uuid']);
+            app(DeviceRequestLifecycleService::class)->assertDiagnosisAllowed($program, $encounter);
+        } catch (Throwable $exception) {
+            $this->reportError($exception);
         }
     }
 

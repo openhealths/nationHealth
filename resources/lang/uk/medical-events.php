@@ -43,7 +43,7 @@ return [
         'name_of_the_institution_that_issued_it' => 'Найменування закладу, що виписав',
         'notes' => 'Нотатки',
         'number' => 'Номер',
-        'date' => 'Дата'
+        'date' => 'Дата',
     ],
 
     // Wording of the "mark as entered in error" modal, identical for every record it opens for.
@@ -53,19 +53,19 @@ return [
         'reason_label' => 'Підстава помилкового внесення медичної документації',
         'reason_placeholder' => 'Підстава',
         'explanation_label' => 'Обґрунтування підстав визначення помилкового внесення медичної документації',
-        'confirm_button' => 'Позначити документ помилково внесеним'
+        'confirm_button' => 'Позначити документ помилково внесеним',
     ],
 
     // Outcomes and notices shown to the user
     'messages' => [
         'cancel_device_group_note' => "Медичні вироби, їхні зв'язки з пацієнтом та виявлені проблеми визнаються внесеними помилково лише разом: позначте будь-який запис — і всі решта цих трьох розділів будуть позначені теж.",
-        'cancel_device_group_warning' => "Разом із цим медичним виробом внесеними помилково будуть визнані решта медичних виробів, усі зв'язки з пацієнтом та всі виявлені проблеми, створені в тій самій взаємодії. Інші записи взаємодії та вона сама залишаться без змін."
+        'cancel_device_group_warning' => "Разом із цим медичним виробом внесеними помилково будуть визнані решта медичних виробів, усі зв'язки з пацієнтом та всі виявлені проблеми, створені в тій самій взаємодії. Інші записи взаємодії та вона сама залишаться без змін.",
     ],
 
     // Custom messages for validation rules
     'validation' => [
         'primary_source_required_for_assistant' => 'Молодший медичний персонал може вносити лише дані з первинного джерела',
-        'no_equipment_in_division' => 'У вибраному МНП немає доступного обладнання.'
+        'no_equipment_in_division' => 'У вибраному МНП немає доступного обладнання.',
     ],
 
     // Translations of the error messages the API returns
@@ -389,7 +389,7 @@ return [
         'record_already_exists' => 'Такий запис уже існує',
         'unit_not_allowed' => 'Значення не може вимірюватися в цих одиницях',
         'record_entered_in_error_reference' => 'Неможливо посилатися на запис у статусі «Внесений помилково»',
-        'record_entered_in_error_evidence' => 'Запис у статусі «Внесений помилково» не можна використати як доказ'
+        'record_entered_in_error_evidence' => 'Запис у статусі «Внесений помилково» не можна використати як доказ',
     ],
 
     // Names of the parts of a record path the API points its errors at
@@ -397,6 +397,7 @@ return [
         'completed_with' => 'Медичний запис для погашення направлення',
         'used_by_employee' => 'Виконавець',
         'encounter' => 'Взаємодія',
+        'context' => 'Взаємодія',
         'episode' => 'Епізод',
         'conditions' => 'Стан',
         'observations' => 'Спостереження',
@@ -416,6 +417,6 @@ return [
         'vaccination_protocols' => 'Протокол імунізації',
         'diagnoses' => 'Діагноз',
         'reasons' => 'Причина',
-        'actions' => 'Дія'
-    ]
+        'actions' => 'Дія',
+    ],
 ];
