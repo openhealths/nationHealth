@@ -9,6 +9,7 @@ use App\Models\LegalEntity;
 use App\Models\MedicalEvents\Sql\Encounter;
 use App\Models\Person\Person;
 use App\Models\Preperson;
+use Carbon\CarbonInterface;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -24,6 +25,13 @@ class EncounterPackageView extends EncounterPackageEdit
     public ?string $editUrl = null;
 
     /**
+     * Creation moment of the encounter shown, read while the page is mounted.
+     *
+     * @var string|null
+     */
+    protected ?string $encounterInsertedAt = null;
+
+    /**
      * Load the encounter package for viewing, offering its edit page while it can still be changed.
      *
      * @param  LegalEntity  $legalEntity
@@ -34,6 +42,8 @@ class EncounterPackageView extends EncounterPackageEdit
      */
     public function mount(LegalEntity $legalEntity, Encounter $encounter, ?Person $person = null, ?Preperson $preperson = null): void
     {
+        $this->encounterInsertedAt = $encounter->ehealth_inserted_at;
+
         parent::mount($legalEntity, $encounter, $person, $preperson);
 
         // The edit page leaves only a draft that is not waiting for eHealth editable
@@ -68,6 +78,23 @@ class EncounterPackageView extends EncounterPackageEdit
     }
 
     /**
+     * Name the codes of the package as they read when the encounter was created.
+     *
+     * @param  CarbonInterface|string|null  $at
+     * @return void
+     */
+    protected function getDictionary(CarbonInterface|string|null $at = null): void
+    {
+        parent::getDictionary($at ?? $this->encounterInsertedAt);
+
+        // The cancellation modal of this page offers the reasons as choices, so only those still in use are listed
+        $this->dictionaries['eHealth/cancellation_reasons'] = dictionary()->basics()
+            ->byName('eHealth/cancellation_reasons')
+            ->asCodeDescription()
+            ->toArray();
+    }
+
+    /**
      * Get the edit page of the encounter.
      *
      * @return string
@@ -78,7 +105,7 @@ class EncounterPackageView extends EncounterPackageEdit
             $this->prepersonId !== null ? 'prepersons.encounters.edit' : 'persons.encounters.edit',
             $this->prepersonId !== null
                 ? [legalEntity(), 'preperson' => $this->prepersonId, 'encounter' => $this->encounterId]
-                : [legalEntity(), 'person' => $this->personId, 'encounter' => $this->encounterId]
+                : [legalEntity(), 'person' => $this->personId, 'encounter' => $this->encounterId],
         );
     }
 

@@ -35,7 +35,7 @@ class ProcedureView extends ProcedureEdit
         LegalEntity $legalEntity,
         ?Person $person = null,
         ?Preperson $preperson = null,
-        ?Procedure $procedure = null
+        ?Procedure $procedure = null,
     ): void {
         parent::mount($legalEntity, $person, $preperson, $procedure);
 
@@ -67,7 +67,7 @@ class ProcedureView extends ProcedureEdit
             $this->prepersonId !== null ? 'prepersons.procedure.edit' : 'procedure.edit',
             $this->prepersonId !== null
                 ? [legalEntity(), 'preperson' => $this->prepersonId, 'procedure' => $this->procedureId]
-                : [legalEntity(), 'person' => $this->personId, 'procedure' => $this->procedureId]
+                : [legalEntity(), 'person' => $this->personId, 'procedure' => $this->procedureId],
         );
     }
 
@@ -78,6 +78,20 @@ class ProcedureView extends ProcedureEdit
      */
     public function render(): View
     {
+        // The dictionaries are reloaded on every request, so observations given as reasons are named here
+        foreach ($this->form->procedure['reasonReferences'] ?? [] as $reference) {
+            if ($reference['type'] !== 'observation' || $reference['codeSystem'] === null) {
+                continue;
+            }
+
+            $description = dictionary()->basics()
+                ->descriptionAt($reference['codeSystem'], $reference['codeCode'], $reference['ehealthInsertedAt']);
+
+            if ($description !== null) {
+                $this->dictionaries[$reference['codeSystem']][$reference['codeCode']] = $description;
+            }
+        }
+
         return view('livewire.procedure.procedure-view');
     }
 }

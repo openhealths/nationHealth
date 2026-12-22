@@ -6,11 +6,11 @@ namespace App\Livewire\Dictionary;
 
 use App\Classes\eHealth\EHealth;
 use App\Enums\MedicalProgram\Type;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthException;
 use App\Models\LegalEntity;
 use App\Services\Dictionary\MedicationProgramPicker;
 use App\Traits\FormTrait;
-use App\Exceptions\EHealth\EHealthConnectionException;
-use App\Exceptions\EHealth\EHealthException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Session;
@@ -81,9 +81,9 @@ class DrugList extends Component
         $this->getDictionary();
 
         $this->programs = MedicationProgramPicker::forCurrentUser(dictionary()->medicalPrograms()->where('type', Type::MEDICATION))
-            ->map(fn (array $program) => [
+            ->map(fn(array $program) => [
                 'id' => $program['id'],
-                'name' => $program['name']
+                'name' => $program['name'],
             ])
             ->toArray();
     }
@@ -102,8 +102,8 @@ class DrugList extends Component
                 'filterInnmName',
                 'filterInnmDosageForm',
                 'filterMedicationCodeAtc',
-                'filterMrBlankType'
-            ]
+                'filterMrBlankType',
+            ],
         );
     }
 
@@ -132,8 +132,13 @@ class DrugList extends Component
         $this->resetPage();
     }
 
+    /**
+     * Drugs of the selected program that match the filters, null when the request failed.
+     *
+     * @return LengthAwarePaginator|null
+     */
     #[Computed]
-    public function drugs(): LengthAwarePaginator
+    public function drugs(): ?LengthAwarePaginator
     {
         if (empty($this->filterMedicalProgramId)) {
             return new LengthAwarePaginator([], 0, config('pagination.per_page'), 1);
@@ -145,7 +150,7 @@ class DrugList extends Component
         $filters = [
             'medical_program_id' => $this->filterMedicalProgramId,
             'page' => $currentPage,
-            'page_size' => $perPage
+            'page_size' => $perPage,
         ];
 
         // Filters
@@ -174,7 +179,7 @@ class DrugList extends Component
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when searching for drugs list.');
 
-            return new LengthAwarePaginator([], 0, $perPage, 1);
+            return null;
         }
 
         return new LengthAwarePaginator(
@@ -184,8 +189,8 @@ class DrugList extends Component
             $currentPage,
             [
                 'path' => Paginator::resolveCurrentPath(),
-                'pageName' => 'page'
-            ]
+                'pageName' => 'page',
+            ],
         );
     }
 

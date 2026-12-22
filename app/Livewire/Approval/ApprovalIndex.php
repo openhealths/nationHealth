@@ -569,8 +569,7 @@ class ApprovalIndex extends Component
                         $groups = match ($type) {
                             'diagnoses_group' => dictionary()->diagnoseGroups(),
                             'forbidden_group' => dictionary()->forbiddenGroups(),
-                            'service_group' => dictionary()->services()
-                                ->flatMap(static fn(array $service): array => $service['groups'] ?? []),
+                            'service_group' => dictionary()->services()->serviceGroups(onlyActive: false),
                         };
 
                         $group = $groups->firstWhere('id', $uuid);

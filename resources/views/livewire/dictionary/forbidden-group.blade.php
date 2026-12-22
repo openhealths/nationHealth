@@ -42,21 +42,26 @@
     </x-header-navigation>
 
     @nonempty($forbiddenDetails)
-        <section class="shift-content mt-6 max-w-[1280px] pl-3.5">
+        <section class="shift-content mt-6 max-w-7xl pl-3.5">
             <section class="fieldset p-6 sm:p-8">
                 <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
                     <x-ehealth-marker />
                     {{ $forbiddenDetails['name'] }}
                 </h2>
 
-                <div class="space-y-2 text-gray-900 dark:text-gray-100">
-                    @foreach ($forbiddenDetails['forbidden_group_codes'] as $code)
-                        <p class="text-base">
-                            <span class="font-semibold">{{ $code['code'] }}</span>
-                            @if (!empty($code['description']))
-                                <span> - {{ $code['description'] }}</span>
-                            @endif
-                        </p>
+                <div class="space-y-4 text-gray-900 dark:text-gray-100">
+                    @foreach (collect($forbiddenDetails['forbidden_group_codes'])->groupBy('system')->sortKeys() as $system => $codes)
+                        <div class="space-y-2">
+                            <p class="font-semibold">{{ __('dictionaries.code_systems.' . $system) }}</p>
+                            @foreach ($codes as $code)
+                                <p class="text-base">
+                                    <span class="font-semibold">{{ $code['code'] }}</span>
+                                    @if (!empty($code['description']))
+                                        <span> - {{ $code['description'] }}</span>
+                                    @endif
+                                </p>
+                            @endforeach
+                        </div>
                     @endforeach
                 </div>
 
@@ -66,7 +71,10 @@
                     <p class="font-semibold">{{ __('dictionaries.forbidden_group.services_list_title') }}</p>
                     <div class="space-y-2">
                         @foreach ($forbiddenDetails['forbidden_group_services'] as $service)
-                            <p class="text-base"><span class="font-semibold">{{ $service['name'] }}</span></p>
+                            <p class="text-base">
+                                <span class="font-semibold">{{ $service['code'] }}</span>
+                                <span> - {{ $service['name'] }}</span>
+                            </p>
                         @endforeach
                     </div>
                 </div>

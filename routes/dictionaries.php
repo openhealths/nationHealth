@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\MedicalProgramController;
+use App\Livewire\Dictionary\ConditionDiagnose;
+use App\Livewire\Dictionary\DeviceDefinition;
 use App\Livewire\Dictionary\DrugList;
+use App\Livewire\Dictionary\ForbiddenGroup;
+use App\Livewire\Dictionary\MedicalDevice;
 use App\Livewire\Dictionary\MedicationProgram;
 use App\Livewire\Dictionary\ServiceCatalog;
 use App\Livewire\Dictionary\ServiceProgram;
-use App\Livewire\Dictionary\ConditionDiagnose;
-use App\Livewire\Dictionary\ForbiddenGroup;
-use App\Livewire\Dictionary\MedicalDevice;
-use App\Livewire\Dictionary\DeviceDefinition;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -26,6 +27,9 @@ Route::prefix('dictionaries')->name('dictionaries.')
     ->group(function () {
         Route::get('/medication-programs', MedicationProgram::class)
             ->name('medication-programs.index');
+
+        Route::get('/medical-programs/diagnoses', [MedicalProgramController::class, 'diagnoses'])
+            ->name('medical-programs.diagnoses');
 
         Route::get('/service-programs', ServiceProgram::class)
             ->name('service-programs.index');

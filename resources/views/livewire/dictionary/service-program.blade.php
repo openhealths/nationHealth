@@ -38,7 +38,7 @@
             <section class="fieldset p-6 sm:p-8">
                 <h2 class="mb-4 flex items-center gap-2 text-xl font-semibold">
                     <x-ehealth-marker />
-                    <span>{{ __('dictionaries.service_programs.medical_guarantees') }} — <span x-text="selectedProgram.name"></span></span>
+                    <span>{{ __('dictionaries.program_label') }} — <span x-text="selectedProgram.name"></span></span>
                 </h2>
 
                 <div class="space-y-2 text-gray-900 dark:text-gray-100">

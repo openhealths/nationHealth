@@ -15,7 +15,11 @@
         </x-header-navigation>
     @endif
 
-    <div wire:dirty.remove.block wire:target="filterCode, filterName" @class(['flow-root mt-8 pl-3.5', 'shift-content' => !$selectionMode,])>
+    <div
+        wire:dirty.remove.block
+        wire:target="filterCode, filterName"
+        @class(['flow-root mt-8 pl-3.5', 'shift-content' => !$selectionMode,])
+    >
         <div @class(['w-full', 'max-w-7xl' => !$selectionMode])>
             @if ($this->hasActiveFilters() && $services->isNotEmpty() && !$this->isExpandedByDefault)
                 <p role="status" class="mb-4 text-sm text-gray-500 dark:text-gray-400">
@@ -64,6 +68,11 @@
                                 </div>
                                 <div class="flex flex-col">
                                     <span class="font-semibold">{{ $item['name'] ?? '' }}</span>
+                                    @if (!empty($item['category']))
+                                        <span class="mt-1 inline-block w-fit rounded bg-gray-100 px-1 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                                            {{ $this->dictionaries['SERVICE_CATEGORY'][$item['category']] }}
+                                        </span>
+                                    @endif
                                 </div>
                             </div>
                         </td>
@@ -102,7 +111,7 @@
                                         <div class="flex flex-col">
                                             <span>{{ $service['name'] ?? '' }}</span>
                                             @if (!empty($service['category']))
-                                                <span class="mt-1 inline-block w-fit rounded bg-gray-100 px-1 text-xs text-gray-600 dark:bg-gray-700">
+                                                <span class="mt-1 inline-block w-fit rounded bg-gray-100 px-1 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">
                                                     {{ $this->dictionaries['SERVICE_CATEGORY'][$service['category']] }}
                                                 </span>
                                             @endif
@@ -245,18 +254,12 @@
                                                 <span class="text-lg font-semibold text-red-600">-</span>
                                             @endif
                                         </td>
-                                        <td class="font-semibold">
-                                            {{ $subgroup['code'] ?? '-' }}
-                                        </td>
+                                        <td class="font-semibold">{{ $subgroup['code'] ?? '-' }}</td>
                                         <td>
                                             @if (!empty($subgroup['is_active']))
-                                                <span class="badge-green">
-                                                    {{ __('forms.status.active') }}
-                                                </span>
+                                                <span class="badge-green"> {{ __('forms.status.active') }} </span>
                                             @else
-                                                <span class="badge-red">
-                                                    {{ __('forms.status.non_active') }}
-                                                </span>
+                                                <span class="badge-red"> {{ __('forms.status.non_active') }} </span>
                                             @endif
                                         </td>
                                         @if ($selectionMode)
@@ -279,7 +282,7 @@
                                                         <div class="flex flex-col">
                                                             <span>{{ $service['name'] ?? '' }}</span>
                                                             @if (!empty($service['category']))
-                                                                <span class="mt-1 inline-block w-fit rounded bg-gray-100 px-1 text-xs text-gray-600 dark:bg-gray-700">
+                                                                <span class="mt-1 inline-block w-fit rounded bg-gray-100 px-1 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">
                                                                     {{ $this->dictionaries['SERVICE_CATEGORY'][$service['category']] }}
                                                                 </span>
                                                             @endif
@@ -293,9 +296,7 @@
                                                         <span class="text-lg font-semibold text-red-600">-</span>
                                                     @endif
                                                 </td>
-                                                <td class="font-semibold">
-                                                    {{ $service['code'] ?? '-' }}
-                                                </td>
+                                                <td class="font-semibold">{{ $service['code'] ?? '-' }}</td>
                                                 <td>
                                                     @if (!empty($service['is_active']))
                                                         <span class="badge-green">
@@ -342,7 +343,7 @@
                                                 <div class="flex flex-col">
                                                     <span>{{ $service['name'] ?? '' }}</span>
                                                     @if (!empty($service['category']))
-                                                        <span class="mt-1 inline-block w-fit rounded bg-gray-100 px-1 text-xs text-gray-600 dark:bg-gray-700">
+                                                        <span class="mt-1 inline-block w-fit rounded bg-gray-100 px-1 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">
                                                             {{ $this->dictionaries['SERVICE_CATEGORY'][$service['category']] }}
                                                         </span>
                                                     @endif
@@ -356,18 +357,12 @@
                                                 <span class="text-lg font-semibold text-red-600">-</span>
                                             @endif
                                         </td>
-                                        <td class="font-semibold">
-                                            {{ $service['code'] ?? '-' }}
-                                        </td>
+                                        <td class="font-semibold">{{ $service['code'] ?? '-' }}</td>
                                         <td>
                                             @if (!empty($service['is_active']))
-                                                <span class="badge-green">
-                                                    {{ __('forms.status.active') }}
-                                                </span>
+                                                <span class="badge-green"> {{ __('forms.status.active') }} </span>
                                             @else
-                                                <span class="badge-red">
-                                                    {{ __('forms.status.non_active') }}
-                                                </span>
+                                                <span class="badge-red"> {{ __('forms.status.non_active') }} </span>
                                             @endif
                                         </td>
                                         @if ($selectionMode)

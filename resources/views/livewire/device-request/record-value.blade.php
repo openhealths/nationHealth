@@ -21,6 +21,8 @@
         @endforeach
     @elseif (isset($value['identifier']))
         <span>{{ data_get($value, 'identifier.value') }}</span>
+    @elseif (isset($value['value']) && ($value['system'] ?? null) === 'device_unit')
+        <span>{{ $value['value'] }} {{ dictionary()->basics()->byName('device_unit', false)->asCodeDescription()->get($value['code']) }}</span>
     @elseif (isset($value['value']))
         <span>{{ $value['value'] }} {{ $value['unit'] ?? $value['code'] ?? '' }}</span>
     @else

@@ -797,13 +797,25 @@ class PatientApproval extends Component
 
             'service_group' => dictionary()
                 ->services()
-                ->flatMap(static fn(array $service): array => $service['groups'] ?? [])
-                ->filter(static fn(array $group): bool => $group['is_active'] ?? false)
-                ->values()
+                ->serviceGroups()
                 ->toArray(),
 
             default => [],
         };
+    }
+
+    /**
+     * Compact options of the group picker, which draws them in the browser.
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    #[Computed]
+    public function groupOptions(): array
+    {
+        return array_values(array_map(static fn(array $group): array => [
+            'id' => $group['id'],
+            'label' => trim(($group['code'] ?? '') . ' ' . $group['name']),
+        ], $this->selectableGroups));
     }
 
     public function chooseAuthentication(): void

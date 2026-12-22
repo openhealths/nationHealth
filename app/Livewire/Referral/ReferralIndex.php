@@ -4,27 +4,27 @@ declare(strict_types=1);
 
 namespace App\Livewire\Referral;
 
-use App\Livewire\Referral\Forms\TakeIntoWorkForm;
-use App\Models\LegalEntity;
-use App\Models\Person\Person;
-use App\Services\MedicalEvents\ReferralRequestLifecycleService;
-use App\Exceptions\EHealth\EHealthConnectionException;
-use App\Exceptions\EHealth\EHealthResponseException;
-use Exception;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Session;
-use Livewire\Attributes\Locked;
-use Livewire\Component;
 use App\Classes\eHealth\EHealth;
 use App\Enums\JobStatus;
 use App\Enums\Person\ServiceRequestProgramStatus;
 use App\Enums\Person\ServiceRequestStatus;
+use App\Exceptions\EHealth\EHealthConnectionException;
+use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Exceptions\MedicalEvents\ReferralQualificationException;
+use App\Livewire\Referral\Forms\TakeIntoWorkForm;
+use App\Models\LegalEntity;
 use App\Models\MedicalEvents\Sql\ServiceRequestRequest;
+use App\Models\Person\Person;
 use App\Repositories\MedicalEvents\Repository;
+use App\Services\MedicalEvents\ReferralRequestLifecycleService;
+use Exception;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
 
 class ReferralIndex extends Component
 {
@@ -122,7 +122,7 @@ class ReferralIndex extends Component
             $this->hasSearched = true;
             $this->pendingUsages = array_intersect_key(
                 $this->pendingUsages,
-                array_flip(array_column($this->searchResults, 'id'))
+                array_flip(array_column($this->searchResults, 'id')),
             );
             $this->restoreCompletionTracking();
             $this->fillProgramNames();
@@ -130,7 +130,7 @@ class ReferralIndex extends Component
             $this->errorMessage = __('referrals.messages.search_failed');
             $e->handle('Search referral error');
         } catch (Exception $e) {
-            Log::error('Search referral error: '.$e->getMessage());
+            Log::error('Search referral error: ' . $e->getMessage());
             $this->errorMessage = __('referrals.messages.search_failed');
             Session::flash('error', $this->errorMessage);
         }
@@ -173,7 +173,7 @@ class ReferralIndex extends Component
             return;
         }
 
-        $this->takeIntoWorkForm->validate();
+        $this->takeIntoWorkForm->validate($this->takeIntoWorkForm->rulesForTakingIntoWork());
 
         $employee = Auth::user()->getDiagnosticReportWriterEmployee();
         if ($employee === null) {
@@ -524,7 +524,7 @@ class ReferralIndex extends Component
             && in_array(
                 data_get($referral, 'category.coding.0.code'),
                 ['diagnostic_procedure', 'imaging', 'laboratory_procedure'],
-                true
+                true,
             );
     }
 
@@ -589,7 +589,7 @@ class ReferralIndex extends Component
     {
         $jobLink = collect($response['links'] ?? [])
             ->pluck('href')
-            ->first(static fn (?string $href): bool => str_contains(strtolower((string) $href), '/jobs/'));
+            ->first(static fn(?string $href): bool => str_contains(strtolower((string) $href), '/jobs/'));
 
         return $jobLink ?? (isset($response['job_id']) ? "/api/jobs/{$response['job_id']}" : null);
     }
@@ -667,14 +667,14 @@ class ReferralIndex extends Component
         $this->availableEmzResources = Repository::serviceRequest()->completionResources($person, $referralUuid, $this->selectedEmzType);
     }
 
-
     private function assertEmzLinkedToReferral(string $referralUuid, string $resourceType, string $resourceUuid): bool
     {
         $referral = collect($this->searchResults)->firstWhere('id', $referralUuid);
         $person = Person::whereUuid(data_get($referral, 'subject.identifier.value'))->first();
 
         return $person !== null && in_array($resourceUuid, array_column(
-            Repository::serviceRequest()->completionResources($person, $referralUuid, $resourceType), 'uuid'
+            Repository::serviceRequest()->completionResources($person, $referralUuid, $resourceType),
+            'uuid',
         ), true);
     }
 }

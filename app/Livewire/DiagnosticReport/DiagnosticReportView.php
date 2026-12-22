@@ -8,6 +8,7 @@ use App\Models\LegalEntity;
 use App\Models\MedicalEvents\Sql\DiagnosticReport;
 use App\Models\Person\Person;
 use App\Models\Preperson;
+use Carbon\CarbonInterface;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -23,6 +24,13 @@ class DiagnosticReportView extends DiagnosticReportEdit
     public ?string $editUrl = null;
 
     /**
+     * Creation moment of the report shown, read while the page is mounted.
+     *
+     * @var string|null
+     */
+    protected ?string $reportInsertedAt = null;
+
+    /**
      * Load the report for viewing, offering its edit page while it can still be changed.
      *
      * @param  LegalEntity  $legalEntity
@@ -35,8 +43,10 @@ class DiagnosticReportView extends DiagnosticReportEdit
         LegalEntity $legalEntity,
         ?Person $person = null,
         ?Preperson $preperson = null,
-        ?DiagnosticReport $diagnosticReport = null
+        ?DiagnosticReport $diagnosticReport = null,
     ): void {
+        $this->reportInsertedAt = $diagnosticReport?->ehealthInsertedAt;
+
         parent::mount($legalEntity, $person, $preperson, $diagnosticReport);
 
         // The edit page leaves only a draft that is not waiting for eHealth editable
@@ -57,6 +67,17 @@ class DiagnosticReportView extends DiagnosticReportEdit
     }
 
     /**
+     * Name the codes of the report as they read when it was created.
+     *
+     * @param  CarbonInterface|string|null  $at
+     * @return void
+     */
+    protected function getDictionary(CarbonInterface|string|null $at = null): void
+    {
+        parent::getDictionary($at ?? $this->reportInsertedAt);
+    }
+
+    /**
      * Get the edit page of the report.
      *
      * @return string
@@ -67,7 +88,7 @@ class DiagnosticReportView extends DiagnosticReportEdit
             $this->prepersonId !== null ? 'prepersons.diagnostic-report.edit' : 'diagnostic-report.edit',
             $this->prepersonId !== null
                 ? [legalEntity(), 'preperson' => $this->prepersonId, 'diagnosticReport' => $this->diagnosticReportId]
-                : [legalEntity(), 'person' => $this->personId, 'diagnosticReport' => $this->diagnosticReportId]
+                : [legalEntity(), 'person' => $this->personId, 'diagnosticReport' => $this->diagnosticReportId],
         );
     }
 

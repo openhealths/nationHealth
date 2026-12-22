@@ -53,10 +53,11 @@ class TakeIntoWorkForm extends Form
 
     /**
      * Rules for taking a referral into work: Use Service Request requires a medical program.
+     * Not named rules(), so that validating a whole component does not require a program while the window is closed.
      *
      * @return array
      */
-    protected function rules(): array
+    public function rulesForTakingIntoWork(): array
     {
         return [
             'programId' => ['required', Rule::in(array_keys($this->programOptions()))],
