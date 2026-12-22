@@ -155,13 +155,14 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Field names for validation errors, keyed by the unprefixed rule keys the form object validates.
+     * Field names for validation errors, keyed by the unprefixed rule keys the form object validates. The education,
+     * science degree and qualification fields have the same labels, so they also name their section.
      *
      * @return array<string, string>
      */
     public function validationAttributes(): array
     {
-        return [
+        $attributes = [
             'position' => __('forms.position'),
             'employeeType' => __('forms.employee_type'),
             'startDate' => __('forms.start_date_work'),
@@ -192,11 +193,39 @@ class EmployeeForm extends BaseForm
             'doctor.specialities.*.attestationDate' => __('forms.attestation_date'),
             'doctor.specialities.*.validToDate' => __('forms.valid_until'),
             'doctor.specialities.*.certificateNumber' => __('forms.certificate_number'),
+            'doctor.scienceDegree' => __('forms.science_degree'),
         ];
+
+        $sections = [
+            'doctor.educations.*' => __('forms.education'),
+            'doctor.scienceDegree' => __('forms.science_degree'),
+            'doctor.qualifications.*' => __('forms.qualifications'),
+        ];
+        $fields = [
+            'country' => __('forms.country'),
+            'city' => __('forms.city'),
+            'institutionName' => __('forms.institutionName'),
+            'issuedDate' => __('forms.issuedDate'),
+            'diplomaNumber' => __('forms.diplomaNumber'),
+            'degree' => __('forms.degree'),
+            'speciality' => __('forms.speciality'),
+            'type' => __('forms.qualificationType'),
+            'certificateNumber' => __('forms.certificate_number'),
+            'validTo' => __('forms.valid_until'),
+            'additionalInfo' => __('forms.additional_info'),
+        ];
+
+        foreach ($sections as $section => $sectionLabel) {
+            foreach ($fields as $field => $label) {
+                $attributes["{$section}.{$field}"] = "{$label} ({$sectionLabel})";
+            }
+        }
+
+        return $attributes;
     }
 
     /**
-     * Custom validation messages.
+     * Custom validation messages. A missing document issuer in locked personal data names the place where it is entered.
      *
      * @return array<string, string>
      */
@@ -207,7 +236,9 @@ class EmployeeForm extends BaseForm
             'party.email.ascii' => __('validation.custom.party.email_must_be_latin'),
             'party.workingExperience.min' => __('validation.custom.party.working_experience_min'),
             'documents.*.type.in' => __('validation.custom.employee.document_type_not_allowed'),
-            'documents.*.issuedBy' => __('validation.custom.employee.document_issuer_required'),
+            'documents.*.issuedBy' => ($this->component->isPersonalDataLocked ?? false)
+                ? __('employees.document_issuer_locked')
+                : __('validation.custom.employee.document_issuer_required'),
             'documents.min' => __('validation.custom.identity_document_required'),
         ];
     }

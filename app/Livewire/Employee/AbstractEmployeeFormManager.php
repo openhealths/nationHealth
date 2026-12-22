@@ -755,7 +755,8 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
     /**
      * Locks the personal data and documents shown in the form, which replace the submitted ones on save.
-     * The e-mail may be entered when the shown data has none.
+     * The e-mail may be entered when the shown data has none. A document without an issuer blocks the save and cannot be
+     * corrected here, so the form warns about it when it opens.
      *
      * @return void
      */
@@ -765,6 +766,10 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         $this->lockedPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
         $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
+
+        if (collect($this->form->documents)->contains(fn (array $document): bool => blank($document['issuedBy'] ?? null))) {
+            session()->flash('warning', __('employees.document_issuer_locked'));
+        }
     }
 
     /**

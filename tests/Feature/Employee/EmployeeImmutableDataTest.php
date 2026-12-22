@@ -176,6 +176,58 @@ class EmployeeImmutableDataTest extends TestCase
         $this->editor('position')->call('save')->assertHasNoErrors();
     }
 
+    #[Test]
+    public function missing_document_issuer_in_locked_documents_points_to_the_personal_data_form(): void
+    {
+        $this->party->documents()->update(['issued_by' => null]);
+        $error = 'form.documents.0.issuedBy';
+        $hint = __('employees.document_issuer_locked');
+
+        $component = $this->editor('position');
+        $this->assertSame($hint, session('warning'));
+        $component->call('save')->assertHasErrors($error)->assertDispatched(
+            'flashMessage',
+            fn (string $event, array $params): bool => ($params[0]['message'] ?? null) === $hint
+        );
+        $this->assertSame([$hint], $component->errors()->get($error));
+
+        session()->forget('warning');
+        $component = $this->editor('party')->call('save')->assertHasErrors($error);
+        $this->assertNull(session('warning'));
+        $this->assertSame(
+            [__('validation.custom.employee.document_issuer_required')],
+            $component->errors()->get($error)
+        );
+    }
+
+    #[Test]
+    public function complete_locked_documents_open_without_a_warning(): void
+    {
+        $this->editor('position');
+
+        $this->assertNull(session('warning'));
+    }
+
+    #[Test]
+    public function errors_of_the_doctor_sections_name_the_field_and_the_section_in_ukrainian(): void
+    {
+        $empty = ['country' => '', 'city' => '', 'institutionName' => '', 'speciality' => '', 'issuedDate' => ''];
+        $component = $this->editor('position')
+            ->set('form.doctor.scienceDegree', [...$empty, 'degree' => '', 'diplomaNumber' => ''])
+            ->set('form.doctor.educations', [[...$empty, 'degree' => '', 'diplomaNumber' => '']])
+            ->set('form.doctor.qualifications', [[...$empty, 'type' => '', 'certificateNumber' => '']])
+            ->call('save')
+            ->assertHasErrors('form.doctor.scienceDegree.diplomaNumber');
+        $errors = $component->errors();
+
+        $this->assertStringContainsString(
+            __('forms.diplomaNumber') . ' (' . __('forms.science_degree') . ')',
+            $errors->first('form.doctor.scienceDegree.diplomaNumber')
+        );
+        $this->assertCount(1, $errors->get('form.doctor.scienceDegree.diplomaNumber'));
+        $this->assertDoesNotMatchRegularExpression('/[a-z]/i', implode(' ', $errors->all()));
+    }
+
     protected function editor(string $editor): Testable
     {
         return match ($editor) {
