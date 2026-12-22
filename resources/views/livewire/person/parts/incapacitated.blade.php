@@ -616,7 +616,7 @@
                 </div>
             @endunless
 
-            @if ($canManageConfidantRelationships)
+            @if ($canManageConfidantRelationships && !$canViewRepresentativePreview)
                 @can('viewRequests', ConfidantPerson::class)
                     @include('livewire.person.parts.drawers.confidant-person-relationship-requests')
                 @endcan

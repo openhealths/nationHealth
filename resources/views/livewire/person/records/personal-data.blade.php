@@ -9,8 +9,6 @@
 @use('App\Enums\Person\AuthenticationMethod')
 @use('App\Enums\Person\AuthStep')
 @use('App\Enums\Person\Gender')
-@use('App\Enums\Person\ConfidantPersonRelationshipRequestAction')
-@use('App\Enums\Person\ConfidantPersonRelationshipRequestStatus')
 @use('Carbon\Carbon')
 
 <x-layouts.patient :personId="$personId" :patientFullName="$patientFullName" :activeTab="'personal-data'">
@@ -279,17 +277,14 @@
                     <div class="border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
                         <div class="mb-6 flex items-center justify-end">
                             @can('syncPersonData', Person::class)
-                                <button
-                                    type="button"
-                                    class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
-                                    style="margin: 0 !important"
+                                <x-buttons.sync
+                                    variant="link"
                                     wire:click="syncPersonDataFromEHealth()"
                                     wire:loading.attr="disabled"
                                     wire:target="syncPersonDataFromEHealth"
                                 >
-                                    @icon('refresh', 'size-4')
-                                    <span>{{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}</span>
-                                </button>
+                                    {{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}
+                                </x-buttons.sync>
                             @endcan
                         </div>
 
@@ -576,17 +571,14 @@
                         <div class="border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
                             <div class="mb-6 flex items-center justify-end">
                                 @can('syncPersonData', Person::class)
-                                    <button
-                                        type="button"
-                                        class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
-                                        style="margin: 0 !important"
+                                    <x-buttons.sync
+                                        variant="link"
                                         wire:click="syncPersonDataFromEHealth()"
                                         wire:loading.attr="disabled"
                                         wire:target="syncPersonDataFromEHealth"
                                     >
-                                        @icon('refresh', 'size-4')
-                                        <span>{{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}</span>
-                                    </button>
+                                        {{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}
+                                    </x-buttons.sync>
                                 @endcan
                             </div>
 
@@ -695,17 +687,14 @@
                                 @endcan
 
                                 @can('syncPersonData', Person::class)
-                                    <button
-                                        type="button"
-                                        class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
-                                        style="margin: 0 !important"
+                                    <x-buttons.sync
+                                        variant="link"
                                         wire:click="syncPersonDataFromEHealth()"
                                         wire:loading.attr="disabled"
                                         wire:target="syncPersonDataFromEHealth"
                                     >
-                                        @icon('refresh', 'size-4')
-                                        <span>{{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}</span>
-                                    </button>
+                                        {{ $isSyncing ? __('forms.sync_retry') : __('patients.sync_personal_data') }}
+                                    </x-buttons.sync>
                                 @endcan
                             </div>
 
@@ -805,141 +794,7 @@
                         </div>
 
                         @can('viewRequests', ConfidantPerson::class)
-                            <div
-                                x-data="{ status: '' }"
-                                class="mt-8 border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700"
-                            >
-                                <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-                                    <h3 class="text-base font-semibold text-gray-900 dark:text-white">
-                                        {{ __('patients.confidant_relationship_requests') }}
-                                    </h3>
-                                    <div class="form-group group ml-auto w-48">
-                                        <select
-                                            id="filterRequestStatus"
-                                            x-model="status"
-                                            class="input-select peer w-full"
-                                        >
-                                            <option value="" selected>{{ __('forms.select') }}</option>
-                                            @foreach (ConfidantPersonRelationshipRequestStatus::awaitingUser() as $requestStatus)
-                                                <option value="{{ $requestStatus->value }}">
-                                                    {{ $requestStatus->label() }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                        <label
-                                            class="label"
-                                            for="filterRequestStatus"
-                                        >{{ __('forms.status.label') }}</label>
-                                    </div>
-                                    <button
-                                        wire:click.prevent="syncConfidantPersonRelationshipRequestsList"
-                                        type="button"
-                                        class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
-                                        style="margin: 0 !important"
-                                    >
-                                        @icon('refresh', 'size-4')
-                                        <span>{{ __('patients.sync_requests') }}</span>
-                                    </button>
-                                </div>
-
-                                <div class="table-scroll">
-                                    <table class="table-input w-full">
-                                        <thead class="thead-input">
-                                            <tr>
-                                                <th scope="col" class="th-input">{{ __('ID') }}</th>
-                                                <th scope="col" class="th-input">{{ __('forms.status.label') }}</th>
-                                                <th scope="col" class="th-input">{{ __('forms.action') }}</th>
-                                                <th scope="col" class="th-input">{{ __('patients.channel') }}</th>
-                                                <th scope="col" class="th-input text-center">
-                                                    {{ __('forms.action') }}
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @if (!empty($confidantPersonRelationshipRequests))
-                                                @foreach ($confidantPersonRelationshipRequests as $index => $req)
-                                                    <tr
-                                                        data-status="{{ $req['status']->value }}"
-                                                        x-show="status === '' || status === $el.dataset.status"
-                                                    >
-                                                        <td class="td-input align-top text-sm font-medium break-all text-gray-900 dark:text-white">
-                                                            {{ $req['uuid'] }}
-                                                        </td>
-                                                        <td class="td-input align-top">
-                                                            @php
-                                                                $statusClass = match ($req['status']) {
-                                                                    ConfidantPersonRelationshipRequestStatus::APPROVED,
-                                                                    ConfidantPersonRelationshipRequestStatus::COMPLETED => 'text-green-800 bg-green-100 dark:bg-green-900 dark:text-green-200',
-                                                                    ConfidantPersonRelationshipRequestStatus::NEW => 'text-yellow-800 bg-yellow-100 dark:bg-yellow-900 dark:text-yellow-200',
-                                                                    ConfidantPersonRelationshipRequestStatus::CANCELLED => 'text-red-800 bg-red-100 dark:bg-red-900 dark:text-red-200',
-                                                                    default => 'text-gray-800 bg-gray-100 dark:bg-gray-700 dark:text-gray-200',
-                                                                };
-                                                            @endphp
-                                                            <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $statusClass }}">
-                                                                {{ $req['status']?->label() ?? '-' }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                            {{ ConfidantPersonRelationshipRequestAction::tryFrom($req['action'] ?? '')?->label() ?? '-' }}
-                                                        </td>
-                                                        <td class="td-input align-top font-medium text-gray-900 dark:text-white">
-                                                            {{ $req['channel'] === 'MIS' ? __('patients.mis_system') : $req['channel'] }}
-                                                        </td>
-                                                        <td class="td-input text-center align-top">
-                                                            <div
-                                                                class="relative"
-                                                                x-data="{ openRequestDropdown: false }"
-                                                                @click.outside="openRequestDropdown = false"
-                                                            >
-                                                                <button
-                                                                    @click="openRequestDropdown = ! openRequestDropdown"
-                                                                    type="button"
-                                                                    class="cursor-pointer rounded-full p-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
-                                                                >
-                                                                    @icon('edit-user-outline', 'svg-hover-action w-6 h-6')
-                                                                </button>
-
-                                                                <div
-                                                                    x-show="openRequestDropdown"
-                                                                    x-transition
-                                                                    x-cloak
-                                                                    class="absolute right-0 z-10 w-44 rounded border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
-                                                                >
-                                                                    <div class="py-1">
-                                                                        @if ($req['status'] === ConfidantPersonRelationshipRequestStatus::APPROVED)
-                                                                            <button
-                                                                                type="button"
-                                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                                                wire:click.prevent="signFromRequest('{{ $req['uuid'] }}')"
-                                                                            >
-                                                                                {{ __('forms.sign') }}
-                                                                            </button>
-                                                                        @else
-                                                                            <button
-                                                                                type="button"
-                                                                                class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
-                                                                                wire:click.prevent="approveFromRequest('{{ $req['uuid'] }}')"
-                                                                            >
-                                                                                {{ __('forms.confirm') }}
-                                                                            </button>
-                                                                        @endif
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                @endforeach
-                                            @else
-                                                <tr>
-                                                    <td colspan="5" class="td-input py-4 text-center text-gray-500">
-                                                        {{ __('patients.no_requests') }}
-                                                    </td>
-                                                </tr>
-                                            @endif
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
+                            @include('livewire.person.parts.relationship-requests', ['embedded' => true])
                         @endcan
                     </div>
                 </div>
@@ -966,15 +821,12 @@
             <div x-show="open" wire:ignore.self>
                 <div class="border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
                     <div class="mb-6 flex items-center justify-end">
-                        <button
-                            type="button"
-                            class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"
+                        <x-buttons.sync
+                            variant="link"
                             wire:click.prevent="syncAuthMethods"
-                            style="margin: 0 !important"
                         >
-                            @icon('refresh', 'size-4')
-                            <span>{{ __('patients.sync_auth_methods') }}</span>
-                        </button>
+                            {{ __('patients.sync_auth_methods') }}
+                        </x-buttons.sync>
                     </div>
 
                     @if (!empty($authenticationMethods))
