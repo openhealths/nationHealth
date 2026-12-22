@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Classes\eHealth;
 
 use App\Auth\EHealth\Services\TokenStorage;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 use App\Classes\eHealth\Errors\ErrorHandler;
@@ -100,11 +101,18 @@ class Request
 
         if ($response->failed()) {
             $errors = json_decode($response->body(), true);
+            $loggedParams = $this->params;
+
+            foreach (['token.client_secret', 'token.code'] as $credentialKey) {
+                if (Arr::has($loggedParams, $credentialKey)) {
+                    Arr::set($loggedParams, $credentialKey, '[redacted]');
+                }
+            }
 
             Log::channel('api_errors')->error('API request failed', [
                 'url' => $this->makeApiUrl(),
                 'status' => $response->status(),
-                'request' => $this->params,
+                'request' => $loggedParams,
                 'errors' => $errors
             ]);
 

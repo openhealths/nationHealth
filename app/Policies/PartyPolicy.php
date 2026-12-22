@@ -86,6 +86,7 @@ class PartyPolicy
      * TZ 3.23 roles: OWNER, HR, ADMIN, PHARMACY_OWNER.
      * Prefer employee_type / Spatie hasRole — avoids hasAllowedRole() which
      * queries Role permissions and breaks when the Permission model is Spatie's.
+     * A single-role login counts only the login role.
      */
     private function userHasTv323Role(User $user): bool
     {
@@ -95,6 +96,8 @@ class PartyPolicy
             Role::OWNER->value,
             Role::PHARMACY_OWNER->value,
         ];
+        $loginRole = session('single_role_login');
+        $roles = $loginRole ? array_intersect($roles, [$loginRole]) : $roles;
 
         if ($user->hasRole($roles)) {
             return true;

@@ -11,9 +11,11 @@ use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\LegalEntityType;
 use App\Models\Relations\Party;
+use App\Models\Role as RoleModel;
 use App\Models\User;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -102,6 +104,39 @@ class EmployeePersonalDataAccessTest extends TestCase
         $gate = Gate::forUser($this->employeeUser(Role::DOCTOR));
 
         $this->assertTrue($gate->denies('addPosition', [EmployeeRequest::class, $this->party]));
+    }
+
+    public static function loginRoles(): array
+    {
+        return [
+            'doctor login' => [Role::DOCTOR, false],
+            'login with a role that is not assigned' => [Role::HR, false],
+            'owner login' => [Role::OWNER, true],
+            'combined login' => [null, true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('loginRoles')]
+    public function the_login_role_limits_the_personnel_access_of_a_doctor_and_owner(?Role $loginRole, bool $allowed): void
+    {
+        $this->employee($this->party, $this->legalEntity, Role::RECEPTIONIST);
+        $user = $this->employeeUser(Role::DOCTOR);
+        $user->employees()->attach($this->employee($user->party, $this->legalEntity, Role::OWNER, userId: $user->id)->id);
+        setPermissionsTeamId($this->legalEntity->id);
+        foreach ([Role::DOCTOR, Role::OWNER] as $role) {
+            $user->assignRole(RoleModel::findOrCreate($role->value, Auth::getDefaultDriver()));
+        }
+        $this->assertTrue($user->hasRole([Role::OWNER->value]));
+        session()->put('single_role_login', $loginRole?->value);
+        $gate = Gate::forUser($user);
+
+        $this->assertSame($allowed, $user->hasElevatedEmployeeRole());
+        $this->assertSame($allowed, $gate->allows('addPosition', [EmployeeRequest::class, $this->party]));
+        $this->assertSame($allowed, $gate->allows('updatePersonalData', $this->party));
+        $this->assertSame($allowed, $gate->allows('viewAnyVerification', Party::class));
+        $this->assertSame($allowed, $gate->allows('viewVerification', $this->party));
+        $this->assertSame($allowed, $gate->allows('updateVerification', [Party::class, $this->party]));
     }
 
     #[Test]

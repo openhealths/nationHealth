@@ -132,7 +132,7 @@ abstract class EHealthRequest extends PendingRequest
                 $json['data'] = '[base64_signed_content_redacted length=' . strlen($json['data']) . ']';
             }
 
-            foreach (['token.password', 'token.client_secret'] as $credentialKey) {
+            foreach (['token.password', 'token.client_secret', 'token.refresh_token'] as $credentialKey) {
                 if (Arr::has($json, $credentialKey)) {
                     Arr::set($json, $credentialKey, '[redacted]');
                 }

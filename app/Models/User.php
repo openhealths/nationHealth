@@ -682,10 +682,16 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
      * Whether the user holds an elevated employee-management role in the current legal entity.
      *
      * Mirrors employee registry UI: hasAllowedRole OR assigned Spatie role (3.23.1.1 / 3.23.3).
+     * A single-role login counts only the login role.
      */
     public function hasElevatedEmployeeRole(): bool
     {
         $roles = [Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER];
+        $loginRole = session('single_role_login');
+
+        if ($loginRole) {
+            $roles = array_filter($roles, static fn (Role $role): bool => $role->value === $loginRole);
+        }
 
         return $this->hasAllowedRole($roles)
             || $this->hasRole(array_map(static fn (Role $role) => $role->value, $roles));
