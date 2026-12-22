@@ -42,89 +42,91 @@
             <p class="text-error -mt-2 mb-4">{{ $message }}</p>
         @enderror
 
-        <table class="table-input w-inherit">
-            <thead class="thead-input">
-                <tr>
-                    <th scope="col" class="th-input">{{ __('forms.country') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.city') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.institutionName') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.speciality') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.degree') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.issuedDate') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.diplomaNumber') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.actions') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <template x-for="(education, index) in educations" :key="index">
+        <div class="contents overflow-x-auto group-disabled/employee:block">
+            <table class="table-input w-inherit">
+                <thead class="thead-input">
                     <tr>
-                        <td class="td-input" x-text="countryDict[education.country]"></td>
-                        <td class="td-input" x-text="education.city"></td>
-                        <td class="td-input" x-text="education.institutionName"></td>
-                        <td class="td-input" x-text="specDict[education.speciality] ?? education.speciality"></td>
-                        <td class="td-input" x-text="degreeDict[education.degree] ?? education.degree"></td>
-                        <td class="td-input" x-text="education.issuedDate"></td>
-                        <td class="td-input" x-text="education.diplomaNumber"></td>
-                        <td class="td-input">
-                            <div
-                                x-data="{ openDropdown: false }"
-                                @keydown.escape.prevent.stop="openDropdown = false"
-                                @focusin.window="! $refs.panel.contains($event.target) && (openDropdown = false)"
-                                class="relative"
-                            >
-                                <button
-                                    x-ref="button"
-                                    @click="openDropdown = ! openDropdown"
-                                    :aria-expanded="openDropdown"
-                                    type="button"
-                                    class="cursor-pointer"
-                                >
-                                    @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
-                                </button>
-
-                                {{-- Dropdown Panel --}}
-                                <div
-                                    x-ref="panel"
-                                    x-show="openDropdown"
-                                    x-transition.origin.top.left
-                                    @click.outside="openDropdown = false"
-                                    class="dropdown-panel absolute"
-                                    style="left: -120%; display: none"
-                                >
-                                    <button
-                                        type="button"
-                                        @click.prevent="
-                                            openModal = true;
-                                            if (newEducation !== false || item !== index) {
-                                                item = index;
-                                                modalEducation = new Education(education);
-                                                modalEducation.speciality = specDict[education.speciality] ?? education.speciality;
-                                                newEducation = false;
-                                            }
-                                            openDropdown = false;
-                                        "
-                                        class="dropdown-button"
-                                    >
-                                        {{ __('forms.edit') }}
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        @click.prevent="
-                                            educations.splice(index, 1);
-                                            openDropdown = false;
-                                        "
-                                        class="dropdown-button dropdown-delete"
-                                    >
-                                        {{ __('forms.delete') }}
-                                    </button>
-                                </div>
-                            </div>
-                        </td>
+                        <th scope="col" class="th-input">{{ __('forms.country') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.city') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.institutionName') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.speciality') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.degree') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.issuedDate') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.diplomaNumber') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.actions') }}</th>
                     </tr>
-                </template>
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    <template x-for="(education, index) in educations" :key="index">
+                        <tr>
+                            <td class="td-input" x-text="countryDict[education.country]"></td>
+                            <td class="td-input" x-text="education.city"></td>
+                            <td class="td-input" x-text="education.institutionName"></td>
+                            <td class="td-input" x-text="specDict[education.speciality] ?? education.speciality"></td>
+                            <td class="td-input" x-text="degreeDict[education.degree] ?? education.degree"></td>
+                            <td class="td-input" x-text="education.issuedDate"></td>
+                            <td class="td-input" x-text="education.diplomaNumber"></td>
+                            <td class="td-input">
+                                <div
+                                    x-data="{ openDropdown: false }"
+                                    @keydown.escape.prevent.stop="openDropdown = false"
+                                    @focusin.window="! $refs.panel.contains($event.target) && (openDropdown = false)"
+                                    class="relative"
+                                >
+                                    <button
+                                        x-ref="button"
+                                        @click="openDropdown = ! openDropdown"
+                                        :aria-expanded="openDropdown"
+                                        type="button"
+                                        class="cursor-pointer"
+                                    >
+                                        @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
+                                    </button>
+
+                                    {{-- Dropdown Panel --}}
+                                    <div
+                                        x-ref="panel"
+                                        x-show="openDropdown"
+                                        x-transition.origin.top.left
+                                        @click.outside="openDropdown = false"
+                                        class="dropdown-panel absolute"
+                                        style="left: -120%; display: none"
+                                    >
+                                        <button
+                                            type="button"
+                                            @click.prevent="
+                                                openModal = true;
+                                                if (newEducation !== false || item !== index) {
+                                                    item = index;
+                                                    modalEducation = new Education(education);
+                                                    modalEducation.speciality = specDict[education.speciality] ?? education.speciality;
+                                                    newEducation = false;
+                                                }
+                                                openDropdown = false;
+                                            "
+                                            class="dropdown-button"
+                                        >
+                                            {{ __('forms.edit') }}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            @click.prevent="
+                                                educations.splice(index, 1);
+                                                openDropdown = false;
+                                            "
+                                            class="dropdown-button dropdown-delete"
+                                        >
+                                            {{ __('forms.delete') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
 
         <div>
             <button

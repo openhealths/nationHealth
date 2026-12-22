@@ -41,6 +41,7 @@ class EmployeeRequestIndex extends EmployeeComponent
     protected const string DEPENDENT_BATCH_NAME = 'EmployeeRequestDetailsSync';
 
     public string $search = '';
+    public string $requestId = '';
     public string $status = '';
 
     /**
@@ -125,11 +126,6 @@ class EmployeeRequestIndex extends EmployeeComponent
         $this->loadDictionaries();
 
         $this->syncStatus = $this->getSyncStatus();
-    }
-
-    public function updatedSearch(): void
-    {
-        $this->resetPage();
     }
 
     public function updatedStatus(): void
@@ -386,6 +382,7 @@ class EmployeeRequestIndex extends EmployeeComponent
             ->where('legal_entity_id', legalEntity()->id)
             ->whereHas('revision')
             ->when($this->search, fn ($query) => $query->searchByFullName($this->search))
+            ->when($this->requestId !== '', fn ($query) => $query->searchByRequestId($this->requestId))
             ->when($this->status !== '', function ($query) {
                 match ($this->status) {
                     RequestStatus::FILTER_DRAFT => $query->localDraft(),

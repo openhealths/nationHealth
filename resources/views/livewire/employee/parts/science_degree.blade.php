@@ -38,95 +38,97 @@
             <p class="text-error -mt-2 mb-4">{{ $message }}</p>
         @enderror
 
-        <table class="table-input w-full">
-            <thead class="thead-input">
-                <tr>
-                    <th class="th-input">{{ __('forms.degree') }}</th>
-                    <th class="th-input">{{ __('forms.country') }}</th>
-                    <th class="th-input">{{ __('forms.city') }}</th>
-                    <th class="th-input">{{ __('forms.issuedDate') }}</th>
-                    <th class="th-input">{{ __('forms.institutionName') }}</th>
-                    <th class="th-input">{{ __('forms.speciality') }}</th>
-                    <th class="th-input">{{ __('forms.diplomaNumber') }}</th>
-                    <th class="th-input">{{ __('forms.actions') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <template x-if="scienceDegree && scienceDegree.degree">
+        <div class="contents overflow-x-auto group-disabled/employee:block">
+            <table class="table-input w-full">
+                <thead class="thead-input">
                     <tr>
-                        <td class="td-input" x-text="degreeDict[scienceDegree.degree] ?? scienceDegree.degree"></td>
-                        <td class="td-input" x-text="countryDict[scienceDegree.country]"></td>
-                        <td class="td-input" x-text="scienceDegree.city"></td>
-                        <td class="td-input" x-text="scienceDegree.issuedDate"></td>
-                        <td class="td-input" x-text="scienceDegree.institutionName"></td>
-                        <td class="td-input" x-text="specDict[scienceDegree.speciality] ?? scienceDegree.speciality"></td>
-                        <td class="td-input" x-text="scienceDegree.diplomaNumber"></td>
-                        <td class="td-input">
-                            <div
-                                x-data="{ openDropdown: false }"
-                                @keydown.escape.prevent.stop="openDropdown = false"
-                                @focusin.window="! $refs.panel.contains($event.target) && (openDropdown = false)"
-                                x-id="['dropdown-button']"
-                                class="relative"
-                            >
-                                {{-- Головна кнопка для випадаючого меню --}}
-                                <button
-                                    x-ref="button"
-                                    @click="openDropdown = ! openDropdown"
-                                    :aria-expanded="openDropdown"
-                                    :aria-controls="$id('dropdown-button')"
-                                    type="button"
-                                    class="cursor-pointer"
-                                >
-                                    {{-- Іконка редагування, яка тепер відкриває меню --}}
-                                    @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
-                                </button>
-
-                                {{-- Панель випадаючого меню --}}
-                                <div
-                                    x-ref="panel"
-                                    x-show="openDropdown"
-                                    x-transition.origin.top.left
-                                    @click.outside="openDropdown = false"
-                                    :id="$id('dropdown-button')"
-                                    class="dropdown-panel absolute"
-                                    style="left: -120%; display: none"
-                                >
-                                    {{-- Кнопка "Редагувати" --}}
-                                    <button
-                                        type="button"
-                                        @click.prevent="
-                                            openModal = true;
-                                            if (isNew !== false) {
-                                                isNew = false;
-                                                modalScienceDegree = new ScienceDegree(scienceDegree);
-                                                modalScienceDegree.speciality = specDict[scienceDegree.speciality] ?? scienceDegree.speciality;
-                                            }
-                                            openDropdown = false;
-                                        "
-                                        class="dropdown-button"
-                                    >
-                                        {{ __('forms.edit') }}
-                                    </button>
-
-                                    {{-- Кнопка "Видалити" --}}
-                                    <button
-                                        type="button"
-                                        @click.prevent="
-                                            scienceDegree = {};
-                                            openDropdown = false;
-                                        "
-                                        class="dropdown-button dropdown-delete"
-                                    >
-                                        {{ __('forms.delete') }}
-                                    </button>
-                                </div>
-                            </div>
-                        </td>
+                        <th class="th-input">{{ __('forms.degree') }}</th>
+                        <th class="th-input">{{ __('forms.country') }}</th>
+                        <th class="th-input">{{ __('forms.city') }}</th>
+                        <th class="th-input">{{ __('forms.issuedDate') }}</th>
+                        <th class="th-input">{{ __('forms.institutionName') }}</th>
+                        <th class="th-input">{{ __('forms.speciality') }}</th>
+                        <th class="th-input">{{ __('forms.diplomaNumber') }}</th>
+                        <th class="th-input">{{ __('forms.actions') }}</th>
                     </tr>
-                </template>
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    <template x-if="scienceDegree && scienceDegree.degree">
+                        <tr>
+                            <td class="td-input" x-text="degreeDict[scienceDegree.degree] ?? scienceDegree.degree"></td>
+                            <td class="td-input" x-text="countryDict[scienceDegree.country]"></td>
+                            <td class="td-input" x-text="scienceDegree.city"></td>
+                            <td class="td-input" x-text="scienceDegree.issuedDate"></td>
+                            <td class="td-input" x-text="scienceDegree.institutionName"></td>
+                            <td class="td-input" x-text="specDict[scienceDegree.speciality] ?? scienceDegree.speciality"></td>
+                            <td class="td-input" x-text="scienceDegree.diplomaNumber"></td>
+                            <td class="td-input">
+                                <div
+                                    x-data="{ openDropdown: false }"
+                                    @keydown.escape.prevent.stop="openDropdown = false"
+                                    @focusin.window="! $refs.panel.contains($event.target) && (openDropdown = false)"
+                                    x-id="['dropdown-button']"
+                                    class="relative"
+                                >
+                                    {{-- Головна кнопка для випадаючого меню --}}
+                                    <button
+                                        x-ref="button"
+                                        @click="openDropdown = ! openDropdown"
+                                        :aria-expanded="openDropdown"
+                                        :aria-controls="$id('dropdown-button')"
+                                        type="button"
+                                        class="cursor-pointer"
+                                    >
+                                        {{-- Іконка редагування, яка тепер відкриває меню --}}
+                                        @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
+                                    </button>
+
+                                    {{-- Панель випадаючого меню --}}
+                                    <div
+                                        x-ref="panel"
+                                        x-show="openDropdown"
+                                        x-transition.origin.top.left
+                                        @click.outside="openDropdown = false"
+                                        :id="$id('dropdown-button')"
+                                        class="dropdown-panel absolute"
+                                        style="left: -120%; display: none"
+                                    >
+                                        {{-- Кнопка "Редагувати" --}}
+                                        <button
+                                            type="button"
+                                            @click.prevent="
+                                                openModal = true;
+                                                if (isNew !== false) {
+                                                    isNew = false;
+                                                    modalScienceDegree = new ScienceDegree(scienceDegree);
+                                                    modalScienceDegree.speciality = specDict[scienceDegree.speciality] ?? scienceDegree.speciality;
+                                                }
+                                                openDropdown = false;
+                                            "
+                                            class="dropdown-button"
+                                        >
+                                            {{ __('forms.edit') }}
+                                        </button>
+
+                                        {{-- Кнопка "Видалити" --}}
+                                        <button
+                                            type="button"
+                                            @click.prevent="
+                                                scienceDegree = {};
+                                                openDropdown = false;
+                                            "
+                                            class="dropdown-button dropdown-delete"
+                                        >
+                                            {{ __('forms.delete') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
 
         <template x-if="! scienceDegree || ! scienceDegree.degree">
             <div>
