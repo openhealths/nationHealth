@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Enums\Status;
 use App\Enums\User\Role;
+use App\Models\Employee\Employee;
 use App\Models\Relations\Party;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -35,13 +36,29 @@ class PartyPolicy
     }
 
     /**
-     * Denies personal data editing for a party with a current OWNER position in the legal entity.
+     * Allows editing of personal data (name, documents, phones), which is sent to eHealth as an employee request.
+     *
+     * - 404 without the employee_request:write permission or for a person of another legal entity.
+     * - Denied for the current owner: the data is changed by editing the legal entity.
+     * - Denied without an APPROVED position in the current legal entity.
+     *
+     * @param  User  $user
+     * @param  Party  $party
+     * @return Response
      */
     public function updatePersonalData(User $user, Party $party): Response
     {
-        return $party->employees()->currentOwners(legalEntity()->id)->exists()
-            ? Response::deny(__('employees.policy.owner_personal_data'))
-            : Response::allow();
+        if ($user->cannot('employee_request:write') || !$this->partyBelongsToCurrentLegalEntity($party)) {
+            return Response::denyWithStatus(404);
+        }
+
+        if ($party->employees()->currentOwners(legalEntity()->id)->exists()) {
+            return Response::deny(__('employees.policy.owner_personal_data'));
+        }
+
+        return Employee::getEmployeesForParty(legalEntity()->id, $party->id)->exists()
+            ? Response::allow()
+            : Response::deny(__('employees.policy.not_approved_no_edit'));
     }
 
     /**

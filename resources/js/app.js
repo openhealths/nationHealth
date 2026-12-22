@@ -323,6 +323,8 @@ function initializeDateInputs() {
                     }
                 });
 
+                input.datepicker.update();
+
                 if (input.closest('[data-employee-modal]')) {
                     const inputBounds = input.getBoundingClientRect();
                     input.datepicker.setOptions({

@@ -44,11 +44,23 @@ class EmployeeRequestPolicy
             : Response::deny(__('employees.policy.req.view_denied'));
     }
 
+    /**
+     * Allows creating an employee request for a new person or for another position of the given person.
+     * A person of another legal entity gets 404.
+     *
+     * @param  User  $user
+     * @param  Party|null  $party  Person who gets another position; null for a new person.
+     * @return Response
+     */
     public function create(User $user, ?Party $party = null): Response
     {
         if ($party) {
             if ($party->employees->isEmpty()) {
                 return Response::deny(__('employees.policy.req.add_position_denied_for_draft'));
+            }
+
+            if (!$party->employees->contains('legal_entity_id', legalEntity()->id)) {
+                return Response::denyWithStatus(404);
             }
         }
 

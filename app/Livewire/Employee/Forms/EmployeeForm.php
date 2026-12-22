@@ -203,7 +203,7 @@ class EmployeeForm extends BaseForm
     }
 
     /**
-     * Custom validation messages.
+     * Custom validation messages. A missing document issuer in locked personal data names the place where it is entered.
      *
      * @return array<string, string>
      */
@@ -214,7 +214,10 @@ class EmployeeForm extends BaseForm
             'party.email.ascii' => __('validation.custom.party.email_must_be_latin'),
             'party.workingExperience.min' => __('validation.custom.party.working_experience_min'),
             'documents.*.type.in' => __('validation.custom.employee.document_type_not_allowed'),
-            'documents.*.issuedBy' => __('validation.custom.employee.document_issuer_required'),
+            'documents.*.issuedBy' => $this->component->isPersonalDataLocked
+                ? __('employees.document_issuer_locked')
+                : __('validation.custom.employee.document_issuer_required'),
+            'documents.*.issuedAt.required' => __('validation.custom.employee.document_issue_date_required'),
             'documents.min' => __('validation.custom.identity_document_required'),
         ];
     }
@@ -238,6 +241,12 @@ class EmployeeForm extends BaseForm
         ];
     }
 
+    /**
+     * Document rules (TV 3.23.1.2.3).
+     * The issue date is optional only while personal data is locked, because the field cannot be filled in there.
+     *
+     * @return array<string, array<int, mixed>>
+     */
     protected function documentsRules(): array
     {
         $allowedDocumentTypes = config('ehealth.employee_identity_document_types', []);
@@ -273,6 +282,7 @@ class EmployeeForm extends BaseForm
             ],
             'documents.*.issuedBy' => ['bail', 'required', 'string', 'regex:/\S/u'],
             'documents.*.issuedAt' => [
+                Rule::requiredIf(!$this->component->isPersonalDataLocked),
                 'nullable',
                 new DateFormat(),
                 'before_or_equal:today',

@@ -107,7 +107,13 @@ class EmployeeEdit extends AbstractEmployeeFormManager
                     'valid_to_date' => $validToDate,
                 ], static fn ($value) => $value !== null && $value !== '');
 
-                $filteredSpecialities[] = $primarySpecData;
+                $submittedPrimary = Arr::first(
+                    $submittedSpecialities,
+                    fn (array $spec): bool => !empty($spec['speciality_officio'])
+                        && ($spec['speciality'] ?? null) === $originalPrimarySpeciality->speciality
+                );
+
+                $filteredSpecialities[] = $submittedPrimary ?? $primarySpecData;
                 $preparedData['doctor']['specialities'] = array_values($filteredSpecialities);
             }
         }

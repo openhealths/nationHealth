@@ -170,6 +170,7 @@ return [
     'custom' => [
         'employee' => [
             'document_issuer_required' => 'Enter the authority that issued the document.',
+            'document_issue_date_required' => 'Enter the document issue date.',
         ],
         'attribute-name' => [
             'rule-name' => 'custom-message',

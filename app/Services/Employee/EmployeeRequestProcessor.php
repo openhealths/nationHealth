@@ -15,6 +15,7 @@ use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\Role;
+use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use Illuminate\Database\Eloquent\Builder;
@@ -163,6 +164,7 @@ class EmployeeRequestProcessor
 
     /**
      * Applies data from an APPROVED eHealth request to the local Employee entity.
+     * The revision science degree replaces the stored one; an absent degree removes it.
      * Since the User Token response does not contain the created 'employee_id',
      * this method resolves the UUID by searching eHealth via Tax ID.
      * party_id of the request is filled from the employee.
@@ -309,7 +311,7 @@ class EmployeeRequestProcessor
                 $mappedLocalData['educations'] ?? null,
                 $mappedLocalData['specialities'] ?? null,
                 $mappedLocalData['qualifications'] ?? null,
-                $mappedLocalData['scienceDegree'] ?? null
+                $mappedLocalData['science_degree'] ?? []
             );
 
             // 10. Assign Roles to User
@@ -609,7 +611,7 @@ class EmployeeRequestProcessor
     {
         // Link User to Party if missing (critical for the User->Employee relation)
         if ($requestUserId && $employee->partyId) {
-            $user = \App\Models\User::find($requestUserId);
+            $user = User::find($requestUserId);
             if ($user && !$user->partyId) {
                 $user->partyId = $employee->partyId;
                 $user->save();
@@ -619,7 +621,7 @@ class EmployeeRequestProcessor
         $users = $employee->party->users()->get();
 
         if ($users->isEmpty() && $requestUserId) {
-            $requestUser = \App\Models\User::find($requestUserId);
+            $requestUser = User::find($requestUserId);
 
             if ($requestUser) {
                 $users = collect([$requestUser]);

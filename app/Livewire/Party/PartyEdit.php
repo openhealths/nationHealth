@@ -84,6 +84,7 @@ class PartyEdit extends AbstractEmployeeFormManager
     protected function handleDraftPersistence(): EmployeeRequest
     {
         $employee = $this->party->employees()
+            ->where('legal_entity_id', legalEntity()->id)
             ->where('status', '!=', Status::DISMISSED->value)
             ->latest('start_date')
             ->firstOrFail();
