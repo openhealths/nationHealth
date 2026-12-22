@@ -1,5 +1,8 @@
 @use(App\Enums\Person\AuthenticationMethod)
 
+{{-- A request authorized with documents sends no SMS and is approved with the scanned copies alone --}}
+@php($approvedWithDocuments = data_get($confidantRequestAuthenticationMethod, 'type') === AuthenticationMethod::OFFLINE->value)
+
 {{-- Auth Drawer Overlay --}}
 <div
     x-show="showAuthDrawer"
@@ -55,7 +58,9 @@
     "
 >
     <div class="border-b border-gray-200 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-800">
-        <h2 class="text-xl font-bold text-gray-900 dark:text-white">{{ __('patients.authentication_SMS') }}</h2>
+        <h2 class="text-xl font-bold text-gray-900 dark:text-white">
+            {{ $approvedWithDocuments ? __('patients.authentication_documents') : __('patients.authentication_SMS') }}
+        </h2>
     </div>
 
     <div class="overflow-y-auto bg-white p-6 dark:bg-gray-800" style="height: calc(100% - 70px)">
@@ -71,7 +76,9 @@
             </div>
         @endif
 
-        <legend class="legend">{{ __('patients.code_sms') }}</legend>
+        @if (!$approvedWithDocuments)
+            <legend class="legend">{{ __('patients.code_sms') }}</legend>
+        @endif
 
         @foreach ($this->uploadedDocuments as $key => $document)
             {{-- Keyed by the upload link, so that a file chosen for an earlier request is not shown for this one --}}
@@ -104,40 +111,44 @@
             </div>
         @endforeach
 
-        <div class="form-row-3 mt-8">
-            <div class="form-group group">
-                <input
-                    type="text"
-                    wire:model="form.verificationCode"
-                    inputmode="numeric"
-                    name="authVerificationCode"
-                    id="authVerificationCode"
-                    class="peer input"
-                    placeholder=" "
-                    autocomplete="off"
-                    maxlength="4"
-                    x-mask="9999"
-                />
-                <label for="authVerificationCode" class="label"> {{ __('forms.confirmation_code_from_SMS') }} </label>
+        @if (!$approvedWithDocuments)
+            <div class="form-row-3 mt-8">
+                <div class="form-group group">
+                    <input
+                        type="text"
+                        wire:model="form.verificationCode"
+                        inputmode="numeric"
+                        name="authVerificationCode"
+                        id="authVerificationCode"
+                        class="peer input"
+                        placeholder=" "
+                        autocomplete="off"
+                        maxlength="4"
+                        x-mask="9999"
+                    />
+                    <label for="authVerificationCode" class="label">
+                        {{ __('forms.confirmation_code_from_SMS') }}
+                    </label>
+                </div>
+
+                {{-- A new code waits as long as the first one before it can be requested again --}}
+                <button
+                    type="button"
+                    @click="startTimer()"
+                    wire:click.prevent="resendCodeOnConfidantPersonRelationship"
+                    :disabled="localTimer > 0"
+                    class="button-minor gap-2 self-center whitespace-nowrap"
+                >
+                    @icon('mail', 'w-4 h-4')
+                    <span>{{ __('forms.send_again') }}</span>
+                    <template x-if="localTimer > 0">
+                        <span x-text="`(через ${localTimer} c)`"></span>
+                    </template>
+                </button>
             </div>
+        @endif
 
-            {{-- A new code waits as long as the first one before it can be requested again --}}
-            <button
-                type="button"
-                @click="startTimer()"
-                wire:click.prevent="resendCodeOnConfidantPersonRelationship"
-                :disabled="localTimer > 0"
-                class="button-minor gap-2 self-center whitespace-nowrap"
-            >
-                @icon('mail', 'w-4 h-4')
-                <span>{{ __('forms.send_again') }}</span>
-                <template x-if="localTimer > 0">
-                    <span x-text="`(через ${localTimer} c)`"></span>
-                </template>
-            </button>
-        </div>
-
-        <div class="flex gap-3">
+        <div class="flex gap-3 @if ($approvedWithDocuments) mt-8 @endif">
             <button type="button" @click="showAuthDrawer = false" class="button-minor">{{ __('forms.back') }}</button>
 
             <div class="flex gap-3">

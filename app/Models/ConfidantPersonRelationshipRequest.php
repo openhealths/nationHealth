@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Person\AuthenticationMethod;
 use App\Enums\Person\ConfidantPersonRelationshipRequestStatus;
 use App\Models\Relations\Document;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,7 @@ class ConfidantPersonRelationshipRequest extends Model
         'id',
         'person_id',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $fillable = [
@@ -26,12 +27,14 @@ class ConfidantPersonRelationshipRequest extends Model
         'action',
         'status',
         'channel',
-        'documents'
+        'documents',
+        'authentication_method',
     ];
 
     protected $casts = [
         'status' => ConfidantPersonRelationshipRequestStatus::class,
-        'documents' => 'array'
+        'documents' => 'array',
+        'authentication_method' => AuthenticationMethod::class,
     ];
 
     public function documents(): MorphMany

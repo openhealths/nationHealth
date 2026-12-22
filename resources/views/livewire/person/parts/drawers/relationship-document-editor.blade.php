@@ -29,7 +29,7 @@
             <div class="form-group group">
                 <input
                     id="previewDocumentNumber"
-                    class="input peer"
+                    class="peer input"
                     x-model="draft.number"
                     pattern=".*\S.*"
                     placeholder=" "
@@ -41,7 +41,7 @@
             <div class="form-group group">
                 <input
                     id="previewDocumentIssuedBy"
-                    class="input peer"
+                    class="peer input"
                     x-model="draft.issuedBy"
                     pattern=".*\S.*"
                     placeholder=" "
@@ -54,7 +54,7 @@
                 <input
                     id="previewDocumentIssuedAt"
                     type="text"
-                    class="datepicker-input with-leading-icon input peer"
+                    class="datepicker-input with-leading-icon peer input"
                     placeholder=" "
                     autocomplete="off"
                     datepicker-max-date="{{ now()->format(config('app.date_format')) }}"
@@ -75,7 +75,7 @@
                 <input
                     id="previewDocumentExpiry"
                     type="text"
-                    class="datepicker-input with-leading-icon input peer"
+                    class="datepicker-input with-leading-icon peer input"
                     placeholder=" "
                     autocomplete="off"
                     datepicker-min-date="{{ now()->addDay()->format(config('app.date_format')) }}"
@@ -94,33 +94,7 @@
             {{ __('patients.document_preview.date_error') }}
         </p>
 
-        <div class="my-10 max-w-xl">
-            <label for="previewDocumentScan" class="default-label">{{ __('forms.document_scans') }} *</label>
-            <div class="file-input-wrapper focus-within:ring-2 focus-within:ring-blue-500">
-                <label for="previewDocumentScan" class="file-input-button"> {{ __('forms.choose_file') }} </label>
-                <span x-show="scanName" class="file-input-text" x-text="scanName"></span>
-                <span x-show="! scanName" class="file-input-text">{{ __('forms.no_file_chosen') }}</span>
-                <input
-                    type="file"
-                    id="previewDocumentScan"
-                    accept="image/jpeg,.jpg,.jpeg"
-                    aria-describedby="previewScanHint"
-                    :required="! scanName"
-                    :aria-invalid="invalidScan"
-                    class="sr-only"
-                    @change="chooseScan($el)"
-                />
-            </div>
-            <p
-                id="previewScanHint"
-                class="mt-2 text-sm"
-                :class="invalidScan ? 'text-error' : 'text-gray-500 dark:text-gray-400'"
-            >
-                {{ __('forms.max_file_size_and_format') }}
-            </p>
-        </div>
-
-        <p x-show="attempted && ! canStage" role="alert" class="text-error mb-4">{{ __('forms.form_required_note') }}</p>
+        <p x-show="attempted && ! canStage" role="alert" class="text-error my-4">{{ __('forms.form_required_note') }}</p>
 
         <div class="flex flex-wrap gap-3">
             <button type="button" class="button-minor" @click="editorOpen = false">{{ __('forms.cancel') }}</button>

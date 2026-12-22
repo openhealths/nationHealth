@@ -427,6 +427,7 @@
                                                                     class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm whitespace-nowrap text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600"
                                                                     @click.prevent="
                                                                         selectedConfidantIndex = confidantIndex;
+                                                                        confidantPerson = { documentsRelationship: [] };
                                                                         showDeactivateConfidantPersonDrawer = true;
                                                                     "
                                                                 >

@@ -139,7 +139,6 @@
                         </button>
                         @if ($relationship['isActive'] && $relationship['uuid'])
                             @can('create', ConfidantPerson::class)
-                                {{-- Hidden until updating relationship documents is sent to the server
                                 <button
                                     type="button"
                                     class="dropdown-item"
@@ -152,7 +151,6 @@
                                     @icon('edit2', 'size-4 shrink-0')
                                     {{ __('patients.representative_preview.update') }}
                                 </button>
-                                --}}
                                 <button
                                     type="button"
                                     class="dropdown-item dropdown-delete border-t border-gray-200 text-red-600! dark:border-gray-600 dark:text-red-400!"
@@ -160,6 +158,7 @@
                                     @click="
                                         close();
                                         selectedConfidantIndex = $el.dataset.index;
+                                        confidantPerson = { documentsRelationship: [] };
                                         showDeactivateConfidantPersonDrawer = true;
                                     "
                                 >

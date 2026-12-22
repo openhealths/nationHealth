@@ -201,7 +201,7 @@ class ConfidantPersonRepository
      *
      * @param  Person  $mainPerson  The person who has confidant relationships
      * @param  string  $confidantPersonRelationUuid  UUID of the relationship being deactivated
-     * @return array{auth_method_uuid: string|null, error: string|null}
+     * @return array{auth_method_uuid: string|null, error: 'relationship_not_found'|'auth_method_not_found'|null}
      */
     public function findAuthMethodForDeactivation(Person $mainPerson, string $confidantPersonRelationUuid): array
     {
@@ -209,7 +209,7 @@ class ConfidantPersonRepository
         $confidantBeingDeactivated = ConfidantPerson::whereUuid($confidantPersonRelationUuid)->first();
 
         if (!$confidantBeingDeactivated) {
-            return ['auth_method_uuid' => null, 'error' => 'Confidant person relationship not found'];
+            return ['auth_method_uuid' => null, 'error' => 'relationship_not_found'];
         }
 
         // Find a suitable authentication method from the main person
@@ -237,10 +237,7 @@ class ConfidantPersonRepository
             }
 
             // Multiple confidants but no valid auth method - this shouldn't happen
-            return [
-                'auth_method_uuid' => null,
-                'error' => 'Не знайдено дійсного методу автентифікації для деактивації. Спочатку синхронізуйте методи автентифікації.',
-            ];
+            return ['auth_method_uuid' => null, 'error' => 'auth_method_not_found'];
         }
 
         return ['auth_method_uuid' => $authMethod->uuid, 'error' => null];

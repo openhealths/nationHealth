@@ -1,3 +1,4 @@
+@use('App\Enums\Person\ConfidantPersonRelationshipRequestAction')
 @use('App\Enums\Person\ConfidantPersonRelationshipRequestStatus')
 
 <div x-data="{ status: '' }" class="mt-8">
@@ -44,11 +45,7 @@
                                 </span>
                             </td>
                             <td class="td-input text-gray-700 dark:text-gray-300">
-                                @if (empty($request['action']))
-                                    -
-                                @else
-                                    {{ $request['action'] === 'INSERT' ? __('patients.activate_relationship') : __('patients.deactivate_relationship') }}
-                                @endif
+                                {{ ConfidantPersonRelationshipRequestAction::tryFrom($request['action'] ?? '')?->label() ?? '-' }}
                             </td>
                             <td class="td-input text-gray-700 dark:text-gray-300">
                                 {{ $request['channel'] === 'MIS' ? __('patients.mis_system') : $request['channel'] }}

@@ -270,6 +270,34 @@ class Person extends Request
     }
 
     /**
+     * Create a request to replace the documents that confirm an existing Confidant Person relationship.
+     *
+     * @param  string  $id  Person identifier
+     * @param  string  $relationshipId  Identifier of person relationship whose documents are replaced
+     * @param  array  $documentsRelationship
+     * @return PromiseInterface|EHealthResponse
+     * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://uaehealthapi.docs.apiary.io/#reference/public.-medical-service-provider-integration-layer/persons/update-confidant-person-relationship-request
+     */
+    public function updateConfidantRelationship(
+        string $id,
+        string $relationshipId,
+        array $documentsRelationship,
+    ): PromiseInterface|EHealthResponse {
+        $this->setValidator($this->validateCreateConfidantRelationship(...));
+
+        $payload = $this->format([
+            'confidant_person_relationship' => [
+                'id' => $relationshipId,
+                'documents_relationship' => $documentsRelationship,
+            ],
+        ], ['issuedAt', 'activeTo']);
+
+        return $this->post(self::URL . "/$id/confidant_person_relationship_requests/update", $payload);
+    }
+
+    /**
      * Get list of previously created Confidant Person relationship requests.
      *
      * @param  string  $id
@@ -758,9 +786,9 @@ class Person extends Request
     }
 
     /**
-     * Validate the answer to creating or deactivating a confidant person relationship request. Its urgent part names
-     * the scanned copies to upload and the authentication method the request is approved with, which the caller
-     * reads next, so it is checked too.
+     * Validate the answer to creating, updating or deactivating a confidant person relationship request. Its urgent
+     * part names the scanned copies to upload and the authentication method the request is approved with, which the
+     * caller reads next, so it is checked too.
      *
      * @param  EHealthResponse  $response
      * @return array
