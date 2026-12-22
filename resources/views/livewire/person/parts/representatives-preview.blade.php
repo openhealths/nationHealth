@@ -16,7 +16,7 @@
     </legend>
 
     <div class="mb-5 flex justify-end">
-        <x-buttons.sync wire:click.prevent="syncConfidantPersons">
+        <x-buttons.sync variant="link" wire:click.prevent="syncConfidantPersons">
             {{ __('patients.sync_legal_representatives') }}
         </x-buttons.sync>
     </div>
@@ -203,4 +203,10 @@
     @endcan
 
     @include('livewire.person.parts.drawers.representative-preview')
+
+    @if (!($embedded ?? false))
+        @can('viewRequests', ConfidantPerson::class)
+            @include('livewire.person.parts.relationship-requests')
+        @endcan
+    @endif
 </fieldset>

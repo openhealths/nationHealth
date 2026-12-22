@@ -1,5 +1,3 @@
-@use(App\Enums\Person\Gender)
-
 <div
     x-data="{
         documentsOpen: false,
@@ -23,26 +21,16 @@
         openRelationship({ uuid }) {
             const relationship = Object.values(this.patient.confidantPersons ?? {}).find(entry => entry.uuid === uuid && entry.isActive);
             if (! relationship) return;
-            const person = relationship.person;
-            const identity = person.documents?.[0];
-            this.selectedRelationship = {
-                uuid: relationship.uuid,
-                name: person.name,
-                personId: person.uuid,
-                birthDate: person.birthDate,
-                birthPlace: [person.birthCountry, person.birthSettlement].filter(Boolean).join(', '),
-                gender: person.gender,
-                phone: person.phones?.[0]?.number,
-                taxId: person.taxId,
-                identity: identity && this.$wire.dictionaries.DOCUMENT_TYPE[identity.type],
-                identityNumber: identity?.number,
-                proofDocuments: relationship.documentsRelationship ?? [],
-            };
+            this.selectedRelationship = relationship;
             this.documentsOpen = true;
         },
 
         get patient() {
             return this.$wire.form.person;
+        },
+
+        get documentTypes() {
+            return this.$wire.dictionaries.DOCUMENT_TYPE;
         },
 
         get patientName() {
@@ -54,11 +42,11 @@
         get hasChanges() {
             const storedRows = this.documentRows.filter((row) => row.original);
             return this.documentRows.some((row) => row.changed)
-                || storedRows.length < (this.selectedRelationship?.proofDocuments ?? []).length;
+                || storedRows.length < (this.selectedRelationship?.documentsRelationship ?? []).length;
         },
 
         resetDraft() {
-            this.documentRows = (this.selectedRelationship?.proofDocuments ?? []).map((document, key) => ({
+            this.documentRows = (this.selectedRelationship?.documentsRelationship ?? []).map((document, key) => ({
                 key, original: { ...document }, value: { ...document }, changed: false,
             }));
             this.nextKey = this.documentRows.length;
@@ -147,61 +135,9 @@
             <span x-text="patientName || '—'"></span>
         </p>
 
-        <fieldset class="fieldset min-w-0">
-            <legend class="legend">
-                {{ __('patients.patient_legal_representative') }}: <span x-text="selectedRelationship?.name"></span>
-            </legend>
-
-            <p class="mb-5 break-words text-gray-900 dark:text-white">
-                {{ __('forms.ehealth_id') }}:
-                <span x-text="selectedRelationship?.personId || '—'"></span>
-            </p>
-
-            <div class="mb-6 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-gray-800 dark:text-gray-200">
-                <span class="inline-flex items-center gap-2">
-                    @icon('calendar-outline', 'size-6 shrink-0')
-                    <span class="sr-only">{{ __('forms.birth_date') }}</span>
-                    <span x-text="selectedRelationship?.birthDate || '—'"></span>
-                </span>
-                <span class="inline-flex items-center gap-2">
-                    @icon('tabler-phone', 'size-6 shrink-0')
-                    <span class="sr-only">{{ __('forms.phone_number') }}</span>
-                    <span x-text="selectedRelationship?.phone || '—'"></span>
-                </span>
-                <span class="inline-flex items-center gap-2">
-                    <span class="sr-only">{{ __('forms.gender') }}</span>
-                    @icon('person', 'size-6 shrink-0')
-                    @foreach (Gender::cases() as $gender)
-                        <span
-                            data-gender="{{ $gender->value }}"
-                            x-show="selectedRelationship?.gender === $el.dataset.gender"
-                        >
-                            {{ $gender->label() }}
-                        </span>
-                    @endforeach
-                    <span x-show="! selectedRelationship?.gender">—</span>
-                </span>
-            </div>
-
-            <x-tables.index
-                :fieldset="true"
-                class="rounded-lg border border-gray-200 shadow-sm dark:border-gray-700"
-                tableClass="min-w-[36rem] table-auto!"
-                :columns="[
-                    ['label' => __('patients.birth_country_and_settlement')],
-                    ['label' => __('forms.rnokpp')],
-                    ['label' => __('forms.document_type')],
-                    ['label' => __('forms.document_number')],
-                ]"
-            >
-                <tr>
-                    <td x-text="selectedRelationship?.birthPlace || '—'"></td>
-                    <td x-text="selectedRelationship?.taxId || '—'"></td>
-                    <td x-text="selectedRelationship?.identity || '—'"></td>
-                    <td x-text="selectedRelationship?.identityNumber || '—'"></td>
-                </tr>
-            </x-tables.index>
-        </fieldset>
+        @include('livewire.person.parts.drawers.relationship-representative', [
+            'heading' => __('patients.patient_legal_representative') . ':',
+        ])
 
         <fieldset class="fieldset min-w-0">
             <legend class="legend">{{ __('patients.confidant_person_documents_relationship') }}</legend>
