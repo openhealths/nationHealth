@@ -164,6 +164,26 @@ class EmployeeSequentialRequestsTest extends TestCase
     }
 
     #[Test]
+    public function a_request_loaded_before_the_newer_one_was_applied_does_not_replace_its_content(): void
+    {
+        $earlier = $this->sentRequest(['THERAPIST', 'SURGERY'], '2026-12-20 10:00:00');
+        $later = $this->sentRequest(['THERAPIST', 'SURGERY', 'NEUROLOGY'], '2026-12-21 10:00:00');
+        $processor = app(EmployeeRequestProcessor::class);
+        $this->fakeApprovedDetails();
+
+        $processor->syncSinglePendingRequest($later, $this->legalEntity);
+        $this->assertSame(RevisionStatus::SENT, $earlier->revision->status);
+        $processor->syncSinglePendingRequest($earlier, $this->legalEntity);
+
+        $this->assertSame(RequestStatus::APPROVED, $earlier->fresh()->status);
+        $this->assertSame(RevisionStatus::OUTDATED, $earlier->fresh()->revision->status);
+        $this->assertEqualsCanonicalizing(
+            ['THERAPIST', 'SURGERY', 'NEUROLOGY'],
+            $this->employee->specialities()->pluck('speciality')->all(),
+        );
+    }
+
+    #[Test]
     public function synchronizing_the_later_request_approves_both_accepted_requests(): void
     {
         $earlier = $this->sentRequest(['THERAPIST', 'SURGERY'], '2026-12-20 10:00:00');

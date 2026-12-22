@@ -173,6 +173,7 @@ class EmployeeRequestProcessor
      * its inserted_at keeps the creation time.
      * A party without UUID in the revision gets the party UUID of the matched eHealth employee.
      * A request superseded by a newer applied one only gets its status, its content is not applied.
+     * The employee row is locked and the revision is reloaded before this check.
      *
      * @param  EmployeeRequest  $request  The local request entity.
      * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation);
@@ -186,17 +187,20 @@ class EmployeeRequestProcessor
             'eHealth_status' => $eHealthData['status'] ?? 'N/A',
         ]);
 
-        if ($request->revision?->status === RevisionStatus::OUTDATED) {
-            $request->update([
-                'status' => LocalStatus::APPROVED,
-                'applied_at' => $this->remoteAppliedAt($eHealthData),
-                'sync_status' => JobStatus::COMPLETED->value,
-            ]);
-
-            return;
-        }
-
         DB::transaction(function () use ($request, $eHealthData) {
+            Employee::whereKey($request->employeeId)->lockForUpdate()->first();
+            $request->load('revision');
+
+            if ($request->revision?->status === RevisionStatus::OUTDATED) {
+                $request->update([
+                    'status' => LocalStatus::APPROVED,
+                    'applied_at' => $this->remoteAppliedAt($eHealthData),
+                    'sync_status' => JobStatus::COMPLETED->value,
+                ]);
+
+                return;
+            }
+
             // 1. Prepare Local Data (Source of Truth for content)
             $revisionData = $request->revision->data;
             $mappedLocalData = EHealth::employeeRequest()->mapCreate($revisionData);
