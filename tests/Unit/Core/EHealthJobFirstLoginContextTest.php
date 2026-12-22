@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core;
 
+use App\Classes\eHealth\EHealthResponse;
 use App\Enums\JobStatus;
 use App\Exceptions\EHealth\EHealthResponseException;
+use App\Jobs\CompleteSync;
 use App\Jobs\DivisionSync;
 use App\Jobs\EmployeeDetailsUpsert;
 use App\Jobs\EmployeeRoleSync;
@@ -196,12 +198,45 @@ class EHealthJobFirstLoginContextTest extends TestCase
             'sync_entity' => '',
         ]);
         $job->middleware();
-        $this->expectOutputRegex('/EmployeeDetailsSync Page: 1 is First Login: Yes/');
+        $this->expectOutputString('');
 
         $job->handle();
 
+        $this->assertTrue((new \ReflectionProperty($job, 'isFirstLogin'))->getValue($job));
         Bus::assertBatched(fn ($batch): bool => $batch->jobs[0] === $nextJob && $batch->options['sync_entity'] === '');
         $this->assertSame(JobStatus::PROCESSING->value, $this->legalEntity->getEntityStatus());
+    }
+
+    public function test_worker_reports_sync_steps_without_identifiers_or_tokens(): void
+    {
+        $final = new CompleteSync($this->legalEntity);
+        $job = Mockery::mock(EmployeeDetailsUpsert::class . '[sendRequest,processResponse]', [new Employee(), $this->legalEntity, $final])
+            ->shouldAllowMockingProtectedMethods();
+        $response = new EHealthResponse(new PsrResponse(200, [], '{"paging":{"page_number":1,"total_pages":1}}'));
+        $job->shouldReceive('sendRequest')->once()->andReturn($response);
+        $job->shouldReceive('processResponse')->once()->with($response);
+        $options = ['user' => $this->user, 'token' => Crypt::encryptString('private-token'), 'sync_entity' => ''];
+        $job->withFakeBatch(options: $options);
+        $final->withFakeBatch(options: $options);
+        $this->expectOutputString(implode(PHP_EOL, [
+            '[sync] EmployeeDetailsSync: Processing page 1',
+            '[sync] EmployeeDetailsSync: Response page: 1 of 1',
+            '[sync] EmployeeDetailsSync: Scheduling next job: CompleteSync',
+            '[sync] EmployeeDetailsSync: Completed',
+            '[sync] CompleteSync: Finalizing synchronization',
+            '[sync] CompleteSync: Completed',
+        ]) . PHP_EOL);
+
+        $argv = $_SERVER['argv'];
+        try {
+            $_SERVER['argv'] = ['artisan', 'queue:work', '--queue=sync'];
+            $job->middleware();
+            $job->handle();
+            $final->middleware();
+            $final->handle();
+        } finally {
+            $_SERVER['argv'] = $argv;
+        }
     }
 
     public function test_automatic_retry_preserves_first_login_context_and_remaining_chain(): void

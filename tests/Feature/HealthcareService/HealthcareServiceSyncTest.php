@@ -288,7 +288,7 @@ class HealthcareServiceSyncTest extends TestCase
             'sync_entity' => LegalEntity::ENTITY_HEALTHCARE_SERVICE,
             'query' => ['division_id' => $division->uuid],
         ]);
-        $this->expectOutputRegex('/Processing Job/');
+        $this->expectOutputString('');
         $job->handle();
 
         $query = $this->requestQuery($eHealth->receivedRequests[0]);

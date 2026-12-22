@@ -37,19 +37,23 @@ class OnRegularLoginSyncronization implements ShouldQueue
             return;
         }
 
-        echo 'Regular login synchronization checking for ' . 'legalEntity:' . $event->legalEntity->id . PHP_EOL;
+        if (app()->runningConsoleCommand('queue:work', 'queue:listen')) {
+            echo '[sync] Regular login synchronization started' . PHP_EOL;
+        }
+
+        Log::debug('Checking regular login synchronization', ['legal_entity_id' => $event->legalEntity->id]);
 
         // Find all failed batches for this legal entity and retry them
         $failedBatches = $this->findFailedBatchesByLegalEntity($event->legalEntity->id, 'ASC');
 
         if ($failedBatches->isEmpty()) {
-            echo 'No failed batches found for legal entity: ' . $event->legalEntity->id . PHP_EOL;
+            Log::debug('No failed batches found', ['legal_entity_id' => $event->legalEntity->id]);
 
             return;
         }
 
         foreach ($failedBatches as $batch) {
-            echo 'Found related batch: ' . $batch->name . ' id: ' . $batch->id . PHP_EOL;
+            Log::debug('Found related batch', ['batch_id' => $batch->id]);
 
             if ($batch->name === self::FIRST_LOGIN_BATCH_NAME) {
                 $event->legalEntity?->setEntityStatus(JobStatus::PROCESSING);
@@ -70,8 +74,7 @@ class OnRegularLoginSyncronization implements ShouldQueue
      */
     public function failed(EHealthUserLogin $event, Throwable $exception): void
     {
-        $errorMessage = "FirstLoginOwnerSyncronization failed for legal entity ID: {$event->legalEntity->id}";
-        $errorDetails = "Error: {$exception->getMessage()}";
+        $errorMessage = "Regular login synchronization failed for legal entity ID: {$event->legalEntity->id}";
 
         // Log the error
         Log::error($errorMessage, [
@@ -80,11 +83,6 @@ class OnRegularLoginSyncronization implements ShouldQueue
             'trace' => $exception->getTraceAsString(),
             'listener' => self::class,
         ]);
-
-        // Output to console
-        echo $errorMessage . PHP_EOL;
-        echo $errorDetails . PHP_EOL;
-        echo "Stack trace: " . $exception->getTraceAsString() . PHP_EOL;
     }
 
 }

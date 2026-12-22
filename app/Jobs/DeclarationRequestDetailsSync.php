@@ -128,14 +128,16 @@ class DeclarationRequestDetailsSync extends EHealthJob
 
             Repository::declarationRequest()->syncPersonData($person);
 
-            echo "Person partially synced: " . $personId . PHP_EOL;
+            Log::debug('Person partially synced', [
+                'person_id' => $personId,
+            ]);
 
             if (!empty($confidantPerson)) {
                 $confidantPerson['person_id'] = $this->declarationRequest->person->id;
 
                 Repository::confidantPerson()->addConfidantPerson($confidantPerson);
 
-                echo "Confidant Person for this person has been synced: " . PHP_EOL;
+                Log::debug('Confidant person synced');
             }
         }
 

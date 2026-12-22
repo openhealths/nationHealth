@@ -137,7 +137,7 @@ class LegalEntityConnectionImportTest extends TestCase
         $user->shouldReceive('load')->once()->with('roles', 'permissions', 'party')->andReturnSelf();
         if ($expectedJob !== null) {
             $user->shouldReceive('notify')->once()->with(Mockery::type(SyncNotification::class));
-            $this->expectOutputRegex('/First login synchronization started/');
+            $this->expectOutputString('');
         } else {
             $user->shouldNotReceive('notify');
         }
