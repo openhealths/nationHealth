@@ -84,9 +84,15 @@ class DivisionPersistenceTest extends TestCase
         $this->assertSame('original-license', $saved->dlsId);
     }
 
-    public function test_form_saving_returns_null_for_missing_existing_division(): void
+    /**
+     * @return void
+     */
+    public function test_form_saving_rejects_a_missing_existing_division(): void
     {
-        $this->assertNull($this->formComponent(['id' => PHP_INT_MAX])->saveForm());
+        $this->app->instance('legalEntity', $this->legalEntity());
+        $component = $this->formComponent(['id' => PHP_INT_MAX]);
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        $component->saveForm();
     }
 
     public function test_saves_response_into_existing_draft_and_replaces_relations(): void

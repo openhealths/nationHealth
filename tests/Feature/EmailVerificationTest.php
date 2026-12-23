@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Providers\RouteServiceProvider;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Event;
@@ -16,26 +15,32 @@ class EmailVerificationTest extends TestCase
 {
     use DatabaseTransactions;
 
+    /**
+     * @return void
+     */
     public function test_email_can_be_verified(): void
     {
-        Event::fake();
+        Event::fake([Verified::class]);
 
         $user = User::factory()->unverified()->create();
 
         $verificationUrl = URL::temporarySignedRoute(
             'verification.verify',
             now()->addMinutes(60),
-            ['id' => $user->id, 'hash' => sha1($user->email)],
+            ['id' => $user->id, 'hash' => sha1(strtolower($user->getEmailForVerification()))],
         );
 
-        $response = $this->actingAs($user)->get($verificationUrl);
+        $response = $this->get($verificationUrl);
 
-        Event::assertDispatched(Verified::class);
+        Event::assertDispatched(Verified::class, fn (Verified $event) => $event->user->is($user));
 
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
-        $response->assertRedirect(RouteServiceProvider::HOME . '?verified=1');
+        $response->assertRedirectToRoute('login')->assertSessionHas('success', __('auth.login.success.verification'));
     }
 
+    /**
+     * @return void
+     */
     public function test_email_can_not_verified_with_invalid_hash(): void
     {
         $user = User::factory()->unverified()->create();
@@ -46,7 +51,7 @@ class EmailVerificationTest extends TestCase
             ['id' => $user->id, 'hash' => sha1('wrong-email')],
         );
 
-        $this->actingAs($user)->get($verificationUrl);
+        $this->get($verificationUrl)->assertForbidden();
 
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }

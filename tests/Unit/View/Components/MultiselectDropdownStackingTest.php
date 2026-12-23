@@ -9,6 +9,9 @@ use Tests\TestCase;
 
 class MultiselectDropdownStackingTest extends TestCase
 {
+    /**
+     * @return void
+     */
     #[Test]
     public function multiselect_elevates_form_group_when_open(): void
     {
@@ -29,6 +32,9 @@ class MultiselectDropdownStackingTest extends TestCase
             $css
         );
         $this->assertStringContainsString('!bg-white', $blade);
-        $this->assertStringContainsString('background-color: #ffffff !important', $css);
+        $this->assertMatchesRegularExpression(
+            '/\.multiselect-dropdown,\s*\.multiselect-dropdown :is\(ul, li, label\)\s*\{\s*@apply bg-white! dark:bg-gray-800!;/',
+            $css
+        );
     }
 }

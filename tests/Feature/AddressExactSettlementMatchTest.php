@@ -74,6 +74,9 @@ class AddressExactSettlementMatchTest extends TestCase
         ];
     }
 
+    /**
+     * @return void
+     */
     public function test_rendered_checkboxes_bind_to_separate_flags_for_each_address(): void
     {
         view()->share('errors', new ViewErrorBag());
@@ -84,6 +87,7 @@ class AddressExactSettlementMatchTest extends TestCase
 
         foreach (['' => 'exactSettlementMatch', '.1' => 'exactSettlementMatches.1', '.3' => 'exactSettlementMatches.3'] as $suffix => $flag) {
             $this->view('components.forms.addresses-search', [
+                'slot' => new \Illuminate\View\ComponentSlot(),
                 'address' => [],
                 'regions' => [],
                 'dictionaries' => ['STREET_TYPE' => [], 'SETTLEMENT_TYPE' => []],

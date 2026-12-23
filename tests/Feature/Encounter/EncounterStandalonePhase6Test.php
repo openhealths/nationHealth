@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Encounter;
 
+use App\Classes\eHealth\Api\Person as PersonApi;
+use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Person\EncounterStatus;
 use App\Livewire\EncounterPackage\Concerns\ManagesEncounterEPrescription;
 use App\Livewire\EncounterPackage\Concerns\ManagesEncounterReferrals;
@@ -51,11 +53,19 @@ class EncounterStandalonePhase6Test extends TestCase
         $this->assertSame([], $harness->dispatched);
     }
 
+    /**
+     * @return void
+     */
     public function test_eprescription_drawer_opens_for_finished_encounter(): void
     {
         $manager = \Mockery::mock(\App\Services\Dictionary\DictionaryManager::class);
+        $manager->shouldReceive('basics')->andReturn(dictionary()->basics());
         $manager->shouldReceive('medicalPrograms')->andReturn(collect());
         $this->instance(\App\Services\Dictionary\DictionaryManager::class, $manager);
+
+        $response = $this->mock(EHealthResponse::class);
+        $response->shouldReceive('getData')->once()->andReturn([['id' => (string) Str::uuid(), 'type' => 'OTP']]);
+        $this->mock(PersonApi::class)->shouldReceive('getAuthMethods')->once()->with($this->person->uuid)->andReturn($response);
 
         $encounter = $this->createEncounter(EncounterStatus::FINISHED->value);
         $harness = $this->makeHarness($encounter->id);

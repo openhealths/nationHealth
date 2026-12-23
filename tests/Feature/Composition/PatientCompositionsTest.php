@@ -8,6 +8,7 @@ use App\Enums\Composition\CompositionAsyncOperation;
 use App\Enums\Composition\CompositionCategory;
 use App\Enums\Composition\CompositionStatus;
 use App\Enums\Composition\CompositionType;
+use App\Exceptions\EHealth\EHealthResponseException;
 use App\Livewire\Person\Records\PatientCompositions;
 use App\Models\MedicalEvents\Sql\Composition;
 use App\Models\Person\Person;
@@ -77,6 +78,8 @@ class PatientCompositionsTest extends TestCase
 
     /**
      * TV 3.8.2.15.4 — only a DONE job turns the conclusion into an erroneous entry.
+     *
+     * @return void
      */
     public function test_polling_moves_a_cancelled_conclusion_only_once_the_job_is_done(): void
     {
@@ -86,10 +89,14 @@ class PatientCompositionsTest extends TestCase
 
         $composition = $this->storedComposition($person, $employee->uuid, [
             'job_id' => 'job-cancel',
-                        'operation' => CompositionAsyncOperation::CANCEL->value,
+            'operation' => CompositionAsyncOperation::CANCEL->value,
         ]);
 
         $this->fakeEHealth(['*' => Http::response(['data' => ['status' => 'PENDING']], 200)]);
+
+        $job = $this->compositionJob('job-cancel');
+        $job->handle();
+        $job->assertReleased();
 
         $component = Livewire::test(PatientCompositions::class, [
             'legalEntity' => $legalEntity,
@@ -98,7 +105,11 @@ class PatientCompositionsTest extends TestCase
 
         $this->assertSame(CompositionStatus::FINAL, $composition->fresh()->status);
 
-        $this->fakeEHealth(['*' => Http::response(['data' => ['status' => 'DONE']], 200)]);
+        $this->fakeEHealth([
+            '*/composition/job/*' => Http::response(['data' => ['status' => 'DONE']]),
+            '*' => Http::response(['data' => array_replace($composition->toDetail(), ['status' => 'ENTERED_IN_ERROR'])]),
+        ]);
+        $this->compositionJob('job-cancel')->handle();
 
         $component->call('pollAsyncJobs');
 
@@ -108,6 +119,8 @@ class PatientCompositionsTest extends TestCase
 
     /**
      * A failed job leaves the conclusion alone and keeps the reason for the list to show.
+     *
+     * @return void
      */
     public function test_a_failed_job_is_reported_and_changes_nothing(): void
     {
@@ -117,7 +130,7 @@ class PatientCompositionsTest extends TestCase
 
         $composition = $this->storedComposition($person, $employee->uuid, [
             'job_id' => 'job-cancel',
-                        'operation' => CompositionAsyncOperation::CANCEL->value,
+            'operation' => CompositionAsyncOperation::CANCEL->value,
         ]);
 
         $this->fakeEHealth([
@@ -129,6 +142,7 @@ class PatientCompositionsTest extends TestCase
             ], 200),
         ]);
 
+        $this->compositionJob('job-cancel')->handle();
         Livewire::test(PatientCompositions::class, [
             'legalEntity' => $legalEntity,
             'personId' => $person->id,
@@ -262,19 +276,29 @@ class PatientCompositionsTest extends TestCase
             ->assertSet('compositionDetail', null);
     }
 
+    /**
+     * @return void
+     */
     public function test_erln_refresh_failure_keeps_the_completed_job_available_for_retry(): void
     {
         ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person] = $this->compositionFixture();
         $composition = $this->storedComposition($person, $employee->uuid, [
             'job_id' => 'job-erln',
-                        'operation' => CompositionAsyncOperation::ERLN_RETRY->value,
+            'operation' => CompositionAsyncOperation::ERLN_RETRY->value,
             'erln_status' => 'ERROR',
         ]);
         $this->fakeEHealth([
             '*/composition/job/*' => Http::response(['data' => ['status' => 'DONE']]),
             '*integrationData*' => Http::response([], 500),
+            '*' => Http::response(['data' => $composition->toDetail()]),
         ]);
         $component = Livewire::test(PatientCompositions::class, ['legalEntity' => $legalEntity, 'personId' => $person->id]);
+        try {
+            $this->compositionJob('job-erln')->handle();
+            $this->fail('Unavailable integration data must trigger a queue retry.');
+        } catch (EHealthResponseException $exception) {
+            $this->assertSame(500, $exception->getCode());
+        }
         $component->call('pollAsyncJobs');
         $this->assertSame('PENDING', $composition->fresh()->latestOperation->status);
 
@@ -284,7 +308,9 @@ class PatientCompositionsTest extends TestCase
                 'component' => 'ERLN', 'type' => 'CREATE_ERLN_RECORD', 'integrationStatus' => 'SUCCESS',
                 'details' => ['SL_NUM' => '12345'],
             ]]]),
+            '*' => Http::response(['data' => $composition->toDetail()]),
         ]);
+        $this->compositionJob('job-erln')->handle();
         $component->call('pollAsyncJobs');
         $this->assertSame('DONE', $composition->fresh()->latestOperation->status);
         $this->assertSame('SUCCESS', $composition->fresh()->erlnStatus);
@@ -314,6 +340,9 @@ class PatientCompositionsTest extends TestCase
         $this->assertCount(3, Http::recorded());
     }
 
+    /**
+     * @return void
+     */
     public function test_the_list_finishes_a_creation_job_after_the_wizard_has_closed(): void
     {
         ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person] = $this->compositionFixture();
@@ -338,7 +367,9 @@ class PatientCompositionsTest extends TestCase
             ]]),
         ]);
         $component = Livewire::test(PatientCompositions::class, ['legalEntity' => $legalEntity, 'personId' => $person->id]);
-        $component->assertSet('hasPendingAsyncJobs', true)->call('pollAsyncJobs')->assertSet('hasPendingAsyncJobs', false);
+        $component->assertSet('hasPendingAsyncJobs', true);
+        $this->compositionJob('closed-wizard-job')->handle();
+        $component->call('pollAsyncJobs')->assertSet('hasPendingAsyncJobs', false);
         $composition = Composition::whereUuid($compositionUuid)->firstOrFail();
         $this->assertSame($person->id, $composition->personId);
         $this->assertSame($episodeUuid, $composition->episodeOfCareUuid);
