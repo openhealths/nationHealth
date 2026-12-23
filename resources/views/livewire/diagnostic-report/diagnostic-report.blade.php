@@ -26,7 +26,7 @@
     <form
         class="form shift-content"
         x-data="{
-            modalDiagnosticReport: new DiagnosticReport(@js($this->form->diagnosticReport), @js(auth()->user()->getDiagnosticReportWriterEmployee()?->uuid)),
+            modalDiagnosticReport: new StandaloneDiagnosticReport(@js($this->form->diagnosticReport), @js(auth()->user()->getDiagnosticReportWriterEmployee()?->uuid)),
             defaultDiagnosticReportPerformerEmployeeId: @js(auth()->user()->getDiagnosticReportWriterEmployee()?->uuid),
             equipmentOptions: @js($equipmentOptions),
             diagnosticReportEmployees: @js($employees),
@@ -225,11 +225,11 @@
     <livewire:components.x-message :key="time()" />
 </section>
 
-<script>
+<script data-navigate-once>
     /**
      * Representation of the user's personal diagnostic report.
      */
-    class DiagnosticReport {
+    class StandaloneDiagnosticReport {
         constructor(obj = null, defaultPerformerEmployeeId = '') {
             const now = new Date();
             const startTime = new Date(now.getTime() - 15 * 60 * 1000);

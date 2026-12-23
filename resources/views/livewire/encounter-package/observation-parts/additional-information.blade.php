@@ -11,16 +11,9 @@
                     :options="$this->dictionaries['eHealth/observation_methods']"
                     modal
                     :is-clearable="true"
-                    required-when="true"
                 />
             @else
-                <select
-                    x-model="modalObservation.methodCode"
-                    id="observationMethod"
-                    class="input-modal"
-                    type="text"
-                    required
-                >
+                <select x-model="modalObservation.methodCode" id="observationMethod" class="input-modal" type="text">
                     <option value="" selected>{{ __('forms.select') }}</option>
                     @foreach ($this->dictionaries['eHealth/observation_methods'] as $key => $observationMethod)
                         <option value="{{ $key }}">{{ $observationMethod }}</option>
@@ -40,7 +33,6 @@
                     :options="$this->dictionaries['eHealth/observation_interpretations']"
                     modal
                     :is-clearable="true"
-                    required-when="true"
                 />
             @else
                 <select
@@ -48,7 +40,6 @@
                     id="observationInterpretation"
                     class="input-modal"
                     type="text"
-                    required
                 >
                     <option value="" selected>{{ __('forms.select') }}</option>
                     @foreach ($this->dictionaries['eHealth/observation_interpretations'] as $key => $observationInterpretation)

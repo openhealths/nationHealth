@@ -1,5 +1,3 @@
-@use('App\Enums\Person\ConditionVerificationStatus')
-
 <div
     class="p-4 sm:p-8"
     id="conditions-section"
@@ -719,7 +717,6 @@
                                         :options="$this->dictionaries['eHealth/condition_verification_statuses']"
                                         :is-clearable="true"
                                         required-when="true"
-                                        option-disabled="key === '{{ ConditionVerificationStatus::ENTERED_IN_ERROR->value }}' && modalCondition.verificationStatus !== key"
                                     />
                                 </div>
                             </div>
@@ -868,7 +865,6 @@
                                         id="severityCondition"
                                         :options="$this->dictionaries['eHealth/condition_severities']"
                                         :is-clearable="true"
-                                        required-when="true"
                                     />
                                 </div>
                             </div>
@@ -887,8 +883,6 @@
                                         id="rank"
                                         :options="array_combine(range(1, 10), range(1, 10))"
                                         :is-clearable="true"
-                                        numeric
-                                        required-when="true"
                                     />
                                 </div>
                             </div>
@@ -1078,12 +1072,8 @@
                                                 class="index-table-td-primary"
                                                 x-text="registeredCondition.onsetDate"
                                             ></td>
-                                            <td
-                                                x-text="registeredConditionLabel(registeredCondition)"
-                                            ></td>
-                                            <td
-                                                x-text="registeredCondition.episodeName"
-                                            ></td>
+                                            <td x-text="registeredConditionLabel(registeredCondition)"></td>
+                                            <td x-text="registeredCondition.episodeName"></td>
                                             <td class="index-table-td-actions">
                                                 <button
                                                     type="button"
@@ -1142,7 +1132,6 @@
                                         id="rankSelect"
                                         :options="array_combine(range(1, 10), range(1, 10))"
                                         :is-clearable="true"
-                                        numeric
                                     />
                                 </div>
                             </div>
@@ -1210,11 +1199,7 @@
         </x-dialog-drawer>
     </div>
 
-    <div
-        x-cloak
-        x-show="showPrimaryChangeWarning"
-        class="fixed inset-0 z-60 overflow-y-auto px-4 py-6 sm:px-0"
-    >
+    <div x-cloak x-show="showPrimaryChangeWarning" class="fixed inset-0 z-60 overflow-y-auto px-4 py-6 sm:px-0">
         <div class="fixed inset-0 flex items-center justify-center">
             <div
                 x-show="showPrimaryChangeWarning"
@@ -1253,7 +1238,7 @@
                             {{ __('encounters.episode_name') }}
                         </label>
                         <div class="form-group group">
-                            <input type="text" id="modalEpisodeName" x-model="episodeName" class="input peer w-full" />
+                            <input type="text" id="modalEpisodeName" x-model="episodeName" class="peer input w-full" />
                         </div>
                     </div>
                 </div>

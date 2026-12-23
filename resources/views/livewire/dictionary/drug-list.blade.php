@@ -114,8 +114,14 @@
         </x-slot>
     </x-header-navigation>
 
+    {{-- The list belongs to the searched program, so another choice hides it until the next search --}}
     @if ($drugs?->isNotEmpty())
-        <section class="shift-content mt-6 max-w-7xl pl-3.5">
+        <section
+            class="shift-content mt-6 max-w-7xl pl-3.5"
+            wire:key="drugs-{{ $appliedFilters['medical_program_id'] }}"
+            data-program-id="{{ $appliedFilters['medical_program_id'] }}"
+            x-show="$wire.filterMedicalProgramId === $el.dataset.programId"
+        >
             @foreach ($drugs as $drug)
                 <fieldset class="fieldset p-6 sm:p-8">
                     <legend class="legend">{{ mb_ucfirst($drug['name']) }}</legend>
@@ -225,8 +231,13 @@
 
             <div class="pagination">{{ $drugs->links() }}</div>
         </section>
-    @elseif ($drugs !== null && $filterMedicalProgramId !== '')
-        <div class="shift-content mt-6 max-w-7xl pl-3.5">
+    @elseif ($drugs !== null && $appliedFilters !== [])
+        <div
+            class="shift-content mt-6 max-w-7xl pl-3.5"
+            wire:key="drugs-empty-{{ $appliedFilters['medical_program_id'] }}"
+            data-program-id="{{ $appliedFilters['medical_program_id'] }}"
+            x-show="$wire.filterMedicalProgramId === $el.dataset.programId"
+        >
             <x-nothing-found />
         </div>
     @endif

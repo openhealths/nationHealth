@@ -255,7 +255,7 @@
                                 required-when="true"
                             />
                             <label for="deviceAssociationDevice" class="label">
-                                {{ __('device-associations.device') }}
+                                {{ __('device-associations.device') }} *
                             </label>
                         </div>
                         <div class="form-group group">
@@ -267,7 +267,7 @@
                                 required-when="true"
                             />
                             <label for="deviceAssociationStatus" class="label">
-                                {{ __('device-associations.association_status') }}
+                                {{ __('device-associations.association_status') }} *
                             </label>
                         </div>
                     </div>
@@ -362,7 +362,7 @@
                                     required-when="true"
                                 />
                                 <label for="deviceAssociationReportOrigin" class="label">
-                                    {{ __('medical-events.source_link') }}
+                                    {{ __('medical-events.source_link') }} *
                                 </label>
                             </div>
                         </div>

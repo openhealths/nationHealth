@@ -234,6 +234,7 @@
 
                         @unless ($isReadonly)
                             <button
+                                x-check-required-choices
                                 @click.prevent="
                                     newClinicalImpression !== false
                                         ? clinicalImpressions.push(modalClinicalImpression)

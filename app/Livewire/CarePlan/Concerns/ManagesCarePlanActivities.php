@@ -13,7 +13,6 @@ use App\Repositories\CarePlanActivityRepository;
 use App\Repositories\CarePlanRepository;
 use App\Repositories\Repository;
 use App\Services\Dictionary\Collections\BasicDictionaryCollection;
-use App\Services\Dictionary\ServiceSearch;
 use App\Services\Dictionary\MedicationProgramPicker;
 use App\Services\MedicalEvents\CarePlanActivityValidationService;
 use App\Services\MedicalEvents\DeviceProgramParticipationGuard;
@@ -429,7 +428,7 @@ trait ManagesCarePlanActivities
             }
 
             $codings = collect($this->carePlan->addresses ?? [])->flatMap(
-                static fn (array $address): array => $address['coding'] ?? []
+                static fn(array $address): array => $address['coding'] ?? [],
             )->all();
             if (!MedicationProgramPicker::matchesDiagnosis($programPayload, $codings)) {
                 $message = __('care-plan.medical_program_diagnosis_mismatch');
@@ -572,7 +571,7 @@ trait ManagesCarePlanActivities
         }
 
         // Compile reason reference identifiers from linked justifications
-        $reasonReferences = collect($this->linkedGrounds)->map(fn ($g) => $g['type'] . '/' . $g['uuid'])->toArray();
+        $reasonReferences = collect($this->linkedGrounds)->map(fn($g) => $g['type'] . '/' . $g['uuid'])->toArray();
 
         $program = !empty($validated['activityForm']['program']) ? $validated['activityForm']['program'] : null;
         if (str_contains(strtolower($validated['activityForm']['kind']), 'medication') && empty($program)) {
@@ -637,26 +636,6 @@ trait ManagesCarePlanActivities
 
         if ($andSign) {
             $this->openSignatureModal('sign_activity', $activityId);
-        }
-    }
-
-    public function searchServices(): void
-    {
-        if (empty($this->searchQuery)) {
-            $this->searchResults = [];
-
-            return;
-        }
-
-        try {
-            $this->searchResults = ServiceSearch::search(
-                trim($this->searchQuery),
-                static fn (array $params): array => EHealth::service()->getMany($params)->getData(),
-                $this->searchPage
-            );
-        } catch (Exception $e) {
-            Log::error("Failed to search services: " . $e->getMessage());
-            $this->searchResults = [];
         }
     }
 
@@ -746,8 +725,8 @@ trait ManagesCarePlanActivities
             $guard = app(DeviceProgramParticipationGuard::class);
             $this->deviceSearchCatalog = array_values(array_filter(
                 array_map(
-                    fn (array $device): array => $this->compactDeviceForState($device),
-                    $devices
+                    fn(array $device): array => $this->compactDeviceForState($device),
+                    $devices,
                 ),
                 function (array $device) use ($guard, $programId, $uuidQuery): bool {
                     if ($uuidQuery !== null) {
@@ -762,7 +741,7 @@ trait ManagesCarePlanActivities
                     }
 
                     return $guard->deviceAllowsCarePlanActivity($device, $programId);
-                }
+                },
             ));
 
             $perPage = 20;
@@ -848,7 +827,7 @@ trait ManagesCarePlanActivities
 
         return $this->filterDevicesByUuid(
             $this->fetchAllDeviceDefinitions($programFilters),
-            $uuid
+            $uuid,
         );
     }
 
@@ -887,7 +866,7 @@ trait ManagesCarePlanActivities
     {
         return array_values(array_filter(
             $devices,
-            fn (array $device): bool => $this->deviceMatchesUuid($device, $uuid)
+            fn(array $device): bool => $this->deviceMatchesUuid($device, $uuid),
         ));
     }
 
@@ -969,7 +948,7 @@ trait ManagesCarePlanActivities
 
             return strcasecmp(
                 $this->resolveDeviceDisplayName($left),
-                $this->resolveDeviceDisplayName($right)
+                $this->resolveDeviceDisplayName($right),
             );
         });
 
@@ -1081,7 +1060,7 @@ trait ManagesCarePlanActivities
         }
 
         $names = collect($device['classification_types'] ?? [])
-            ->map(fn (array $type): string => (string) ($type['name']
+            ->map(fn(array $type): string => (string) ($type['name']
                 ?? ($this->dictionaries[$type['system'] ?? ''][$type['code'] ?? ''] ?? ($type['code'] ?? ''))))
             ->filter()
             ->unique();
@@ -1120,11 +1099,11 @@ trait ManagesCarePlanActivities
         }
 
         $product = collect($this->searchResults)
-            ->first(fn (array $device): bool => $this->deviceMatchesUuid($device, $deviceId));
+            ->first(fn(array $device): bool => $this->deviceMatchesUuid($device, $deviceId));
 
         if ($product === null) {
             $product = collect($this->deviceSearchCatalog)
-                ->first(fn (array $device): bool => $this->deviceMatchesUuid($device, $deviceId));
+                ->first(fn(array $device): bool => $this->deviceMatchesUuid($device, $deviceId));
         }
 
         // Catalog may be empty on the next Livewire request if the eHealth payload
@@ -1256,7 +1235,7 @@ trait ManagesCarePlanActivities
     public function removeLinkedGround(string $uuid): void
     {
         $this->linkedGrounds = collect($this->linkedGrounds)
-            ->filter(fn ($g) => $g['uuid'] !== $uuid)
+            ->filter(fn($g) => $g['uuid'] !== $uuid)
             ->values()
             ->toArray();
     }

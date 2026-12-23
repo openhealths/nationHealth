@@ -1,3 +1,5 @@
+@use('Illuminate\Support\Js')
+
 @props([
     'options' => [],
     'optionsExpression' => null,
@@ -5,8 +7,6 @@
     'id' => null,
     'label' => null,
     'modal' => false,
-    'numeric' => false,
-    'optionDisabled' => null,
     'isDisabled' => 'false',
     'isRequired' => false,
     'requiredWhen' => null,
@@ -21,23 +21,21 @@
 
 <div
     {{ $attributes->except(['x-model', ':id'])->class(['form-group group min-w-0' => $bind !== null]) }}
+    data-bind="{{ $bind }}"
     x-data="{
-        @if ($bind !== null) selectedValue: $wire.entangle(@js($bind)), @endif
+        selectedValue: $el.dataset.bind ? $wire.entangle($el.dataset.bind) : null,
         optionsMounted: false,
-        @if ($optionsExpression === null)
-            labels: @js($options)
-        @else
-            get labels() {
-                return {{ $optionsExpression }};
-            }
-        @endif
+        labels: {},
     }"
+    x-effect="labels = {{ $optionsExpression ?? Js::from($options) }}"
 >
     <div
         x-listbox
         x-model="{{ $model }}"
         @class(['form-listbox', 'encounter-listbox' => $bind === null])
-        @if ($bind === null || $optionsExpression !== null) x-effect="if ($listbox.isOpen) optionsMounted = true" @endif
+        @if ($bind === null || $optionsExpression !== null) x-effect="
+            if ($listbox.isOpen) optionsMounted = true;
+        " @endif
         :disabled="{{ $isDisabled }}"
         :class="{ 'z-50': $listbox.isOpen }"
     >
@@ -63,9 +61,7 @@
                 @if ($errors->has($bind)) aria-describedby="{{ $bind }}-error" @endif
             @endif
         >
-            <span x-text="labels[$listbox.value] ?? @js($placeholder)">
-                {{ $placeholder }}
-            </span>
+            <span x-text="labels[$listbox.value] ?? @js($placeholder)"> {{ $placeholder }} </span>
             <span aria-hidden="true" class="dropdown-chevron"></span>
         </button>
 
@@ -85,7 +81,7 @@
                 x-show="$listbox.value != null && $listbox.value !== ''"
                 :disabled="{{ $isDisabled }}"
                 @click="
-                    {{ $model }} = @js($numeric ? null : '');
+                    {{ $model }} = '';
                     $refs.trigger.focus();
                 "
                 aria-label="{{ __('forms.clear_selection') }}"
@@ -107,40 +103,18 @@
             class="dropdown-panel"
         >
             @if ($isClearable || $bind !== null)
-                <li
-                    x-listbox:option
-                    :value="@js($numeric ? null : '')"
-                    :class="{ active: $listboxOption.isActive }"
-                >
-                    {{ $placeholder }}
-                </li>
+                <li x-listbox:option :value="''" :class="{ active: $listboxOption.isActive }">{{ $placeholder }}</li>
             @endif
             @if ($bind !== null && $optionsExpression === null)
                 @foreach ($options as $value => $text)
                     @continue($value === '')
-                    <li
-                        x-listbox:option
-                        :value="@js((string) $value)"
-                        :class="{ active: $listboxOption.isActive }"
-                    >
+                    <li x-listbox:option :value="@js((string) $value)" :class="{ active: $listboxOption.isActive }">
                         {{ $text }}
                     </li>
                 @endforeach
             @else
-                <template
-                    x-for="[key, text] in (optionsMounted ? Object.entries(labels) : [])"
-                    :key="{{ $optionDisabled === null ? 'key' : 'JSON.stringify([key, ' . $optionDisabled . '])' }}"
-                >
-                    <li
-                        x-listbox:option
-                        :value="{{ $numeric ? 'Number(key)' : 'key' }}"
-                        @if ($optionDisabled !== null)
-                            :disabled="{{ $optionDisabled }}"
-                            :aria-disabled="{{ $optionDisabled }}"
-                        @endif
-                        :class="{ active: $listboxOption.isActive }"
-                        x-text="text"
-                    ></li>
+                <template x-for="[key, text] in (optionsMounted ? Object.entries(labels) : [])" :key="key">
+                    <li x-listbox:option :value="key" :class="{ active: $listboxOption.isActive }" x-text="text"></li>
                 </template>
             @endif
         </ul>
@@ -148,9 +122,7 @@
 
     @if ($bind !== null)
         @error($bind)
-            <p id="{{ $bind }}-error" class="text-error">
-                {{ $message }}
-            </p>
+            <p id="{{ $bind }}-error" class="text-error">{{ $message }}</p>
         @enderror
     @endif
 </div>

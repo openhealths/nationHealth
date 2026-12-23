@@ -5,7 +5,7 @@
     :patientFullName="$person->fullName"
     :hideNavigation="true"
     :showLegacyMessages="false"
-    :title="__('device-requests.patient.request').' '.($selected['requisition'] ?? '')"
+    :title="__('device-requests.patient.request') . ' ' . ($selected['requisition'] ?? '')"
 >
     <x-slot name="titleMarker">
         <x-ehealth-marker scope="mixed" />
@@ -79,7 +79,7 @@
                 <div class="form-row-2">
                     @foreach (['created_at' => 'authored_on', 'dispense_until' => 'dispense_valid_to', 'period_start' => 'occurrence_period.start', 'period_end' => 'occurrence_period.end'] as $label => $path)
                         <x-device-request-field
-                            :label="__('device-requests.labels.'.$label)"
+                            :label="__('device-requests.labels.' . $label)"
                             :value="data_get($selected, $path)"
                             :date="true"
                         />
@@ -269,10 +269,10 @@
                     <h2 class="mb-4 font-semibold">{{ __('dictionaries.medical_device.page_title') }}</h2>
                     <livewire:dictionary.device-definition
                         :legal-entity="$this->legalEntity"
-                        :medical-program-id="data_get($selected, 'program.identifier.value')"
-                        :classification-type-code="data_get($selected, 'code.coding.0.code')"
+                        :filter-medical-program-id="data_get($selected, 'program.identifier.value') ?? ''"
+                        :filter-classification-type-code="data_get($selected, 'code.coding.0.code') ?? ''"
                         :embedded="true"
-                        :key="'patient-device-catalog-'.$selectedId"
+                        :key="'patient-device-catalog-' . $selectedId"
                     />
                 @endif
                 <button type="button" class="button-minor mt-6" @click="deviceCatalog = false">

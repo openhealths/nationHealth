@@ -129,7 +129,7 @@ return [
     'forbidden_group' => [
         'title' => 'Каталог чутливих груп',
         'search_title' => 'Пошук чутливих груп',
-        'group_label' => 'Обмежувальна група',
+        'group_label' => 'Чутлива група',
         'services_list_title' => 'Список послуг',
     ],
 

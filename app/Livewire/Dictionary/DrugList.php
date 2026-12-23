@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -74,6 +75,14 @@ class DrugList extends Component
      */
     public string $filterMrBlankType = '';
 
+    /**
+     * Filters of the last search, so that paging ignores the values changed since then.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
     public array $dictionaryNames = ['MEDICATION_UNIT', 'MEDICATION_FORM', 'MR_BLANK_TYPES'];
 
     public function mount(LegalEntity $legalEntity): void
@@ -103,6 +112,7 @@ class DrugList extends Component
                 'filterInnmDosageForm',
                 'filterMedicationCodeAtc',
                 'filterMrBlankType',
+                'appliedFilters',
             ],
         );
     }
@@ -125,10 +135,12 @@ class DrugList extends Component
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
+            $this->reset('appliedFilters');
 
             return;
         }
 
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
@@ -140,7 +152,7 @@ class DrugList extends Component
     #[Computed]
     public function drugs(): ?LengthAwarePaginator
     {
-        if (empty($this->filterMedicalProgramId)) {
+        if ($this->appliedFilters === []) {
             return new LengthAwarePaginator([], 0, config('pagination.per_page'), 1);
         }
 
@@ -148,31 +160,10 @@ class DrugList extends Component
         $currentPage = Paginator::resolveCurrentPage();
 
         $filters = [
-            'medical_program_id' => $this->filterMedicalProgramId,
+            ...$this->appliedFilters,
             'page' => $currentPage,
             'page_size' => $perPage,
         ];
-
-        // Filters
-        if (filled($this->filterInnmDosageName)) {
-            $filters['innm_dosage_name'] = trim($this->filterInnmDosageName);
-        }
-
-        if (filled($this->filterInnmName)) {
-            $filters['innm_name'] = trim($this->filterInnmName);
-        }
-
-        if (!empty($this->filterInnmDosageForm)) {
-            $filters['innm_dosage_form'] = $this->filterInnmDosageForm;
-        }
-
-        if (!empty($this->filterMedicationCodeAtc)) {
-            $filters['medication_code_atc'] = $this->filterMedicationCodeAtc;
-        }
-
-        if (!empty($this->filterMrBlankType)) {
-            $filters['mr_blank_type'] = $this->filterMrBlankType;
-        }
 
         try {
             $response = EHealth::drug()->getMany($filters);
@@ -192,6 +183,23 @@ class DrugList extends Component
                 'pageName' => 'page',
             ],
         );
+    }
+
+    /**
+     * Remember the entered filters for the search and its pages.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->appliedFilters = array_filter([
+            'medical_program_id' => $this->filterMedicalProgramId,
+            'innm_dosage_name' => trim($this->filterInnmDosageName),
+            'innm_name' => trim($this->filterInnmName),
+            'innm_dosage_form' => $this->filterInnmDosageForm,
+            'medication_code_atc' => $this->filterMedicationCodeAtc,
+            'mr_blank_type' => $this->filterMrBlankType,
+        ], static fn(string $value): bool => $value !== '');
     }
 
     public function render(): View

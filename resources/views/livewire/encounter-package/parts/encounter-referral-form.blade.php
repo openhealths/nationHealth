@@ -305,6 +305,11 @@
 
                                         @endforeach
                                     </div>
+                                    @if ($encounterReferralServiceTotal > count($encounterReferralServiceResults))
+                                        <p role="status" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                            {{ __('dictionaries.program_diagnoses.limit_notice', ['shown' => count($encounterReferralServiceResults), 'total' => $encounterReferralServiceTotal]) }}
+                                        </p>
+                                    @endif
 
                                 @elseif ($encounterReferralHasSearched)
                                     <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-500 md:col-span-2 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">

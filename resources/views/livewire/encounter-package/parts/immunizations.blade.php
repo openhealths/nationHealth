@@ -1,7 +1,7 @@
 <div
-        class="p-4 sm:p-8"
-        id="immunizations-section"
-        x-data="{
+    class="p-4 sm:p-8"
+    id="immunizations-section"
+    x-data="{
         immunizations: $wire.entangle('immunizationForm.immunizations'),
         observations: $wire.entangle('observationForm.observations'),
         selectedRecords: $wire.entangle('selectedRecords.immunizations'),
@@ -175,12 +175,12 @@
                     <div class="record-inner-checkbox-col">
                         <label :for="`immunizationRecord${index}`" class="sr-only">{{ __('forms.select') }}</label>
                         <input
-                                type="checkbox"
-                                :id="`immunizationRecord${index}`"
-                                class="default-checkbox h-5 w-5"
-                                :value="immunization.uuid"
-                                x-model="selectedRecords"
-                                :disabled="! canCancelRecords ||
+                            type="checkbox"
+                            :id="`immunizationRecord${index}`"
+                            class="default-checkbox h-5 w-5"
+                            :value="immunization.uuid"
+                            x-model="selectedRecords"
+                            :disabled="! canCancelRecords ||
                             ! immunization.uuid ||
                             cancelledRecords.includes(immunization.uuid)"
                         />
@@ -195,8 +195,8 @@
                     <div class="record-inner-column flex-1">
                         <div class="record-inner-label">{{ __('immunizations.vaccine') }}</div>
                         <div
-                                class="record-inner-value text-[16px]"
-                                x-text="`${immunization.vaccineCode} - ${vaccineCodesDictionary[immunization.vaccineCode]}`"
+                            class="record-inner-value text-[16px]"
+                            x-text="`${immunization.vaccineCode} - ${vaccineCodesDictionary[immunization.vaccineCode]}`"
                         ></div>
                     </div>
 
@@ -218,7 +218,7 @@
 
                     <div class="record-inner-action-col">
                         <div
-                                x-data="{
+                            x-data="{
                                 openDropdown: false,
                                 toggle() {
                                     if (this.openDropdown) {
@@ -237,23 +237,23 @@
                                     focusAfter && focusAfter.focus();
                                 },
                             }"
-                                @keydown.escape.prevent.stop="close($refs.button)"
-                                @focusin.window="$refs.panel && ! $refs.panel.contains($event.target) && close()"
-                                x-id="['dropdown-button']"
-                                class="relative"
+                            @keydown.escape.prevent.stop="close($refs.button)"
+                            @focusin.window="$refs.panel && ! $refs.panel.contains($event.target) && close()"
+                            x-id="['dropdown-button']"
+                            class="relative"
                         >
                             @if ($isReadonly)
                                 <a
-                                        href="#"
-                                        @click.prevent="
+                                    href="#"
+                                    @click.prevent="
                                         openModal = true;
                                         item = index;
                                         modalImmunization = JSON.parse(JSON.stringify(immunizations[index]));
                                         newImmunization = false;
                                         resetVaccineSearch();
                                     "
-                                        class="record-inner-action-btn"
-                                        title="{{ __('forms.view') }}"
+                                    class="record-inner-action-btn"
+                                    title="{{ __('forms.view') }}"
                                 >
                                     @icon('eye', 'w-6 h-6')
                                     <span class="sr-only"> {{ __('forms.view') }} </span>
@@ -261,12 +261,12 @@
                             @else
                                 {{-- Dropdown Button --}}
                                 <button
-                                        x-ref="button"
-                                        @click="toggle()"
-                                        :aria-expanded="openDropdown"
-                                        :aria-controls="$id('dropdown-button')"
-                                        type="button"
-                                        class="record-inner-action-btn"
+                                    x-ref="button"
+                                    @click="toggle()"
+                                    :aria-expanded="openDropdown"
+                                    :aria-controls="$id('dropdown-button')"
+                                    type="button"
+                                    class="record-inner-action-btn"
                                 >
                                     @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
                                 </button>
@@ -274,16 +274,16 @@
                                 {{-- Dropdown Panel --}}
                                 <div class="absolute right-0 z-50">
                                     <div
-                                            x-ref="panel"
-                                            x-show="openDropdown"
-                                            x-transition.origin.top.left
-                                            @click.outside="close($refs.button)"
-                                            :id="$id('dropdown-button')"
-                                            x-cloak
-                                            class="dropdown-panel relative"
+                                        x-ref="panel"
+                                        x-show="openDropdown"
+                                        x-transition.origin.top.left
+                                        @click.outside="close($refs.button)"
+                                        :id="$id('dropdown-button')"
+                                        x-cloak
+                                        class="dropdown-panel relative"
                                     >
                                         <button
-                                                @click.prevent="
+                                            @click.prevent="
                                                 openModal = true;
                                                 item = index;
                                                 modalImmunization = JSON.parse(JSON.stringify(immunizations[index]));
@@ -296,8 +296,8 @@
                                         </button>
 
                                         <button
-                                                class="dropdown-delete"
-                                                @click.prevent="
+                                            class="dropdown-delete"
+                                            @click.prevent="
                                                 removeImmunization(index);
                                                 close($refs.button);
                                             "
@@ -318,8 +318,8 @@
                                 <div>
                                     <div class="record-inner-label">{{ __('immunizations.dose_quantity') }}</div>
                                     <div
-                                            class="record-inner-subvalue"
-                                            x-text="
+                                        class="record-inner-subvalue"
+                                        x-text="
                                             immunization.doseQuantityValue && immunization.doseQuantityUnit
                                                 ? `${immunization.doseQuantityValue} ${immunization.doseQuantityUnit}`
                                                 : '-'
@@ -329,8 +329,8 @@
                                 <div>
                                     <div class="record-inner-label">{{ __('immunizations.input_route') }}</div>
                                     <div
-                                            class="record-inner-subvalue"
-                                            x-text="
+                                        class="record-inner-subvalue"
+                                        x-text="
                                             $wire.dictionaries['eHealth/vaccination_routes'][immunization.routeCode] ||
                                             '-'
                                         "
@@ -339,8 +339,8 @@
                                 <div>
                                     <div class="record-inner-label">{{ __('immunizations.reasons') }}</div>
                                     <div
-                                            class="record-inner-subvalue"
-                                            x-text="
+                                        class="record-inner-subvalue"
+                                        x-text="
                                             immunization.reasons?.[0]?.code
                                                 ? reasonExplanationsDictionary[immunization.reasons[0].code]
                                                 : reasonNotGivenExplanationsDictionary[
@@ -352,8 +352,8 @@
                                 <div>
                                     <div class="record-inner-label">{{ __('immunizations.manufacturer') }}</div>
                                     <div
-                                            class="record-inner-subvalue"
-                                            x-text="
+                                        class="record-inner-subvalue"
+                                        x-text="
                                             immunization.manufacturer
                                                 ? immunization.lotNumber
                                                     ? `${immunization.manufacturer} (${immunization.lotNumber})`
@@ -365,8 +365,8 @@
                                 <div>
                                     <div class="record-inner-label">{{ __('immunizations.site') }}</div>
                                     <div
-                                            class="record-inner-subvalue"
-                                            x-text="
+                                        class="record-inner-subvalue"
+                                        x-text="
                                             $wire.dictionaries['eHealth/immunization_body_sites'][
                                                 immunization.siteCode
                                             ] || '-'
@@ -376,22 +376,22 @@
                                 <div>
                                     <div class="record-inner-label">{{ __('immunizations.was_performed') }}</div>
                                     <div
-                                            class="record-inner-subvalue"
-                                            x-text="immunization.notGiven === false ? '{{ __('forms.yes') }}' : '{{ __('forms.no') }}'"
+                                        class="record-inner-subvalue"
+                                        x-text="immunization.notGiven === false ? '{{ __('forms.yes') }}' : '{{ __('forms.no') }}'"
                                     ></div>
                                 </div>
                                 <div>
                                     <div class="record-inner-label">{{ __('medical-events.performer') }}</div>
                                     <div
-                                            class="record-inner-subvalue"
-                                            x-text="immunization.primarySource ? '{{ __('medical-events.performer') }}' : '{{ __('forms.patient') }}'"
+                                        class="record-inner-subvalue"
+                                        x-text="immunization.primarySource ? '{{ __('medical-events.performer') }}' : '{{ __('forms.patient') }}'"
                                     ></div>
                                 </div>
                                 <div>
                                     <div class="record-inner-label">{{ __('immunizations.date') }}</div>
                                     <div
-                                            class="record-inner-subvalue"
-                                            x-text="`${immunization.date} ${immunization.time}`"
+                                        class="record-inner-subvalue"
+                                        x-text="`${immunization.date} ${immunization.time}`"
                                     ></div>
                                 </div>
                             </div>
@@ -405,15 +405,15 @@
 
                                 <div class="space-y-4">
                                     <template
-                                            x-if="
+                                        x-if="
                                             immunization.vaccinationProtocols &&
                                             immunization.vaccinationProtocols.length > 0
                                         "
                                     >
                                         <div>
                                             <template
-                                                    x-for="(protocol, pIndex) in immunization.vaccinationProtocols"
-                                                    :key="pIndex"
+                                                x-for="(protocol, pIndex) in immunization.vaccinationProtocols"
+                                                :key="pIndex"
                                             >
                                                 <div class="mb-4 grid grid-cols-2 gap-x-4 gap-y-4 border-b border-gray-100 pb-4 last:mb-0 last:border-b-0 last:pb-0 dark:border-gray-700">
                                                     <div class="col-span-2">
@@ -421,8 +421,8 @@
                                                             {{ __('immunizations.target_diseases') }}
                                                         </div>
                                                         <div
-                                                                class="record-inner-subvalue"
-                                                                x-text="
+                                                            class="record-inner-subvalue"
+                                                            x-text="
                                                                 $wire.dictionaries[
                                                                     'eHealth/vaccination_target_diseases'
                                                                 ][protocol.targetDiseaseCodes?.[0]] || '-'
@@ -434,8 +434,8 @@
                                                             {{ __('immunizations.dose_sequence') }}
                                                         </div>
                                                         <div
-                                                                class="record-inner-subvalue"
-                                                                x-text="protocol.doseSequence || '-'"
+                                                            class="record-inner-subvalue"
+                                                            x-text="protocol.doseSequence || '-'"
                                                         ></div>
                                                     </div>
                                                     <div>
@@ -443,8 +443,8 @@
                                                             {{ __('immunizations.series_of_doses_by_protocol') }}
                                                         </div>
                                                         <div
-                                                                class="record-inner-subvalue"
-                                                                x-text="protocol.seriesDoses || '-'"
+                                                            class="record-inner-subvalue"
+                                                            x-text="protocol.seriesDoses || '-'"
                                                         ></div>
                                                     </div>
                                                     <div>
@@ -452,8 +452,8 @@
                                                             {{ __('immunizations.protocol_author') }}
                                                         </div>
                                                         <div
-                                                                class="record-inner-subvalue"
-                                                                x-text="
+                                                            class="record-inner-subvalue"
+                                                            x-text="
                                                                 $wire.dictionaries['eHealth/vaccination_authorities'][
                                                                     protocol.authorityCode
                                                                 ] || '-'
@@ -465,8 +465,8 @@
                                                             {{ __('immunizations.series') }}
                                                         </div>
                                                         <div
-                                                                class="record-inner-subvalue"
-                                                                x-text="protocol.series || '-'"
+                                                            class="record-inner-subvalue"
+                                                            x-text="protocol.series || '-'"
                                                         ></div>
                                                     </div>
                                                     <div class="col-span-2">
@@ -474,8 +474,8 @@
                                                             {{ __('immunizations.protocol_description') }}
                                                         </div>
                                                         <div
-                                                                class="record-inner-subvalue"
-                                                                x-text="protocol.description || '-'"
+                                                            class="record-inner-subvalue"
+                                                            x-text="protocol.description || '-'"
                                                         ></div>
                                                     </div>
                                                 </div>
@@ -483,7 +483,7 @@
                                         </div>
                                     </template>
                                     <template
-                                            x-if="
+                                        x-if="
                                             ! immunization.vaccinationProtocols ||
                                             immunization.vaccinationProtocols.length === 0
                                         "
@@ -505,14 +505,14 @@
         {{-- Button to trigger the modal --}}
         @unless ($isReadonly)
             <button
-                    @click.prevent="
+                @click.prevent="
                     openModal = true;
                     newImmunization = true;
                     modalImmunization = new Immunization(null, $wire.form.encounter);
                     modalImmunization.performerEmployeeId = $wire.form.encounter.performerId;
                     resetVaccineSearch();
                 "
-                    class="item-add my-5"
+                class="item-add my-5"
             >
                 {{ __('forms.add') }}
             </button>
@@ -522,25 +522,25 @@
         <template x-teleport="body">
             {{-- This moves the modal at the end of the body tag --}}
             <div
-                    x-show="openModal"
-                    x-cloak
-                    @keydown.escape.prevent.stop="openModal = false"
-                    role="dialog"
-                    aria-modal="true"
-                    x-id="['modal-title']"
-                    :aria-labelledby="$id('modal-title')"
-                    {{-- This associates the modal with unique ID --}}
-                    class="modal"
+                x-show="openModal"
+                x-cloak
+                @keydown.escape.prevent.stop="openModal = false"
+                role="dialog"
+                aria-modal="true"
+                x-id="['modal-title']"
+                :aria-labelledby="$id('modal-title')"
+                {{-- This associates the modal with unique ID --}}
+                class="modal"
             >
                 {{-- Overlay --}}
                 <div x-show="openModal" x-transition.opacity class="fixed inset-0 bg-black/25"></div>
 
                 {{-- Panel --}}
                 <div
-                        x-show="openModal"
-                        x-transition
-                        @click.self="openModal = false"
-                        class="relative flex min-h-screen items-center justify-center p-4"
+                    x-show="openModal"
+                    x-transition
+                    @click.self="openModal = false"
+                    class="relative flex min-h-screen items-center justify-center p-4"
                 >
                     <div x-trap.noscroll.inert="openModal" class="modal-content h-fit w-full lg:max-w-7xl">
                         {{-- Title --}}
@@ -564,8 +564,8 @@
 
                                     @unless ($isReadonly)
                                         <button
-                                                x-check-required-choices
-                                                @click.prevent="
+                                            x-check-required-choices
+                                            @click.prevent="
                                                 const newImmunizationCode = modalImmunization.vaccineCode;
 
                                                 // Check for duplicates, excluding the current item when editing
@@ -604,17 +604,22 @@
                                                 showDuplicateCodeWarning = false;
                                                 openModal = false;
                                             "
-                                                class="button-primary"
-                                                :disabled="! (
+                                            class="button-primary"
+                                            :disabled="! (
                                                 Object.keys(vaccineCodesDictionary).includes(
                                                     modalImmunization.vaccineCode,
                                                 ) &&
                                                 modalImmunization.date.trim() &&
                                                 modalImmunization.time.trim() &&
-                                                (modalImmunization.reasons?.[0]?.code?.trim?.() ||
-                                                    modalImmunization.reasonNotGivenCode?.trim?.()) &&
-                                                (modalImmunization.primarySource ||
-                                                    modalImmunization.reportOriginCode?.trim?.()) &&
+                                                (modalImmunization.notGiven
+                                                    ? modalImmunization.reasonNotGivenCode?.trim?.()
+                                                    : modalImmunization.reasons?.length > 0 &&
+                                                      modalImmunization.reasons.every((reason) =>
+                                                          reason.code?.trim?.(),
+                                                      )) &&
+                                                (modalImmunization.primarySource
+                                                    ? modalImmunization.performerEmployeeId?.trim?.()
+                                                    : modalImmunization.reportOriginCode?.trim?.()) &&
                                                 (modalImmunization.notGiven ||
                                                     (modalImmunization.doseQuantityValue &&
                                                         modalImmunization.doseQuantityUnit?.trim?.())) &&

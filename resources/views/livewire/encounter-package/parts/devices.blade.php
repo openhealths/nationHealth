@@ -306,7 +306,7 @@
                                         required-when="true"
                                     />
                                     <label :for="`deviceNameType-${nameIndex}`" class="label">
-                                        {{ __('devices.name_type') }}
+                                        {{ __('devices.name_type') }} *
                                     </label>
                                 </div>
                                 <div class="form-group group relative">
@@ -314,7 +314,7 @@
                                         type="text"
                                         x-model="name.value"
                                         :id="`deviceNameValue-${nameIndex}`"
-                                        class="input peer"
+                                        class="peer input"
                                         placeholder=" "
                                         required
                                     />
@@ -352,7 +352,7 @@
                                 :options="[DeviceStatus::ACTIVE->value => __('devices.status.active')]"
                                 :is-required="true"
                             />
-                            <label for="deviceStatus" class="label">{{ __('forms.status.label') }}</label>
+                            <label for="deviceStatus" class="label">{{ __('forms.status.label') }} *</label>
                         </div>
                     </div>
                 </fieldset>
@@ -367,7 +367,7 @@
                                     type="text"
                                     x-model="modalDevice.modelNumber"
                                     id="deviceModelNumber"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                 />
                                 <label for="deviceModelNumber" class="label"> {{ __('devices.model_number') }} </label>
@@ -397,7 +397,7 @@
                                     type="text"
                                     x-model="modalDevice.manufacturer"
                                     id="deviceManufacturer"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                 />
                                 <label for="deviceManufacturer" class="label">{{ __('devices.manufacturer') }}</label>
@@ -407,7 +407,7 @@
                                     type="text"
                                     x-model="modalDevice.serialNumber"
                                     id="deviceSerialNumber"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                 />
                                 <label for="deviceSerialNumber" class="label">
@@ -422,7 +422,7 @@
                                     type="text"
                                     x-model="modalDevice.lotNumber"
                                     id="deviceLotNumber"
-                                    class="input peer"
+                                    class="peer input"
                                     placeholder=" "
                                 />
                                 <label for="deviceLotNumber" class="label"> {{ __('devices.lot_number') }} </label>
@@ -483,7 +483,7 @@
                                             type="text"
                                             x-model="identifier.value"
                                             :id="`deviceIdentifierValue-${identifierIndex}`"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                         />
                                         <label :for="`deviceIdentifierValue-${identifierIndex}`" class="label">
@@ -552,7 +552,7 @@
                                             type="text"
                                             x-model="property.valueCodeableConceptSystem"
                                             :id="`devicePropertyConceptSystem-${propertyIndex}`"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                         />
                                         <label :for="`devicePropertyConceptSystem-${propertyIndex}`" class="label">
@@ -564,7 +564,7 @@
                                             type="text"
                                             x-model="property.valueCodeableConceptCode"
                                             :id="`devicePropertyConceptCode-${propertyIndex}`"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                         />
                                         <label :for="`devicePropertyConceptCode-${propertyIndex}`" class="label">
@@ -579,7 +579,7 @@
                                             type="number"
                                             x-model.number="property.valueQuantityValue"
                                             :id="`devicePropertyQuantityValue-${propertyIndex}`"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                         />
                                         <label :for="`devicePropertyQuantityValue-${propertyIndex}`" class="label">
@@ -625,7 +625,7 @@
                                                 type="number"
                                                 x-model.number="property.valueRangeLowValue"
                                                 :id="`devicePropertyRangeLowValue-${propertyIndex}`"
-                                                class="input peer"
+                                                class="peer input"
                                                 placeholder=" "
                                             />
                                             <label :for="`devicePropertyRangeLowValue-${propertyIndex}`" class="label">
@@ -654,7 +654,7 @@
                                                 type="number"
                                                 x-model.number="property.valueRangeHighValue"
                                                 :id="`devicePropertyRangeHighValue-${propertyIndex}`"
-                                                class="input peer"
+                                                class="peer input"
                                                 placeholder=" "
                                             />
                                             <label :for="`devicePropertyRangeHighValue-${propertyIndex}`" class="label">
@@ -702,7 +702,7 @@
                                             step="1"
                                             x-model.number="property.valueInteger"
                                             :id="`devicePropertyInteger-${propertyIndex}`"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                         />
                                         <label :for="`devicePropertyInteger-${propertyIndex}`" class="label">
@@ -717,7 +717,7 @@
                                             type="text"
                                             x-model="property.valueString"
                                             :id="`devicePropertyString-${propertyIndex}`"
-                                            class="input peer"
+                                            class="peer input"
                                             placeholder=" "
                                         />
                                         <label :for="`devicePropertyString-${propertyIndex}`" class="label">
@@ -792,10 +792,8 @@
                                     :is-clearable="true"
                                     required-when="true"
                                 />
-                                <label
-                                    for="deviceReportOrigin"
-                                    class="label"
-                                >{{ __('medical-events.source_link') }}</label>
+                                <label for="deviceReportOrigin" class="label"
+                                    >{{ __('medical-events.source_link') }} *</label>
                             </div>
                         </div>
 
