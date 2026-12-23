@@ -20,7 +20,6 @@ use App\Models\MedicalEvents\Sql\Approval;
 use App\Exceptions\MedicalEvents\ApprovalVerificationException;
 use Illuminate\Support\Facades\DB;
 use App\Enums\Employee\RequestStatus;
-use App\Enums\Employee\RevisionStatus;
 use App\Models\Employee\EmployeeRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -101,11 +100,7 @@ readonly class EmployeeRepository
      */
     public function latestSentRequestForEmployee(Employee $employee): ?EmployeeRequest
     {
-        return EmployeeRequest::whereEmployeeId($employee->id)
-            ->whereLegalEntityId($employee->legalEntityId)
-            ->pendingEhealth()
-            ->whereNotNull('uuid')
-            ->whereRelation('revision', 'status', '!=', RevisionStatus::OUTDATED)
+        return EmployeeRequest::sentForEmployee($employee)
             ->with('revision')
             ->latest()
             ->latest('id')

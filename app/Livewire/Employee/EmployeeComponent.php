@@ -395,9 +395,9 @@ abstract class EmployeeComponent extends Component
                         ],
                     );
 
-                    if ($request->revision?->status !== RevisionStatus::OUTDATED) {
-                        $request->revision?->update(['status' => RevisionStatus::APPLIED]);
-                    }
+                    $request->revision()
+                        ->where('status', '!=', RevisionStatus::OUTDATED)
+                        ->update(['status' => RevisionStatus::APPLIED]);
                 } elseif (in_array($remoteStatus, ['REJECTED', 'EXPIRED'])) {
                     $newStatus = ($remoteStatus === 'REJECTED') ? RequestStatus::REJECTED : RequestStatus::EXPIRED;
                     $request->update(

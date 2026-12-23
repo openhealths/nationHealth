@@ -69,7 +69,7 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         }
     }
 
-    protected function handleDraftPersistence(): EmployeeRequest
+    protected function saveDraft(): EmployeeRequest
     {
         $preparedData = $this->form->getPreparedData();
 

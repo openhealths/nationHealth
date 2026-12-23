@@ -94,7 +94,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->form->validate($this->form->rulesForSave($this));
             $this->validatePartyDataConsistency();
 
-            $this->employeeRequest = $this->handleDraftPersistence();
+            $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
 
             $this->flashSuccess(__('forms.employee_request_saved_successfully'));
@@ -123,7 +123,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
             $this->validatePartyDataConsistency();
-            $this->employeeRequest = $this->handleDraftPersistence();
+            $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
 
             $this->flashSuccess(__('forms.employee_request_saved_successfully'));
@@ -170,8 +170,8 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
             $this->validatePartyDataConsistency();
-            // 2. Persist the draft using the component's specific logic
-            $this->employeeRequest = $this->handleDraftPersistence();
+            // 2. Save the draft using the component's specific logic
+            $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
 
             $requestToSign = $this->validateAndGetDraft();
@@ -575,14 +575,14 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
      *
      * @return EmployeeRequest
      */
-    abstract protected function handleDraftPersistence(): EmployeeRequest;
+    abstract protected function saveDraft(): EmployeeRequest;
 
     /**
      * Gets the draft and checks that it has not been signed yet.
      */
     protected function validateAndGetDraft(): EmployeeRequest
     {
-        // We use the property on the class, which was set by handleDraftPersistence()
+        // We use the property on the class, which was set by saveDraft()
         $requestToSign = $this->employeeRequest;
 
         if (is_null($requestToSign) || !is_null($requestToSign->uuid)) {

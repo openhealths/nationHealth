@@ -94,7 +94,7 @@ class PartyEdit extends AbstractEmployeeFormManager
      * Creates a draft that contains updated personal data (Party/Documents)
      * AND unchanged position data (from blocked fields).
      */
-    protected function handleDraftPersistence(): EmployeeRequest
+    protected function saveDraft(): EmployeeRequest
     {
         $employee = $this->party->employees()
             ->where('legal_entity_id', legalEntity()->id)

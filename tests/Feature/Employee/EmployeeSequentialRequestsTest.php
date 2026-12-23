@@ -88,7 +88,7 @@ class EmployeeSequentialRequestsTest extends TestCase
             'attestationDate' => '01.01.2020', 'certificateNumber' => 'N-1', 'level' => 'FIRST',
             'qualificationType' => 'AWARDING', 'validToDate' => null,
         ]);
-        $next = new ReflectionMethod(EmployeeEdit::class, 'handleDraftPersistence')->invoke($component->instance());
+        $next = new ReflectionMethod(EmployeeEdit::class, 'saveDraft')->invoke($component->instance());
 
         $this->assertNotSame($sent->id, $next->id);
         $this->assertEqualsCanonicalizing(
@@ -203,6 +203,29 @@ class EmployeeSequentialRequestsTest extends TestCase
         $this->assertSame(RequestStatus::APPROVED, $later->fresh()->status);
         $this->assertSame(RequestStatus::APPROVED, $earlier->fresh()->status);
         $this->assertSame(RevisionStatus::OUTDATED, $earlier->fresh()->revision->status);
+    }
+
+    #[Test]
+    #[TestWith([RevisionStatus::SENT, RevisionStatus::APPLIED])]
+    #[TestWith([RevisionStatus::OUTDATED, RevisionStatus::OUTDATED])]
+    public function the_position_synchronization_keeps_an_outdated_revision(
+        RevisionStatus $before,
+        RevisionStatus $after,
+    ): void {
+        $request = $this->sentRequest(['THERAPIST', 'SURGERY'], '2026-12-20 10:00:00');
+        $request->revision->update(['status' => $before]);
+        $list = Mockery::mock(EHealthResponse::class);
+        $list->shouldReceive('validate')->andReturn([['uuid' => $request->uuid, 'status' => 'APPROVED']]);
+        $api = Mockery::mock(EmployeeRequestApi::class)->makePartial();
+        $api->shouldReceive('withToken')->andReturnSelf();
+        $api->shouldReceive('getMany')->once()->with(['id' => $request->uuid])->andReturn($list);
+        $this->instance(EmployeeRequestApi::class, $api);
+
+        new ReflectionMethod(EmployeeShow::class, 'syncPendingRequests')
+            ->invoke(new EmployeeShow(), $this->employee, 'test-token');
+
+        $this->assertSame(RequestStatus::APPROVED, $request->fresh()->status);
+        $this->assertSame($after, $request->fresh()->revision->status);
     }
 
     /**

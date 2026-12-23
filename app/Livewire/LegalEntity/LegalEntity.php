@@ -859,7 +859,7 @@ abstract class LegalEntity extends Component
         $employeeRequestHelper = $this->getAbstractEmployeeFormManagerHelper($preparedData);
 
         // Get the draft EmployeeRequest record (create a new one)
-        $employeeRequest = $employeeRequestHelper->handleDraftPersistence();
+        $employeeRequest = $employeeRequestHelper->saveDraft();
 
         // This method just create a draft record in the local DB and set the $this->employeeRequestId property)
         $employeeRequestEmulatedData = $this->mapEmployeeRequestResponse($preparedData, $legalEntity->uuid, $employeeRequestId);
@@ -1119,7 +1119,7 @@ abstract class LegalEntity extends Component
             {
             }
 
-            public function handleDraftPersistence(): EmployeeRequest
+            public function saveDraft(): EmployeeRequest
             {
                 $nestedDataForRevision = $this->mapRevisionData($this->preparedData);
 

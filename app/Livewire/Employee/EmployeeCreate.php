@@ -24,7 +24,7 @@ class EmployeeCreate extends AbstractEmployeeFormManager
         $this->pageTitle = __('forms.add_employee');
     }
 
-    protected function handleDraftPersistence(): EmployeeRequest
+    protected function saveDraft(): EmployeeRequest
     {
         $preparedData = $this->form->getPreparedData();
         $nestedDataForRevision = $this->mapRevisionData($preparedData);

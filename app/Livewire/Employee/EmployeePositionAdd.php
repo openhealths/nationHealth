@@ -58,11 +58,11 @@ class EmployeePositionAdd extends AbstractEmployeeFormManager
     }
 
     /**
-     * Implements the draft persistence logic for adding a new position.
+     * Saves the draft of a new position.
      * It updates the draft if it already exists for this session,
      * or creates a new one if it's the first save.
      */
-    protected function handleDraftPersistence(): EmployeeRequest
+    protected function saveDraft(): EmployeeRequest
     {
         $selectedUser = $this->resolvePositionEmailUser($this->party);
         $preparedData = $this->form->getPreparedData();
