@@ -7,17 +7,28 @@ namespace Tests\Unit\Rules;
 use App\Rules\DocumentNumber;
 use Illuminate\Support\Facades\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\MocksBasicDictionaries;
 use Tests\TestCase;
 
 class DocumentNumberTest extends TestCase
 {
+    use MocksBasicDictionaries;
+
+    /**
+     * @param  string  $type
+     * @param  string  $number
+     * @param  string  $expectedFragment
+     * @return void
+     */
     #[DataProvider('invalidDocumentNumbersProvider')]
     public function test_it_returns_type_specific_format_message_for_invalid_numbers(string $type, string $number, string $expectedFragment): void
     {
-        $validator = Validator::make(
-            ['number' => $number],
-            ['number' => [new DocumentNumber($type)]]
-        );
+        $this->mockBasicDictionaries(['DOCUMENT_TYPE' => [
+            'PASSPORT' => 'Паспорт',
+            'NATIONAL_ID' => 'ID-картка',
+            'REFUGEE_CERTIFICATE' => 'Посвідчення біженця',
+        ]]);
+        $validator = Validator::make(['number' => $number], ['number' => [new DocumentNumber($type)]]);
 
         $this->assertTrue($validator->fails());
         $this->assertStringContainsString($expectedFragment, $validator->errors()->first('number'));

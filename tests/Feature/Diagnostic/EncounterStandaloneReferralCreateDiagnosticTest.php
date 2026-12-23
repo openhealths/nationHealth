@@ -207,6 +207,10 @@ class EncounterStandaloneReferralCreateDiagnosticTest extends TestCase
         return ['pending update' => [false], 'previous update recorded' => [true]];
     }
 
+    /**
+     * @param  bool  $previousUpdateRecorded
+     * @return void
+     */
     #[DataProvider('legacyMigrationStates')]
     public function testLegacyDatabaseUpgradesThroughMigratorAndCanCreateNormalReferral(bool $previousUpdateRecorded): void
     {
@@ -221,6 +225,11 @@ class EncounterStandaloneReferralCreateDiagnosticTest extends TestCase
             'person_id' => $this->person->id, 'status' => 'active',
             'service_id' => (string) Str::uuid(), 'quantity' => 1,
         ]);
+        // The test database already ran both updates. Reproduce the legacy migration ledger as well as its schema.
+        DB::table('migrations')->whereIn('migration', [
+            '2026_10_01_142000_add_transfer_fields_to_service_request_requests_table',
+            '2026_10_13_120000_ensure_referral_transfer_reference_columns',
+        ])->delete();
         if ($previousUpdateRecorded) {
             app('migrator')->getRepository()->log('2026_10_01_142000_add_transfer_fields_to_service_request_requests_table', 1);
         }
@@ -262,9 +271,13 @@ class EncounterStandaloneReferralCreateDiagnosticTest extends TestCase
         $this->assertTrue(Schema::hasColumns('service_request_requests', $columns));
     }
 
+    /**
+     * @return void
+     */
     public function testFreshInstallationKeepsItsColumnsWhenUpgradeIsRolledBack(): void
     {
         $foreignKeys = Schema::getForeignKeys('service_request_requests');
+        DB::table('migrations')->where('migration', '2026_10_13_120000_ensure_referral_transfer_reference_columns')->delete();
         $this->artisan('migrate', ['--path' => $this->transferUpgradePath(), '--realpath' => true])->assertExitCode(0);
         $this->artisan('migrate:rollback', ['--path' => $this->transferUpgradePath(), '--realpath' => true, '--step' => 1])->assertExitCode(0);
 
@@ -272,11 +285,15 @@ class EncounterStandaloneReferralCreateDiagnosticTest extends TestCase
         $this->assertSame($foreignKeys, Schema::getForeignKeys('service_request_requests'));
     }
 
+    /**
+     * @return void
+     */
     public function testPartialSchemaRollbackRemovesOnlyTheNewlyAddedColumn(): void
     {
         Schema::table('service_request_requests', static function (Blueprint $table): void {
             $table->dropConstrainedForeignId('performer_type_id');
         });
+        DB::table('migrations')->where('migration', '2026_10_13_120000_ensure_referral_transfer_reference_columns')->delete();
         $this->artisan('migrate', ['--path' => $this->transferUpgradePath(), '--realpath' => true])->assertExitCode(0);
         $this->assertTrue(Schema::hasColumn('service_request_requests', 'performer_type_id'));
         $this->artisan('migrate:rollback', ['--path' => $this->transferUpgradePath(), '--realpath' => true, '--step' => 1])->assertExitCode(0);

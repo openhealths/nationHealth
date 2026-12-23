@@ -125,9 +125,12 @@ class ReimbursementMedicalProgramsTest extends TestCase
         $this->assertSame($validProgramId, $filtered[0]['id']);
     }
 
+    /**
+     * @return void
+     */
     public function test_fallback_json_export_is_available_for_reimbursement_form(): void
     {
-        $path = storage_path('app/exports/medical-programs-valid-reimbursement.json');
+        $path = base_path('storage/app/exports/medical-programs-valid-reimbursement.json');
 
         $this->assertFileExists($path);
 

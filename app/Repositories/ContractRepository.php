@@ -12,6 +12,9 @@ class ContractRepository
 {
     /**
      * Saves or updates a contract based on data received from E-Health API.
+     *
+     * @param  array<string, mixed>  $eHealthData
+     * @return Contract
      */
     public function saveFromEHealth(array $eHealthData): Contract
     {

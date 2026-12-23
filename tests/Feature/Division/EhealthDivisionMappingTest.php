@@ -136,12 +136,15 @@ class EhealthDivisionMappingTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array{mixed, bool}>
+     */
     public static function optionalAddressValues(): array
     {
         return [
             'null' => [null, false],
             'empty string' => ['', false],
-            'zero string' => ['0', false],
+            'zero string' => ['0', true],
             'zero integer' => [0, false],
             'zero float' => [0.0, false],
             'leading zeros' => ['00', true],
@@ -152,19 +155,25 @@ class EhealthDivisionMappingTest extends TestCase
         ];
     }
 
+    /**
+     * @param  mixed  $value
+     * @param  bool  $keep
+     * @return void
+     */
     #[DataProvider('optionalAddressValues')]
-    public function test_optional_address_fields_keep_existing_empty_value_semantics(mixed $value, bool $keep): void
+    public function test_optional_address_fields_preserve_string_zero_and_omit_empty_values(mixed $value, bool $keep): void
     {
         $fields = ['region', 'building', 'apartment', 'zip'];
         $address = array_replace($this->form()['addresses']['residence'], array_fill_keys($fields, $value));
-        $data = $this->map($this->form([
-            'externalId' => '0',
-            'addresses' => [
-                'residence' => $address,
-                'reception' => array_replace($address, ['type' => 'RECEPTION']),
-            ],
-        ]))->toArray();
+        $addresses = [
+            'residence' => $address,
+            'reception' => array_replace($address, ['type' => 'RECEPTION']),
+        ];
+        $dto = $this->map($this->form(['externalId' => '0', 'addresses' => $addresses]));
 
+        $this->assertSame(array_values($addresses), $dto->addresses);
+
+        $data = $dto->toArray();
         foreach ($data['addresses'] as $mappedAddress) {
             foreach ($fields as $field) {
                 $this->assertSame($keep, array_key_exists($field, $mappedAddress), $field);
@@ -232,12 +241,15 @@ class EhealthDivisionMappingTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array{string, string|null, string|null}>
+     */
     public static function whitespaceValues(): array
     {
         return [
             'spaces' => ['   ', null, null],
             'tabs and newlines' => ["\t\n", null, null],
-            'padded zero' => [' 0 ', '0', null],
+            'padded zero' => [' 0 ', '0', '0'],
             'padded leading zeros' => [' 00 ', '00', '00'],
         ];
     }

@@ -6,14 +6,17 @@ namespace Tests\Feature\Composition;
 
 use App\Contracts\SignatureProvider;
 use App\Enums\Composition\CompositionCategory;
+use App\Enums\Composition\CompositionJobStatus;
 use App\Enums\Composition\CompositionStatus;
 use App\Enums\Composition\CompositionType;
+use App\Exceptions\EHealth\EHealthResponseException;
 use App\Livewire\Composition\CompositionTempDisabilityCreate;
 use App\Models\MedicalEvents\Sql\Composition;
-use App\Enums\Composition\CompositionJobStatus;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -310,6 +313,8 @@ class CompositionCreateFlowTest extends TestCase
     /**
      * The end-to-end lifecycle: unsigned create, job polling, read-back, KEP sign, and the
      * refreshed FINAL copy (TV 3.8.2.5 → 3.8.2.9).
+     *
+     * @return void
      */
     public function test_create_poll_read_sign_and_poll_again_ends_in_a_signed_conclusion(): void
     {
@@ -344,8 +349,9 @@ class CompositionCreateFlowTest extends TestCase
             ], 200),
         ]);
 
-        $component->call('submitComposition')
-            ->call('pollAsyncJob')
+        $component->call('submitComposition');
+        $this->compositionJob('job-1')->handle();
+        $component->call('pollAsyncJob')
             ->assertSet('compositionUuid', $compositionUuid)
             ->assertSet('step', CompositionTempDisabilityCreate::STEP_REVIEW)
             ->assertSee(__('compositions.create_temp_disability.created'))
@@ -406,6 +412,7 @@ class CompositionCreateFlowTest extends TestCase
             ], 200),
         ]);
 
+        $this->compositionJob('job-2')->handle();
         $component->call('pollAsyncJob')
             ->assertSee(__('compositions.create_temp_disability.signed', ['number' => 'ТН-0001']))
             ->assertSee('alert-message fixed top-6 right-2', false)
@@ -445,6 +452,9 @@ class CompositionCreateFlowTest extends TestCase
         ));
     }
 
+    /**
+     * @return void
+     */
     public function test_done_job_can_resolve_the_conclusion_on_a_later_poll(): void
     {
         $component = $this->readyToSubmit();
@@ -453,7 +463,13 @@ class CompositionCreateFlowTest extends TestCase
             '*/composition/job/*' => Http::response(['data' => ['status' => 'DONE']]),
             '*searchComposition*' => Http::response(['data' => []]),
         ]);
-        $component->call('submitComposition')->call('pollAsyncJob')
+        $component->call('submitComposition');
+        $job = $this->compositionJob('job-1');
+        $job->handle();
+        $job->assertReleased();
+        $this->assertSame('DONE', $job->operation->job->response_data['status']);
+
+        $component->call('pollAsyncJob')
             ->assertSet('compositionUuid', null)
             ->assertSet('step', CompositionTempDisabilityCreate::STEP_AWAITING_JOB);
 
@@ -466,12 +482,16 @@ class CompositionCreateFlowTest extends TestCase
             '*' => Http::response(['data' => $payload]),
         ]);
 
+        $this->compositionJob('job-1')->handle();
         $component->call('pollAsyncJob')
             ->assertSet('compositionUuid', $uuid)
             ->assertSet('step', CompositionTempDisabilityCreate::STEP_REVIEW)
             ->assertSet('asyncJobErrors', []);
     }
 
+    /**
+     * @return void
+     */
     public function test_a_done_job_does_not_select_the_latest_of_multiple_search_matches(): void
     {
         $component = $this->readyToSubmit();
@@ -487,11 +507,17 @@ class CompositionCreateFlowTest extends TestCase
             '*' => Http::response(['data' => $latest]),
         ]);
 
-        $component->call('submitComposition')->call('pollAsyncJob')
+        $component->call('submitComposition');
+        $job = $this->compositionJob('job-1');
+        $job->handle();
+        $job->assertReleased();
+        $this->assertSame('DONE', $job->operation->job->response_data['status']);
+
+        $component->call('pollAsyncJob')
             ->assertSet('compositionUuid', null)
             ->assertSet('step', CompositionTempDisabilityCreate::STEP_AWAITING_JOB)
-            ->assertSet('asyncJobErrors', [__('compositions.errors.created_not_found')])
-            ->assertSee(__('compositions.async.retry_read'))
+            ->assertSet('asyncJobStatus', 'PENDING')
+            ->assertSeeHtml('wire:poll.3s="pollAsyncJob"')
             ->assertDontSeeHtml('wire:click="openSigningModal"');
         $this->assertSame(0, Composition::count());
         Http::assertNotSent(static fn ($request): bool => str_contains($request->url(), '/episode/'));
@@ -509,6 +535,9 @@ class CompositionCreateFlowTest extends TestCase
             ->assertDontSee('Статус: PENDING');
     }
 
+    /**
+     * @return void
+     */
     public function test_done_job_with_unreadable_details_can_retry_without_creating_another_conclusion(): void
     {
         $component = $this->readyToSubmit();
@@ -519,28 +548,42 @@ class CompositionCreateFlowTest extends TestCase
             '*' => Http::response(['status' => 'PRELIMINARY']),
         ]);
 
-        $component->call('submitComposition')->call('pollAsyncJob')
-            ->assertSet('asyncJobStatus', 'DONE')
+        $component->call('submitComposition');
+        $job = $this->compositionJob('job-1');
+        try {
+            $job->handle();
+            $this->fail('Incomplete composition details must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertNotEmpty($exception->errors());
+        }
+        $this->assertSame('DONE', $job->operation->job->response_data['status']);
+        $this->assertSame(0, Composition::count());
+        $component->call('pollAsyncJob')
+            ->assertSet('asyncJobStatus', 'PENDING')
             ->assertSet('step', CompositionTempDisabilityCreate::STEP_AWAITING_JOB)
-            ->assertSet('asyncJobErrors', [__('compositions.errors.created_unreadable')])
-            ->assertSee(__('compositions.async.retry_read'))
             ->assertDontSee(__('compositions.create_temp_disability.job_failed'))
-            ->assertDontSee('wire:poll.3s', false);
+            ->assertSeeHtml('wire:poll.3s="pollAsyncJob"');
 
         $this->assertCount(1, Http::recorded(static fn ($request): bool => $request->method() === 'POST'));
         $payload = $this->compositionPayload($uuid, $component->get('form.encounterUuid'), CompositionStatus::PRELIMINARY);
         $this->fakeEHealth([
             '*/composition/job/*' => Http::response(['data' => ['status' => 'DONE']]),
             '*integrationData*' => Http::response(['data' => []]),
-            '*' => Http::response($payload),
+            '*searchComposition*' => Http::response(['data' => [$payload]]),
+            '*' => Http::response(['data' => $payload]),
         ]);
 
+        $this->compositionJob('job-1')->handle();
         $component->call('pollAsyncJob')
+            ->assertSet('compositionUuid', $uuid)
             ->assertSet('step', CompositionTempDisabilityCreate::STEP_REVIEW)
             ->assertSet('asyncJobErrors', []);
         Http::assertNotSent(static fn ($request): bool => $request->method() === 'POST');
     }
 
+    /**
+     * @return void
+     */
     public function test_an_unavailable_job_status_shows_a_retry_instead_of_an_endless_spinner(): void
     {
         $component = $this->readyToSubmit();
@@ -549,10 +592,23 @@ class CompositionCreateFlowTest extends TestCase
             '*/composition/job/*' => Http::response([], 503),
         ]);
 
-        $component->call('submitComposition')->call('pollAsyncJob')
-            ->assertSet('asyncJobStatus', 'PENDING')
-            ->assertSet('asyncJobErrors', [__('compositions.errors.job_status_unavailable')])
-            ->assertSee(__('compositions.async.retry_read'))
+        Notification::fake();
+        $component->call('submitComposition');
+        $job = $this->compositionJob('job-1');
+        try {
+            $job->handle();
+            $this->fail('An unavailable job status must trigger a queue retry.');
+        } catch (EHealthResponseException $exception) {
+            $this->assertSame(503, $exception->getCode());
+            $this->assertSame('PENDING', $job->operation->fresh()->status);
+            // Simulate the worker exhausting its retries.
+            $job->failed($exception);
+        }
+
+        $component->call('pollAsyncJob')
+            ->assertSet('asyncJobStatus', 'FAILED')
+            ->assertSet('asyncJobErrors', [__('compositions.errors.async_processing_failed')])
+            ->assertSeeHtml('wire:click="restart"')
             ->assertDontSee('wire:poll.3s', false);
     }
 

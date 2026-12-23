@@ -8,21 +8,24 @@ use App\Classes\eHealth\Api\Configuration as ConfigurationApi;
 use App\Classes\eHealth\Api\Patient\Composition as CompositionApi;
 use App\Classes\eHealth\Api\Patient\Encounter as EncounterApi;
 use App\Classes\eHealth\Api\Person as PersonApi;
+use App\Contracts\SignatureProvider;
 use App\Enums\Status;
 use App\Enums\User\Role;
+use App\Jobs\CompositionAsyncProcessing;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
+use App\Models\MedicalEvents\Sql\CompositionOperation;
+use App\Models\Permission;
 use App\Models\Person\Person;
 use App\Models\Preperson;
 use App\Models\Relations\Party;
 use App\Models\User;
-use App\Contracts\SignatureProvider;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Mockery;
-use App\Models\Permission;
 
 /**
  * Shared setup for the medical conclusion tests.
@@ -33,6 +36,24 @@ use App\Models\Permission;
  */
 trait CompositionTestFixtures
 {
+    /**
+     * Prepare the queued worker with a synthetic batch and observable retry state.
+     *
+     * @param string $remoteJobId
+     * @return CompositionAsyncProcessing
+     */
+    protected function compositionJob(string $remoteJobId): CompositionAsyncProcessing
+    {
+        $operation = CompositionOperation::whereRemoteJobId($remoteJobId)->sole();
+        $job = new CompositionAsyncProcessing($operation, legalEntity());
+        $job->withFakeBatch(options: [
+            'token' => Crypt::encryptString('composition-test-token'),
+            'user' => auth()->user(),
+        ]);
+
+        return $job->withFakeQueueInteractions();
+    }
+
     /**
      * Put the user inside a conclusion-issuing legal entity.
      *

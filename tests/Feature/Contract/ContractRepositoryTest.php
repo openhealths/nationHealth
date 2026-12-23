@@ -9,6 +9,7 @@ use App\Enums\User\Role;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
+use App\Models\User;
 use App\Repositories\ContractRepository;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
@@ -174,10 +175,26 @@ class ContractRepositoryTest extends TestCase
         $this->assertSame($programs, $contract->medical_programs);
     }
 
+    /**
+     * @return void
+     */
     public function test_save_from_ehealth_falls_back_to_active_owner_uuid(): void
     {
         $ownerUuid = (string) Str::uuid();
-        $this->createActiveOwner($ownerUuid);
+        $owner = $this->createActiveOwner($ownerUuid);
+        $otherLegalEntity = $this->legalEntity->replicate();
+        $otherLegalEntity->uuid = (string) Str::uuid();
+        $otherLegalEntity->save();
+
+        // Newer positions for the same party must not displace this legal entity's active OWNER.
+        foreach ([
+            ['status' => Status::STOPPED->value],
+            ['is_active' => false],
+            ['user_id' => null],
+            ['legal_entity_id' => $otherLegalEntity->id],
+        ] as $attributes) {
+            $owner->replicate()->fill($attributes + ['uuid' => (string) Str::uuid(), 'inserted_at' => now()])->save();
+        }
 
         $payload = $this->eHealthContractPayload();
         unset($payload['contractor_owner'], $payload['contractor_owner_id']);
@@ -187,7 +204,11 @@ class ContractRepositoryTest extends TestCase
         $this->assertSame($ownerUuid, $contract->contractor_owner_id);
     }
 
-    private function createActiveOwner(string $uuid): Employee
+    /**
+     * @param  string  $uuid
+     * @return Employee
+     */
+    protected function createActiveOwner(string $uuid): Employee
     {
         $party = Party::create([
             'uuid' => (string) Str::uuid(),
@@ -207,6 +228,8 @@ class ContractRepositoryTest extends TestCase
             'position' => 'Owner',
             'start_date' => now()->format('Y-m-d'),
             'party_id' => $party->id,
+            'user_id' => User::factory()->create(['party_id' => $party->id])->id,
+            'inserted_at' => now()->subDay(),
         ]);
     }
 

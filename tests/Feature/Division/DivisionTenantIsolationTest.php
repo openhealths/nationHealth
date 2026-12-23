@@ -21,7 +21,7 @@ use App\Livewire\Division\HealthcareService\HealthcareServiceCreate;
 use App\Livewire\Division\HealthcareService\HealthcareServiceEdit;
 use App\Livewire\Division\HealthcareService\HealthcareServiceIndex;
 use App\Livewire\Division\HealthcareService\HealthcareServiceUpdate;
-use App\Livewire\Encounter\EncounterComponent;
+use App\Livewire\Encounter\EncounterView;
 use App\Models\Division;
 use App\Models\HealthcareService;
 use App\Models\LegalEntity;
@@ -268,6 +268,9 @@ class DivisionTenantIsolationTest extends TestCase
         );
     }
 
+    /**
+     * @return list<array{class-string}>
+     */
     public static function configurationReaders(): array
     {
         return [
@@ -279,7 +282,7 @@ class DivisionTenantIsolationTest extends TestCase
             [HealthcareServiceEdit::class],
             [HealthcareServiceIndex::class],
             [HealthcareServiceUpdate::class],
-            [EncounterComponent::class],
+            [EncounterView::class],
         ];
     }
 
@@ -299,10 +302,13 @@ class DivisionTenantIsolationTest extends TestCase
         );
     }
 
+    /**
+     * @return void
+     */
     public function test_encounter_can_still_filter_dictionary_configuration_internally(): void
     {
         config(['ehealth.audit_dictionary' => ['first', 'second', 'first']]);
-        $component = new class extends EncounterComponent
+        $component = new class extends EncounterView
         {
             public function dictionaryKeys(): array
             {

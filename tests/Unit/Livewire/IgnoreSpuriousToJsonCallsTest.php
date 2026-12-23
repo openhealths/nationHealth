@@ -19,13 +19,18 @@ class IgnoreSpuriousToJsonCallsTest extends TestCase
             ->assertSuccessful();
     }
 
+    /**
+     * @return void
+     */
     #[Test]
-    public function app_js_filters_to_json_from_livewire_commit_calls(): void
+    public function livewire_serializes_the_wire_proxy_locally_before_the_rpc_fallback(): void
     {
-        $appJs = file_get_contents(resource_path('js/app.js'));
-
-        $this->assertNotFalse($appJs);
-        $this->assertStringContainsString("call.method !== 'toJSON'", $appJs);
-        $this->assertStringContainsString("Livewire.hook('commit'", $appJs);
+        // Livewire 4 handles JSON serialization in the proxy before building a commit.
+        $script = file_get_contents(base_path('vendor/livewire/livewire/dist/livewire.js'));
+        $this->assertNotFalse($script);
+        $this->assertMatchesRegularExpression(
+            '/property === "toJSON"\)\s*\{\s*return \(\) => component\.toJSON\(\);\s*\} else if [^{]+\{\s*return getFallback\(component\)\(property\);/',
+            $script
+        );
     }
 }

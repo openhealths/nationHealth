@@ -12,6 +12,9 @@ use Tests\TestCase;
 
 class DeviceDispenseMapperTest extends TestCase
 {
+    /**
+     * @return void
+     */
     #[Test]
     public function to_fhir_maps_based_on_device_request_and_quantity_code(): void
     {
@@ -25,10 +28,12 @@ class DeviceDispenseMapperTest extends TestCase
             'locationId' => (string) Str::uuid(),
             'whenHandedOverDate' => '15.09.2026',
             'whenHandedOverTime' => '10:15',
-            'quantity' => 2,
-            'quantityCode' => 'piece',
-            'deviceSelectionType' => 'type',
-            'deviceCode' => '30221',
+            'details' => [[
+                'quantity' => 2,
+                'quantityCode' => 'piece',
+                'deviceSelectionType' => 'type',
+                'deviceCode' => '30221',
+            ]],
             'status' => Status::COMPLETED->value,
         ], [
             'encounter' => $encounterUuid,
@@ -42,6 +47,9 @@ class DeviceDispenseMapperTest extends TestCase
         $this->assertSame('30221', data_get($payload, 'details.0.deviceCode.coding.0.code'));
     }
 
+    /**
+     * @return void
+     */
     #[Test]
     public function to_fhir_maps_model_without_based_on(): void
     {
@@ -53,9 +61,11 @@ class DeviceDispenseMapperTest extends TestCase
             'locationId' => (string) Str::uuid(),
             'whenHandedOverDate' => '15.09.2026',
             'whenHandedOverTime' => '11:00',
-            'quantity' => 1,
-            'deviceSelectionType' => 'model',
-            'deviceDefinitionId' => $deviceDefinitionId,
+            'details' => [[
+                'quantity' => 1,
+                'deviceSelectionType' => 'model',
+                'deviceDefinitionId' => $deviceDefinitionId,
+            ]],
         ], [
             'encounter' => (string) Str::uuid(),
         ]);

@@ -11,6 +11,7 @@ use App\Enums\User\Role;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\Relations\Party;
+use App\Models\User;
 use App\Repositories\ContractRequestRepository;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
@@ -110,10 +111,18 @@ class ContractRequestRepositoryTest extends TestCase
         $this->assertSame('CAPITATION', Type::CAPITATION->value);
     }
 
+    /**
+     * @return void
+     */
     public function test_save_from_ehealth_falls_back_to_active_owner_uuid(): void
     {
         $ownerUuid = (string) Str::uuid();
-        $this->createActiveOwner($ownerUuid);
+        $owner = $this->createActiveOwner($ownerUuid);
+        $owner->replicate()->fill([
+            'uuid' => (string) Str::uuid(),
+            'user_id' => null,
+            'inserted_at' => now(),
+        ])->save();
 
         $payload = $this->eHealthContractRequestPayload();
         unset($payload['contractor_owner_id']);
@@ -135,7 +144,11 @@ class ContractRequestRepositoryTest extends TestCase
         $this->assertSame($ownerUuid, $contractRequest->contractor_owner_id);
     }
 
-    private function createActiveOwner(string $uuid): Employee
+    /**
+     * @param  string  $uuid
+     * @return Employee
+     */
+    protected function createActiveOwner(string $uuid): Employee
     {
         $party = Party::create([
             'uuid' => (string) Str::uuid(),
@@ -155,6 +168,8 @@ class ContractRequestRepositoryTest extends TestCase
             'position' => 'Owner',
             'start_date' => now()->format('Y-m-d'),
             'party_id' => $party->id,
+            'user_id' => User::factory()->create(['party_id' => $party->id])->id,
+            'inserted_at' => now()->subDay(),
         ]);
     }
 

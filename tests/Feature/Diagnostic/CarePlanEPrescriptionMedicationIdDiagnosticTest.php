@@ -44,9 +44,13 @@ class CarePlanEPrescriptionMedicationIdDiagnosticTest extends TestCase
 
     protected CarePlanActivity $carePlanActivity;
 
+    /**
+     * @return void
+     */
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(now()->setTime(12, 0));
         config(['cipher.api.domain' => 'https://cipher.invalid']);
         \Illuminate\Support\Facades\Cache::put('knedp_certificate_authority', [], 60);
 
@@ -138,6 +142,7 @@ class CarePlanEPrescriptionMedicationIdDiagnosticTest extends TestCase
             'period_start' => now()->format('Y-m-d'),
         ]);
 
+        $this->grantCarePlanWriteApproval($carePlan, $this->employee);
         $innmDosageId = 'aaaaaaaa-bbbb-cccc-dddd-111111111111';
         $this->carePlanActivity = $this->createFhirCarePlanActivity([
             'uuid' => (string) Str::uuid(),
@@ -154,11 +159,13 @@ class CarePlanEPrescriptionMedicationIdDiagnosticTest extends TestCase
     /**
      * P1: when drug search returns a different id than activity product_reference (INNM dosage),
      * the eRx form must use the resolved drug id as medication_id.
+     *
+     * @return void
      */
     public function test_care_plan_erx_form_uses_resolved_drug_id_not_innm_dosage_id(): void
     {
         $innmDosageId = $this->carePlanActivity->productReference;
-        $resolvedDrugId = 'zzzzzzzz-yyyy-xxxx-wwww-999999999999';
+        $resolvedDrugId = (string) Str::uuid();
 
         $this->assertNotSame($innmDosageId, $resolvedDrugId);
 
@@ -216,7 +223,10 @@ class CarePlanEPrescriptionMedicationIdDiagnosticTest extends TestCase
         $mockActivityApi = Mockery::mock(\App\Classes\eHealth\Api\CarePlanActivity::class);
         $activityResponse = Mockery::mock(EHealthResponse::class);
         $activityResponse->shouldReceive('successful')->andReturn(true);
-        $activityResponse->shouldReceive('getData')->andReturn(['id' => $this->carePlanActivity->uuid]);
+        $activityResponse->shouldReceive('validate')->once()->andReturn([
+            'id' => $this->carePlanActivity->uuid,
+            'detail' => ['remainingQuantity' => ['value' => 30]],
+        ]);
         $mockActivityApi->shouldReceive('getDetails')->andReturn($activityResponse);
         $this->instance(\App\Classes\eHealth\Api\CarePlanActivity::class, $mockActivityApi);
 
@@ -227,7 +237,7 @@ class CarePlanEPrescriptionMedicationIdDiagnosticTest extends TestCase
             'activity' => $this->carePlanActivity,
         ])
             ->call('initEPrescriptionForm', $this->carePlanActivity->id)
-            ->assertSet('showEPrescriptionDrawer', true);
+            ->assertOk()->assertSet('showEPrescriptionDrawer', true);
 
         $actualMedicationId = data_get($component->get('ePrescriptionForm'), 'medication_id');
         $this->assertSame(
