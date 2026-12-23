@@ -94,7 +94,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->form->validate($this->form->rulesForSave($this));
             $this->validatePartyDataConsistency();
 
-            $this->employeeRequest = $this->handleDraftPersistence();
+            $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
 
             $this->flashSuccess(__('forms.employee_request_saved_successfully'));
@@ -123,7 +123,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
             $this->validatePartyDataConsistency();
-            $this->employeeRequest = $this->handleDraftPersistence();
+            $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
 
             $this->flashSuccess(__('forms.employee_request_saved_successfully'));
@@ -170,8 +170,8 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
             $this->validatePartyDataConsistency();
-            // 2. Persist the draft using the component's specific logic
-            $this->employeeRequest = $this->handleDraftPersistence();
+            // 2. Save the draft using the component's specific logic
+            $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
 
             $requestToSign = $this->validateAndGetDraft();
@@ -575,14 +575,14 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
      *
      * @return EmployeeRequest
      */
-    abstract protected function handleDraftPersistence(): EmployeeRequest;
+    abstract protected function saveDraft(): EmployeeRequest;
 
     /**
      * Gets the draft and checks that it has not been signed yet.
      */
     protected function validateAndGetDraft(): EmployeeRequest
     {
-        // We use the property on the class, which was set by handleDraftPersistence()
+        // We use the property on the class, which was set by saveDraft()
         $requestToSign = $this->employeeRequest;
 
         if (is_null($requestToSign) || !is_null($requestToSign->uuid)) {
@@ -719,7 +719,8 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
     /**
      * Locks the personal data and documents shown in the form, which replace the submitted ones on save.
-     * The e-mail may be entered when the shown data has none.
+     * The e-mail may be entered when the shown data has none. A document without an issuer blocks the save and cannot be
+     * corrected here, so the form warns about it when it opens.
      *
      * @return void
      */
@@ -729,6 +730,10 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         $this->lockedPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
         $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
+
+        if (collect($this->form->documents)->contains(fn (array $document): bool => blank($document['issuedBy'] ?? null))) {
+            session()->flash('warning', __('employees.document_issuer_locked'));
+        }
     }
 
     /**

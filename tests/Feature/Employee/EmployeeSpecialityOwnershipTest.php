@@ -116,7 +116,7 @@ class EmployeeSpecialityOwnershipTest extends TestCase
         }
 
         $component = Livewire::test(EmployeeEdit::class, ['legalEntity' => $this->legalEntity, 'employee' => $employee->fresh()]);
-        $request = (new ReflectionMethod(EmployeeEdit::class, 'handleDraftPersistence'))->invoke($component->instance());
+        $request = (new ReflectionMethod(EmployeeEdit::class, 'saveDraft'))->invoke($component->instance());
         $saved = collect($request->revision->data['doctor']['specialities'])->keyBy('speciality');
         $this->assertTrue($saved['PEDIATRICIAN']['speciality_officio']);
         $this->assertFalse($saved['OBSTETRICS_AND_GYNECOLOGY']['speciality_officio']);
@@ -284,7 +284,7 @@ class EmployeeSpecialityOwnershipTest extends TestCase
         $this->assertSame([], (new EmployeeRepository())->originalSpecialities($request, $this->legalEntity->id, 'SPECIALIST'));
         $editor = Livewire::test(EmployeeRequestEdit::class, ['legalEntity' => $this->legalEntity, 'employee_request' => $request])->instance();
         $this->expectException(ValidationException::class);
-        (new ReflectionMethod($editor, 'handleDraftPersistence'))->invoke($editor);
+        (new ReflectionMethod($editor, 'saveDraft'))->invoke($editor);
     }
 
     public function test_approved_new_position_specialities_are_applied_only_to_that_employee(): void
@@ -344,7 +344,7 @@ class EmployeeSpecialityOwnershipTest extends TestCase
             ->assertSet('form.position', $position)->assertSet('form.employeeType', $employeeType);
 
         $editor = Livewire::test(EmployeeRequestEdit::class, ['legalEntity' => $this->legalEntity, 'employee_request' => $request])->instance();
-        $saved = (new ReflectionMethod($editor, 'handleDraftPersistence'))->invoke($editor);
+        $saved = (new ReflectionMethod($editor, 'saveDraft'))->invoke($editor);
         $this->assertSame($request->id, $saved->id);
         $this->assertSame($employee->uuid, $saved->fresh()->revision->data['employee_uuid']);
 

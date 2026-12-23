@@ -91,6 +91,23 @@ readonly class EmployeeRepository
             ->first(fn (EmployeeRequest $request): bool => $this->requestMatchesEmployee($request, $employee));
     }
 
+    /**
+     * Find the newest request of the position that was sent to eHealth and has no synchronized decision.
+     * Requests superseded by a newer applied request are skipped.
+     *
+     * @param  Employee  $employee
+     * @return EmployeeRequest|null
+     */
+    public function latestSentRequestForEmployee(Employee $employee): ?EmployeeRequest
+    {
+        return EmployeeRequest::sentForEmployee($employee)
+            ->with('revision')
+            ->latest()
+            ->latest('id')
+            ->get()
+            ->first(fn (EmployeeRequest $request): bool => $this->requestMatchesEmployee($request, $employee));
+    }
+
     public function requestForEmployeeDetails(Employee $employee, ?string $divisionUuid, ?string $startDate): ?EmployeeRequest
     {
         $requests = EmployeeRequest::whereLegalEntityId($employee->legalEntityId)

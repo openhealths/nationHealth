@@ -172,7 +172,7 @@ class EmployeeLocalLoginTest extends TestCase
     {
         $this->app['env'] = 'local';
         $component = $this->positionComponent('new@example.com');
-        $request = (new ReflectionMethod($component, 'handleDraftPersistence'))->invoke($component);
+        $request = (new ReflectionMethod($component, 'saveDraft'))->invoke($component);
 
         $this->assertSame('new@example.com', $request->email);
         $this->assertSame('new@example.com', $request->revision->data['party']['email']);
@@ -187,7 +187,7 @@ class EmployeeLocalLoginTest extends TestCase
     {
         $this->app['env'] = $environment;
         $component = $this->positionComponent($this->user->email);
-        $request = (new ReflectionMethod($component, 'handleDraftPersistence'))->invoke($component);
+        $request = (new ReflectionMethod($component, 'saveDraft'))->invoke($component);
 
         $this->assertSame($this->user->id, $request->userId);
         $this->assertSame($this->user->email, $request->email);
@@ -201,7 +201,7 @@ class EmployeeLocalLoginTest extends TestCase
         $component->partyUsers = collect([new User(['email' => 'new@example.com'])]);
 
         $this->expectException(AuthorizationException::class);
-        (new ReflectionMethod($component, 'handleDraftPersistence'))->invoke($component);
+        (new ReflectionMethod($component, 'saveDraft'))->invoke($component);
     }
 
     #[Test]
@@ -214,7 +214,7 @@ class EmployeeLocalLoginTest extends TestCase
             'party_id' => $this->party->id,
         ]);
         $component = $this->positionComponent($otherUser->email);
-        $request = (new ReflectionMethod($component, 'handleDraftPersistence'))->invoke($component);
+        $request = (new ReflectionMethod($component, 'saveDraft'))->invoke($component);
 
         $this->assertSame($otherUser->id, $request->userId);
     }
@@ -230,7 +230,7 @@ class EmployeeLocalLoginTest extends TestCase
         $component = $this->positionComponent('other@example.com');
 
         $this->expectException(ValidationException::class);
-        (new ReflectionMethod($component, 'handleDraftPersistence'))->invoke($component);
+        (new ReflectionMethod($component, 'saveDraft'))->invoke($component);
     }
 
     #[Test]
@@ -238,7 +238,7 @@ class EmployeeLocalLoginTest extends TestCase
     {
         $this->app['env'] = 'local';
         $component = $this->positionComponent('new@example.com');
-        $request = (new ReflectionMethod($component, 'handleDraftPersistence'))->invoke($component);
+        $request = (new ReflectionMethod($component, 'saveDraft'))->invoke($component);
         $edit = new EmployeeRequestEdit();
         $edit->form = $component->form;
         $edit->employeeRequestId = $request->id;
@@ -246,7 +246,7 @@ class EmployeeLocalLoginTest extends TestCase
         $this->app['env'] = 'production';
 
         try {
-            (new ReflectionMethod($edit, 'handleDraftPersistence'))->invoke($edit);
+            (new ReflectionMethod($edit, 'saveDraft'))->invoke($edit);
             $this->fail('The local-only draft was accepted on production.');
         } catch (AuthorizationException) {
             $this->assertSame('new@example.com', $request->fresh()->email);
@@ -266,7 +266,7 @@ class EmployeeLocalLoginTest extends TestCase
     {
         $this->app['env'] = 'local';
         $component = $this->positionComponent('new@example.com');
-        $request = (new ReflectionMethod($component, 'handleDraftPersistence'))->invoke($component);
+        $request = (new ReflectionMethod($component, 'saveDraft'))->invoke($component);
         $edit = new EmployeeRequestEdit();
         $edit->form = new LocalLoginActionForm($edit, 'form');
         $edit->form->fill($component->form->all());

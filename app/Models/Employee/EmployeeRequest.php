@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Revision;
 use App\Casts\EHealthDateCast;
 use App\Enums\Employee\RequestStatus;
+use App\Enums\Employee\RevisionStatus;
 use App\Models\Relations\ScienceDegree;
 use App\Models\Relations\Education;
 use App\Models\Relations\Qualification;
@@ -160,6 +161,24 @@ class EmployeeRequest extends BaseEmployee
                         ->whereNotNull('uuid');
                 });
         });
+    }
+
+    /**
+     * Requests of the employee position sent to eHealth without a synchronized decision.
+     * Requests superseded by a newer applied request are excluded.
+     *
+     * @param  Builder<EmployeeRequest>  $query
+     * @param  Employee  $employee
+     * @return Builder<EmployeeRequest>
+     */
+    public function scopeSentForEmployee(Builder $query, Employee $employee): Builder
+    {
+        return $query
+            ->where('employee_id', $employee->id)
+            ->where('legal_entity_id', $employee->legalEntityId)
+            ->pendingEhealth()
+            ->whereNotNull('uuid')
+            ->whereRelation('revision', 'status', '!=', RevisionStatus::OUTDATED);
     }
 
     public function scopeSearchByRequestId(Builder $query, string $requestId): Builder

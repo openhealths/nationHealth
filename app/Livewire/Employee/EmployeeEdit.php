@@ -20,8 +20,9 @@ class EmployeeEdit extends AbstractEmployeeFormManager
     public ?int $employeeId = null;
 
     /**
-     * Loads the position or its open draft and locks the shown personal data. A draft of a current owner
-     * shows the stored party data.
+     * Loads the open draft, the request sent to eHealth without a synchronized decision or the position, and locks
+     * the shown personal data. A new request replaces the whole position in eHealth, so it starts from the data
+     * already sent. A draft or a sent request of a current owner shows the stored party data.
      *
      * @param  LegalEntity  $legalEntity
      * @param  Employee  $employee
@@ -30,6 +31,7 @@ class EmployeeEdit extends AbstractEmployeeFormManager
     public function mount(LegalEntity $legalEntity, Employee $employee): void
     {
         $existingDraft = Repository::employee()->latestDraftForEmployee($employee);
+        $sentRequest = $existingDraft ? null : Repository::employee()->latestSentRequestForEmployee($employee);
 
         $this->loadDictionaries();
         $this->employee = $employee;
@@ -43,13 +45,17 @@ class EmployeeEdit extends AbstractEmployeeFormManager
 
         $this->employeeRequestId = $existingDraft?->id;
         $this->employeeRequest = $existingDraft;
-        $this->form->hydrate($existingDraft ?? $employee);
+        $this->form->hydrate(($existingDraft ?? $sentRequest) ?? $employee);
 
         if ($existingDraft) {
             session()->flash('info', __('forms.draft_loaded_automatically'));
         }
 
-        if ($existingDraft && $employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
+        if ($sentRequest) {
+            session()->flash('info', __('employees.sent_request_loaded'));
+        }
+
+        if (($existingDraft || $sentRequest) && $employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
             $this->form->restorePersonalData($employee->party);
         }
 
@@ -63,7 +69,7 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         }
     }
 
-    protected function handleDraftPersistence(): EmployeeRequest
+    protected function saveDraft(): EmployeeRequest
     {
         $preparedData = $this->form->getPreparedData();
 
@@ -107,7 +113,13 @@ class EmployeeEdit extends AbstractEmployeeFormManager
                     'valid_to_date' => $validToDate,
                 ], static fn ($value) => $value !== null && $value !== '');
 
-                $filteredSpecialities[] = $primarySpecData;
+                $submittedPrimary = Arr::first(
+                    $submittedSpecialities,
+                    fn (array $spec): bool => !empty($spec['speciality_officio'])
+                        && ($spec['speciality'] ?? null) === $originalPrimarySpeciality->speciality
+                );
+
+                $filteredSpecialities[] = $submittedPrimary ?? $primarySpecData;
                 $preparedData['doctor']['specialities'] = array_values($filteredSpecialities);
             }
         }

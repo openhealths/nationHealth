@@ -15,6 +15,7 @@ use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\Role;
+use App\Models\User;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use Illuminate\Database\Eloquent\Builder;
@@ -163,6 +164,7 @@ class EmployeeRequestProcessor
 
     /**
      * Applies data from an APPROVED eHealth request to the local Employee entity.
+     * The revision science degree replaces the stored one; an absent degree removes it.
      * Since the User Token response does not contain the created 'employee_id',
      * this method resolves the UUID by searching eHealth via Tax ID.
      * party_id of the request is filled from the employee.
@@ -170,6 +172,8 @@ class EmployeeRequestProcessor
      * The request gets applied_at in the application timezone and the COMPLETED sync status;
      * its inserted_at keeps the creation time.
      * A party without UUID in the revision gets the party UUID of the matched eHealth employee.
+     * A request superseded by a newer applied one only gets its status, its content is not applied.
+     * The employee row is locked and the revision is reloaded before this check.
      *
      * @param  EmployeeRequest  $request  The local request entity.
      * @param  array  $eHealthData  Data array from the API response (primarily for status confirmation);
@@ -184,6 +188,19 @@ class EmployeeRequestProcessor
         ]);
 
         DB::transaction(function () use ($request, $eHealthData) {
+            Employee::whereKey($request->employeeId)->lockForUpdate()->first();
+            $request->load('revision');
+
+            if ($request->revision?->status === RevisionStatus::OUTDATED) {
+                $request->update([
+                    'status' => LocalStatus::APPROVED,
+                    'applied_at' => $this->remoteAppliedAt($eHealthData),
+                    'sync_status' => JobStatus::COMPLETED->value,
+                ]);
+
+                return;
+            }
+
             // 1. Prepare Local Data (Source of Truth for content)
             $revisionData = $request->revision->data;
             $mappedLocalData = EHealth::employeeRequest()->mapCreate($revisionData);
@@ -309,7 +326,7 @@ class EmployeeRequestProcessor
                 $mappedLocalData['educations'] ?? null,
                 $mappedLocalData['specialities'] ?? null,
                 $mappedLocalData['qualifications'] ?? null,
-                $mappedLocalData['scienceDegree'] ?? null
+                $mappedLocalData['science_degree'] ?? []
             );
 
             // 10. Assign Roles to User
@@ -339,8 +356,12 @@ class EmployeeRequestProcessor
     }
 
     /**
-     * After a newer edit is applied, close older still-pending edits for the same employee
-     * in this LE so login/sync cannot re-apply yesterday's phones/documents.
+     * After a newer edit is applied, mark the revisions of older still-pending edits for the same employee
+     * in this LE as outdated so login/sync cannot re-apply yesterday's phones/documents.
+     * The request status stays pending until eHealth returns the actual decision.
+     *
+     * @param  EmployeeRequest  $applied
+     * @return void
      */
     public function markOlderPendingEditsSuperseded(EmployeeRequest $applied): void
     {
@@ -365,10 +386,6 @@ class EmployeeRequestProcessor
             ->get();
 
         foreach ($olderPending as $oldRequest) {
-            $oldRequest->update([
-                'status' => LocalStatus::EXPIRED,
-                'applied_at' => now(),
-            ]);
             $oldRequest->revision?->update(['status' => RevisionStatus::OUTDATED]);
         }
     }
@@ -609,7 +626,7 @@ class EmployeeRequestProcessor
     {
         // Link User to Party if missing (critical for the User->Employee relation)
         if ($requestUserId && $employee->partyId) {
-            $user = \App\Models\User::find($requestUserId);
+            $user = User::find($requestUserId);
             if ($user && !$user->partyId) {
                 $user->partyId = $employee->partyId;
                 $user->save();
@@ -619,7 +636,7 @@ class EmployeeRequestProcessor
         $users = $employee->party->users()->get();
 
         if ($users->isEmpty() && $requestUserId) {
-            $requestUser = \App\Models\User::find($requestUserId);
+            $requestUser = User::find($requestUserId);
 
             if ($requestUser) {
                 $users = collect([$requestUser]);

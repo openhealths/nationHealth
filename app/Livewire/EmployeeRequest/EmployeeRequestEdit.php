@@ -69,7 +69,7 @@ class EmployeeRequestEdit extends AbstractEmployeeFormManager
         }
     }
 
-    protected function handleDraftPersistence(): EmployeeRequest
+    protected function saveDraft(): EmployeeRequest
     {
         if ($this->employeeRequest->employeeId && !Repository::employee()->employeeForRequest($this->employeeRequest)) {
             throw ValidationException::withMessages(['employeeRequestId' => __('employees.request_employee_mismatch')]);

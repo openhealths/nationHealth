@@ -187,9 +187,9 @@ class EmployeeTesterRemarksTest extends TestCase
     public static function documentIssueDates(): array
     {
         return [
-            'omitted' => [[], true],
-            'null' => [['issuedAt' => null], true],
-            'empty' => [['issuedAt' => ''], true],
+            'omitted' => [[], false],
+            'null' => [['issuedAt' => null], false],
+            'empty' => [['issuedAt' => ''], false],
             'valid' => [['issuedAt' => '01.03.2018'], true],
             'birth date' => [['issuedAt' => '23.02.2001'], true],
             'before birth' => [['issuedAt' => '22.02.2001'], false],
@@ -200,7 +200,7 @@ class EmployeeTesterRemarksTest extends TestCase
 
     #[Test]
     #[DataProvider('documentIssueDates')]
-    public function document_issue_date_is_optional_but_validated_when_present(array $date, bool $valid): void
+    public function document_issue_date_is_required_and_validated(array $date, bool $valid): void
     {
         $form = $this->form();
         $form->party['birthDate'] = '23.02.2001';
@@ -363,6 +363,7 @@ class EmployeeTesterRemarksTest extends TestCase
     {
         return new EmployeeForm(new class extends Component
         {
+            public bool $isPersonalDataLocked = false;
             public array $dictionaries = [
                 'EMPLOYEE_TYPE' => ['DOCTOR' => 'Лікар', 'HR' => 'HR'],
                 'POSITION' => [],

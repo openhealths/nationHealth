@@ -22,6 +22,14 @@ class PartyEdit extends AbstractEmployeeFormManager
     #[Locked]
     public ?int $partyId = null;
 
+    /**
+     * Loads the open draft, the request sent to eHealth without a synchronized decision, the position or the party.
+     * A new request replaces the whole position in eHealth, so it starts from the data already sent.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  Party  $party
+     * @return void
+     */
     public function mount(LegalEntity $legalEntity, Party $party): void
     {
         $this->loadDictionaries();
@@ -52,8 +60,13 @@ class PartyEdit extends AbstractEmployeeFormManager
             $this->form->hydrate($existingDraft);
             session()->flash('info', __('forms.draft_loaded_automatically'));
         } else {
+            $sentRequest = $employee ? Repository::employee()->latestSentRequestForEmployee($employee) : null;
             // Hydrate from Employee if exists (within this LE), otherwise Party
-            $this->form->hydrate($employee ?? $party);
+            $this->form->hydrate(($sentRequest ?? $employee) ?? $party);
+
+            if ($sentRequest) {
+                session()->flash('info', __('employees.sent_request_loaded'));
+            }
         }
 
         $this->isPartyDataPartiallyLocked = true;
@@ -81,9 +94,10 @@ class PartyEdit extends AbstractEmployeeFormManager
      * Creates a draft that contains updated personal data (Party/Documents)
      * AND unchanged position data (from blocked fields).
      */
-    protected function handleDraftPersistence(): EmployeeRequest
+    protected function saveDraft(): EmployeeRequest
     {
         $employee = $this->party->employees()
+            ->where('legal_entity_id', legalEntity()->id)
             ->where('status', '!=', Status::DISMISSED->value)
             ->latest('start_date')
             ->firstOrFail();

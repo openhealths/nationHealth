@@ -17,6 +17,7 @@
             newSpeciality: false,
             item: null,
             primaryConflict: false,
+            primaryLocked: false,
             additionalSpecialitiesOpen: false,
             specDict: @js($this->dictionaries['SPECIALITY_TYPE']),
             levelDict: @js($this->dictionaries['SPECIALITY_LEVEL']),
@@ -94,6 +95,14 @@
                 return value === true || value === 1 || value === '1';
             },
 
+            isPrimaryLocked(speciality) {
+                return this.primaryLocked && Boolean(speciality) && this.isPrimary(speciality);
+            },
+
+            isModalPrimaryLocked() {
+                return ! this.newSpeciality && this.isPrimaryLocked(this.specialities[this.item]);
+            },
+
             specialityEntries(primary) {
                 return this.specialities
                     .map((speciality, index) => ({ speciality, index }))
@@ -112,6 +121,11 @@
 
             canMarkAsPrimary() {
                 return ! this.hasOtherPrimary(this.newSpeciality ? null : this.item);
+            },
+
+            isPrimaryToggleDisabled() {
+                return this.isModalPrimaryLocked()
+                    || (! this.canMarkAsPrimary() && ! this.modalSpeciality.specialityOfficio);
             },
 
             openAddSpecialityModal() {
@@ -150,6 +164,7 @@
             (() => {
                 const initial = $wire.get('form.doctor.specialities');
                 specialities = Array.isArray(initial) ? JSON.parse(JSON.stringify(initial)) : [];
+                primaryLocked = @js($this->isCorePositionDataLocked) && specialityEntries(true).length > 0;
             })();
             $watch('employeeType', () => handlePrimaryToggle());
             $watch('specialities', (val) => {
@@ -277,6 +292,7 @@
 
                                             <button
                                                 type="button"
+                                                x-show="! isPrimaryLocked(speciality)"
                                                 @click.prevent="
                                                     specialities.splice(index, 1);
                                                     openDropdown = false;
@@ -370,6 +386,7 @@
                                             dictionaryName="SPECIALITY_TYPE"
                                             options="availableSpecialities()"
                                             id="specialitySpeciality"
+                                            x-bind:disabled="isModalPrimaryLocked()"
                                             x-effect="if (! openModal) hideOptions();"
                                         />
                                         <p
@@ -384,14 +401,13 @@
                                         <label
                                             class="mt-6 inline-flex items-center"
                                             :class="{
-                                                'opacity-50 cursor-not-allowed':
-                                                    ! canMarkAsPrimary() && ! modalSpeciality.specialityOfficio,
+                                                'opacity-50 cursor-not-allowed': isPrimaryToggleDisabled(),
                                             }"
                                         >
                                             <input
                                                 type="checkbox"
                                                 x-model="modalSpeciality.specialityOfficio"
-                                                :disabled="! canMarkAsPrimary() && ! modalSpeciality.specialityOfficio"
+                                                :disabled="isPrimaryToggleDisabled()"
                                                 @change="handlePrimaryToggle()"
                                                 class="h-4 w-4 rounded border-gray-300 bg-gray-100 text-blue-600 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-blue-500"
                                             />

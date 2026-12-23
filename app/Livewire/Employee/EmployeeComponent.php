@@ -357,6 +357,7 @@ abstract class EmployeeComponent extends Component
     /**
      * Checks hanging requests (NEW with uuid, or legacy SIGNED) for this employee in eHealth.
      * If the request in eHealth is already APPROVED/REJECTED/EXPIRED, updates the local status.
+     * The revision of a request superseded by a newer applied one stays OUTDATED.
      */
     protected function syncPendingRequests(Employee $employee, string $token): void
     {
@@ -393,8 +394,10 @@ abstract class EmployeeComponent extends Component
                             'applied_at' => now(),
                         ],
                     );
-                    $request->revision?->update(['status' => RevisionStatus::APPLIED]);
 
+                    $request->revision()
+                        ->where('status', '!=', RevisionStatus::OUTDATED)
+                        ->update(['status' => RevisionStatus::APPLIED]);
                 } elseif (in_array($remoteStatus, ['REJECTED', 'EXPIRED'])) {
                     $newStatus = ($remoteStatus === 'REJECTED') ? RequestStatus::REJECTED : RequestStatus::EXPIRED;
                     $request->update(
