@@ -1,29 +1,23 @@
 <div class="shift-content space-y-8 p-6">
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
+
     <h1 class="text-xl font-bold">
         <x-ehealth-marker scope="mixed" />
         {{ __('device-requests.form.title') }} — {{ $person->fullName }}
     </h1>
+
     @if ($carePlanUuid)
         <p>
             {{ __('device-requests.plan.title') }}: {{ $carePlanUuid }} · {{ __('device-requests.form.activity_device') }}: {{ $activityUuid }}
         </p>
     @endif
-    @if ($errors->any())
-        <div role="alert" class="rounded bg-red-50 p-4 text-red-800">
-            @foreach ($errors->all() as $error)
-                <p>{{ $error }}</p>
-            @endforeach
-        </div>
-    @endif
+
     <form wire:submit="createDraft" novalidate class="space-y-8">
         <div class="grid gap-6 rounded-xl border border-gray-200 p-6 md:grid-cols-2 dark:border-gray-700">
             <label>
-                <span title="{{ __('ehealth-marking.label') }}">
-                    {{ __('device-requests.form.encounter') }}
-                </span>
+                <span title="{{ __('ehealth-marking.label') }}"> {{ __('device-requests.form.encounter') }} </span>
                 <select
-                    wire:model="request.encounter_uuid"
+                    wire:model.live="request.encounter_uuid"
                     class="input-select w-full @error('request.encounter_uuid') input-error @enderror"
                 >
                     <option value="">{{ __('device-requests.form.choose_encounter') }}</option>
@@ -34,9 +28,7 @@
                 <x-input-error for="request.encounter_uuid" />
             </label>
             <label>
-                <span title="{{ __('ehealth-marking.label') }}">
-                    {{ __('device-requests.form.program') }}
-                </span>
+                <span title="{{ __('ehealth-marking.label') }}"> {{ __('device-requests.form.program') }} </span>
                 <select
                     wire:model.live="request.program_id"
                     class="input-select w-full @error('request.program_id') input-error @enderror"
@@ -74,7 +66,7 @@
                         @foreach ($types as $key => $type)
                             <option
                                 value="{{ $key }}"
-                                @selected($request['device_code_system'].'|'.$request['device_id'] === $key)
+                                @selected($request['device_code_system'] . '|' . $request['device_id'] === $key)
                             >
                                 {{ $type['label'] }} · {{ $type['code'] }}
                             </option>
@@ -105,11 +97,13 @@
             @else
                 <p>{{ __('device-requests.form.activity_device') }}: {{ $request['device_id'] }}</p>
             @endif
+
             @if (!empty($options['model']))
                 <p>
                     {{ __('device-requests.form.selected_model') }}: {{ data_get($options, 'model.device_names.0.name', data_get($options, 'model.model_number', $request['device_id'])) }}
                 </p>
             @endif
+
             @foreach (['started_at' => 'start', 'ended_at' => 'end'] as $field => $label)
                 <div class="form-group group">
                     <div class="datepicker-wrapper" wire:key="request-date-{{ $field }}" x-data>
@@ -117,7 +111,7 @@
                             type="text"
                             id="request-{{ $field }}"
                             wire:model.lazy="request.{{ $field }}"
-                            class="datepicker-input with-leading-icon input peer @error('request.'.$field) input-error @enderror"
+                            class="datepicker-input with-leading-icon input peer @error('request.' . $field) input-error @enderror"
                             placeholder=" "
                             autocomplete="off"
                             datepicker-autohide
@@ -136,6 +130,7 @@
                     <x-input-error for="request.{{ $field }}" />
                 </div>
             @endforeach
+
             @if ($request['program_id'])
                 <div>
                     <label
@@ -145,7 +140,7 @@
                             @foreach ($quantityOptions as $key => $quantity)
                                 <option
                                     value="{{ $key }}"
-                                    @selected($request['quantity_code'].'|'.$request['quantity'] === $key)
+                                    @selected($request['quantity_code'] . '|' . $request['quantity'] === $key)
                                 >
                                     {{ $quantity['quantity'] }} {{ $units[$quantity['unit']] ?? $quantity['unit'] }}
                                 </option>
@@ -166,9 +161,7 @@
                         class="input w-full @error('request.quantity') input-error @enderror"
                 /></label>
                 <label>
-                    <span title="{{ __('ehealth-marking.label') }}">
-                        {{ __('device-requests.form.unit') }}
-                    </span>
+                    <span title="{{ __('ehealth-marking.label') }}"> {{ __('device-requests.form.unit') }} </span>
                     <select
                         wire:model="request.quantity_code"
                         class="input-select w-full @error('request.quantity_code') input-error @enderror"
@@ -181,11 +174,10 @@
                     <x-input-error for="request.quantity_code" />
                 </label>
             @endif
+
             <x-input-error for="request.quantity" />
             <label>
-                <span title="{{ __('ehealth-marking.label') }}">
-                    {{ __('device-requests.form.auth_method') }}
-                </span>
+                <span title="{{ __('ehealth-marking.label') }}"> {{ __('device-requests.form.auth_method') }} </span>
                 <select
                     wire:model.live="request.inform_with"
                     class="input-select w-full @error('request.inform_with') input-error @enderror"
@@ -221,6 +213,7 @@
                 @endif
             </div>
         </div>
+
         <fieldset class="fieldset-card space-y-4 p-6 sm:p-8">
             <legend class="font-semibold">{{ __('device-requests.form.reasons') }}</legend>
             <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('device-requests.form.reason_hint') }}</p>
@@ -233,7 +226,7 @@
                         <select
                             id="reason-type-{{ $index }}"
                             wire:model.live="request.reason_reference.{{ $index }}.type"
-                            class="input-select peer @error('request.reason_reference.'.$index.'.type') input-error @enderror"
+                            class="input-select peer @error('request.reason_reference.' . $index . '.type') input-error @enderror"
                         >
                             @foreach (__('device-requests.reason_types') as $type => $label)
                                 <option value="{{ $type }}">{{ $label }}</option>
@@ -249,7 +242,7 @@
                         <select
                             id="reason-record-{{ $index }}"
                             wire:model="request.reason_reference.{{ $index }}.uuid"
-                            class="input-select peer @error('request.reason_reference.'.$index.'.uuid') input-error @enderror"
+                            class="input-select peer @error('request.reason_reference.' . $index . '.uuid') input-error @enderror"
                         >
                             <option value="">{{ __('device-requests.form.choose_reason') }}</option>
                             @foreach ($reasonOptions[$reason['type']] ?? [] as $uuid => $label)
@@ -274,6 +267,7 @@
                 {{ __('device-requests.form.add_reason') }}
             </button>
         </fieldset>
+
         <fieldset class="fieldset-card grid gap-4 p-6 sm:p-8 md:grid-cols-2">
             <legend class="font-semibold">{{ __('device-requests.form.parameters') }}</legend>
             @foreach ($options['parameters'] ?? [] as $key => $parameter)
@@ -357,6 +351,7 @@
                 </label>
             @endforeach
         </fieldset>
+
         <p>{{ __('device-requests.form.review_hint') }}</p>
         <div class="flex gap-3">
             <button type="submit" class="button-primary" wire:loading.attr="disabled">
@@ -369,5 +364,6 @@
                 >{{ __('device-requests.form.back') }}</a>
         </div>
     </form>
+
     <x-signature-modal method="sign" />
 </div>

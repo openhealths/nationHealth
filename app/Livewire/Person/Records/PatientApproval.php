@@ -204,19 +204,14 @@ class PatientApproval extends Component
             return $this->diagnosisCodeRows($details['forbidden_group_codes']);
         }
 
-        $services = dictionary()
-            ->services()
-            ->flattened()
-            ->keyBy('id');
+        $catalogEntries = dictionary()->services()->codesAndNames();
 
+        // A forbidden entry is either a service or a service group
         return collect($details['forbidden_group_services'])
-            ->map(static function (array $item) use ($services): array {
-                $service = $services->get($item['service_id']);
+            ->map(static function (array $item) use ($catalogEntries): array {
+                $entryId = $item['service_id'] ?? $item['service_group_id'];
 
-                return [
-                    'code' => $service['code'] ?? $item['service_id'],
-                    'name' => $service['name'] ?? '',
-                ];
+                return $catalogEntries[$entryId] ?? ['code' => $entryId, 'name' => ''];
             })
             ->all();
     }
@@ -224,7 +219,6 @@ class PatientApproval extends Component
     private function diagnosisCodeRows(array $codes): array
     {
         $icdSystem = 'eHealth/ICD10_AM/condition_codes';
-        $icpcSystem = 'eHealth/ICPC2/condition_codes';
 
         $items = collect($codes)
             ->map(static fn(array $item): array => [
@@ -236,11 +230,11 @@ class PatientApproval extends Component
             ->whereIn('code', $items->where('system', $icdSystem)->pluck('code'))
             ->pluck('description', 'code');
 
+        // A code of either ICPC-2 system may be described only by the dictionary of the other one
         $icpcDescriptions = dictionary()
             ->basics()
-            ->byName($icpcSystem)
-            ->whereIn('code', $items->where('system', $icpcSystem)->pluck('code'))
-            ->asCodeDescription();
+            ->getMultipleFormatted(['eHealth/ICPC2/condition_codes', 'eHealth/ICPC2/reasons'], onlyActive: false)
+            ->collapseWithKeys();
 
         return $items
             ->map(static fn(array $item): array => [

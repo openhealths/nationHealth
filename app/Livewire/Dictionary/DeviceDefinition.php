@@ -68,6 +68,14 @@ class DeviceDefinition extends Component
      */
     public string $filterClassificationTypeCode = '';
 
+    /**
+     * Filters of the last search, so that paging ignores the values changed since then.
+     *
+     * @var array
+     */
+    #[Locked]
+    public array $appliedFilters = [];
+
     #[Locked]
     public bool $embedded = false;
 
@@ -77,10 +85,10 @@ class DeviceDefinition extends Component
         'device_definition_classification_type',
         'eHealth/assistive_devices',
         'device_definition_packaging_type',
-        'device_unit'
+        'device_unit',
     ];
 
-    public function mount(LegalEntity $legalEntity, ?string $medicalProgramId = null, ?string $classificationTypeCode = null, bool $embedded = false): void
+    public function mount(LegalEntity $legalEntity): void
     {
         $this->getDictionary();
 
@@ -90,10 +98,10 @@ class DeviceDefinition extends Component
             ->toArray();
 
         $programs = dictionary()->medicalPrograms()
-            ->where('is_active', '=' ,true)
+            ->where('is_active', '=', true)
             ->where('type', '=', Type::DEVICE->value);
         // The embedded catalog shows the program of an existing device request, so the user's choice is not narrowed there
-        $this->programs = ($embedded ? $programs : MedicationProgramPicker::forCurrentUser($programs))
+        $this->programs = ($this->embedded ? $programs : MedicationProgramPicker::forCurrentUser($programs))
             ->values()
             ->toArray();
 
@@ -105,7 +113,7 @@ class DeviceDefinition extends Component
             $this->classificationTypes[] = [
                 'code' => $code,
                 'name' => $name,
-                'system' => 'eHealth/assistive_devices'
+                'system' => 'eHealth/assistive_devices',
             ];
         }
 
@@ -114,13 +122,13 @@ class DeviceDefinition extends Component
             $this->classificationTypes[] = [
                 'code' => $code,
                 'name' => $name,
-                'system' => 'device_definition_classification_type'
+                'system' => 'device_definition_classification_type',
             ];
         }
 
-        $this->filterMedicalProgramId = $medicalProgramId ?? '';
-        $this->filterClassificationTypeCode = $classificationTypeCode ?? '';
-        $this->embedded = $embedded;
+        if ($this->filterMedicalProgramId !== '') {
+            $this->applySearchFilters();
+        }
     }
 
     /**
@@ -130,7 +138,13 @@ class DeviceDefinition extends Component
      */
     public function resetFilters(): void
     {
-        $this->reset(['filterMedicalProgramId', 'filterName', 'filterClassificationTypeCode', 'filterModelNumber']);
+        $this->reset([
+            'filterMedicalProgramId',
+            'filterName',
+            'filterClassificationTypeCode',
+            'filterModelNumber',
+            'appliedFilters',
+        ]);
     }
 
     public function search(): void
@@ -140,17 +154,19 @@ class DeviceDefinition extends Component
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
+            $this->reset('appliedFilters');
 
             return;
         }
 
+        $this->applySearchFilters();
         $this->resetPage();
     }
 
     #[Computed]
     public function deviceDefinitions(): LengthAwarePaginator
     {
-        if (empty($this->filterMedicalProgramId)) {
+        if ($this->appliedFilters === []) {
             return new LengthAwarePaginator([], 0, config('pagination.per_page'), 1);
         }
 
@@ -159,24 +175,11 @@ class DeviceDefinition extends Component
 
         // The list holds deactivated devices too, while only active ones may be prescribed
         $filters = [
-            'medical_program_id' => $this->filterMedicalProgramId,
+            ...$this->appliedFilters,
             'is_active' => true,
             'page' => $currentPage,
-            'page_size' => $perPage
+            'page_size' => $perPage,
         ];
-
-        // Filters
-        if (!empty($this->filterName)) {
-            $filters['name'] = $this->filterName;
-        }
-
-        if (!empty($this->filterClassificationTypeCode)) {
-            $filters['classification_type_code'] = $this->filterClassificationTypeCode;
-        }
-
-        if (!empty($this->filterModelNumber)) {
-            $filters['model_number'] = $this->filterModelNumber;
-        }
 
         try {
             $response = EHealth::deviceDefinition()->getMany($filters);
@@ -193,15 +196,30 @@ class DeviceDefinition extends Component
             $currentPage,
             [
                 'path' => Paginator::resolveCurrentPath(),
-                'pageName' => 'page'
-            ]
+                'pageName' => 'page',
+            ],
         );
+    }
+
+    /**
+     * Remember the entered filters for the search and its pages.
+     *
+     * @return void
+     */
+    protected function applySearchFilters(): void
+    {
+        $this->appliedFilters = array_filter([
+            'medical_program_id' => $this->filterMedicalProgramId,
+            'name' => trim($this->filterName),
+            'classification_type_code' => $this->filterClassificationTypeCode,
+            'model_number' => trim($this->filterModelNumber),
+        ], static fn(string $value): bool => $value !== '');
     }
 
     public function render(): View
     {
         return view('livewire.dictionary.device-definition', [
-            'deviceDefinitions' => $this->deviceDefinitions
+            'deviceDefinitions' => $this->deviceDefinitions,
         ]);
     }
 }

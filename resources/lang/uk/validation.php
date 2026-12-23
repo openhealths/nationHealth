@@ -878,7 +878,7 @@ return [
         'selectedProgram' => 'медична програма',
         'filterMedicalProgramId' => 'медична програма',
         'selectedDiagnoseGroup' => 'група діагнозів',
-        'selectedForbiddenGroup' => 'обмежувальна група',
+        'selectedForbiddenGroup' => 'чутлива група',
 
         // Care plan activity form (nested so validation + __() resolve the same keys)
         'activityForm' => [

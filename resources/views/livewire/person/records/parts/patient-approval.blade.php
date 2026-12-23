@@ -1,5 +1,6 @@
 @use('App\Livewire\Person\Records\PatientApproval')
 @use(App\Models\MedicalEvents\Sql\Approval)
+@use(Illuminate\Support\Collection)
 
 <div
     data-livewire-background-actions="poll"
@@ -844,8 +845,8 @@
 
                         @foreach ([
                             'all' => __('approval.create.all_coding_systems'),
-                            'eHealth/ICPC2/condition_codes' => 'ICPC',
-                            'eHealth/ICD10_AM/condition_codes' => __('medical-events.icd_10'),
+                            'eHealth/ICPC2' => 'ICPC',
+                            'eHealth/ICD10_AM' => __('medical-events.icd_10'),
                         ] as $system => $label)
                             <label @class([
                                 'flex cursor-pointer items-center gap-2',
@@ -882,22 +883,35 @@
                             @endforelse
                         </ul>
                     @else
-                        @forelse ($previewRows as $row)
-                            @if (
-                                $previewCodingSystem === 'all'
-                                || ($row['system'] ?? null) === $previewCodingSystem
-                            )
-                                <p wire:key="preview-row-{{ $loop->index }}">
-                                    <span class="font-semibold"> {{ $row['code'] }} </span>
+                        {{-- The ICPC-2 reasons share the codes of the ICPC-2 conditions, so every system gets its own heading --}}
+                        <div class="space-y-6">
+                            @php
+                                $previewGroups = collect($previewRows)
+                                    ->groupBy(static fn(array $row): string => $row['system'] ?? '')
+                                    ->filter(static fn(Collection $rows, string $system): bool => $previewCodingSystem === 'all' || str_starts_with($system, $previewCodingSystem))
+                                    ->sortKeys();
+                            @endphp
 
-                                    @if ($row['name'] !== '')
-                                        — {{ $row['name'] }}
+                            @forelse ($previewGroups as $system => $rows)
+                                <div class="space-y-2" wire:key="preview-system-{{ $system }}">
+                                    @if ($mode === 'forbidden_group' && $system !== '')
+                                        <p class="font-semibold">{{ __('dictionaries.code_systems.' . $system) }}</p>
                                     @endif
-                                </p>
-                            @endif
-                        @empty
-                            <p>{{ __('approval.create.no_group_details') }}</p>
-                        @endforelse
+
+                                    @foreach ($rows as $row)
+                                        <p wire:key="preview-row-{{ $system }}-{{ $loop->index }}">
+                                            <span class="font-semibold"> {{ $row['code'] }} </span>
+
+                                            @if ($row['name'] !== '')
+                                                — {{ $row['name'] }}
+                                            @endif
+                                        </p>
+                                    @endforeach
+                                </div>
+                            @empty
+                                <p>{{ __('approval.create.no_group_details') }}</p>
+                            @endforelse
+                        </div>
                     @endif
                 </div>
 

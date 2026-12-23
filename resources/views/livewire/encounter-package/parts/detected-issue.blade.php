@@ -393,7 +393,9 @@
                                 required-when="true"
                             />
 
-                            <label for="detectedIssueStatus" class="label"> {{ __('detected-issues.status') }} </label>
+                            <label for="detectedIssueStatus" class="label">
+                                {{ __('detected-issues.status') }} *
+                            </label>
                         </div>
                     </div>
                 </fieldset>
@@ -435,7 +437,7 @@
                                 required-when="true"
                             />
 
-                            <label for="detectedIssueCode" class="label"> {{ __('detected-issues.type') }} </label>
+                            <label for="detectedIssueCode" class="label"> {{ __('detected-issues.type') }} * </label>
                         </div>
                     </div>
 
@@ -544,7 +546,7 @@
                                     required-when="modalDetectedIssue.primarySource === true"
                                 />
                                 <label for="detectedIssueAuthorEmployee" class="label">
-                                    {{ __('medical-events.performer_employee') }}
+                                    {{ __('medical-events.performer_employee') }} *
                                 </label>
                             </div>
                         </div>
@@ -558,10 +560,8 @@
                                     :is-clearable="true"
                                     required-when="modalDetectedIssue.primarySource === false"
                                 />
-                                <label
-                                    for="detectedIssueReportOrigin"
-                                    class="label"
-                                >{{ __('medical-events.source_link') }}</label>
+                                <label for="detectedIssueReportOrigin" class="label"
+                                    >{{ __('medical-events.source_link') }} *</label>
                             </div>
                         </div>
                     </div>

@@ -61,14 +61,15 @@ class ForbiddenGroup extends Component
         try {
             $details = EHealth::forbiddenGroup()->getDetails($this->selectedForbiddenGroup)->getData();
 
-            // The same code means a different diagnosis in ICD-10 and ICPC-2, while the ICPC-2 reasons share its codes
+            // The same code means a different diagnosis in ICD-10 and ICPC-2, while a code of either ICPC-2 system
+            // may be described only by the dictionary of the other one
             $icd10Descriptions = Icd10::whereIn(
                 'code',
                 collect($details['forbidden_group_codes'])->where('system', 'eHealth/ICD10_AM/condition_codes')->pluck('code'),
             )->pluck('description', 'code');
             $icpc2Descriptions = dictionary()->basics()
-                ->byName('eHealth/ICPC2/condition_codes', false)
-                ->asCodeDescription();
+                ->getMultipleFormatted(['eHealth/ICPC2/condition_codes', 'eHealth/ICPC2/reasons'], onlyActive: false)
+                ->collapseWithKeys();
 
             foreach ($details['forbidden_group_codes'] as &$codeItem) {
                 $codeItem['description'] = $codeItem['system'] === 'eHealth/ICD10_AM/condition_codes'
@@ -79,7 +80,7 @@ class ForbiddenGroup extends Component
             unset($codeItem);
 
             // A forbidden entry is either a service or a service group, and it may be inactive in the catalog already
-            $catalogEntries = $this->catalogEntries(dictionary()->services()->all());
+            $catalogEntries = dictionary()->services()->codesAndNames();
 
             foreach ($details['forbidden_group_services'] as &$serviceItem) {
                 $entry = $catalogEntries[$serviceItem['service_id'] ?? $serviceItem['service_group_id']];
@@ -99,24 +100,6 @@ class ForbiddenGroup extends Component
     public function resetFilters(): void
     {
         $this->reset(['selectedForbiddenGroup']);
-    }
-
-    /**
-     * Map the id of every service and service group in the catalog to its code and name, inactive ones included.
-     *
-     * @param  array  $items
-     * @return array
-     */
-    protected function catalogEntries(array $items): array
-    {
-        $entries = [];
-
-        foreach ($items as $item) {
-            $entries[$item['id']] = ['code' => $item['code'], 'name' => $item['name']];
-            $entries += $this->catalogEntries([...$item['groups'] ?? [], ...$item['services'] ?? []]);
-        }
-
-        return $entries;
     }
 
     public function render(): View

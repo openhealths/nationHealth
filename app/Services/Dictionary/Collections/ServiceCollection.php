@@ -50,6 +50,34 @@ class ServiceCollection extends Collection
     }
 
     /**
+     * Get the code and the name of every service and service group by ID, inactive ones included.
+     *
+     * @return array
+     */
+    public function codesAndNames(): array
+    {
+        return $this->collectCodesAndNames($this->all());
+    }
+
+    /**
+     * Map the ID of every given node and the nodes nested in it to the code and the name.
+     *
+     * @param  array  $items
+     * @return array
+     */
+    protected function collectCodesAndNames(array $items): array
+    {
+        $entries = [];
+
+        foreach ($items as $item) {
+            $entries[$item['id']] = ['code' => $item['code'], 'name' => $item['name']];
+            $entries += $this->collectCodesAndNames([...$item['groups'] ?? [], ...$item['services'] ?? []]);
+        }
+
+        return $entries;
+    }
+
+    /**
      * Recursively flatten the structure of a service element.
      *
      * Processes nested service groups and services recursively,

@@ -1250,7 +1250,7 @@ class EncounterPackageComponent extends Component
         array_unshift($this->conditionForm->conditions, $episodeCondition);
         array_unshift($this->form->encounter['diagnoses'], [
             'roleCode' => $diagnosis->role->coding->first()?->code,
-            'rank' => $diagnosis->rank ?? '',
+            'rank' => (string) $diagnosis->rank,
         ]);
     }
 

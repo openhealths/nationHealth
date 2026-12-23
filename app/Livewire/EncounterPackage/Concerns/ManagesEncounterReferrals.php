@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Livewire\EncounterPackage\Concerns;
 
-use App\Classes\eHealth\EHealth as SubmissionApi;
 use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealth as SubmissionApi;
 use App\Enums\JobStatus;
 use App\Enums\MedicalProgram\Type as MedicalProgramType;
 use App\Enums\Person\EncounterStatus;
-use App\Exceptions\Signature\SignatureException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Exceptions\Signature\SignatureException;
 use App\Livewire\Concerns\SubmitsClinicalOperations;
 use App\Livewire\Referral\Forms\ServiceRequestForm;
 use App\Models\MedicalEvents\Sql\Encounter;
@@ -66,6 +66,10 @@ trait ManagesEncounterReferrals
 
     /** @var list<array<string, mixed>> */
     public array $encounterReferralServiceResults = [];
+
+    /** Number of services found by the last search, of which only the first ones are listed. */
+    #[Locked]
+    public int $encounterReferralServiceTotal = 0;
 
     /** @var array<string, mixed>|null */
     public ?array $encounterReferralSelectedService = null;
@@ -188,7 +192,7 @@ trait ManagesEncounterReferrals
     public function updatedEncounterReferralForm(mixed $value, ?string $key): void
     {
         if ($key !== null) {
-            $this->resetValidation('encounterReferralForm.'.$key);
+            $this->resetValidation('encounterReferralForm.' . $key);
         }
         $this->encounterReferralWarningMessage = '';
     }
@@ -205,13 +209,12 @@ trait ManagesEncounterReferrals
         $this->encounterReferralHasSearched = true;
 
         try {
-            $this->encounterReferralServiceResults = ServiceSearch::search(
-                $query,
-                static fn (array $params): array => EHealth::service()->getMany($params)->getData()
-            );
+            $services = ServiceSearch::search($query);
+            $this->encounterReferralServiceTotal = count($services);
+            $this->encounterReferralServiceResults = array_slice($services, 0, 100);
             $this->encounterReferralWarningMessage = '';
         } catch (Throwable $exception) {
-            Log::error('EncounterEdit: service search failed for standalone referral: '.$exception->getMessage());
+            Log::error('EncounterEdit: service search failed for standalone referral: ' . $exception->getMessage());
             $this->encounterReferralServiceResults = [];
             $this->encounterReferralWarningMessage = __('Не вдалося виконати пошук послуг. Спробуйте ще раз.');
             Session::flash('error', $this->encounterReferralWarningMessage);
@@ -221,7 +224,7 @@ trait ManagesEncounterReferrals
     public function selectEncounterReferralService(string $serviceId): void
     {
         $selected = collect($this->encounterReferralServiceResults)
-            ->first(static fn (array $service): bool => (string) ($service['id'] ?? '') === $serviceId);
+            ->first(static fn(array $service): bool => (string) ($service['id'] ?? '') === $serviceId);
 
         if (!is_array($selected)) {
             $this->encounterReferralWarningMessage = __('Не вдалося обрати послугу. Спробуйте пошукати ще раз.');
@@ -338,7 +341,7 @@ trait ManagesEncounterReferrals
         try {
             $employeeContext = app(ReferralRequestLifecycleService::class)->resolveEncounterEmployeeContext(
                 $encounter,
-                Auth::user()?->activeDoctorEmployee()?->id
+                Auth::user()?->activeDoctorEmployee()?->id,
             );
 
             $formData = array_replace($this->encounterReferralForm, $period);
@@ -352,7 +355,7 @@ trait ManagesEncounterReferrals
                 $encounter,
                 $formData,
                 $employeeContext,
-                $this->encounterReferralRequestIdToSign
+                $this->encounterReferralRequestIdToSign,
             );
             $this->afterEncounterReferralDraftChanged();
             $this->showSignatureModal = false;
@@ -374,7 +377,7 @@ trait ManagesEncounterReferrals
             $this->actionType = 'sign_referral';
             Session::flash(
                 $existingDraft ? 'info' : 'success',
-                __($existingDraft ? 'referrals.draft_found_for_signing' : 'referrals.draft_created_for_signing')
+                __($existingDraft ? 'referrals.draft_found_for_signing' : 'referrals.draft_created_for_signing'),
             );
             $this->showSignatureModal = true;
         } catch (ValidationException $exception) {
@@ -390,10 +393,10 @@ trait ManagesEncounterReferrals
             $this->actionType = null;
             $this->failEncounterReferral($exception->getFormattedMessage());
         } catch (Throwable $exception) {
-            Log::error('EncounterEdit: failed to create encounter referral: '.$exception->getMessage());
+            Log::error('EncounterEdit: failed to create encounter referral: ' . $exception->getMessage());
             $this->showSignatureModal = false;
             $this->actionType = null;
-            $this->failEncounterReferral(__('Не вдалося створити направлення: ').$exception->getMessage());
+            $this->failEncounterReferral(__('Не вдалося створити направлення: ') . $exception->getMessage());
         }
     }
 
@@ -414,19 +417,19 @@ trait ManagesEncounterReferrals
 
         $start = CarbonImmutable::createFromFormat(
             '!d.m.Y H:i',
-            $this->encounterReferralForm['started_at'].' '.$this->encounterReferralForm['start_time'],
-            config('app.timezone')
+            $this->encounterReferralForm['started_at'] . ' ' . $this->encounterReferralForm['start_time'],
+            config('app.timezone'),
         );
         $end = CarbonImmutable::createFromFormat(
             '!d.m.Y H:i',
-            $this->encounterReferralForm['ended_at'].' '.$this->encounterReferralForm['end_time'],
-            config('app.timezone')
+            $this->encounterReferralForm['ended_at'] . ' ' . $this->encounterReferralForm['end_time'],
+            config('app.timezone'),
         );
 
         foreach (['start_time' => $start, 'end_time' => $end] as $field => $date) {
             if ($date->format('H:i') !== $this->encounterReferralForm[$field]) {
                 throw ValidationException::withMessages([
-                    'encounterReferralForm.'.$field => __('referrals.period_fields.nonexistent_time'),
+                    'encounterReferralForm.' . $field => __('referrals.period_fields.nonexistent_time'),
                 ]);
             }
         }
@@ -441,7 +444,7 @@ trait ManagesEncounterReferrals
     {
         $serverNow = CarbonImmutable::now();
         $rules = [
-            'encounterReferralForm.start_time' => ['required', 'date', 'after_or_equal:'.$serverNow->toIso8601String()],
+            'encounterReferralForm.start_time' => ['required', 'date', 'after_or_equal:' . $serverNow->toIso8601String()],
             'encounterReferralForm.ended_at' => ['required', 'date', 'after_or_equal:encounterReferralForm.start_time'],
         ];
         if (array_key_exists('priority', $period)) {
@@ -452,7 +455,7 @@ trait ManagesEncounterReferrals
             'ended_at' => $period['ended_at'] ?? null,
             'priority' => $period['priority'] ?? null,
         ]], $rules, [
-            'encounterReferralForm.start_time.after_or_equal' => __('errors.ehealth.messages.occurrence_start_in_past').' '.__('referrals.period_fields.comparison_context', [
+            'encounterReferralForm.start_time.after_or_equal' => __('errors.ehealth.messages.occurrence_start_in_past') . ' ' . __('referrals.period_fields.comparison_context', [
                 'start' => $period['started_at'] ?? '',
                 'now' => $serverNow->toIso8601String(),
             ]),
@@ -492,7 +495,7 @@ trait ManagesEncounterReferrals
             $requestRecord = app(MedicalRequestOwnership::class)
                 ->serviceForEncounter(
                     (string) $this->encounterReferralRequestIdToSign,
-                    $encounter
+                    $encounter,
                 );
 
             if (MedicalEventsRepository::serviceRequest()->hasPendingSubmission($requestRecord)) {
@@ -514,7 +517,7 @@ trait ManagesEncounterReferrals
             $lifecycle = app(ReferralRequestLifecycleService::class);
             $employeeContext = $lifecycle->resolveEncounterEmployeeContext(
                 $encounter,
-                $requestRecord->employeeId ?? Auth::user()?->activeDoctorEmployee()?->id
+                $requestRecord->employeeId ?? Auth::user()?->activeDoctorEmployee()?->id,
             );
 
             $dbData = $lifecycle->buildSignDbData($requestRecord, null, $encounter, $employeeContext);
@@ -538,12 +541,12 @@ trait ManagesEncounterReferrals
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
 
             $this->assertEncounterReferralPeriod($dbData);
             $requestRecord = MedicalEventsRepository::serviceRequest()->storeResource($resource, (int) $encounter->person_id, $requestRecord->employeeId, $requestRecord->divisionId);
-            $finalResponse = $this->submitClinicalOperation($requestRecord, ['status' => 'active'], fn () => SubmissionApi::serviceRequest()->createSigned($person->uuid, ['signed_data' => $signedContent, 'signed_data_encoding' => 'base64']));
+            $finalResponse = $this->submitClinicalOperation($requestRecord, ['status' => 'active'], fn() => SubmissionApi::serviceRequest()->createSigned($person->uuid, ['signed_data' => $signedContent, 'signed_data_encoding' => 'base64']));
             if ($finalResponse === null) {
                 return;
             }
@@ -552,7 +555,7 @@ trait ManagesEncounterReferrals
                 $dbData,
                 $finalResponse,
                 'service_request',
-                (int) $encounter->person_id
+                (int) $encounter->person_id,
             );
 
             $requestRecord->requestNumber = $dbData['request_number'] ?? null;
@@ -579,8 +582,8 @@ trait ManagesEncounterReferrals
             $this->showSignatureModal = false;
             $this->actionType = null;
         } catch (Throwable $exception) {
-            Log::error('EncounterEdit: failed to sign encounter referral: '.$exception->getMessage());
-            Session::flash('error', __('Не вдалося підписати направлення: ').$exception->getMessage());
+            Log::error('EncounterEdit: failed to sign encounter referral: ' . $exception->getMessage());
+            Session::flash('error', __('Не вдалося підписати направлення: ') . $exception->getMessage());
             $this->showSignatureModal = false;
             $this->actionType = null;
         } finally {
@@ -593,18 +596,14 @@ trait ManagesEncounterReferrals
         }
     }
 
-    protected function afterEncounterReferralDraftChanged(): void
-    {
-    }
+    protected function afterEncounterReferralDraftChanged(): void {}
 
     protected function afterEncounterReferralDraftSaved(bool $sign): bool
     {
         return false;
     }
 
-    protected function afterEncounterReferralSubmitted(): void
-    {
-    }
+    protected function afterEncounterReferralSubmitted(): void {}
 
     public function checkEncounterReferralSubmission(bool $synchronize = false): void
     {
@@ -817,7 +816,7 @@ trait ManagesEncounterReferrals
                 $page++;
             } while ($page <= $totalPages);
         } catch (Throwable $exception) {
-            Log::warning('EncounterEdit: failed to load destination divisions for transfer referral: '.$exception->getMessage());
+            Log::warning('EncounterEdit: failed to load destination divisions for transfer referral: ' . $exception->getMessage());
             $this->failEncounterReferral(__('Не вдалося завантажити підрозділи закладу, до якого переводять пацієнта.'));
 
             return false;
@@ -876,7 +875,7 @@ trait ManagesEncounterReferrals
                 ->asCodeDescription()
                 ->all();
         } catch (Throwable $exception) {
-            Log::warning('EncounterEdit: failed to load SPECIALITY_TYPE for transfer referral: '.$exception->getMessage());
+            Log::warning('EncounterEdit: failed to load SPECIALITY_TYPE for transfer referral: ' . $exception->getMessage());
             $this->encounterReferralSpecialities = [];
         }
     }
@@ -903,12 +902,12 @@ trait ManagesEncounterReferrals
                 return [
                     'uuid' => $uuid,
                     'type' => $type,
-                    'label' => trim($type.($phone !== '' ? ' · '.$phone : '')),
+                    'label' => trim($type . ($phone !== '' ? ' · ' . $phone : '')),
                     'raw' => $uuid !== '' ? "{$uuid}|{$type}|{$phone}" : '',
                 ];
-            })->filter(static fn (array $m): bool => $m['uuid'] !== '')->values()->all();
+            })->filter(static fn(array $m): bool => $m['uuid'] !== '')->values()->all();
         } catch (Throwable $exception) {
-            Log::warning('EncounterEdit: failed to load auth methods for referral: '.$exception->getMessage());
+            Log::warning('EncounterEdit: failed to load auth methods for referral: ' . $exception->getMessage());
         }
     }
 
@@ -918,15 +917,15 @@ trait ManagesEncounterReferrals
             $this->encounterReferralPrograms = dictionary()->medicalPrograms()
                 ->where('is_active', true)
                 ->where('type', MedicalProgramType::SERVICE->value)
-                ->map(static fn (array $program): array => [
+                ->map(static fn(array $program): array => [
                     'id' => (string) ($program['id'] ?? ''),
                     'name' => (string) ($program['name'] ?? ''),
                 ])
-                ->filter(static fn (array $program): bool => $program['id'] !== '' && $program['name'] !== '')
+                ->filter(static fn(array $program): bool => $program['id'] !== '' && $program['name'] !== '')
                 ->values()
                 ->all();
         } catch (Throwable $exception) {
-            Log::warning('EncounterEdit: failed to load service programs for standalone referral: '.$exception->getMessage());
+            Log::warning('EncounterEdit: failed to load service programs for standalone referral: ' . $exception->getMessage());
             $this->encounterReferralPrograms = [];
         }
     }
@@ -958,8 +957,6 @@ trait ManagesEncounterReferrals
         }
     }
 
-    protected function afterEncounterReferralSigned(ServiceRequestRequest $record): void
-    {
-    }
+    protected function afterEncounterReferralSigned(ServiceRequestRequest $record): void {}
 
 }

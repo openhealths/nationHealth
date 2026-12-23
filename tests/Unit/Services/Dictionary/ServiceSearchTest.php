@@ -4,136 +4,105 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services\Dictionary;
 
+use App\Services\Dictionary\Collections\ServiceCollection;
+use App\Services\Dictionary\DictionaryManager;
 use App\Services\Dictionary\ServiceSearch;
+use Mockery;
 use Tests\TestCase;
 
 class ServiceSearchTest extends TestCase
 {
-    public function test_digit_only_query_retries_nk025_suffix(): void
+    protected function setUp(): void
     {
-        $calls = [];
-        $fetch = static function (array $params) use (&$calls): array {
-            $calls[] = $params['code'] ?? null;
-            if (($params['code'] ?? null) === '37003-00') {
-                return [[
-                    'id' => 'svc-1',
-                    'code' => '37003-00',
-                    'name' => 'Обстеження',
-                    'is_active' => true,
-                    'request_allowed' => true,
-                ]];
-            }
+        parent::setUp();
 
-            return [];
-        };
-
-        $results = ServiceSearch::search('37003', $fetch);
-
-        $this->assertSame(['37003', '37003-00'], $calls);
-        $this->assertCount(1, $results);
-        $this->assertSame('37003-00', $results[0]['code']);
-    }
-
-    public function test_flatten_keeps_nested_services_and_skips_inactive_and_not_requestable_leaves(): void
-    {
-        $flat = ServiceSearch::flattenRequestable([
+        $manager = Mockery::mock(DictionaryManager::class);
+        $manager->shouldReceive('services')->andReturn(new ServiceCollection([
             [
-                'id' => 'group-1',
-                'code' => '37000',
-                'name' => 'Група',
+                'id' => 'group',
+                'code' => 'K41005',
+                'name' => 'Радіоізотопне дослідження',
+                'is_active' => true,
+                'request_allowed' => true,
                 'groups' => [],
                 'services' => [
-                    [
-                        'id' => 'svc-active',
-                        'code' => '37003-00',
-                        'name' => 'Активна',
-                        'is_active' => true,
-                        'request_allowed' => true,
-                    ],
-                    [
-                        'id' => 'svc-inactive',
-                        'code' => '37004-00',
-                        'name' => 'Неактивна',
-                        'is_active' => false,
-                        'request_allowed' => true,
-                    ],
-                    [
-                        'id' => 'svc-not-requestable',
-                        'code' => '37005-00',
-                        'name' => 'Заборонена в направленні',
-                        'is_active' => true,
-                        'request_allowed' => false,
-                    ],
+                    $this->service('allowed', '37003-00', 'Обстеження судин нижніх кінцівок'),
+                    $this->service('inactive', '37004-00', 'Обстеження неактивне', isActive: false),
+                    $this->service('not-allowed', '37005-00', 'Обстеження без направлення', isRequestAllowed: false),
                 ],
             ],
-        ]);
-
-        $this->assertSame(['svc-active'], array_column($flat, 'id'));
-    }
-
-    public function test_name_query_does_not_send_code(): void
-    {
-        $paramsSeen = [];
-        $fetch = static function (array $params) use (&$paramsSeen): array {
-            $paramsSeen = $params;
-
-            return [];
-        };
-
-        ServiceSearch::search('обстеж', $fetch);
-
-        $this->assertArrayHasKey('name', $paramsSeen);
-        $this->assertArrayNotHasKey('code', $paramsSeen);
-        $this->assertSame('обстеж', $paramsSeen['name']);
-    }
-
-    public function test_filter_by_query_needle_filters_out_unrelated_tree_nodes(): void
-    {
-        $mockTree = [
             [
-                'id' => 'group-palliative',
-                'code' => 'A59001',
-                'name' => 'Паліативна допомога',
-                'request_allowed' => true,
-                'services' => [
-                    [
-                        'id' => 'svc-insulin',
-                        'code' => '96200-06',
-                        'name' => 'Підшкірне введення фармакологічного засобу, інсулін',
-                        'is_active' => true,
-                        'request_allowed' => true,
-                    ],
-                    [
-                        'id' => 'svc-other',
-                        'code' => '30224-02',
-                        'name' => 'Черезшкірне дренування абсцесу',
-                        'is_active' => true,
-                        'request_allowed' => true,
-                    ],
-                ],
+                'id' => 'group-not-allowed',
+                'code' => 'LAB000',
+                'name' => 'Лабораторна діагностика',
+                'is_active' => true,
+                'request_allowed' => false,
+                'groups' => [],
+                'services' => [$this->service('nested', '96200-06', 'Введення засобу, інсулін')],
             ],
-        ];
-
-        $results = ServiceSearch::search('інсул', static fn(array $p): array => $mockTree);
-
-        $this->assertCount(1, $results);
-        $this->assertSame('96200-06', $results[0]['code']);
-        $this->assertNotContains('A59001', array_column($results, 'code'));
+        ]));
+        $this->instance(DictionaryManager::class, $manager);
     }
 
-    public function test_search_returns_empty_when_no_items_match_query(): void
+    public function test_group_is_found_by_its_code_and_name(): void
     {
-        $mockTree = [
-            [
-                'id' => 'group-palliative',
-                'code' => 'A59001',
-                'name' => 'Паліативна допомога',
-                'request_allowed' => true,
-            ],
+        $this->assertSame(['group'], $this->foundIds('k41005'));
+        $this->assertSame(['group'], $this->foundIds('радіоізотопне'));
+    }
+
+    public function test_service_is_found_by_a_part_of_its_code(): void
+    {
+        $this->assertSame(['allowed'], $this->foundIds(' 37003 '));
+    }
+
+    public function test_inactive_and_not_allowed_entries_are_left_out(): void
+    {
+        $this->assertSame(['allowed'], $this->foundIds('обстеження'));
+        $this->assertSame([], $this->foundIds('LAB000'));
+    }
+
+    public function test_every_searched_word_has_to_match_in_any_order(): void
+    {
+        $this->assertSame(['allowed'], $this->foundIds('кінцівок обстеження'));
+        $this->assertSame([], $this->foundIds('кінцівок інсулін'));
+    }
+
+    public function test_service_of_a_not_allowed_group_is_found(): void
+    {
+        $this->assertSame(['nested'], $this->foundIds('інсулін'));
+    }
+
+    public function test_blank_query_finds_nothing(): void
+    {
+        $this->assertSame([], $this->foundIds('   '));
+    }
+
+    /**
+     * @param  string  $query
+     * @return list<string>
+     */
+    private function foundIds(string $query): array
+    {
+        return array_column(ServiceSearch::search($query), 'id');
+    }
+
+    /**
+     * @param  string  $id
+     * @param  string  $code
+     * @param  string  $name
+     * @param  bool  $isActive
+     * @param  bool  $isRequestAllowed
+     * @return array<string, mixed>
+     */
+    private function service(string $id, string $code, string $name, bool $isActive = true, bool $isRequestAllowed = true): array
+    {
+        return [
+            'id' => $id,
+            'code' => $code,
+            'name' => $name,
+            'category' => 'procedure',
+            'is_active' => $isActive,
+            'request_allowed' => $isRequestAllowed,
         ];
-
-        $results = ServiceSearch::search('неіснуючапослуга999', static fn(array $p): array => $mockTree);
-
-        $this->assertSame([], $results);
     }
 }

@@ -20,112 +20,115 @@
         </legend>
 
         <div class="table-scroll">
-        <table class="table-input w-inherit">
-            <thead class="thead-input">
-                <tr>
-                    <th scope="col" class="th-input">{{ __('forms.date') }}</th>
-                    <th scope="col" class="th-input">{{ __('medical-events.code_and_name') }}</th>
-                    <th scope="col" class="th-input">{{ __('forms.action') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <template x-for="(previous, index) in modalClinicalImpression.previous">
+            <table class="table-input w-inherit">
+                <thead class="thead-input">
                     <tr>
-                        <td class="td-input" x-text="previous.ehealthInsertedAt || ''"></td>
-                        <td class="td-input" x-text="`${previous.codeCode} - ${dictionary[previous.codeCode]}`"></td>
-                        <td class="td-input">
-                            {{-- That all that is needed for the dropdown --}}
-                            <div
-                                x-data="{
-                                    openDropdown: false,
-                                    toggle() {
-                                        if (this.openDropdown) {
-                                            return this.close();
-                                        }
+                        <th scope="col" class="th-input">{{ __('forms.date') }}</th>
+                        <th scope="col" class="th-input">{{ __('medical-events.code_and_name') }}</th>
+                        <th scope="col" class="th-input">{{ __('forms.action') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template x-for="(previous, index) in modalClinicalImpression.previous">
+                        <tr>
+                            <td class="td-input" x-text="previous.ehealthInsertedAt || ''"></td>
+                            <td
+                                class="td-input"
+                                x-text="`${previous.codeCode} - ${dictionary[previous.codeCode]}`"
+                            ></td>
+                            <td class="td-input">
+                                {{-- That all that is needed for the dropdown --}}
+                                <div
+                                    x-data="{
+                                        openDropdown: false,
+                                        toggle() {
+                                            if (this.openDropdown) {
+                                                return this.close();
+                                            }
 
-                                        this.$refs.button.focus();
+                                            this.$refs.button.focus();
 
-                                        this.openDropdown = true;
-                                    },
-                                    close(focusAfter) {
-                                        if (! this.openDropdown) return;
+                                            this.openDropdown = true;
+                                        },
+                                        close(focusAfter) {
+                                            if (! this.openDropdown) return;
 
-                                        this.openDropdown = false;
+                                            this.openDropdown = false;
 
-                                        focusAfter && focusAfter.focus();
-                                    },
-                                }"
-                                @keydown.escape.prevent.stop="close($refs.button)"
-                                @focusin.window="! $refs.panel.contains($event.target) && close()"
-                                x-id="['dropdown-button']"
-                                class="relative"
-                            >
-                                {{-- Dropdown Button --}}
-                                <button
-                                    x-ref="button"
-                                    @click="toggle()"
-                                    :aria-expanded="openDropdown"
-                                    :aria-controls="$id('dropdown-button')"
-                                    type="button"
-                                    class="record-inner-action-btn"
+                                            focusAfter && focusAfter.focus();
+                                        },
+                                    }"
+                                    @keydown.escape.prevent.stop="close($refs.button)"
+                                    @focusin.window="! $refs.panel.contains($event.target) && close()"
+                                    x-id="['dropdown-button']"
+                                    class="relative"
                                 >
-                                    @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
-                                </button>
-
-                                {{-- Dropdown Panel --}}
-                                <div class="absolute left-1/2">
-                                    {{-- Center a dropdown panel --}}
-                                    <div
-                                        x-ref="panel"
-                                        x-show="openDropdown"
-                                        x-transition.origin.top.left
-                                        @click.outside="close($refs.button)"
-                                        :id="$id('dropdown-button')"
-                                        x-cloak
-                                        class="dropdown-panel relative -left-1/2!"
-                                        {{-- Center a dropdown panel --}}
+                                    {{-- Dropdown Button --}}
+                                    <button
+                                        x-ref="button"
+                                        @click="toggle()"
+                                        :aria-expanded="openDropdown"
+                                        :aria-controls="$id('dropdown-button')"
+                                        type="button"
+                                        class="record-inner-action-btn"
                                     >
-                                        <button
-                                            @click="
-                                                item = index;
-                                                modalPrevious = new Previous(previous);
-                                                newPrevious = false;
-                                                if ($wire.clinicalImpressions.length > 0) {
-                                                    searchResults = JSON.parse(
-                                                        JSON.stringify($wire.clinicalImpressions),
-                                                    );
-                                                    openModal = true;
-                                                } else {
-                                                    $wire.searchClinicalImpressions().then(() => {
+                                        @icon('edit-user-outline', 'svg-hover-action h-6 w-6')
+                                    </button>
+
+                                    {{-- Dropdown Panel --}}
+                                    <div class="absolute left-1/2">
+                                        {{-- Center a dropdown panel --}}
+                                        <div
+                                            x-ref="panel"
+                                            x-show="openDropdown"
+                                            x-transition.origin.top.left
+                                            @click.outside="close($refs.button)"
+                                            :id="$id('dropdown-button')"
+                                            x-cloak
+                                            class="dropdown-panel relative -left-1/2!"
+                                            {{-- Center a dropdown panel --}}
+                                        >
+                                            <button
+                                                @click="
+                                                    item = index;
+                                                    modalPrevious = new Previous(previous);
+                                                    newPrevious = false;
+                                                    if ($wire.clinicalImpressions.length > 0) {
                                                         searchResults = JSON.parse(
                                                             JSON.stringify($wire.clinicalImpressions),
                                                         );
                                                         openModal = true;
-                                                    });
-                                                }
-                                            "
-                                            class="dropdown-button"
-                                        >
-                                            {{ __('forms.edit') }}
-                                        </button>
+                                                    } else {
+                                                        $wire.searchClinicalImpressions().then(() => {
+                                                            searchResults = JSON.parse(
+                                                                JSON.stringify($wire.clinicalImpressions),
+                                                            );
+                                                            openModal = true;
+                                                        });
+                                                    }
+                                                "
+                                                class="dropdown-button"
+                                            >
+                                                {{ __('forms.edit') }}
+                                            </button>
 
-                                        <button
-                                            class="dropdown-button dropdown-delete"
-                                            @click.prevent="
-                                                modalClinicalImpression.previous.splice(index, 1);
-                                                close($refs.button);
-                                            "
-                                        >
-                                            {{ __('forms.delete') }}
-                                        </button>
+                                            <button
+                                                class="dropdown-button dropdown-delete"
+                                                @click.prevent="
+                                                    modalClinicalImpression.previous.splice(index, 1);
+                                                    close($refs.button);
+                                                "
+                                            >
+                                                {{ __('forms.delete') }}
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        </td>
-                    </tr>
-                </template>
-            </tbody>
-        </table>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
         </div>
 
         <div>
@@ -294,15 +297,17 @@
     </fieldset>
 </div>
 
-<script data-navigate-once>
-    /**
-     * Representation of the user's personal Previous
-     */
-    class Previous {
-        constructor(obj = null) {
-            if (obj) {
-                Object.assign(this, JSON.parse(JSON.stringify(obj)));
+@assets
+    <script>
+        /**
+         * Representation of the user's personal Previous
+         */
+        class Previous {
+            constructor(obj = null) {
+                if (obj) {
+                    Object.assign(this, JSON.parse(JSON.stringify(obj)));
+                }
             }
         }
-    }
-</script>
+    </script>
+@endassets

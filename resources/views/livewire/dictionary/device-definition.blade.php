@@ -131,8 +131,8 @@
             @if ($this->deviceDefinitions->count() > 0)
                 <div
                     class="mt-8 flow-root"
-                    wire:key="medical-devices-table-{{ $this->filterMedicalProgramId }}"
-                    data-program-id="{{ $this->filterMedicalProgramId }}"
+                    wire:key="medical-devices-table-{{ $appliedFilters['medical_program_id'] }}"
+                    data-program-id="{{ $appliedFilters['medical_program_id'] }}"
                     x-show="selectedProgramId === $el.dataset.programId"
                     x-data="{
                      openDetails: {},
@@ -293,14 +293,14 @@
                         @endif
                     </div>
                 </div>
-            @elseif (!empty($this->filterMedicalProgramId))
+            @elseif ($appliedFilters !== [])
                 <div
-                    class="mt-8 py-8 text-center"
-                    wire:key="medical-devices-empty-{{ $this->filterMedicalProgramId }}"
-                    data-program-id="{{ $this->filterMedicalProgramId }}"
+                    class="mt-8"
+                    wire:key="medical-devices-empty-{{ $appliedFilters['medical_program_id'] }}"
+                    data-program-id="{{ $appliedFilters['medical_program_id'] }}"
                     x-show="selectedProgramId === $el.dataset.programId"
                 >
-                    <p class="text-gray-500 dark:text-gray-400">{{ __('dictionaries.medical_device.no_results') }}</p>
+                    <x-nothing-found />
                 </div>
             @endif
         </div>

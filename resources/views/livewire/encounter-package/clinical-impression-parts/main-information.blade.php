@@ -11,7 +11,7 @@
                 id="clinicalImpressionAssessorEmployee"
                 options-expression="employeeListboxOptions($wire.assessorEmployees)"
                 :is-clearable="true"
-                :is-required="true"
+                required-when="true"
                 :placeholder="__('forms.select') . ' ' . mb_strtolower(__('medical-events.performer_employee')) . ' *'"
             />
         </div>
@@ -123,7 +123,7 @@
                 type="text"
                 name="description"
                 id="description"
-                class="input peer"
+                class="peer input"
                 placeholder=" "
                 autocomplete="off"
             />

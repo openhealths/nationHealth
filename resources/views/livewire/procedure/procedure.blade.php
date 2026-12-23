@@ -25,7 +25,7 @@
     <form
         class="form"
         x-data="{
-                modalProcedure: new Procedure(@js($this->form->procedure)),
+                modalProcedure: new StandaloneProcedure(@js($this->form->procedure)),
                 procedureEmployees: @js($procedureEmployees),
                 openServiceCatalog: false,
                 selectedServiceFromCatalog: null,
@@ -148,7 +148,7 @@
                                             data_get(
                                                 $this->dictionaries,
                                                 'procedure_focal_device_actions.' . data_get($focalDevice, 'actionCode'),
-                                                '—'
+                                                '—',
                                             )
                                         }}
                                     </div>
@@ -222,11 +222,11 @@
     <livewire:components.x-message :key="time()" />
 </section>
 
-<script>
+<script data-navigate-once>
     /**
      * Representation of the user's personal procedure
      */
-    class Procedure {
+    class StandaloneProcedure {
         constructor(obj = null) {
             const now = new Date();
             const startTime = new Date(now.getTime() - 15 * 60 * 1000);

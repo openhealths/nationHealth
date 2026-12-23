@@ -133,7 +133,7 @@ class EncounterMapper implements FhirMapperContract
             ];
 
             if (!empty($diagnosis['rank'])) {
-                $item['rank'] = $diagnosis['rank'];
+                $item['rank'] = (int) $diagnosis['rank'];
             }
 
             $result['diagnoses'][] = $item;
@@ -274,7 +274,7 @@ class EncounterMapper implements FhirMapperContract
             'diagnoses' => array_map(
                 static fn(array $diagnosis) => [
                     'roleCode' => data_get($diagnosis, 'role.coding.0.code'),
-                    'rank' => data_get($diagnosis, 'rank', ''),
+                    'rank' => (string) data_get($diagnosis, 'rank'),
                 ],
                 data_get($data, 'diagnoses', []),
             ),
