@@ -148,7 +148,13 @@
                     </p>
                     <p>
                         <span class="font-semibold">{{ __('dictionaries.mr_blank_type') }}:</span>
-                        <span x-text="selectedProgram.mr_blank_type"></span>
+                        <span
+                            x-text="
+                                selectedProgram.mr_blank_type
+                                    ? dictionaries.MR_BLANK_TYPES[selectedProgram.mr_blank_type]
+                                    : '-'
+                            "
+                        ></span>
                     </p>
                     <p>
                         <span class="font-semibold">

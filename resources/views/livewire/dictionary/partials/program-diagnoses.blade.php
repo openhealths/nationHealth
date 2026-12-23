@@ -81,7 +81,7 @@
         <span x-show="! restricted">{{ __('dictionaries.program_diagnoses.unrestricted') }}</span>
         <button
             type="button"
-            class="text-blue-600 hover:underline dark:text-blue-400"
+            class="cursor-pointer text-blue-600 hover:underline dark:text-blue-400"
             x-show="restricted"
             @click="toggle()"
         >

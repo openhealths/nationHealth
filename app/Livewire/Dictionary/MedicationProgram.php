@@ -27,7 +27,8 @@ class MedicationProgram extends Component
     public array $dictionaryNames = [
         'SPECIALITY_TYPE',
         'FUNDING_SOURCE',
-        'eHealth/clinical_impression_patient_categories'
+        'MR_BLANK_TYPES',
+        'eHealth/clinical_impression_patient_categories',
     ];
 
     public function mount(LegalEntity $legalEntity): void

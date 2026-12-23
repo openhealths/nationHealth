@@ -25,46 +25,153 @@
                     <p class="text-error">{{ $message }}</p>
                 @enderror
             </div>
-            <div class="form-group group md:col-span-2">
-                <label for="encounterEPrescriptionSearch" class="label">
-                    {{ __('encounters.eprescription.medication_search') }} *
-                </label>
-                <div class="flex items-center gap-4">
-                    <input
-                        type="text"
-                        id="encounterEPrescriptionSearch"
-                        class="peer input w-full"
-                        placeholder="{{ __('encounters.eprescription.medication_search_placeholder') }}"
-                        wire:model="encounterEPrescriptionSearchQuery"
-                        wire:keydown.enter.prevent="searchEncounterEPrescriptionMedications"
-                    />
+            <div x-data="{ showFilter: false }" class="md:col-span-2">
+                <div class="form-group group">
+                    <label for="encounterEPrescriptionSearch" class="label">
+                        {{ __('encounters.eprescription.medication_search') }} *
+                    </label>
+                    <div class="flex items-center gap-4">
+                        <input
+                            type="text"
+                            id="encounterEPrescriptionSearch"
+                            class="peer input w-full"
+                            placeholder="{{ __('encounters.eprescription.medication_search_placeholder') }}"
+                            wire:model="encounterEPrescriptionSearchQuery"
+                            wire:keydown.enter.prevent="searchEncounterEPrescriptionMedications"
+                        />
+                        <button
+                            type="button"
+                            class="button-primary shrink-0"
+                            wire:click="searchEncounterEPrescriptionMedications"
+                            wire:loading.attr="disabled"
+                            wire:target="searchEncounterEPrescriptionMedications"
+                        >
+                            {{ __('forms.search') }}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex flex-wrap gap-2">
                     <button
                         type="button"
-                        class="button-primary shrink-0"
-                        wire:click="searchEncounterEPrescriptionMedications"
-                        wire:loading.attr="disabled"
-                        wire:target="searchEncounterEPrescriptionMedications"
+                        class="button-primary-outline-red"
+                        wire:click="resetEncounterEPrescriptionSearch"
                     >
-                        {{ __('forms.search') }}
+                        {{ __('forms.reset_all_filters') }}
                     </button>
+                    <x-buttons.additional-filters @click="showFilter = ! showFilter" />
+                </div>
+
+                <div x-cloak x-show="showFilter" x-transition class="form-row-2 mt-6">
+                    <div class="form-group group">
+                        <label for="encounterEPrescriptionFilterInnmName" class="label">
+                            {{ __('dictionaries.drug_list.inn_name') }}
+                        </label>
+                        <input
+                            type="text"
+                            id="encounterEPrescriptionFilterInnmName"
+                            class="peer input w-full"
+                            autocomplete="off"
+                            wire:model="encounterEPrescriptionFilters.innm_name"
+                            wire:keydown.enter.prevent="searchEncounterEPrescriptionMedications"
+                        />
+                    </div>
+                    <div class="form-group group">
+                        <label for="encounterEPrescriptionFilterForm" class="label">
+                            {{ __('dictionaries.drug_list.dosage_form') }}
+                        </label>
+                        <select
+                            id="encounterEPrescriptionFilterForm"
+                            class="input-select peer w-full"
+                            wire:model="encounterEPrescriptionFilters.innm_dosage_form"
+                        >
+                            <option value="">{{ __('forms.select') }}</option>
+                            @foreach ($this->encounterEPrescriptionFilterOptions['MEDICATION_FORM'] ?? [] as $code => $name)
+                                <option value="{{ $code }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group group">
+                        <label for="encounterEPrescriptionFilterAtcCode" class="label">
+                            {{ __('dictionaries.drug_list.medication_code_atc') }}
+                        </label>
+                        <select
+                            id="encounterEPrescriptionFilterAtcCode"
+                            class="input-select peer w-full"
+                            wire:model="encounterEPrescriptionFilters.medication_code_atc"
+                        >
+                            <option value="">{{ __('forms.select') }}</option>
+                            @foreach (config('ehealth.medications_atc_code') as $code)
+                                <option value="{{ $code }}">
+                                    {{ preg_match('/\p{Cyrillic}/u', $code) ? __('dictionaries.drug_list.atc_code_in_cyrillic', ['code' => $code]) : $code }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group group">
+                        <label for="encounterEPrescriptionFilterBlankType" class="label">
+                            {{ __('dictionaries.mr_blank_type') }}
+                        </label>
+                        <select
+                            id="encounterEPrescriptionFilterBlankType"
+                            class="input-select peer w-full"
+                            wire:model="encounterEPrescriptionFilters.mr_blank_type"
+                        >
+                            <option value="">{{ __('forms.select') }}</option>
+                            @foreach ($this->encounterEPrescriptionFilterOptions['MR_BLANK_TYPES'] ?? [] as $code => $name)
+                                <option value="{{ $code }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
             </div>
             @if ($encounterEPrescriptionSearchResults !== [])
-                <div class="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-gray-200 p-3 md:col-span-2 dark:border-gray-600 dark:bg-gray-900/40">
-                    @foreach ($encounterEPrescriptionSearchResults as $drug)
-                        <button
-                            type="button"
-                            wire:click="selectEncounterEPrescriptionMedication('{{ $drug['id'] }}')"
-                            class="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-left text-sm transition-colors hover:border-blue-300 hover:bg-blue-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:border-blue-400 dark:hover:bg-gray-700"
-                        >
-                            <div class="font-medium text-gray-900 dark:text-gray-100">
-                                {{ $drug['name'] ?: __('care-plan.medication') }}
+                <div class="space-y-3 md:col-span-2">
+                    <div
+                        class="max-h-96 space-y-2 overflow-y-auto rounded-lg border border-gray-200 p-3 dark:border-gray-600 dark:bg-gray-900/40"
+                        wire:key="eprescription-search-page-{{ $encounterEPrescriptionSearchPage }}"
+                    >
+                        @foreach ($encounterEPrescriptionSearchResults as $drug)
+                            <div
+                                class="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800"
+                                wire:key="eprescription-drug-{{ $drug['id'] }}"
+                            >
+                                <p class="mb-2 font-medium text-gray-900 dark:text-gray-100">{{ $drug['name'] }}</p>
+                                @include('livewire.encounter-package.parts.encounter-eprescription-drug-details')
+                                <button
+                                    type="button"
+                                    class="button-primary mt-3"
+                                    wire:click="selectEncounterEPrescriptionMedication('{{ $drug['id'] }}')"
+                                >
+                                    {{ __('forms.select') }}
+                                </button>
                             </div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400">
-                                {{ __('encounters.eprescription.innm') }}: {{ $drug['innm_name'] ?: '-' }} · {{ __('encounters.eprescription.dosage_form') }}: {{ $drug['innm_dosage_form'] ? $this->encounterEPrescriptionDictionaries['MEDICATION_FORM'][$drug['innm_dosage_form']] : '-' }}
-                            </div>
-                        </button>
-                    @endforeach
+                        @endforeach
+                    </div>
+
+                    @if ($encounterEPrescriptionSearchTotalPages > 1)
+                        <div class="flex flex-wrap items-center justify-center gap-2">
+                            <button
+                                type="button"
+                                class="button-minor text-sm"
+                                wire:click="goToEncounterEPrescriptionSearchPage({{ $encounterEPrescriptionSearchPage - 1 }})"
+                                @disabled($encounterEPrescriptionSearchPage <= 1)
+                            >
+                                {{ __('pagination.previous') }}
+                            </button>
+                            <span class="text-sm text-gray-600 dark:text-gray-300">
+                                {{ $encounterEPrescriptionSearchPage }} / {{ $encounterEPrescriptionSearchTotalPages }}
+                            </span>
+                            <button
+                                type="button"
+                                class="button-minor text-sm"
+                                wire:click="goToEncounterEPrescriptionSearchPage({{ $encounterEPrescriptionSearchPage + 1 }})"
+                                @disabled($encounterEPrescriptionSearchPage >= $encounterEPrescriptionSearchTotalPages)
+                            >
+                                {{ __('pagination.next') }}
+                            </button>
+                        </div>
+                    @endif
                 </div>
             @elseif ($encounterEPrescriptionNothingFound)
                 <p class="text-sm text-gray-500 md:col-span-2 dark:text-gray-400">{{ __('forms.nothing_found') }}</p>

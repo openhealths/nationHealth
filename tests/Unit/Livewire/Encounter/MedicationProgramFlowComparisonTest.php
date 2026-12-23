@@ -119,7 +119,7 @@ class MedicationProgramFlowComparisonTest extends TestCase
                 'name' => 'Synthetic brand',
                 'form' => 'SOLUTION',
                 'ingredients' => [['name' => 'Metformin', 'dosage' => ['denumerator_unit' => 'ML']]],
-            ]]], JSON_THROW_ON_ERROR))));
+            ]]], JSON_THROW_ON_ERROR)), static fn(EHealthResponse $response): array => $response->getData()));
         $component = new EncounterMedicationProgramHarness();
         $component->encounterEPrescriptionSearchQuery = 'Metformin';
 
