@@ -25,10 +25,10 @@ use App\Services\Dictionary\Dictionaries\MedicalProgramDictionary;
 use App\Services\Dictionary\Dictionaries\RuleEngineRuleDictionary;
 use App\Services\Dictionary\Dictionaries\ServiceDictionary;
 use Exception;
-use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 
 /**
  * Dictionary Manager for handling multiple dictionary sources.
@@ -155,7 +155,7 @@ class DictionaryManager
 
         // A failed details fetch keeps the previous details, which may miss the rules added to the list since
         return RuleEngineRuleCollection::make(
-            $rules->map(static fn (array $rule) => array_merge($rule, ['details' => $details[data_get($rule, 'code.code')] ?? null]))
+            $rules->map(static fn(array $rule) => array_merge($rule, ['details' => $details[data_get($rule, 'code.code')] ?? null])),
         );
     }
 
@@ -186,7 +186,8 @@ class DictionaryManager
                     return collect($staleData);
                 }
 
-                if ($staleData !== null) {
+                // The daily schedule has no user token, so these dictionaries are refreshed by the first request of the day
+                if ($staleData !== null && !$dictionary instanceof RequiresAuthentication) {
                     $this->triggerBackgroundRefresh($dictionary);
 
                     return collect($staleData);
@@ -203,8 +204,12 @@ class DictionaryManager
                 Cache::put($freshKey, true, now()->endOfDay());
 
                 if ($totalPages > 1) {
+                    $token = $dictionary instanceof RequiresAuthentication
+                        ? session()->get(config('ehealth.api.oauth.bearer_token'))
+                        : null;
+
                     for ($page = 2; $page <= $totalPages; $page++) {
-                        UpdateDictionaryCache::dispatch($dictionary->getKey(), $page)
+                        UpdateDictionaryCache::dispatch($dictionary->getKey(), $page, $token)
                             ->delay(now()->addSeconds($page * 2));
                     }
                 }
@@ -223,22 +228,18 @@ class DictionaryManager
     }
 
     /**
-     * Trigger background refresh for dictionary without blocking current request.
+     * Trigger background refresh of a dictionary that needs no user token, without blocking current request.
      *
      * @param  DictionaryInterface  $dictionary
      */
     private function triggerBackgroundRefresh(DictionaryInterface $dictionary): void
     {
         try {
-            $token = $dictionary instanceof RequiresAuthentication
-                ? session()->get(config('ehealth.api.oauth.bearer_token'))
-                : null;
-
-            UpdateDictionaryCache::dispatch($dictionary->getKey(), 1, $token);
+            UpdateDictionaryCache::dispatch($dictionary->getKey());
         } catch (Exception $exception) {
             Log::error("Failed to trigger background refresh", [
                 'dictionary' => $dictionary->getKey(),
-                'error' => $exception->getMessage()
+                'error' => $exception->getMessage(),
             ]);
         }
     }

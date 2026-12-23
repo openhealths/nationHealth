@@ -154,12 +154,12 @@ class DrugList extends Component
         ];
 
         // Filters
-        if (!empty($this->filterInnmDosageName)) {
-            $filters['innm_dosage_name'] = $this->filterInnmDosageName;
+        if (filled($this->filterInnmDosageName)) {
+            $filters['innm_dosage_name'] = trim($this->filterInnmDosageName);
         }
 
-        if (!empty($this->filterInnmName)) {
-            $filters['innm_name'] = $this->filterInnmName;
+        if (filled($this->filterInnmName)) {
+            $filters['innm_name'] = trim($this->filterInnmName);
         }
 
         if (!empty($this->filterInnmDosageForm)) {

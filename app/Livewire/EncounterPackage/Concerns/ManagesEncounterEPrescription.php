@@ -53,6 +53,32 @@ trait ManagesEncounterEPrescription
 
     public string $encounterEPrescriptionSearchQuery = '';
 
+    /**
+     * Additional filters of the medication search, by query parameter of the drug list.
+     *
+     * @var array<string, string>
+     */
+    public array $encounterEPrescriptionFilters = [
+        'innm_name' => '',
+        'innm_dosage_form' => '',
+        'medication_code_atc' => '',
+        'mr_blank_type' => '',
+    ];
+
+    /**
+     * Filters of the last search, so that its pages do not depend on later edits of the search fields.
+     *
+     * @var array<string, string>
+     */
+    #[Locked]
+    public array $encounterEPrescriptionAppliedFilters = [];
+
+    #[Locked]
+    public int $encounterEPrescriptionSearchPage = 1;
+
+    #[Locked]
+    public int $encounterEPrescriptionSearchTotalPages = 1;
+
     /** @var list<array<string, mixed>> */
     public array $encounterEPrescriptionSearchResults = [];
 
@@ -62,7 +88,20 @@ trait ManagesEncounterEPrescription
     public bool $encounterEPrescriptionNothingFound = false;
 
     /**
-     * Wording of the drug form and unit codes shown by the form.
+     * Active values offered by the additional filters of the medication search.
+     *
+     * @return array
+     */
+    #[Computed]
+    public function encounterEPrescriptionFilterOptions(): array
+    {
+        return dictionary()->basics()
+            ->getMultipleFormatted(['MEDICATION_FORM', 'MR_BLANK_TYPES'])
+            ->toArray();
+    }
+
+    /**
+     * Wording of the drug form, unit and prescription form type codes shown by the form.
      *
      * @return array
      */
@@ -70,7 +109,7 @@ trait ManagesEncounterEPrescription
     public function encounterEPrescriptionDictionaries(): array
     {
         return dictionary()->basics()
-            ->getMultipleFormatted(['MEDICATION_FORM', 'MEDICATION_UNIT'], onlyActive: false)
+            ->getMultipleFormatted(['MEDICATION_FORM', 'MEDICATION_UNIT', 'MR_BLANK_TYPES'], onlyActive: false)
             ->toArray();
     }
 
@@ -142,11 +181,8 @@ trait ManagesEncounterEPrescription
             'inform_with' => $this->encounterEPrescriptionAuthMethods[0]['value'] ?? '',
         ];
 
-        $this->encounterEPrescriptionSearchQuery = '';
-        $this->encounterEPrescriptionSearchResults = [];
-        $this->encounterEPrescriptionNothingFound = false;
+        $this->resetEncounterEPrescriptionSearch();
         $this->encounterEPrescriptionSelectedMedication = null;
-        $this->encounterEPrescriptionWarningMessage = '';
         $this->resetEncounterEPrescriptionValidation();
         $this->showEncounterEPrescriptionDrawer = true;
     }
@@ -188,30 +224,88 @@ trait ManagesEncounterEPrescription
         }
     }
 
+    /**
+     * Search the drug list of the selected program by the drug name and the additional filters.
+     *
+     * @return void
+     */
     public function searchEncounterEPrescriptionMedications(): void
     {
-        $selectedProgramId = MedicationProgramPicker::resolve($this->encounterEPrescriptionForm['program_id'] ?? null);
         $this->encounterEPrescriptionNothingFound = false;
 
         $query = trim($this->encounterEPrescriptionSearchQuery);
-        if (mb_strlen($query) < 3) {
+        $additionalFilters = array_filter([
+            'innm_name' => trim($this->encounterEPrescriptionFilters['innm_name'] ?? ''),
+            'innm_dosage_form' => $this->encounterEPrescriptionFilters['innm_dosage_form'] ?? '',
+            'medication_code_atc' => $this->encounterEPrescriptionFilters['medication_code_atc'] ?? '',
+            'mr_blank_type' => $this->encounterEPrescriptionFilters['mr_blank_type'] ?? '',
+        ], filled(...));
+
+        // The name may be left out only when an additional filter narrows the list
+        if (mb_strlen($query) < 3 && ($query !== '' || $additionalFilters === [])) {
             $this->encounterEPrescriptionSearchResults = [];
             $this->encounterEPrescriptionWarningMessage = __('Введіть щонайменше 3 символи для пошуку лікарського засобу.');
 
             return;
         }
 
-        $filters = [
-            'innm_dosage_name' => $query,
-            'page' => 1,
-            'page_size' => 20,
+        $this->encounterEPrescriptionAppliedFilters = [
+            ...($query !== '' ? ['innm_dosage_name' => $query] : []),
+            ...$additionalFilters,
+            'medical_program_id' => MedicationProgramPicker::resolve($this->encounterEPrescriptionForm['program_id'] ?? null),
         ];
+        $this->loadEncounterEPrescriptionMedications(1);
+    }
 
-        $filters['medical_program_id'] = $selectedProgramId;
+    /**
+     * Show another page of the last medication search.
+     *
+     * @param  int  $page
+     * @return void
+     */
+    public function goToEncounterEPrescriptionSearchPage(int $page): void
+    {
+        if ($this->encounterEPrescriptionAppliedFilters === []) {
+            return;
+        }
 
+        $this->loadEncounterEPrescriptionMedications(max(1, $page));
+    }
+
+    /**
+     * Clear the medication search with its additional filters and results.
+     *
+     * @return void
+     */
+    public function resetEncounterEPrescriptionSearch(): void
+    {
+        $this->reset(
+            'encounterEPrescriptionSearchQuery',
+            'encounterEPrescriptionFilters',
+            'encounterEPrescriptionAppliedFilters',
+            'encounterEPrescriptionSearchPage',
+            'encounterEPrescriptionSearchTotalPages',
+            'encounterEPrescriptionSearchResults',
+            'encounterEPrescriptionNothingFound',
+            'encounterEPrescriptionWarningMessage',
+        );
+    }
+
+    /**
+     * Load a page of drugs that match the filters of the last search.
+     *
+     * @param  int  $page
+     * @return void
+     */
+    protected function loadEncounterEPrescriptionMedications(int $page): void
+    {
         try {
-            $response = EHealth::drug()->getMany($filters)->getData();
-            $this->encounterEPrescriptionSearchResults = collect(is_array($response) ? $response : [])
+            $response = EHealth::drug()->getMany([
+                ...$this->encounterEPrescriptionAppliedFilters,
+                'page' => $page,
+                'page_size' => 20,
+            ]);
+            $this->encounterEPrescriptionSearchResults = collect($response->validate())
                 ->map(static function (array $drug): array {
                     return [
                         'id' => (string) ($drug['id'] ?? ''),
@@ -220,11 +314,21 @@ trait ManagesEncounterEPrescription
                         'innm_dosage_form' => (string) ($drug['form'] ?? $drug['innm_dosage_form'] ?? ''),
                         'ingredients' => is_array($drug['ingredients'] ?? null) ? $drug['ingredients'] : [],
                         'packages' => is_array($drug['packages'] ?? null) ? $drug['packages'] : [],
+                        'mr_blank_type' => $drug['mr_blank_type'] ?? null,
+                        'dosage_form_is_dosed' => $drug['dosage_form_is_dosed'] ?? null,
+                        'daily_dosage' => $drug['daily_dosage'] ?? null,
+                        // The drug's own program limit comes first, its packages repeat it when the drug has none
+                        'max_daily_dosage' => collect($drug['program_medications'] ?? [])
+                            ->concat(collect($drug['packages'] ?? [])->pluck('program_medications')->collapse())
+                            ->whereNotNull('max_daily_dosage')
+                            ->value('max_daily_dosage'),
                     ];
                 })
                 ->filter(static fn(array $drug): bool => $drug['id'] !== '')
                 ->values()
                 ->all();
+            $this->encounterEPrescriptionSearchPage = $page;
+            $this->encounterEPrescriptionSearchTotalPages = $response->getPaging()['total_pages'] ?? 1;
             $this->encounterEPrescriptionNothingFound = $this->encounterEPrescriptionSearchResults === [];
             $this->encounterEPrescriptionWarningMessage = '';
         } catch (Throwable $exception) {
@@ -265,9 +369,7 @@ trait ManagesEncounterEPrescription
         }
 
         // Hide the result list after pick — selected row styling was unreadable in dark mode
-        $this->encounterEPrescriptionSearchQuery = '';
-        $this->encounterEPrescriptionSearchResults = [];
-        $this->encounterEPrescriptionWarningMessage = '';
+        $this->resetEncounterEPrescriptionSearch();
     }
 
     public function updatedEncounterEPrescriptionFormProgramId(): void
