@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Preperson\Forms;
 
+use App\Core\Arr;
 use App\Core\BaseForm;
 use App\Enums\Preperson\Reason;
+use App\Models\Preperson;
 use App\Rules\InDictionary;
 use App\Rules\NameFields;
 use App\Rules\PhoneNumber;
@@ -29,6 +31,45 @@ class PrepersonForm extends BaseForm
     ];
 
     public ?string $deathDate = null;
+
+    /**
+     * Fill in the editable fields from the saved record of a registered preperson.
+     *
+     * @param  Preperson  $preperson
+     * @return void
+     */
+    public function fillFromPreperson(Preperson $preperson): void
+    {
+        $person = Arr::only(
+            Arr::toCamelCase($preperson->toArray()),
+            ['uuid', 'firstName', 'lastName', 'secondName', 'birthDate', 'gender', 'emergencyContact'],
+        );
+
+        if (!empty($person['birthDate'])) {
+            $person['birthDate'] = convertToAppDateFormat($person['birthDate']);
+        }
+
+        // keep the phones row the emergency-contact inputs bind to even when no contact was stored
+        $person['emergencyContact'] ??= [];
+        $person['emergencyContact']['phones'] ??= [['type' => null, 'number' => null]];
+
+        $this->person = $person;
+        // the reason is never edited here, but it drives the "newborn requires a contact person" update rule
+        $this->reasonContext['reason'] = $preperson->reasonContext['reason'] ?? '';
+    }
+
+    /**
+     * Messages for the fields that are optional, but can't be cleared once they are registered.
+     *
+     * @return array
+     */
+    public function messages(): array
+    {
+        return array_fill_keys(
+            ['person.firstName.required', 'person.lastName.required', 'person.birthDate.required'],
+            __('preperson.messages.registered_field_not_clearable'),
+        );
+    }
 
     /**
      * Validation rules for creating an unidentified patient (preperson).
@@ -98,19 +139,35 @@ class PrepersonForm extends BaseForm
     /**
      * Validation rules for updating a registered preperson.
      * Covers every editable field of the record except note (derived from the reason) and status (system-managed).
+     * Of the registered values only the second name and the contact's second name can be cleared.
      *
+     * @param  Preperson  $preperson
      * @return array
      */
-    public function rulesForUpdate(): array
+    public function rulesForUpdate(Preperson $preperson): array
     {
         $emergencyContactRequired = $this->hasEmergencyContactData()
+            || filled($preperson->emergencyContact)
             || ($this->reasonContext['reason'] ?? null) === Reason::NEWBORN_WITHOUT_CERTIFICATE->value;
 
         return [
-            'person.firstName' => ['nullable', new NameFields()],
-            'person.lastName' => ['nullable', new NameFields()],
+            'person.firstName' => [
+                'nullable',
+                Rule::requiredIf(filled($preperson->firstName)),
+                new NameFields(),
+            ],
+            'person.lastName' => [
+                'nullable',
+                Rule::requiredIf(filled($preperson->lastName)),
+                new NameFields(),
+            ],
             'person.secondName' => ['nullable', new NameFields()],
-            'person.birthDate' => ['nullable', 'date_format:' . config('app.date_format'), 'before_or_equal:today'],
+            'person.birthDate' => [
+                'nullable',
+                Rule::requiredIf(filled($preperson->birthDate)),
+                'date_format:' . config('app.date_format'),
+                'before_or_equal:today',
+            ],
             'person.gender' => ['required', 'string', new InDictionary('GENDER')],
             'person.emergencyContact.firstName' => [
                 Rule::requiredIf($emergencyContactRequired),

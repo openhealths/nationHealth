@@ -9,7 +9,9 @@
     <div class="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-hidden overflow-y-auto rounded-lg border border-gray-200 bg-white p-8 shadow-xl dark:border-gray-700 dark:bg-gray-800">
         <div class="mb-6">
             <h2 class="text-2xl font-bold text-gray-900 dark:text-white">{{ __('patients.edit_data') }}</h2>
-            <p class="mt-1 text-sm font-semibold text-gray-500 dark:text-gray-400">ID {{ $form->person['uuid'] }}</p>
+            <p class="mt-1 text-sm font-semibold text-gray-500 dark:text-gray-400">
+                {{ __('forms.ehealth_id') }} {{ $form->person['uuid'] }}
+            </p>
         </div>
 
         <div class="space-y-6">
@@ -29,6 +31,12 @@
                             class="w-full border-0 bg-transparent p-0 text-gray-900 placeholder-gray-300 focus:ring-0 focus:outline-none dark:text-white"
                             placeholder="-"
                         />
+                        <p
+                            x-show="editErrors['form.person.firstName']"
+                            x-text="editErrors['form.person.firstName']?.[0]"
+                            class="text-error"
+                            x-cloak
+                        ></p>
                     </div>
                     <div class="relative border-b border-gray-300 pb-1 dark:border-gray-600">
                         <label for="editLastName" class="block text-xs font-medium text-gray-400">
@@ -41,6 +49,12 @@
                             class="w-full border-0 bg-transparent p-0 text-gray-900 placeholder-gray-300 focus:ring-0 focus:outline-none dark:text-white"
                             placeholder="-"
                         />
+                        <p
+                            x-show="editErrors['form.person.lastName']"
+                            x-text="editErrors['form.person.lastName']?.[0]"
+                            class="text-error"
+                            x-cloak
+                        ></p>
                     </div>
                     <div class="relative border-b border-gray-300 pb-1 dark:border-gray-600">
                         <label for="editSecondName" class="block text-xs font-medium text-gray-400">
@@ -53,6 +67,12 @@
                             class="w-full border-0 bg-transparent p-0 text-gray-900 placeholder-gray-300 focus:ring-0 focus:outline-none dark:text-white"
                             placeholder="-"
                         />
+                        <p
+                            x-show="editErrors['form.person.secondName']"
+                            x-text="editErrors['form.person.secondName']?.[0]"
+                            class="text-error"
+                            x-cloak
+                        ></p>
                     </div>
                     <div class="relative border-b border-gray-300 pb-1 dark:border-gray-600">
                         <label for="editGender" class="block text-xs font-medium text-gray-400">
@@ -68,6 +88,12 @@
                                 <option value="{{ $key }}">{{ $label }}</option>
                             @endforeach
                         </select>
+                        <p
+                            x-show="editErrors['form.person.gender']"
+                            x-text="editErrors['form.person.gender']?.[0]"
+                            class="text-error"
+                            x-cloak
+                        ></p>
                     </div>
                     <div class="relative flex items-end gap-2 border-b border-gray-300 pb-1 dark:border-gray-600">
                         <div class="grow">
@@ -85,6 +111,12 @@
                                     autocomplete="off"
                                 />
                             </div>
+                            <p
+                                x-show="editErrors['form.person.birthDate']"
+                                x-text="editErrors['form.person.birthDate']?.[0]"
+                                class="text-error"
+                                x-cloak
+                            ></p>
                         </div>
                     </div>
                 </div>
@@ -106,6 +138,12 @@
                             class="w-full border-0 bg-transparent p-0 text-gray-900 placeholder-gray-300 focus:ring-0 focus:outline-none dark:text-white"
                             placeholder="-"
                         />
+                        <p
+                            x-show="editErrors['form.person.emergencyContact.firstName']"
+                            x-text="editErrors['form.person.emergencyContact.firstName']?.[0]"
+                            class="text-error"
+                            x-cloak
+                        ></p>
                     </div>
                     <div class="relative border-b border-gray-300 pb-1 dark:border-gray-600">
                         <label for="editContactLastName" class="block text-xs font-medium text-gray-400">
@@ -118,6 +156,12 @@
                             class="w-full border-0 bg-transparent p-0 text-gray-900 placeholder-gray-300 focus:ring-0 focus:outline-none dark:text-white"
                             placeholder="-"
                         />
+                        <p
+                            x-show="editErrors['form.person.emergencyContact.lastName']"
+                            x-text="editErrors['form.person.emergencyContact.lastName']?.[0]"
+                            class="text-error"
+                            x-cloak
+                        ></p>
                     </div>
                     <div class="relative border-b border-gray-300 pb-1 dark:border-gray-600">
                         <label for="editContactSecondName" class="block text-xs font-medium text-gray-400">
@@ -130,6 +174,12 @@
                             class="w-full border-0 bg-transparent p-0 text-gray-900 placeholder-gray-300 focus:ring-0 focus:outline-none dark:text-white"
                             placeholder="-"
                         />
+                        <p
+                            x-show="editErrors['form.person.emergencyContact.secondName']"
+                            x-text="editErrors['form.person.emergencyContact.secondName']?.[0]"
+                            class="text-error"
+                            x-cloak
+                        ></p>
                     </div>
                     <div class="relative border-b border-gray-300 pb-1 dark:border-gray-600">
                         <label for="editContactPhoneType" class="block text-xs font-medium text-gray-400">
@@ -145,6 +195,12 @@
                                 <option value="{{ $key }}">{{ $label }}</option>
                             @endforeach
                         </select>
+                        <p
+                            x-show="editErrors['form.person.emergencyContact.phones.0.type']"
+                            x-text="editErrors['form.person.emergencyContact.phones.0.type']?.[0]"
+                            class="text-error"
+                            x-cloak
+                        ></p>
                     </div>
                     <div class="relative flex items-end gap-2 border-b border-gray-300 pb-1 dark:border-gray-600">
                         <div class="grow">
@@ -162,6 +218,12 @@
                                     placeholder="-"
                                 />
                             </div>
+                            <p
+                                x-show="editErrors['form.person.emergencyContact.phones.0.number']"
+                                x-text="editErrors['form.person.emergencyContact.phones.0.number']?.[0]"
+                                class="text-error"
+                                x-cloak
+                            ></p>
                         </div>
                     </div>
                 </div>

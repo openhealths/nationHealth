@@ -113,7 +113,7 @@ class Preperson extends Request
     {
         return [
             'uuid' => ['required', 'uuid'],
-            'external_id' => ['required', 'string', 'regex:/^[0-9]{8,10}\.[0-9]{8,10}\.[0-9]{1,10}$/'],
+            'external_id' => ['required', 'string'],
             'first_name' => ['nullable', 'string'],
             'last_name' => ['nullable', 'string'],
             'second_name' => ['nullable', 'string'],
