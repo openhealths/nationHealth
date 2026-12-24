@@ -42,7 +42,7 @@
                         </a>
 
                         @can('create', PersonRequest::class)
-                            <button type="submit" wire:click.prevent="openAuthMethodModal" class="button-primary">
+                            <button type="button" wire:click="openAuthMethodModal" class="button-primary">
                                 {{ __('forms.update_data') }}
                             </button>
                         @endcan
@@ -50,18 +50,14 @@
                         @can('create', PersonRequest::class)
                             <div x-show="patientType === 'person'" class="flex flex-wrap items-center gap-4" x-cloak>
                                 <button
-                                    type="submit"
-                                    wire:click.prevent="createLocally"
+                                    type="button"
+                                    wire:click="createLocally"
                                     class="button-primary-outline flex items-center gap-2"
                                 >
                                     @icon('archive', 'w-4 h-4')
                                     {{ __('forms.save') }}
                                 </button>
-                                <button
-                                    type="submit"
-                                    wire:click.prevent="openInformationMessageModal"
-                                    class="button-primary"
-                                >
+                                <button type="button" wire:click="openInformationMessageModal" class="button-primary">
                                     {{ __('forms.create') }}
                                 </button>
                             </div>
@@ -73,7 +69,7 @@
 
     @elseif ($viewState === 'new')
         <section class="section-form shift-content">
-            <form class="form">
+            <form class="form" @submit.prevent>
                 @include('livewire.person.parts.sign')
             </form>
         </section>

@@ -58,25 +58,25 @@ class DeclarationForm extends BaseForm
                 'required',
                 'uuid',
                 Rule::exists('persons', 'uuid')
-                    ->where(fn (QueryBuilder $query) => $query->whereNot('verification_status', 'NOT_VERIFIED')),
+                    ->where(fn(QueryBuilder $query) => $query->whereNot('verification_status', 'NOT_VERIFIED')),
                 // Match with age and document type
-                $this->validateDocumentTypeForPatientAge()
+                $this->validateDocumentTypeForPatientAge(),
             ],
             'employeeId' => [
                 'required',
                 'uuid',
                 Rule::exists('employees', 'uuid')
-                    ->where(fn (QueryBuilder $query) => $query->where('employee_type', Role::DOCTOR)),
+                    ->where(fn(QueryBuilder $query) => $query->where('employee_type', Role::DOCTOR)),
                 // Match with age and doctor speciality
-                $this->validateDoctorSpecialityForPatientAge()
+                $this->validateDoctorSpecialityForPatientAge(),
             ],
             'divisionId' => ['required', 'uuid', Rule::exists('divisions', 'uuid')],
             'authorizeWith' => ['nullable', 'uuid', Rule::in($this->authMethodIds)],
             'parentDeclarationId' => [
                 'nullable',
                 'uuid',
-                Rule::exists('declarations', 'uuid')->where('status', Status::ACTIVE->value)
-            ]
+                Rule::exists('declarations', 'uuid')->where('status', Status::ACTIVE->value),
+            ],
         ];
     }
 
@@ -90,7 +90,7 @@ class DeclarationForm extends BaseForm
         return [
             'personId.exists' => __('declarations.validation.person_not_verified'),
             'employeeId.exists' => __('declarations.validation.employee_not_doctor'),
-            'parentDeclarationId.exists' => __('declarations.validation.parent_declaration_not_active')
+            'parentDeclarationId.exists' => __('declarations.validation.parent_declaration_not_active'),
         ];
     }
 
@@ -103,7 +103,7 @@ class DeclarationForm extends BaseForm
     {
         return [
             'verificationCode' => ['required', 'digits_between:1,4'],
-            'processDisclosureDataConsent' => ['required', 'boolean:strict', Rule::in([true])]
+            'processDisclosureDataConsent' => ['required', 'boolean:strict', Rule::in([true])],
         ];
     }
 
@@ -116,7 +116,7 @@ class DeclarationForm extends BaseForm
     {
         return [
             'uploadedDocuments.*' => ['required', 'file', 'mimes:jpeg,jpg', 'max:10000'],
-            'processDisclosureDataConsent' => ['required', 'boolean:strict', Rule::in([true])]
+            'processDisclosureDataConsent' => ['required', 'boolean:strict', Rule::in([true])],
         ];
     }
 
@@ -129,12 +129,18 @@ class DeclarationForm extends BaseForm
     {
         return function (string $attribute, string $value, Closure $fail) {
             $speciality = Employee::whereUuid($this->employeeId)
-                ->whereHas('specialities', fn (EloquentBuilder $query) => $query->where('speciality_officio', true))
+                ->whereHas('specialities', fn(EloquentBuilder $query) => $query->where('speciality_officio', true))
                 ->firstOrFail()
                 ->specialities()
                 ->where('speciality_officio', true)
                 ->value('speciality');
             $patient = Person::whereUuid($this->personId)->firstOrFail();
+
+            // The age is unknown when the patient was found without a birthdate, the declaration request itself checks it then
+            if ($patient->age === null) {
+                return;
+            }
+
             $adultAge = config('ehealth.system_global_parameters.adult_age');
 
             // https://e-health-ua.atlassian.net/wiki/spaces/EH/pages/18000740491/RC_+CSI-1323+_Create+declaration+request+v3#Check-that-doctor-speciality-meets-the-patient-age-requirements
@@ -158,8 +164,8 @@ class DeclarationForm extends BaseForm
         return static function (string $attribute, string $value, Closure $fail): void {
             $patient = Person::whereUuid($value)->first();
 
-            // Synced patient data may omit documents; eHealth validates them when creating the request.
-            if ($patient === null || !$patient->documents()->exists()) {
+            // Synced patient data may omit the birthdate or documents; eHealth validates them when creating the request.
+            if ($patient?->age === null || !$patient->documents()->exists()) {
                 return;
             }
 
@@ -173,7 +179,7 @@ class DeclarationForm extends BaseForm
                         ->byName('DOCUMENT_TYPE', false)
                         ->asCodeDescription()
                         ->only($allowedTypes)
-                        ->implode(', ')
+                        ->implode(', '),
                 ]));
 
                 return;

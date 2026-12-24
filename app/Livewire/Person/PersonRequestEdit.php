@@ -8,6 +8,8 @@ use App\Core\Arr;
 use App\Enums\Person\Status;
 use App\Models\LegalEntity;
 use App\Models\Person\PersonRequest;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 
 /**
@@ -80,8 +82,52 @@ class PersonRequestEdit extends PersonComponent
         }
     }
 
+    /**
+     * Send the corrected person request, unless it was signed after the page had been opened.
+     *
+     * @return void
+     */
+    public function create(): void
+    {
+        if ($this->deniesEditing()) {
+            return;
+        }
+
+        parent::create();
+    }
+
+    /**
+     * Store the corrected person request as a draft, unless it was signed after the page had been opened.
+     *
+     * @return void
+     */
+    public function createLocally(): void
+    {
+        if ($this->deniesEditing()) {
+            return;
+        }
+
+        parent::createLocally();
+    }
+
     public function render(): View
     {
         return view('livewire.person.person-edit');
+    }
+
+    /**
+     * Tell the user when the person request can no longer be changed.
+     *
+     * @return bool
+     */
+    protected function deniesEditing(): bool
+    {
+        if (Auth::user()->cannot('edit', PersonRequest::findOrFail($this->personId))) {
+            Session::flash('error', __('patients.policy.edit_request'));
+
+            return true;
+        }
+
+        return false;
     }
 }

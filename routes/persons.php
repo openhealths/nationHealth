@@ -106,6 +106,7 @@ Route::prefix('persons')->whereNumber('person')
             Route::get('/create', PersonCreate::class)->can('create', PersonRequest::class)->name('create');
             Route::get('/edit/{personRequest}', PersonRequestEdit::class)
                 ->can('create', PersonRequest::class)
+                ->can('edit', 'personRequest')
                 ->whereNumber('personRequest')
                 ->name('edit');
             Route::get('/update/{person}', PersonUpdate::class)->can('create', PersonRequest::class)->name('update');

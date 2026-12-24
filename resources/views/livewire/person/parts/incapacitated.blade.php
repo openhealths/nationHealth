@@ -630,6 +630,9 @@
         @error('form.person.confidantPerson.documentsRelationship')
             <p class="text-error">{{ $message }}</p>
         @enderror
+        @foreach (collect($errors->get('form.person.confidantPerson.documentsRelationship.*'))->flatten()->unique() as $message)
+            <p class="text-error">{{ $message }}</p>
+        @endforeach
 
         @if ($canManageConfidantRelationships)
             @include('livewire.person.parts.drawers.add-auth-verification')

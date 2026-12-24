@@ -13,6 +13,7 @@ use App\Livewire\Person\Forms\PersonForm as Form;
 use App\Models\LegalEntity;
 use App\Models\Person\Person;
 use App\Models\Person\PersonRequest;
+use App\Repositories\Repository;
 use App\Rules\InDictionary;
 use App\Rules\PhoneNumber;
 use App\Traits\FormTrait;
@@ -143,6 +144,7 @@ class PersonIndex extends Component
         // Results of the previous search must not stay on screen if this one fails
         $this->patients = [];
         $this->hasSearched = false;
+        $this->resetPage();
 
         try {
             $validated = $this->form->validate($this->form->rulesForSearch());
@@ -263,10 +265,10 @@ class PersonIndex extends Component
 
         // Update list
         $this->patients = collect($this->patients)
-            ->reject(static fn(array $patient) => $patient['id'] === $id)
+            ->reject(static fn(array $patient): bool => $patient['source'] === 'request' && $patient['id'] === $id)
             ->all();
 
-        Session::flash('success', 'Заявку успішно видалено.');
+        Session::flash('success', __('patients.messages.draft_deleted'));
     }
 
     /**
@@ -295,6 +297,8 @@ class PersonIndex extends Component
                 if (!$person) {
                     return;
                 }
+            } elseif ($patientData) {
+                Repository::person()->fillMissingSearchData($person, Arr::toSnakeCase($patientData));
             }
 
             $this->redirectRoute($routeName, [legalEntity(), 'person' => $person->id, ...$parameters]);
@@ -320,7 +324,8 @@ class PersonIndex extends Component
             'names.*.lastName' => ['nullable', 'string', 'max:255'],
             'names.*.secondName' => ['nullable', 'string', 'max:255'],
             'names.*.noLastName' => ['sometimes', 'boolean'],
-            'birthDate' => ['required', 'date'],
+            // Left out of the search response when it differs from the searched one
+            'birthDate' => ['nullable', 'date'],
             'birthCountry' => ['required', 'string', 'max:255'],
             'birthSettlement' => ['required', 'string', 'max:255'],
             'gender' => ['required', new InDictionary('GENDER')],
@@ -330,10 +335,15 @@ class PersonIndex extends Component
         $phoneValidator = Validator::make($patientData['phones'] ?? [], [
             '*.type' => ['required', 'string', new InDictionary('PHONE_TYPE')],
             '*.number' => ['required', 'string', new PhoneNumber()],
+        ], [], [
+            '*.type' => __('forms.phone_type'),
+            '*.number' => __('forms.phone_number'),
         ]);
 
         if ($validator->fails() || $phoneValidator->fails()) {
-            Session::flash('error', 'Некоректні дані пацієнта: ' . implode(', ', $validator->errors()->all()));
+            Session::flash('error', __('patients.messages.incorrect_patient_data', [
+                'errors' => implode(' ', [...$validator->errors()->all(), ...$phoneValidator->errors()->all()]),
+            ]));
 
             return null;
         }
@@ -363,13 +373,6 @@ class PersonIndex extends Component
         }
     }
 
-    /**
-     * Add the source where patients were founded.
-     *
-     * @param  array  $persons
-     * @param  string  $source
-     * @return array
-     */
     /**
      * Keep only the persons matching every additional search parameter the user entered, since the search response
      * also contains persons matched by the mandatory parameters alone.
@@ -416,6 +419,13 @@ class PersonIndex extends Component
             ->all();
     }
 
+    /**
+     * Add the source where patients were founded.
+     *
+     * @param  array  $persons
+     * @param  string  $source
+     * @return array
+     */
     private function setPersonSource(array $persons, string $source): array
     {
         return array_map(static function ($patient) use ($source) {

@@ -140,9 +140,10 @@
         @error('form.person.documents')
             <p class="text-error">{{ $message }}</p>
         @enderror
-        @error('form.person.documents.*.type')
+        {{-- The document fields are filled in inside the modal, so their errors are listed under the table --}}
+        @foreach (collect($errors->get('form.person.documents.*'))->flatten()->unique() as $message)
             <p class="text-error">{{ $message }}</p>
-        @enderror
+        @endforeach
 
         <div>
             {{-- Button to trigger the modal --}}

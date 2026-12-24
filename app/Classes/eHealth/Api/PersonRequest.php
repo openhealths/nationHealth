@@ -9,15 +9,15 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\Errors\PersonErrorTranslator;
 use App\Contracts\ApiErrorTranslator;
 use App\Core\Arr;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Models\Person\Person as PersonModel;
 use App\Rules\Email;
 use App\Rules\InDictionary;
 use App\Rules\PhoneNumber;
 use App\Rules\Zip;
-use App\Models\Person\Person as PersonModel;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Exceptions\EHealth\EHealthConnectionException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
@@ -48,6 +48,11 @@ class PersonRequest extends Request
             $data['person']['no_tax_id'] = null;
         }
 
+        // An empty row stripped from before a filled one leaves a gap in the keys, which would send the list as an object
+        if (isset($data['person']['phones'])) {
+            $data['person']['phones'] = array_values($data['person']['phones']);
+        }
+
         return $this->post(self::URL_V3, $data);
     }
 
@@ -63,7 +68,7 @@ class PersonRequest extends Request
      */
     public function approve(string $id, array $data = []): PromiseInterface|EHealthResponse
     {
-        return $this->patch(self::URL_V3 . "/$id/actions/approve", $data ?: (object)$data);
+        return $this->patch(self::URL_V3 . "/$id/actions/approve", $data ?: (object) $data);
     }
 
     /**
@@ -179,14 +184,14 @@ class PersonRequest extends Request
                 'nullable',
                 'required_if:person.addresses.*.country,UA',
                 'string',
-                'max:255'
+                'max:255',
             ],
             'person.addresses.*.region' => ['nullable', 'string', 'max:255'],
             'person.addresses.*.settlement' => [
                 'nullable',
                 'required_if:person.addresses.*.country,UA',
                 'string',
-                'max:255'
+                'max:255',
             ],
             // Part of the address schema for Ukrainian addresses only
             'person.addresses.*.settlement_id' => ['nullable', 'uuid'],
@@ -233,14 +238,14 @@ class PersonRequest extends Request
             'person.confidant_person.documents_relationship' => ['sometimes', 'array'],
             'person.confidant_person.documents_relationship.*.type' => [
                 'sometimes',
-                new InDictionary('DOCUMENT_RELATIONSHIP_TYPE')
+                new InDictionary('DOCUMENT_RELATIONSHIP_TYPE'),
             ],
             'person.confidant_person.documents_relationship.*.number' => ['sometimes', 'string', 'max:255'],
             'person.confidant_person.documents_relationship.*.issued_by' => ['sometimes', 'string', 'max:255'],
             'person.confidant_person.documents_relationship.*.issued_at' => ['sometimes', 'date'],
             'person.confidant_person.documents_relationship.*.active_to' => ['sometimes', 'date'],
             'process_disclosure_data_consent' => ['required', 'boolean:strict'],
-            'status' => ['required', 'string', 'max:255']
+            'status' => ['required', 'string', 'max:255'],
         ]);
 
         if ($validator->fails()) {
@@ -274,8 +279,8 @@ class PersonRequest extends Request
         $moveToPersonFields = ['uuid', 'process_disclosure_data_consent', 'patient_signed'];
 
         if (isset($data['person']['confidant_person']['person_id'])) {
-            $data['person']['confidant_person']['person_id'] =
-                PersonModel::whereUuid($data['person']['confidant_person']['person_id'])->value('id');
+            $data['person']['confidant_person']['person_id']
+                = PersonModel::whereUuid($data['person']['confidant_person']['person_id'])->value('id');
         }
 
         return ['person' => array_merge($data['person'], Arr::only($data, $moveToPersonFields))];
@@ -292,7 +297,7 @@ class PersonRequest extends Request
         foreach ($properties as $name => $value) {
             $newName = match ($name) {
                 'id' => 'uuid',
-                default => $name
+                default => $name,
             };
 
             $replaced[$newName] = $value;

@@ -1,5 +1,3 @@
-@use(Carbon\Carbon)
-
 <section class="section-form">
     <livewire:components.x-message :key="time()" />
     <div class="flex flex-wrap items-center justify-between gap-4">
@@ -101,7 +99,10 @@
                 <div class="form-group group">
                     <span class="label">{{ __('forms.patient') }}</span>
                     <div class="input h-auto min-h-10.5 py-2.5 text-sm wrap-break-word whitespace-normal">
-                        {{ $this->patient->fullName.' '.Carbon::parse($this->patient->birthDate)->format('d.m.Y').' р.н.' }}
+                        {{ $this->patient->fullName }}
+                        @if ($this->patient->birthDate)
+                            {{ $this->patient->birthDate }} р.н.
+                        @endif
                     </div>
                 </div>
             </div>

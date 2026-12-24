@@ -255,6 +255,10 @@
                     : ''
         "
     >
+        @cannot('view', Person::class)
+            @include('livewire.person.parts.merged-persons')
+        @endcannot
+
         <div id="accordion-open" data-accordion="open" class="flex flex-col gap-4">
             <div
                 x-data="{ open: true }"
@@ -821,10 +825,7 @@
             <div x-show="open" wire:ignore.self>
                 <div class="border-t border-gray-100 px-6 pt-6 pb-6 dark:border-gray-700">
                     <div class="mb-6 flex items-center justify-end">
-                        <x-buttons.sync
-                            variant="link"
-                            wire:click.prevent="syncAuthMethods"
-                        >
+                        <x-buttons.sync variant="link" wire:click.prevent="syncAuthMethods">
                             {{ __('patients.sync_auth_methods') }}
                         </x-buttons.sync>
                     </div>

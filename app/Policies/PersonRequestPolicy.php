@@ -68,6 +68,22 @@ class PersonRequestPolicy
     }
 
     /**
+     * Determine whether the user can edit the person request. A signed one has already become the patient's record.
+     */
+    public function edit(User $user, PersonRequest $personRequest): Response
+    {
+        if ($user->cannot('person_request:write')) {
+            return Response::denyWithStatus(404);
+        }
+
+        if ($personRequest->status === Status::SIGNED) {
+            return Response::denyWithStatus(404);
+        }
+
+        return Response::allow();
+    }
+
+    /**
      * Determine whether the user can continue the change of a person's data the request carries.
      * A new request still waits for the patient's confirmation and an approved one for the signature.
      */
