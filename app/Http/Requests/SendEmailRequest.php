@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Contracts\Validation\Validator;
 use App\Rules\PhoneNumber;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
 
 class SendEmailRequest extends FormRequest
 {
@@ -26,7 +26,7 @@ class SendEmailRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string',
+            'email' => ['required', 'string', 'email', 'max:255'],
             'phone' => ['required', new PhoneNumber()],
             '_token' => 'required|csrf_token',
         ];
@@ -40,18 +40,16 @@ class SendEmailRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.required' => trans('validation.required', ['attribute' => 'ім\'я']),
-            'name.string' => trans('validation.string', ['attribute' => 'ім\'я']),
             'phone.required' => trans('validation.required', ['attribute' => 'телефон']),
             '_token.required' => trans('validation.required', ['attribute' => 'токен CSRF']),
-            '_token.csrf_token' => trans('validation.custom._token.csrf_token', ['attribute' => 'токен CSRF']),
+            '_token.csrf_token' => __('validation.custom.Token.csrfToken'),
         ];
     }
 
     /**
      * Configure the validator instance.
      *
-     * @param  \Illuminate\Contracts\Validation\Validator  $validator
+     * @param  Validator  $validator
      * @return void
      */
     protected function withValidator(Validator $validator): void

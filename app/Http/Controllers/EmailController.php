@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Dto\EmailDTO;
 use App\Http\Requests\SendEmailRequest;
 use App\Services\EmailService;
-use App\Dto\EmailDTO;
 use Illuminate\Http\JsonResponse;
 
 class EmailController extends Controller
@@ -21,20 +21,25 @@ class EmailController extends Controller
     /**
      * Send an email.
      *
-     * @param  \App\Http\Requests\SendEmailRequest  $request
-     * @return \Illuminate\Http\JsonResponse
+     * @param  SendEmailRequest  $request
+     * @return JsonResponse
      */
     public function sendEmail(SendEmailRequest $request): JsonResponse
     {
         // Create an instance of the DTO
-        $emailDTO = new EmailDTO($request->input('name'), trim($request->input('phone')));
+        $data = $request->validated();
+
+        $emailDTO = new EmailDTO(
+            $data['email'],
+            $data['phone'],
+        );
 
         // Send email using the service
         $result = $this->emailService->sendEmail($emailDTO);
 
         return response()->json([
             'success' => $result['success'],
-            'message' => $result['message']
-        ], $result['success'] ? 200 : 400);
+            'message' => $result['message'],
+        ], $result['success'] ? 200 : 500);
     }
 }

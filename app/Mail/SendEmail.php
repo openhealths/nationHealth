@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Mail;
 
+use App\Dto\EmailDTO;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
-use App\Dto\EmailDTO;
 
 class SendEmail extends Mailable
 {
@@ -36,8 +36,8 @@ class SendEmail extends Mailable
         return $this->subject(trans('Contact Form'))
             ->view('emails.contact_form')
             ->with([
-                'name' => $this->emailDTO->name,
-                'phone' => $this->emailDTO->phone
+                'email' => $this->emailDTO->email,
+                'phone' => $this->emailDTO->phone,
             ]);
     }
 }

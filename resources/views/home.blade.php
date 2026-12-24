@@ -680,7 +680,12 @@
                     justify-content: center;
                 "
             >
-                <form id="consultation-form" method="POST" action="{{ route('send.email') }}">
+                <form
+                    id="contact-form"
+                    method="POST"
+                    action="{{ route('send.email') }}"
+                    data-error-message="{{ __('forms.contact_form_send_failed') }}"
+                >
                     @csrf
                     <div style="margin-bottom: 16px">
                         <label
@@ -701,6 +706,9 @@
                             type="tel"
                             name="phone"
                             placeholder="+380"
+                            pattern="\+380[0-9]{9}"
+                            autocomplete="tel"
+                            required
                             style="
                                 font-family: inherit;
                                 width: 100%;
@@ -735,6 +743,9 @@
                             type="email"
                             name="email"
                             placeholder="test@gmail.com"
+                            autocomplete="email"
+                            maxlength="255"
+                            required
                             style="
                                 font-family: inherit;
                                 width: 100%;
@@ -770,6 +781,12 @@
                     >
                         {{ __('forms.send') }}
                     </button>
+                    
+                    <p
+                        id="contact-form-error"
+                        class="mt-3 hidden text-sm text-danger"
+                        role="alert"
+                    ></p>
                 </form>
             </div>
         </div>
@@ -779,7 +796,7 @@
 @push('modals')
     <div
         id="successModal"
-        class="bg-opacity-75 fixed inset-0 mr-3 ml-3 flex hidden items-center justify-center bg-gray-500"
+        class="bg-opacity-75 fixed inset-0 z-50 mr-3 ml-3 flex hidden items-center justify-center bg-gray-500"
     >
         <div class="shadow-card w-full max-w-lg transform overflow-hidden rounded-lg border-black bg-white p-6 transition-all hover:shadow-lg">
             <div class="text-center">
