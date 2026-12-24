@@ -132,9 +132,6 @@ class PersonalData extends BasePatientComponent
 
     public array $confidantPersonRelationshipRequests = [];
 
-    #[Locked]
-    public array $approvedData;
-
     public bool $showTerminateModal = false;
 
     public bool $showSignatureModal = false;

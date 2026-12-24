@@ -236,7 +236,7 @@ class ConfidantPersonRepository
                 return ['auth_method_uuid' => null, 'error' => null];
             }
 
-            // Multiple confidants but no valid auth method - this shouldn't happen
+            // The other confidant has no method of the person to authorize with, so it has to be added first
             return ['auth_method_uuid' => null, 'error' => 'auth_method_not_found'];
         }
 

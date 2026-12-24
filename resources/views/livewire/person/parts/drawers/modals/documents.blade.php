@@ -1,7 +1,7 @@
-{{-- Documents inside drawer --}}
+{{-- Documents inside drawer. The documents that end a relationship have their own title and no validity period --}}
 <div>
     <fieldset class="mt-6 max-w-full rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800">
-        <legend class="legend">{{ __('patients.confidant_person_documents_relationship') }}</legend>
+        <legend class="legend">{{ $title ?? __('patients.confidant_person_documents_relationship') }}</legend>
 
         <div class="mb-4 overflow-x-auto">
             <table class="table-input w-full">
@@ -11,7 +11,9 @@
                         <th scope="col" class="th-input">{{ __('forms.number') }}</th>
                         <th scope="col" class="th-input">{{ __('forms.issued_by') }}</th>
                         <th scope="col" class="th-input">{{ __('forms.issued_at') }}</th>
-                        <th scope="col" class="th-input">{{ __('forms.valid_until') }}</th>
+                        @if ($withActiveTo ?? true)
+                            <th scope="col" class="th-input">{{ __('forms.valid_until') }}</th>
+                        @endif
                         <th scope="col" class="th-input text-center">{{ __('forms.action') }}</th>
                     </tr>
                 </thead>
@@ -25,7 +27,9 @@
                             <td class="td-input" x-text="doc.number"></td>
                             <td class="td-input" x-text="doc.issuedBy"></td>
                             <td class="td-input" x-text="doc.issuedAt"></td>
-                            <td class="td-input" x-text="doc.activeTo || '-'"></td>
+                            @if ($withActiveTo ?? true)
+                                <td class="td-input" x-text="doc.activeTo || '-'"></td>
+                            @endif
                             <td class="td-input text-center">
                                 {{-- The menu floats above the scrolled table, so it is not cut off on the last row --}}
                                 <x-patient.record-actions>

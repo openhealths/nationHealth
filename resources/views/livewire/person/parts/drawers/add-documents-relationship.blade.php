@@ -63,7 +63,7 @@
                         type="text"
                         name="documentNumber"
                         :id="$id('document-number')"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         autocomplete="off"
                         x-model="newDocument.number"
@@ -77,7 +77,7 @@
                         type="text"
                         name="documentIssuedBy"
                         :id="$id('document-issued-by')"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         autocomplete="off"
                         x-model="newDocument.issuedBy"
@@ -95,7 +95,7 @@
                             datepicker-max-date="{{ now()->format(config('app.date_format')) }}"
                             name="documentIssueDate"
                             :id="$id('document-issued-at')"
-                            class="datepicker-input with-leading-icon input peer"
+                            class="datepicker-input with-leading-icon peer input"
                             placeholder=" "
                             autocomplete="off"
                             x-model="newDocument.issuedAt"
@@ -107,23 +107,25 @@
                     </div>
                 </div>
 
-                <div class="form-group group">
-                    <div class="datepicker-wrapper">
-                        <input
-                            type="text"
-                            datepicker-min-date="{{ now()->addDay()->format(config('app.date_format')) }}"
-                            name="documentExpiryDate"
-                            :id="$id('document-expiry-date')"
-                            class="datepicker-input with-leading-icon input peer"
-                            placeholder=" "
-                            autocomplete="off"
-                            x-model="newDocument.expiryDate"
-                        />
-                        <label :for="$id('document-expiry-date')" class="wrapped-label">
-                            {{ __('forms.valid_until') }}
-                        </label>
+                @if ($withActiveTo ?? true)
+                    <div class="form-group group">
+                        <div class="datepicker-wrapper">
+                            <input
+                                type="text"
+                                datepicker-min-date="{{ now()->addDay()->format(config('app.date_format')) }}"
+                                name="documentExpiryDate"
+                                :id="$id('document-expiry-date')"
+                                class="datepicker-input with-leading-icon peer input"
+                                placeholder=" "
+                                autocomplete="off"
+                                x-model="newDocument.expiryDate"
+                            />
+                            <label :for="$id('document-expiry-date')" class="wrapped-label">
+                                {{ __('forms.valid_until') }}
+                            </label>
+                        </div>
                     </div>
-                </div>
+                @endif
             </div>
 
             <div class="mt-6 flex justify-start gap-3">

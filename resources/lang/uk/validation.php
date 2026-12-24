@@ -587,6 +587,12 @@ return [
         'documentsRelationship.*.issuedBy' => 'орган яким виданий документ',
         'documentsRelationship.*.issuedAt' => 'дата видачі документа',
         'documentsRelationship.*.activeTo' => 'дійсний до',
+        'confidantPersonRelationship.documentsRelationship' => 'документи зв’язку із законним представником',
+        'confidantPersonRelationship.documentsRelationship.*.type' => 'тип документа',
+        'confidantPersonRelationship.documentsRelationship.*.number' => 'серія/номер документа',
+        'confidantPersonRelationship.documentsRelationship.*.issuedBy' => 'орган яким виданий документ',
+        'confidantPersonRelationship.documentsRelationship.*.issuedAt' => 'дата видачі документа',
+        'confidantPersonRelationship.documentsRelationship.*.activeTo' => 'дійсний до',
         'documents' => 'документи',
 
         'authenticationMethod.type' => 'тип автентифікації',

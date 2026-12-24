@@ -64,6 +64,10 @@ trait ManagesConfidantPersonRelationships
             $exception->handle('Error when getting confidant person relationships');
 
             return;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_data_unreadable'));
+
+            return;
         }
 
         Session::flash('success', __('patients.messages.confidant_persons_synced'));
@@ -89,7 +93,10 @@ trait ManagesConfidantPersonRelationships
                     $this->hasLegalCapacityDocument(),
                     $this->documentsRelationship,
                 ),
-                ['documentsRelationship.*.activeTo.after' => __('validation.custom.person.expiration_date_in_future')],
+                [
+                    'documentsRelationship.*.activeTo.after' => __('validation.custom.person.expiration_date_in_future'),
+                    'documentsRelationship.*.type.distinct' => __('patients.api_errors.document_types_not_unique'),
+                ],
             );
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -106,6 +113,10 @@ trait ManagesConfidantPersonRelationships
             }
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when creating confidant person relationship');
+
+            return;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_action_result_unknown'));
 
             return;
         }
@@ -202,7 +213,7 @@ trait ManagesConfidantPersonRelationships
         }
 
         try {
-            $this->approvedData = EHealth::person()->approveConfidantPersonRelationshipRequest(
+            EHealth::person()->approveConfidantPersonRelationshipRequest(
                 $this->uuid,
                 $this->confidantPersonRelationshipRequestId,
                 ($validated['verificationCode'] ?? '') === ''
@@ -211,6 +222,10 @@ trait ManagesConfidantPersonRelationships
             )->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when approving confidant person relationship');
+
+            return;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_action_result_unknown'));
 
             return;
         }
@@ -240,8 +255,64 @@ trait ManagesConfidantPersonRelationships
     }
 
     /**
-     * Open the signing step for a request approved earlier, whose signing was not finished. The object to sign is
-     * the request as the registry returns it.
+     * Get the details of the request to show them, as the listing carries neither the representative nor the documents.
+     * Only what is shown reaches the browser, with the document numbers masked, as the registry returns them in full.
+     *
+     * @param  string  $requestId
+     * @return array|null The shown details, null when the request could not be read
+     */
+    public function getRequestDetails(string $requestId): ?array
+    {
+        if (Auth::user()->cannot('viewRequests', ConfidantPerson::class)) {
+            Session::flash('error', __('patients.policy.view_confidant_requests'));
+
+            return null;
+        }
+
+        try {
+            $request = EHealth::person()
+                ->getConfidantPersonRelationshipRequestById($this->uuid, $requestId)
+                ->validate();
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Error when getting confidant person relationship request details');
+
+            return null;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_data_unreadable'));
+
+            return null;
+        }
+
+        $status = ConfidantPersonRelationshipRequestStatus::tryFrom($request['status'] ?? '');
+        $relationship = $request['confidant_person_relationship'] ?? [];
+
+        return [
+            // The status may have changed since the list was synchronized. What the registry leaves out is taken from
+            // the list
+            ...array_filter([
+                'status' => $status?->value,
+                'statusLabel' => $status?->label(),
+                'action' => $request['action'] ?? null,
+            ]),
+            'relationshipId' => $relationship['id'] ?? null,
+            'authenticationMethodId' => $request['authorize_with'] ?? ($relationship['authorize_with'] ?? null),
+            'personId' => $request['confidant_person_id'] ?? null,
+            'documents' => array_map(
+                static fn(array $document): array => [
+                    'type' => $document['type'] ?? null,
+                    'number' => isset($document['number']) ? Str::mask($document['number'], '*', 0, -2) : null,
+                    'issuedBy' => $document['issued_by'] ?? null,
+                    'issuedAt' => $document['issued_at'] ?? null,
+                    'activeTo' => $document['active_to'] ?? null,
+                    'changed' => $document['changed'] ?? null,
+                ],
+                $relationship['documents_relationship'] ?? ($request['documents_relationship'] ?? []),
+            ),
+        ];
+    }
+
+    /**
+     * Open the signing step for a request approved earlier, whose signing was not finished.
      *
      * @param  string  $requestId
      * @return void
@@ -250,16 +321,6 @@ trait ManagesConfidantPersonRelationships
     {
         if (Auth::user()->cannot('create', ConfidantPerson::class)) {
             Session::flash('error', __('patients.policy.sign_confidant'));
-
-            return;
-        }
-
-        try {
-            $this->approvedData = EHealth::person()
-                ->getConfidantPersonRelationshipRequestById($this->uuid, $requestId)
-                ->validate();
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when getting confidant person relationship request');
 
             return;
         }
@@ -292,6 +353,10 @@ trait ManagesConfidantPersonRelationships
             )->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when signing confidant person relationship');
+
+            return;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_action_result_unknown'));
 
             return;
         }
@@ -344,10 +409,14 @@ trait ManagesConfidantPersonRelationships
         }
 
         try {
-            $validated = Validator::make([
-                'confidantPersonRelationUuid' => $confidantPersonRelationUuid,
-                'documents' => $documents,
-            ], $this->form->rulesForDeactivateConfidantPerson($documents))->validate();
+            $validated = Validator::make(
+                [
+                    'confidantPersonRelationUuid' => $confidantPersonRelationUuid,
+                    'documents' => $documents,
+                ],
+                $this->form->rulesForDeactivateConfidantPerson($documents),
+                ['documents.*.type.distinct' => __('patients.api_errors.document_types_not_unique')],
+            )->validate();
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
@@ -384,6 +453,10 @@ trait ManagesConfidantPersonRelationships
             }
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when deactivating confidant person relationship');
+
+            return;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_action_result_unknown'));
 
             return;
         }
@@ -438,6 +511,10 @@ trait ManagesConfidantPersonRelationships
             $exception->handle('Error when updating confidant person relationship documents');
 
             return;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_action_result_unknown'));
+
+            return;
         }
 
         $this->showAuthDrawer = true;
@@ -482,7 +559,8 @@ trait ManagesConfidantPersonRelationships
     }
 
     /**
-     * Validate the signing fields and sign the approved request with them.
+     * Validate the signing fields and sign the approved request with them. The object to sign is the request as the
+     * registry returns it, read right before signing, so that its full documents are never kept in the browser.
      *
      * @return string|null
      */
@@ -498,8 +576,22 @@ trait ManagesConfidantPersonRelationships
         }
 
         try {
+            $approvedRequest = EHealth::person()
+                ->getConfidantPersonRelationshipRequestById($this->uuid, $this->confidantPersonRelationshipRequestId)
+                ->validate();
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Error when getting confidant person relationship request to sign');
+
+            return null;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_data_unreadable'));
+
+            return null;
+        }
+
+        try {
             return signatureService()->signData(
-                $this->approvedData,
+                $approvedRequest,
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
