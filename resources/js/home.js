@@ -1,9 +1,16 @@
 document.addEventListener('DOMContentLoaded', function() {
     //! Contact form elements
-    const form = document.getElementById('consultation-form');
+    const form = document.getElementById('contact-form');
     const successModal = document.getElementById('successModal');
     const closeModalButton = document.getElementById('closeModal');
     const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    const submitButton = form.querySelector('button[type="submit"]');
+    const formError = document.getElementById('contact-form-error');
+
+    const showFormError = function() {
+        formError.textContent = form.dataset.errorMessage;
+        formError.classList.remove('hidden');
+    }
 
     //! Clear error messages when the form is submitted
     const clearErrorMessages = function(selector) {
@@ -18,7 +25,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 clearErrorMessages(`.error-${field}`);
                 errors[field].forEach(error => {
                     if (field === '_token') {
-                        alert(error);
+                        showFormError();
                     } else {
                         const errorElement = document.createElement('p');
                         errorElement.textContent = error;
@@ -34,7 +41,15 @@ document.addEventListener('DOMContentLoaded', function() {
     form.addEventListener('submit', function(event) {
         event.preventDefault();
 
+        if (submitButton.disabled) {
+            return;
+        }
+
         const formData = new FormData(form);
+
+        clearErrorMessages('.error-message');
+        formError.classList.add('hidden');
+        submitButton.disabled = true;
 
         fetch(form.action, {
             method: 'POST',
@@ -60,14 +75,15 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             if (!data.success && !data.errors) {
-                if (import.meta.env.DEV) console.log(data);
-                alert(data.message);
+                showFormError();
             }
         })
         .catch(error => {
-            // Handle error response
             console.error(error);
-            alert(error.message);
+            showFormError();
+        })
+        .finally(() => {
+            submitButton.disabled = false;
         });
     });
 

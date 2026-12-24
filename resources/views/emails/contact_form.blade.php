@@ -6,7 +6,8 @@
     <title>{{ trans('Contact Form') }}</title>
 </head>
 <body>
-    <p>{{ trans('Ви отримали повідомлення від') }} {{ $name }}.</p>
-    <p>{{ trans('Телефон') }}: {{ $phone }}</p>
+    <p>{{ trans('Ви отримали нове звернення з форми зворотного зв’язку.') }}</p>
+    <p>{{ __('forms.email') }}: {{ $email }}</p>
+    <p>{{ __('forms.phone') }}: {{ $phone }}</p>
 </body>
 </html>

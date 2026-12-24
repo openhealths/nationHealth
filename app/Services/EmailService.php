@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Mail;
-use App\Mail\SendEmail;
 use App\Dto\EmailDTO;
+use App\Mail\SendEmail;
+use Illuminate\Support\Facades\Mail;
 
 class EmailService
 {
@@ -21,10 +21,11 @@ class EmailService
 
             //* Email sent successfully
             $result['success'] = true;
-            $result['message'] = trans('Повідомлення відправлено успішно');
+            $result['message'] = __('forms.message_sent_successfully');
         } catch (\Exception $e) {
-            //! Email sending failed
-            $result['message'] = $e->getMessage();
+            report($e);
+
+            $result['message'] = __('forms.contact_form_send_failed');
         }
 
         return $result;
