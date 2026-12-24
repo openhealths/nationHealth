@@ -129,7 +129,7 @@
                     required
                     autocomplete="off"
                 />
-                <label for="alias" class="label"> {{ __('patients.alias') }} </label>
+                <label for="alias" class="label"> {{ __('patients.authentication_method_name') }} </label>
 
                 @error('form.person.authenticationMethods.*.alias')
                     <p class="text-error">{{ $message }}</p>

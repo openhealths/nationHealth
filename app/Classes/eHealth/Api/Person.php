@@ -759,6 +759,7 @@ class Person extends Request
             'status' => ['required', 'string', 'max:255'],
             'documents.*.type' => ['nullable', new InDictionary('DOCUMENT_TYPE')],
             'documents.*.url' => ['nullable', 'url'],
+            'authentication_method_current.type' => ['nullable', 'string'],
         ]);
 
         if ($validator->fails()) {

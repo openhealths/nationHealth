@@ -20,7 +20,7 @@
         </p>
         <p x-show="! replacesDocuments" class="text-sm text-gray-800 dark:text-gray-200">
             {{ __('patients.please_clarify_phone_number') }}
-            <span class="font-bold">{{ $phoneNumber }}</span>
+            <span x-text="$wire.phoneNumber" class="font-bold"></span>
         </p>
     </div>
 

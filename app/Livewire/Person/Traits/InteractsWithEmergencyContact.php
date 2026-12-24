@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 trait InteractsWithEmergencyContact
 {
@@ -86,6 +87,8 @@ trait InteractsWithEmergencyContact
             $this->emergencyContact = $response->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error while getting the person emergency contact');
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.emergency_contact_unreadable'));
         }
     }
 
@@ -110,25 +113,30 @@ trait InteractsWithEmergencyContact
             ->with('code.coding')
             ->latest('ehealth_inserted_at')
             ->get()
-            ->map(static fn (Condition $condition): array => [
+            ->map(static fn(Condition $condition): array => [
                 'type' => 'conditions',
                 'uuid' => $condition->uuid,
                 'label' => __('patients.emergency_contact_request.condition'),
                 'description' => $condition->codeDisplay ?? '-',
-                'insertedAt' => $condition->ehealthInsertedAt
+                'insertedAt' => $condition->ehealthInsertedAt,
             ]);
 
         $diagnosticReports = DiagnosticReport::forPatient($patient)
-            ->where('status', '!=', DiagnosticReportStatus::ENTERED_IN_ERROR->value)
+            // A draft exists only locally, so it cannot back the request
+            ->whereNotIn('status', [DiagnosticReportStatus::ENTERED_IN_ERROR->value, DiagnosticReportStatus::DRAFT->value])
             ->where('ehealth_inserted_at', '>', $earliestInsertedAt)
+            ->with('code')
             ->latest('ehealth_inserted_at')
             ->get()
-            ->map(static fn (DiagnosticReport $report): array => [
+            ->map(static fn(DiagnosticReport $report): array => [
                 'type' => 'diagnostic_reports',
                 'uuid' => $report->uuid,
                 'label' => __('patients.emergency_contact_request.diagnostic_report'),
-                'description' => $report->conclusion ?? '-',
-                'insertedAt' => $report->ehealthInsertedAt
+                'description' => ($report->code?->displayValue ?? $report->conclusion) ?: '-',
+                // Unlike a condition, a report reads its creation moment without a cast, as it is stored in UTC
+                'insertedAt' => CarbonImmutable::parse($report->ehealthInsertedAt, 'UTC')
+                    ->setTimezone(config('app.timezone'))
+                    ->format('d.m.Y H:i'),
             ]);
 
         return $conditions->concat($diagnosticReports->all())->values()->toArray();

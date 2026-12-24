@@ -28,7 +28,7 @@
                 >
                     <div x-show="localStep === {{ AuthStep::INITIAL }}" wire:key="auth-step-0">
                         <div class="mb-8 flex items-center justify-between">
-                            <legend class="legend !mb-0">{{ __('patients.authentication_methods') }}</legend>
+                            <legend class="legend mb-0!">{{ __('patients.authentication_methods') }}</legend>
 
                             <div x-data="{ openAdd: false }" class="relative">
                                 @if ($this->canAddSelfAuthenticationMethod() || $this->canAddThirdPersonAuthenticationMethod())
@@ -53,7 +53,7 @@
                                     @if ($this->canAddSelfAuthenticationMethod())
                                         <button
                                             type="button"
-                                            @click="localStep = {{ AuthStep::ADD_NEW_BY_SMS }}; openAdd = false"
+                                            @click="$wire.alias = ''; localStep = {{ AuthStep::ADD_NEW_BY_SMS }}; openAdd = false"
                                             class="w-full cursor-pointer rounded px-4 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50"
                                         >
                                             {{ AuthenticationMethod::OTP->label() }}
@@ -243,7 +243,7 @@
                                                     <div class="form-row-2">
                                                         <div class="form-group">
                                                             <label :for="'alias-' + methodIndex" class="label-modal">
-                                                                {{ __('patients.alias') }}
+                                                                {{ __('patients.authentication_method_name') }}
                                                             </label>
                                                             <input
                                                                 type="text"
@@ -274,130 +274,141 @@
                                                         </div>
                                                     </div>
 
-                                                    <div class="form-row-2">
-                                                        <div class="form-group">
-                                                            <label
-                                                                :for="'confidantPersonFullName-' + methodIndex"
-                                                                class="label-modal"
-                                                            >
-                                                                {{ __('patients.confidant_full_name') }}
-                                                            </label>
-                                                            <input
-                                                                type="text"
-                                                                :value="method.confidantPerson.name"
-                                                                class="input-modal"
-                                                                :id="'confidantPersonFullName-' + methodIndex"
-                                                                name="confidantPersonFullName"
-                                                                readonly
-                                                            />
-                                                        </div>
+                                                    <template x-if="method.confidantPerson">
+                                                        <div class="space-y-4">
+                                                            <div class="form-row-2">
+                                                                <div class="form-group">
+                                                                    <label
+                                                                        :for="'confidantPersonFullName-' + methodIndex"
+                                                                        class="label-modal"
+                                                                    >
+                                                                        {{ __('patients.confidant_full_name') }}
+                                                                    </label>
+                                                                    <input
+                                                                        type="text"
+                                                                        :value="method.confidantPerson.name"
+                                                                        class="input-modal"
+                                                                        :id="'confidantPersonFullName-' + methodIndex"
+                                                                        name="confidantPersonFullName"
+                                                                        readonly
+                                                                    />
+                                                                </div>
 
-                                                        <div class="form-group">
-                                                            <label :for="'taxId-' + methodIndex" class="label-modal">
-                                                                {{ __('forms.rnokpp') }}
-                                                                <span class="text-red-600"></span>
-                                                            </label>
-                                                            <input
-                                                                :value="method.confidantPerson.taxId"
-                                                                type="text"
-                                                                name="taxId"
-                                                                :id="'taxId-' + methodIndex"
-                                                                class="input-modal"
-                                                                autocomplete="off"
-                                                                readonly
-                                                            />
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="form-row-2">
-                                                        <div class="form-group">
-                                                            <label :for="'unzr-' + methodIndex" class="label-modal">
-                                                                {{ __('patients.unzr') }}
-                                                            </label>
-                                                            <input
-                                                                type="text"
-                                                                :value="method.confidantPerson.unzr"
-                                                                class="input-modal"
-                                                                name="unzr"
-                                                                :id="'unzr-' + methodIndex"
-                                                                readonly
-                                                            />
-                                                        </div>
-                                                    </div>
-
-                                                    <template
-                                                        :key="`${method.uuid}-doc-${index}`"
-                                                        x-for="
-                                                            (document, index) in method.confidantPerson.documentsPerson
-                                                        "
-                                                    >
-                                                        <div class="form-row-2">
-                                                            <div
-                                                                class="form-group"
-                                                                x-data="{
-                                                                    documentLabels: @js(__('patients.documents')),
-                                                                    getDocumentLabel(type) {
-                                                                        return this.documentLabels[type] ?? type
-                                                                    }
-                                                                }"
-                                                            >
-                                                                <label
-                                                                    :for="'documentType-' + index"
-                                                                    class="label-modal"
-                                                                >
-                                                                    {{ __('forms.document_type') }}
-                                                                    <span class="text-red-600"></span>
-                                                                </label>
-                                                                <input
-                                                                    :value="getDocumentLabel(document.type)"
-                                                                    type="text"
-                                                                    name="documentType"
-                                                                    :id="'documentType-' + index"
-                                                                    class="input-modal"
-                                                                    autocomplete="off"
-                                                                    readonly
-                                                                />
+                                                                <div class="form-group">
+                                                                    <label
+                                                                        :for="'taxId-' + methodIndex"
+                                                                        class="label-modal"
+                                                                    >
+                                                                        {{ __('forms.rnokpp') }}
+                                                                        <span class="text-red-600"></span>
+                                                                    </label>
+                                                                    <input
+                                                                        :value="method.confidantPerson.taxId"
+                                                                        type="text"
+                                                                        name="taxId"
+                                                                        :id="'taxId-' + methodIndex"
+                                                                        class="input-modal"
+                                                                        autocomplete="off"
+                                                                        readonly
+                                                                    />
+                                                                </div>
                                                             </div>
 
-                                                            <div class="form-group">
-                                                                <label
-                                                                    :for="'documentNumber-' + index"
-                                                                    class="label-modal"
-                                                                >
-                                                                    {{ __('forms.document_number') }}
-                                                                </label>
-                                                                <input
-                                                                    type="text"
-                                                                    :value="document.number"
-                                                                    class="input-modal"
-                                                                    name="documentNumber"
-                                                                    :id="'documentNumber-' + index"
-                                                                    readonly
-                                                                />
+                                                            <div class="form-row-2">
+                                                                <div class="form-group">
+                                                                    <label
+                                                                        :for="'unzr-' + methodIndex"
+                                                                        class="label-modal"
+                                                                    >
+                                                                        {{ __('patients.unzr') }}
+                                                                    </label>
+                                                                    <input
+                                                                        type="text"
+                                                                        :value="method.confidantPerson.unzr"
+                                                                        class="input-modal"
+                                                                        name="unzr"
+                                                                        :id="'unzr-' + methodIndex"
+                                                                        readonly
+                                                                    />
+                                                                </div>
+                                                            </div>
+
+                                                            <template
+                                                                :key="`${method.uuid}-doc-${index}`"
+                                                                x-for="
+                                                                    (document, index) in
+                                                                    method.confidantPerson.documentsPerson
+                                                                "
+                                                            >
+                                                                <div class="form-row-2">
+                                                                    <div
+                                                                        class="form-group"
+                                                                        x-data="{
+                                                                            documentLabels: @js(__('patients.documents')),
+                                                                            getDocumentLabel(type) {
+                                                                                return this.documentLabels[type] ?? type
+                                                                            }
+                                                                        }"
+                                                                    >
+                                                                        <label
+                                                                            :for="'documentType-' + index"
+                                                                            class="label-modal"
+                                                                        >
+                                                                            {{ __('forms.document_type') }}
+                                                                            <span class="text-red-600"></span>
+                                                                        </label>
+                                                                        <input
+                                                                            :value="getDocumentLabel(document.type)"
+                                                                            type="text"
+                                                                            name="documentType"
+                                                                            :id="'documentType-' + index"
+                                                                            class="input-modal"
+                                                                            autocomplete="off"
+                                                                            readonly
+                                                                        />
+                                                                    </div>
+
+                                                                    <div class="form-group">
+                                                                        <label
+                                                                            :for="'documentNumber-' + index"
+                                                                            class="label-modal"
+                                                                        >
+                                                                            {{ __('forms.document_number') }}
+                                                                        </label>
+                                                                        <input
+                                                                            type="text"
+                                                                            :value="document.number"
+                                                                            class="input-modal"
+                                                                            name="documentNumber"
+                                                                            :id="'documentNumber-' + index"
+                                                                            readonly
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                            </template>
+
+                                                            <div class="form-row-2">
+                                                                <div class="form-group">
+                                                                    <label
+                                                                        :for="'phoneNumber-' + methodIndex"
+                                                                        class="label-modal"
+                                                                    >
+                                                                        {{ __('forms.phone_number') }}
+                                                                        <span class="text-red-600"></span>
+                                                                    </label>
+                                                                    <input
+                                                                        :value="method.confidantPerson.phoneNumber"
+                                                                        type="tel"
+                                                                        name="phoneNumber"
+                                                                        :id="'phoneNumber-' + methodIndex"
+                                                                        class="input-modal"
+                                                                        autocomplete="off"
+                                                                        readonly
+                                                                    />
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     </template>
-
-                                                    <div class="form-row-2">
-                                                        <div class="form-group">
-                                                            <label
-                                                                :for="'phoneNumber-' + methodIndex"
-                                                                class="label-modal"
-                                                            >
-                                                                {{ __('forms.phone_number') }}
-                                                                <span class="text-red-600"></span>
-                                                            </label>
-                                                            <input
-                                                                :value="method.confidantPerson.phoneNumber"
-                                                                type="tel"
-                                                                name="phoneNumber"
-                                                                :id="'phoneNumber-' + methodIndex"
-                                                                class="input-modal"
-                                                                autocomplete="off"
-                                                                readonly
-                                                            />
-                                                        </div>
-                                                    </div>
                                                 </div>
                                             </template>
                                         </div>
@@ -429,7 +440,6 @@
                             AuthStep::CHANGE_ALIAS->value => 'livewire.person.parts.modals.new-alias-name',
                             AuthStep::UPDATE_ALIAS->value => 'livewire.person.parts.modals.approve-alias-update',
                             AuthStep::ADD_NEW_BY_SMS->value => 'livewire.person.parts.modals.add-by-sms',
-                            AuthStep::APPROVE_ADDING_BY_SMS->value => 'livewire.person.parts.modals.approve-adding-by-sms',
                             AuthStep::ADD_NEW_BY_DOCUMENT->value => 'livewire.person.parts.modals.authentication-from-documents',
                             AuthStep::ADD_NEW_BY_THIRD_PERSON->value => 'livewire.person.parts.modals.authentication-from-third-person',
                             AuthStep::ADD_ALIAS_FOR_THIRD_PERSON->value => 'livewire.person.parts.modals.add-alias-for-third-person',
@@ -446,6 +456,8 @@
                             AuthStep::CHANGE_FROM_OFFLINE->value,
                             AuthStep::UPDATE_ALIAS->value,
                             AuthStep::ADD_NEW_BY_DOCUMENT->value,
+                            AuthStep::APPROVE_ADDING_NEW_METHOD->value,
+                            AuthStep::APPROVE_DEACTIVATING_METHOD->value,
                         ];
                     @endphp
 

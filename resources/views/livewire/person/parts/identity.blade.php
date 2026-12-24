@@ -45,7 +45,7 @@
                 name="noTaxId"
                 id="noTaxId"
                 class="default-checkbox mb-2"
-                @disabled($this instanceof PersonUpdate && $form->person['taxId'])
+                @disabled($this instanceof PersonUpdate && $this->recordedTaxId)
             />
         </div>
     </template>
@@ -66,7 +66,7 @@
                 required
                 maxlength="10"
                 autocomplete="off"
-                @disabled($this instanceof PersonUpdate && $form->person['taxId'])
+                @disabled($this instanceof PersonUpdate && $this->recordedTaxId)
             />
             <label for="taxId" class="label"> {{ __('forms.tax_id') }} </label>
 

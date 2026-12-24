@@ -71,7 +71,7 @@ class PersonUpdate extends PersonComponent
      *
      * @var string
      */
-    public string $newPhoneNumber;
+    public string $newPhoneNumber = '';
 
     /**
      * Code for approving phone number.
@@ -86,7 +86,7 @@ class PersonUpdate extends PersonComponent
      * @var string
      */
     #[Locked]
-    public string $requestId;
+    public string $requestId = '';
 
     /**
      * UUID of auth method with which we interact.
@@ -222,6 +222,7 @@ class PersonUpdate extends PersonComponent
 
         try {
             $validated = $this->form->validate($this->form->rulesForUpdate($this->recordedTaxId));
+            $this->resetErrorBag();
             $this->formKey++;
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
