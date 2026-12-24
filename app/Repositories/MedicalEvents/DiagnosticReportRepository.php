@@ -140,8 +140,8 @@ class DiagnosticReportRepository extends BaseRepository
                         ? Repository::codeableConcept()->store($datum['reportOrigin'])->id
                         : null,
                     'based_on_id' => $basedOn?->id,
-                    'ehealth_inserted_at' => now(),
-                    'ehealth_updated_at' => now(),
+                    'ehealth_inserted_at' => now('UTC'),
+                    'ehealth_updated_at' => now('UTC'),
                 ]);
 
                 if (isset($datum['paperReferral'])) {

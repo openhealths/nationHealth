@@ -5,17 +5,16 @@
 
     <div class="form-row-3 mt-4">
         <div class="form-group group">
-            <input type="text"
-                   x-model="alias"
-                   name="alias"
-                   id="alias"
-                   class="peer input"
-                   placeholder=" "
-                   autocomplete="off"
+            <input
+                type="text"
+                x-model="alias"
+                name="alias"
+                id="alias"
+                class="peer input"
+                placeholder=" "
+                autocomplete="off"
             />
-            <label for="alias" class="label">
-                {{ __('patients.alias') }}
-            </label>
+            <label for="alias" class="label"> {{ __('patients.authentication_method_name') }} </label>
         </div>
     </div>
 

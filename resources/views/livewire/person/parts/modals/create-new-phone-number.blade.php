@@ -21,7 +21,11 @@
     </div>
 
     <div class="mt-8 flex gap-3">
-        <button type="button" @click="localStep = {{ AuthStep::CHANGE_PHONE_INITIAL }}" class="button-minor">
+        <button
+            type="button"
+            @click="localStep = $wire.selectedAuthMethodType ? {{ AuthStep::CHANGE_PHONE_INITIAL }} : {{ AuthStep::ADD_NEW_BY_SMS }}"
+            class="button-minor"
+        >
             {{ __('forms.back') }}
         </button>
 

@@ -309,6 +309,7 @@ class PersonComponent extends Component
         try {
             // The consent is the answer the leaflet collects, so it cannot be required to pass yet
             $this->form->validate(Arr::except($this->form->rulesForCreate(), 'processDisclosureDataConsent'));
+            $this->resetErrorBag();
             $this->formKey++;
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -338,6 +339,7 @@ class PersonComponent extends Component
 
         try {
             $validated = $this->form->validate($this->form->rulesForCreate());
+            $this->resetErrorBag();
             $this->formKey++;
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -417,6 +419,7 @@ class PersonComponent extends Component
             $validated = $this->form->validate(
                 Arr::except($this->form->rulesForCreate(), 'processDisclosureDataConsent'),
             );
+            $this->resetErrorBag();
             $this->formKey++;
         } catch (ValidationException $exception) {
             Session::flash('error', $exception->validator->errors()->first());
@@ -460,7 +463,8 @@ class PersonComponent extends Component
 
     /**
      * Report the address errors of the form under the addresses.* keys as well, because that is where the
-     * shared address component looks them up.
+     * shared address component looks them up. The form does not know these copies, so a passed validation has
+     * to reset the whole error bag.
      *
      * @param  ValidationException  $exception
      * @return void

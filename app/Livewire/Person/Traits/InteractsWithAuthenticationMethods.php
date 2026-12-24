@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Person\Traits;
 
 use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Person\AuthenticationMethod;
 use App\Enums\Person\AuthenticationMethodAction;
 use App\Enums\Person\AuthStep;
@@ -14,6 +15,7 @@ use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
 use App\Models\Person\Person;
 use App\Models\Relations\AuthenticationMethod as AuthenticationMethodModel;
+use App\Models\Relations\ConfidantPerson;
 use App\Repositories\Repository;
 use App\Rules\PhoneNumber;
 use Illuminate\Support\Facades\Auth;
@@ -93,8 +95,20 @@ trait InteractsWithAuthenticationMethods
         }
     }
 
+    /**
+     * Show the authentication methods the patient has now. The stored ones may be outdated or missing, for example
+     * right after the patient was found by the search, so they are updated first.
+     *
+     * @return void
+     */
     public function openAuthMethodModal(): void
     {
+        if (!$this->refreshAuthenticationMethods()) {
+            return;
+        }
+
+        $this->loadUnknownConfidants();
+
         $this->showAuthMethodModal = true;
         $this->authStep = AuthStep::INITIAL;
     }
@@ -120,6 +134,7 @@ trait InteractsWithAuthenticationMethods
                 'authenticationMethod' => [
                     'type' => AuthenticationMethod::OTP->value,
                     'phoneNumber' => $this->newPhoneNumber,
+                    'alias' => $this->alias,
                 ],
             ], $this->rulesForInsert())->validate();
         } catch (ValidationException $exception) {
@@ -129,8 +144,10 @@ trait InteractsWithAuthenticationMethods
             return;
         }
 
+        // The method is added, not replaced, and a number can be set only after the patient confirms it is theirs
+        $this->selectedAuthMethodType = '';
         $this->form->phoneNumber = $this->newPhoneNumber;
-        $this->changePhoneNumber($this->newPhoneNumber);
+        $this->verifyOwnership();
     }
 
     public function createOfflineAuthMethod(): void
@@ -275,21 +292,19 @@ trait InteractsWithAuthenticationMethods
             return;
         }
 
-        $validated = $this->validate(['verificationCode' => ['required', 'digits:4']]);
-
         try {
-            EHealth::person()->approveAuthMethod(
-                $this->uuid,
-                $this->requestId,
-                ['verification_code' => (int) $validated['verificationCode']],
-            );
+            if (!$this->approveAuthMethodRequest()) {
+                return;
+            }
 
             if (!$this->refreshAuthenticationMethods($this->form->phoneNumber)) {
                 return;
             }
 
             $this->showAuthMethodModal = false;
-            Session::flash('success', __('patients.messages.phone_number_changed'));
+            Session::flash('success', $this->selectedAuthMethodType === ''
+                ? __('patients.messages.new_auth_method_added')
+                : __('patients.messages.phone_number_changed'));
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when approving changing auth phone number');
         }
@@ -360,11 +375,8 @@ trait InteractsWithAuthenticationMethods
                 $validated['authenticationMethod']['alias'],
             );
 
-            $this->requestId = $response->validate()['id'];
+            $this->rememberAuthMethodRequest($response);
             $this->alias = $validated['authenticationMethod']['alias'];
-            // A method confirmed by documents is approved by uploading them, not by a code from an SMS
-            $this->uploadedDocuments = $response->getUrgent()['documents'] ?? [];
-
             $this->authStep = AuthStep::UPDATE_ALIAS;
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when updating alias auth method');
@@ -381,19 +393,8 @@ trait InteractsWithAuthenticationMethods
         }
 
         try {
-            if ($this->selectedAuthMethodType === AuthenticationMethod::OFFLINE->value) {
-                if (!$this->uploadDocuments()) {
-                    return;
-                }
-
-                EHealth::person()->approveAuthMethod($this->uuid, $this->requestId);
-            } else {
-                $validated = $this->validate(['verificationCode' => ['required', 'digits:4']]);
-                EHealth::person()->approveAuthMethod(
-                    $this->uuid,
-                    $this->requestId,
-                    ['verification_code' => (int) $validated['verificationCode']],
-                );
+            if (!$this->approveAuthMethodRequest()) {
+                return;
             }
 
             try {
@@ -441,7 +442,7 @@ trait InteractsWithAuthenticationMethods
 
         try {
             $response = EHealth::person()->deactivateAuthMethod($this->uuid, $this->selectedAuthMethodUuid);
-            $this->requestId = $response->validate()['id'];
+            $this->rememberAuthMethodRequest($response);
             $this->authStep = AuthStep::APPROVE_DEACTIVATING_METHOD;
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when deactivating auth method');
@@ -458,20 +459,9 @@ trait InteractsWithAuthenticationMethods
         }
 
         try {
-            $validated = $this->form->validate($this->form->rulesForApprove());
-        } catch (ValidationException $exception) {
-            Session::flash('error', $exception->validator->errors()->first());
-            $this->setErrorBag($exception->validator->getMessageBag());
-
-            return;
-        }
-
-        try {
-            EHealth::person()->approveAuthMethod(
-                $this->uuid,
-                $this->requestId,
-                ['verification_code' => (int) $validated['verificationCode']],
-            );
+            if (!$this->approveAuthMethodRequest()) {
+                return;
+            }
 
             try {
                 AuthenticationMethodModel::whereUuid($this->selectedAuthMethodUuid)->delete();
@@ -499,14 +489,10 @@ trait InteractsWithAuthenticationMethods
             return;
         }
 
-        $validated = $this->validate(['verificationCode' => ['required', 'digits:4']]);
-
         try {
-            EHealth::person()->approveAuthMethod(
-                $this->uuid,
-                $this->requestId,
-                ['verification_code' => (int) $validated['verificationCode']],
-            );
+            if (!$this->approveAuthMethodRequest()) {
+                return;
+            }
 
             if (!$this->refreshAuthenticationMethods()) {
                 return;
@@ -591,7 +577,7 @@ trait InteractsWithAuthenticationMethods
                 value: $this->confidantPersonId,
                 alias: $alias,
             );
-            $this->requestId = $response->validate()['id'];
+            $this->rememberAuthMethodRequest($response);
             $this->authStep = AuthStep::APPROVE_ADDING_NEW_METHOD;
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when adding auth method from relation');
@@ -629,7 +615,8 @@ trait InteractsWithAuthenticationMethods
             'confidantPersons.person.authenticationMethods',
         ]);
 
-        $confidantPersons = collect($this->loadConfidantPersons($person))->keyBy('person.uuid');
+        // The same confidant can hold several relationships with the patient, a standing one counts over the ended ones
+        $confidantPersons = collect($this->loadConfidantPersons($person))->sortBy('isActive')->keyBy('person.uuid');
         $confidants = $person->confidantPersons->pluck('person')->filter()->keyBy('uuid');
 
         $this->authenticationMethods = $person->authenticationMethods
@@ -735,7 +722,10 @@ trait InteractsWithAuthenticationMethods
                         return;
                     }
 
-                    if ($value !== AuthenticationMethod::THIRD_PERSON->value && $person->confidantPersons()->exists()) {
+                    if ($value !== AuthenticationMethod::THIRD_PERSON->value
+                        && $person->confidantPersons->contains(
+                            static fn(ConfidantPerson $relationship): bool => $relationship->isActive,
+                        )) {
                         $fail(__('patients.errors.authMethod.only_third_person_for_person_with_confidants'));
 
                         return;
@@ -799,6 +789,88 @@ trait InteractsWithAuthenticationMethods
         ];
     }
 
+    /**
+     * Remember the request just created and the documents it has to be approved with. They are asked for only when
+     * the current method of the patient is by documents, any other request is approved by a code from an SMS.
+     *
+     * @param  EHealthResponse  $response
+     * @return void
+     */
+    protected function rememberAuthMethodRequest(EHealthResponse $response): void
+    {
+        $request = $response->validate();
+
+        $this->requestId = $request['id'];
+        $this->uploadedDocuments = data_get($request, 'authentication_method_current.type') === AuthenticationMethod::OFFLINE->value
+            ? ($request['documents'] ?? [])
+            : [];
+        // Files chosen for an earlier request must not be sent for this one
+        $this->form->uploadedDocuments = [];
+    }
+
+    /**
+     * Approve the current request by the scanned documents it asks for or by the code from the SMS.
+     *
+     * @return bool Whether the request was approved
+     * @throws EHealthException|EHealthConnectionException
+     */
+    protected function approveAuthMethodRequest(): bool
+    {
+        if ($this->uploadedDocuments) {
+            if (!$this->uploadDocuments()) {
+                return false;
+            }
+
+            EHealth::person()->approveAuthMethod($this->uuid, $this->requestId);
+
+            return true;
+        }
+
+        try {
+            $validated = $this->validate(['verificationCode' => ['required', 'digits:4']]);
+        } catch (ValidationException $exception) {
+            Session::flash('error', $exception->validator->errors()->first());
+            $this->setErrorBag($exception->validator->getMessageBag());
+
+            return false;
+        }
+
+        EHealth::person()->approveAuthMethod(
+            $this->uuid,
+            $this->requestId,
+            ['verification_code' => (int) $validated['verificationCode']],
+        );
+
+        return true;
+    }
+
+    /**
+     * Get the relationships of the patient when a method authenticates through a confidant who is not stored yet, so
+     * that the user sees whose method it is. The methods stay available when the relationships cannot be received.
+     *
+     * @return void
+     */
+    protected function loadUnknownConfidants(): void
+    {
+        $hasUnknownConfidant = collect($this->authenticationMethods)->contains(
+            static fn(array $method): bool => $method['type'] === AuthenticationMethod::THIRD_PERSON->value
+                && !isset($method['confidantPerson']),
+        );
+
+        if (!$hasUnknownConfidant || Auth::user()->cannot('view', ConfidantPerson::class)) {
+            return;
+        }
+
+        try {
+            $this->fetchConfidantPersons();
+            $this->loadAuthenticationMethods(Person::whereUuid($this->uuid)->firstOrFail());
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Error when getting confidant person relationships');
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.confidant_data_unreadable'));
+        }
+    }
+
     protected function changePhoneNumber(string $phoneNumber): void
     {
         if ($this->deniesManagingAuthMethods()) {
@@ -815,16 +887,11 @@ trait InteractsWithAuthenticationMethods
                 $this->uuid,
                 AuthenticationMethod::OTP,
                 $validated['newPhoneNumber'],
+                alias: $this->selectedAuthMethodType === '' && $this->alias !== '' ? $this->alias : null,
             );
-            $this->requestId = $response->validate()['id'];
-            $urgent = $response->getUrgent();
-            $this->uploadedDocuments = $urgent['documents'] ?? [];
+            $this->rememberAuthMethodRequest($response);
 
-            if (data_get($urgent, 'authentication_method_current.type') === AuthenticationMethod::OFFLINE->value) {
-                $this->authStep = AuthStep::CHANGE_FROM_OFFLINE;
-            } else {
-                $this->authStep = AuthStep::CHANGE_PHONE;
-            }
+            $this->authStep = $this->uploadedDocuments ? AuthStep::CHANGE_FROM_OFFLINE : AuthStep::CHANGE_PHONE;
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when creating auth method request');
         }

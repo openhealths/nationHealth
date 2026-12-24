@@ -105,11 +105,11 @@ class PersonalData extends BasePatientComponent
 
     public string $code = '';
 
-    public string $newPhoneNumber;
+    public string $newPhoneNumber = '';
 
     public string $verificationCode = '';
 
-    public string $requestId;
+    public string $requestId = '';
 
     public string $selectedAuthMethodUuid;
 
