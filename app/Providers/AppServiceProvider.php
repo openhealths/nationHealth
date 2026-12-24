@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Symfony\Component\ObjectMapper\ObjectMapper;
@@ -88,6 +89,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Carbon::setLocale(config('app.locale'));
+
+        // The app runs behind a proxy, so generated URLs (e.g. password reset links) must be forced to https.
+        if (! $this->app->isLocal()) {
+            URL::forceScheme('https');
+        }
 
         Model::shouldBeStrict($this->app->isLocal());
         DB::prohibitDestructiveCommands($this->app->isProduction());
