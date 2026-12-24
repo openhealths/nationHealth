@@ -540,6 +540,7 @@ class PersonForm extends BaseForm
     public function messagesForUpdateConfidantPersonDocuments(): array
     {
         return [
+            'documentsRelationship.*.type.distinct' => __('patients.api_errors.document_types_not_unique'),
             'documentsRelationship.*.number.required' => __('validation.custom.person.confidant_document_must_be_reentered'),
         ];
     }
@@ -555,7 +556,7 @@ class PersonForm extends BaseForm
     {
         $rules = [
             'documentsRelationship' => ['required', 'array'],
-            'documentsRelationship.*.type' => ['required', new InDictionary('DOCUMENT_RELATIONSHIP_TYPE')],
+            'documentsRelationship.*.type' => ['required', 'distinct', new InDictionary('DOCUMENT_RELATIONSHIP_TYPE')],
             'documentsRelationship.*.number' => ['required', 'string', 'max:255'],
             'documentsRelationship.*.issuedBy' => ['required', 'string', 'max:255'],
             'documentsRelationship.*.issuedAt' => ['required', 'date_format:' . config('app.date_format')],
@@ -585,7 +586,7 @@ class PersonForm extends BaseForm
         $rules = [
             'confidantPersonRelationUuid' => ['required', 'uuid'],
             'documents' => ['required', 'array'],
-            'documents.*.type' => ['required', 'string', new InDictionary('DOCUMENT_RELATIONSHIP_TYPE')],
+            'documents.*.type' => ['required', 'string', 'distinct', new InDictionary('DOCUMENT_RELATIONSHIP_TYPE')],
             'documents.*.number' => ['required', 'string', 'max:255'],
             'documents.*.issuedBy' => ['required', 'string', 'max:255'],
             'documents.*.issuedAt' => ['required', 'date_format:' . config('app.date_format')],

@@ -50,26 +50,15 @@
             return match ?? { person: { uuid: this.current.personId } };
         },
 
-        preview(summary) {
-            const approved = this.$wire.approvedData;
-            const details = approved?.id === summary.uuid ? approved : {};
-            const relationship = details.confidant_person_relationship ?? {};
-            const documents = relationship.documents_relationship ?? details.documents_relationship ?? [];
-            this.current = {
-                ...summary,
-                action: summary.action ?? details.action,
-                relationshipId: relationship.id,
-                authenticationMethodId: details.authorize_with ?? relationship.authorize_with,
-                personId: details.confidant_person_id,
-                documents: documents.map((document) => ({
-                    type: document.type,
-                    number: document.number?.replace(/.(?=..)/g, '*'),
-                    issuedBy: document.issued_by,
-                    issuedAt: document.issued_at,
-                    activeTo: document.active_to,
-                    changed: document.changed,
-                })),
-            };
+        async preview(summary) {
+            const details = await this.$wire.getRequestDetails(summary.uuid);
+
+            {{-- The reason of a refusal is flashed, and an empty drawer would look like a request without data --}}
+            if (! details) {
+                return;
+            }
+
+            this.current = { ...summary, ...details };
             this.requestOpen = true;
             this.$nextTick(() => this.$refs.requestContent.closest('.responsive-content').scrollTop = 0);
         }
@@ -92,14 +81,10 @@
                 {{ __('patients.relationship_request.all_available') . '/' . $statusOptions->implode('/') }}
             </option>
             @foreach ($statusOptions as $value => $label)
-                <option value="{{ $value }}">
-                    {{ $label }}
-                </option>
+                <option value="{{ $value }}">{{ $label }}</option>
             @endforeach
         </select>
-        <label class="label" for="filterRequestStatus">
-            {{ __('forms.request_status_label') }}
-        </label>
+        <label class="label" for="filterRequestStatus"> {{ __('forms.request_status_label') }} </label>
     </div>
 
     <x-tables.index
@@ -129,20 +114,12 @@
                 data-status="{{ $row['status']->value }}"
                 x-show="! status || status === $el.dataset.status"
             >
-                <td class="break-all">
-                    {{ $row['uuid'] }}
-                </td>
+                <td class="break-all">{{ $row['uuid'] }}</td>
                 <td>
-                    <span class="{{ $row['status']->color() }}">
-                        {{ $row['status']->label() }}
-                    </span>
+                    <span class="{{ $row['status']->color() }}"> {{ $row['status']->label() }} </span>
                 </td>
-                <td>
-                    {{ $operations[$summary['action']]['label'] ?? '—' }}
-                </td>
-                <td>
-                    {{ $summary['channelLabel'] }}
-                </td>
+                <td>{{ $operations[$summary['action']]['label'] ?? '—' }}</td>
+                <td>{{ $summary['channelLabel'] }}</td>
                 <td class="index-table-td-actions">
                     <x-patient.record-actions>
                         <button
@@ -180,9 +157,7 @@
             x-show="! (@js($statusCounts))[status]"
             x-cloak
         >
-            <td colspan="5" class="py-4 text-center">
-                {{ __('patients.no_requests') }}
-            </td>
+            <td colspan="5" class="py-4 text-center">{{ __('patients.no_requests') }}</td>
         </tr>
     </x-tables.index>
 

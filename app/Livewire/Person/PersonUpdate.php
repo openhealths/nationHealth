@@ -140,14 +140,6 @@ class PersonUpdate extends PersonComponent
     public array $confidantPersonRelationshipRequests;
 
     /**
-     * Data for signing confidant person relationship.
-     *
-     * @var array
-     */
-    #[Locked]
-    public array $approvedData;
-
-    /**
      * Show a message about success deactivation.
      *
      * @var bool

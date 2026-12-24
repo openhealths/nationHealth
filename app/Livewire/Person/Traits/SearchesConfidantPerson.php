@@ -18,14 +18,14 @@ trait SearchesConfidantPerson
     /**
      * Search the registry for the person who is to become the confidant person, by the filled in search fields.
      *
-     * @return void
+     * @return bool Whether the search was carried out, so that only its own results are shown
      */
-    public function searchForPerson(): void
+    public function searchForPerson(): bool
     {
         if (Auth::user()->cannot('viewAny', Person::class)) {
             Session::flash('error', __('patients.policy.view_any'));
 
-            return;
+            return false;
         }
 
         try {
@@ -34,7 +34,7 @@ trait SearchesConfidantPerson
             Session::flash('error', $exception->validator->errors()->first());
             $this->setErrorBag($exception->validator->getMessageBag());
 
-            return;
+            return false;
         }
 
         try {
@@ -45,8 +45,10 @@ trait SearchesConfidantPerson
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when searching for person');
 
-            return;
+            return false;
         }
+
+        return true;
     }
 
     /**

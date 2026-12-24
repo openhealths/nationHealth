@@ -51,12 +51,12 @@
 
         @include('livewire.person.parts.search-filter', ['context' => 'create'])
         <div class="mt-6 mb-9 flex gap-2">
-            {{-- The earlier results stay hidden until the new ones arrive --}}
+            {{-- The earlier results stay hidden until the new ones arrive, and a failed search brings none --}}
             <x-buttons.search
                 type="button"
                 @click="
                     showResults = false;
-                    $wire.searchForPerson().then(() => (showResults = true));
+                    $wire.searchForPerson().then((isSearched) => (showResults = isSearched));
                 "
             />
             <button
