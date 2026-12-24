@@ -27,7 +27,9 @@ final class MergeRequestErrorTranslator extends BaseErrorTranslator
             'Your scope does not allow to access this resource. Missing allowances: merge_request:write' => __('preperson.api_errors.merge_request_write_not_allowed'),
             'Cannot be confirmed by method with not approved confidant person relationship' => __('patients.api_errors.confidant_relationship_not_approved'),
             "User doesn't belong to legal entity where the merge request was created" => __('preperson.api_errors.user_of_another_legal_entity'),
-            'Incorrect status to approve merge request' => __('preperson.api_errors.incorrect_status_to_approve')
+            'Incorrect status to approve merge request' => __('preperson.api_errors.incorrect_status_to_approve'),
+            'Documents {documents} are not uploaded' => __('patients.api_errors.documents_not_uploaded'),
+            'Invalid merge request' => __('preperson.api_errors.invalid_merge_request'),
         ];
     }
 }

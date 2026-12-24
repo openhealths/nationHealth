@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\MergeRequest\Status;
+use App\Enums\Person\AuthenticationMethod;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -25,6 +26,8 @@ return new class extends Migration
                 ->comment('Preperson being merged')
                 ->constrained('prepersons');
             $table->enum('status', Status::values());
+            $table->enum('authentication_method', AuthenticationMethod::values())->nullable()
+                ->comment("Method chosen for the merge, which the requests list doesn't carry");
             $table->json('data_to_be_signed')->nullable();
             $table->dateTime('ehealth_inserted_at')->nullable();
             $table->uuid('ehealth_inserted_by')->nullable();

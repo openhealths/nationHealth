@@ -12,43 +12,26 @@
             <div
                 @click.stop
                 x-trap.noscroll.inert="showConsentFormModal"
-                class="modal-content w-full max-w-4xl mx-auto rounded-2xl shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 overflow-hidden p-8 space-y-6"
-                x-data="{
-                    printModal() {
-                        const iframe = document.createElement('iframe');
-                        iframe.setAttribute('aria-hidden', 'true');
-                        iframe.style.position = 'fixed';
-                        iframe.style.width = '0';
-                        iframe.style.height = '0';
-                        iframe.style.border = '0';
-                        iframe.srcdoc = $wire.dataToBeSigned?.content ?? '';
-
-                        iframe.addEventListener('load', () => {
-                            iframe.contentWindow.focus();
-                            iframe.contentWindow.print();
-                            iframe.contentWindow.addEventListener('afterprint', () => iframe.remove());
-                        });
-
-                        document.body.appendChild(iframe);
-                    }
-                }"
+                class="modal-content mx-auto w-full max-w-4xl space-y-6 overflow-hidden rounded-2xl border border-gray-200 bg-white p-8 shadow-lg dark:border-gray-700 dark:bg-gray-800"
             >
-                <div class="max-h-[70vh] overflow-y-auto rounded-lg bg-white text-gray-900 p-6">
-                    {!! data_get($this->dataToBeSigned, 'content') !!}
-                </div>
+                {{-- The document has its own styles for tables and headings, which must not reach the page --}}
+                <iframe
+                    x-ref="consentForm"
+                    title="{{ __('preperson.merge.print_consent_form') }}"
+                    srcdoc="{{ data_get($this->dataToBeSigned, 'content') }}"
+                    class="block w-full rounded-lg border-0 bg-white"
+                    style="height: 70vh; color-scheme: only light"
+                    sandbox="allow-same-origin allow-modals"
+                ></iframe>
 
-                <div class="flex gap-4 border-t border-gray-200 dark:border-gray-700 pt-6">
-                    <button
-                        type="button"
-                        @click="showConsentFormModal = false"
-                        class="button-minor"
-                    >
+                <div class="flex gap-4 border-t border-gray-200 pt-6 dark:border-gray-700">
+                    <button type="button" @click="showConsentFormModal = false" class="button-minor">
                         {{ __('forms.close') }}
                     </button>
                     <button
                         type="button"
-                        @click="printModal()"
-                        class="inline-flex items-center gap-2 border border-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20 text-blue-600 dark:text-blue-400 px-4 py-2.5 rounded-lg transition-colors font-semibold text-sm cursor-pointer"
+                        @click="$refs.consentForm.contentWindow.print()"
+                        class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-blue-600 px-4 py-2.5 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/20"
                     >
                         @icon('printer', 'w-4 h-4')
                         <span>{{ __('preperson.print') }}</span>

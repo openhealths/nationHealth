@@ -1,6 +1,7 @@
 @use('App\Enums\Preperson\Status')
 @use('App\Models\MergeRequest')
 @use('App\Enums\MergeRequest\Status as MergeRequestStatus')
+@use('App\Enums\Person\AuthenticationMethod')
 
 @php
     $emergencyContact = (array) $preperson->emergencyContact;
@@ -41,7 +42,7 @@
                         <input
                             type="text"
                             id="prepersonEhealthId"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             value="{{ $preperson->uuid }}"
                             autocomplete="new-password"
@@ -67,7 +68,11 @@
                                     autocomplete="off"
                                     readonly
                                 />
-                                <label for="prepersonCreatedAt" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
+                                <label
+                                    for="prepersonCreatedAt"
+                                    class="wrapped-label"
+                                    title="{{ __('ehealth-marking.label') }}"
+                                >
                                     {{ __('forms.created_at') }}
                                 </label>
                             </div>
@@ -83,7 +88,11 @@
                                     autocomplete="off"
                                     readonly
                                 />
-                                <label for="prepersonCreatedTime" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
+                                <label
+                                    for="prepersonCreatedTime"
+                                    class="wrapped-label"
+                                    title="{{ __('ehealth-marking.label') }}"
+                                >
                                     {{ __('forms.created_time') }}
                                 </label>
                             </div>
@@ -94,7 +103,7 @@
                         <input
                             type="text"
                             id="prepersonCreatedBy"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             value="{{ $preperson->insertedByUser?->party?->fullName ?: $preperson->ehealthInsertedBy }}"
                             autocomplete="off"
@@ -120,7 +129,11 @@
                                     autocomplete="off"
                                     readonly
                                 />
-                                <label for="prepersonUpdatedAt" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
+                                <label
+                                    for="prepersonUpdatedAt"
+                                    class="wrapped-label"
+                                    title="{{ __('ehealth-marking.label') }}"
+                                >
                                     {{ __('forms.updated_at') }}
                                 </label>
                             </div>
@@ -136,7 +149,11 @@
                                     autocomplete="off"
                                     readonly
                                 />
-                                <label for="prepersonUpdatedTime" class="wrapped-label" title="{{ __('ehealth-marking.label') }}">
+                                <label
+                                    for="prepersonUpdatedTime"
+                                    class="wrapped-label"
+                                    title="{{ __('ehealth-marking.label') }}"
+                                >
                                     {{ __('forms.updated_time') }}
                                 </label>
                             </div>
@@ -147,7 +164,7 @@
                         <input
                             type="text"
                             id="prepersonUpdatedBy"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             value="{{ $preperson->updatedByUser?->party?->fullName ?: $preperson->ehealthUpdatedBy }}"
                             autocomplete="off"
@@ -166,9 +183,7 @@
         @php
             $mergeRequests = $preperson->mergeRequests;
 
-            $confirmedMergeRequest = $mergeRequests->first(
-                fn(MergeRequest $mergeRequest): bool => in_array($mergeRequest->status->value, ['APPROVED', 'SIGNED'], true),
-            );
+            $signedMergeRequest = $mergeRequests->firstWhere('status', MergeRequestStatus::SIGNED);
         @endphp
 
         <div
@@ -223,6 +238,14 @@
 
                                 <tbody>
                                     @foreach ($mergeRequests as $index => $mergeRequest)
+                                        @php
+                                            $isNew = $mergeRequest->status === MergeRequestStatus::NEW;
+                                            // The document upload links are only available until the page is reloaded
+                                            $needsDocuments = $isNew && $mergeRequest->authenticationMethod === AuthenticationMethod::OFFLINE;
+                                            $canContinue = $isNew || $mergeRequest->status === MergeRequestStatus::APPROVED;
+                                            // Synced requests come without the method, so they are continued with the SMS code
+                                            $authenticationMethod = $mergeRequest->authenticationMethod ?? AuthenticationMethod::OTP;
+                                        @endphp
                                         <tr wire:key="merge-request-{{ $mergeRequest->id }}">
                                             <td class="td-input align-top text-gray-700 dark:text-gray-300">
                                                 {{ $index + 1 }}
@@ -239,8 +262,12 @@
                                                 </span>
                                             </td>
                                             <td class="td-input text-center align-top">
-                                                @if ($mergeRequest->status === MergeRequestStatus::NEW || $mergeRequest->status === MergeRequestStatus::APPROVED)
+                                                @if ($canContinue)
                                                     <div
+                                                        @if ($needsDocuments)
+                                                            x-show="currentMethod === 'OFFLINE'"
+                                                            x-cloak
+                                                        @endif
                                                         x-data="{
                                                             openDropdown: false,
                                                             toggle() {
@@ -287,10 +314,19 @@
                                                                 <button
                                                                     type="button"
                                                                     class="dropdown-button"
-                                                                    @click.prevent="
-                                                                    openDropdown = false;
-                                                                    {{ $mergeRequest->status === MergeRequestStatus::NEW ? 'showMergeSmsDrawer' : 'showMergeFinalConsentDrawer' }} = true;
-                                                                "
+                                                                    @if ($isNew)
+                                                                        data-method="{{ $authenticationMethod->value }}"
+                                                                        @click.prevent="
+                                                                            openDropdown = false;
+                                                                            currentMethod = $el.dataset.method;
+                                                                            showMergeConfirmationDrawer = true;
+                                                                        "
+                                                                    @else
+                                                                        @click.prevent="
+                                                                            openDropdown = false;
+                                                                            showMergeFinalConsentDrawer = true;
+                                                                        "
+                                                                    @endif
                                                                 >
                                                                     {{ __('forms.confirm') }}
                                                                 </button>
@@ -307,9 +343,9 @@
                     @endif
 
                     <div>
-                        @if ($confirmedMergeRequest?->masterPerson)
+                        @if ($signedMergeRequest?->masterPerson)
                             <a
-                                href="{{ route('persons.personal-data', [legalEntity(), $confirmedMergeRequest->masterPerson->id]) }}"
+                                href="{{ route('persons.personal-data', [legalEntity(), $signedMergeRequest->masterPerson->id]) }}"
                                 class="mt-4 inline-block cursor-pointer text-sm font-medium text-[#2f54eb] transition-colors hover:text-blue-700 dark:text-blue-400"
                             >
                                 {{ __('preperson.go_to_merged_patient') }}
@@ -353,7 +389,7 @@
                         <input
                             type="text"
                             id="prepersonExternalId"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->externalId }}"
@@ -367,7 +403,7 @@
                         <input
                             type="text"
                             id="prepersonFirstName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->firstName ?: '-' }}"
@@ -378,7 +414,7 @@
                         <input
                             type="text"
                             id="prepersonLastName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->lastName ?: '-' }}"
@@ -389,7 +425,7 @@
                         <input
                             type="text"
                             id="prepersonSecondName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->secondName ?: '-' }}"
@@ -403,7 +439,7 @@
                         <input
                             type="text"
                             id="prepersonGender"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->gender->label() }}"
@@ -414,7 +450,7 @@
                         <input
                             type="text"
                             id="prepersonBirthDate"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->birthDate ?: '-' }}"
@@ -425,7 +461,7 @@
                         <input
                             type="text"
                             id="prepersonDeathDate"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ formatDisplayDate($preperson->deathDate) ?: '-' }}"
@@ -475,7 +511,7 @@
                         <input
                             type="text"
                             id="prepersonContactFirstName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->emergencyContact['first_name'] ?? '-' }}"
@@ -486,7 +522,7 @@
                         <input
                             type="text"
                             id="prepersonContactLastName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->emergencyContact['last_name'] ?? '-' }}"
@@ -497,7 +533,7 @@
                         <input
                             type="text"
                             id="prepersonContactSecondName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->emergencyContact['second_name'] ?? '-' }}"
@@ -511,7 +547,7 @@
                         <input
                             type="text"
                             id="prepersonContactPhoneType"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ dictionary()->basics()->byName('PHONE_TYPE')->asCodeDescription()->toArray()[$preperson->emergencyContact['phones'][0]['type'] ?? ''] ?? '-' }}"
@@ -522,7 +558,7 @@
                         <input
                             type="text"
                             id="prepersonContactPhone"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             readonly
                             value="{{ $preperson->emergencyContact['phones'][0]['number'] ?? '-' }}"
@@ -558,7 +594,7 @@
 
             <button
                 type="button"
-                class="button-primary-outline !me-0 flex items-center gap-2"
+                class="button-primary-outline me-0! flex items-center gap-2"
                 style="margin: 0 !important"
                 @click="showCertificate = true"
             >
@@ -569,7 +605,7 @@
             @can('update', $preperson)
                 <button
                     type="button"
-                    class="button-primary-outline-red !me-0"
+                    class="button-primary-outline-red me-0!"
                     style="margin: 0 !important"
                     @click="showRegisterDeathModal = true"
                 >

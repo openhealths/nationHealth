@@ -96,7 +96,11 @@
                             type="button"
                             class="button-primary text-sm"
                             @click.prevent="
-                                $wire.selectPatient(patient.id).then(() => {
+                                $wire.selectPatient(patient.id).then((isSelected) => {
+                                    if (! isSelected) {
+                                        return;
+                                    }
+
                                     selectedMergePatient = patient;
                                     showMergePatientDrawer = false;
                                     showMergeAuthDrawer = true;
