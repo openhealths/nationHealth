@@ -16,6 +16,7 @@ use App\Exceptions\MedicalEvents\ApprovalVerificationException;
 use App\Livewire\Person\Forms\PersonForm as Form;
 use App\Livewire\Person\Traits\InteractsWithAuthenticationMethods;
 use App\Livewire\Person\Traits\InteractsWithEmergencyContact;
+use App\Livewire\Person\Traits\InteractsWithMergedPersons;
 use App\Livewire\Person\Traits\ManagesConfidantPersonRelationships;
 use App\Models\MedicalEvents\Sql\Approval;
 use App\Models\Person\Person;
@@ -43,6 +44,7 @@ class PersonalData extends BasePatientComponent
     use HasApproval;
     use InteractsWithAuthenticationMethods;
     use InteractsWithEmergencyContact;
+    use InteractsWithMergedPersons;
     use ManagesConfidantPersonRelationships;
     use WithFileUploads;
 
@@ -231,6 +233,11 @@ class PersonalData extends BasePatientComponent
         $this->confidantPersonRelationshipRequests = $this->loadConfidantPersonRelationshipRequests($patient);
         $this->form->uploadedDocuments = [];
         $this->loadAuthenticationMethods($patient);
+
+        // Anyone who may open the summary finds the merged persons there
+        if (Auth::user()->cannot('view', Person::class)) {
+            $this->loadMergedPersons();
+        }
 
         if (($this->isSyncing = $patient->isSyncing)) {
             $existingApproval = Approval::getByModel($patient)

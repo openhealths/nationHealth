@@ -24,7 +24,7 @@ class PersonRepository
         'authentication_methods',
         'addresses',
         'confidant_person',
-        'confidant_person_relationship'
+        'confidant_person_relationship',
     ];
 
     public function getById(int $personId): Person
@@ -34,9 +34,9 @@ class PersonRepository
 
     public function searchBySurname(string $surname): array
     {
-        return Person::whereHas('names', fn ($query) => $query->whereLike('last_name', '%'.$surname.'%'))
+        return Person::whereHas('names', fn($query) => $query->whereLike('last_name', '%' . $surname . '%'))
             ->whereNotNull('uuid')->with('names')->orderBy('id')->limit(20)->get()
-            ->map(fn (Person $person): array => ['id' => $person->id, 'name' => $person->fullName])->all();
+            ->map(fn(Person $person): array => ['id' => $person->id, 'name' => $person->fullName])->all();
     }
 
     /**
@@ -75,12 +75,12 @@ class PersonRepository
             $confidant = $person->confidantPersons()->create([
                 'uuid' => $personData['uuid'],
                 'person_id' => $personData['confidant_person']['person_id'],
-                'subject_person_id' => $person->id
+                'subject_person_id' => $person->id,
             ]);
 
             if (!empty($personData['confidant_person']['documents_relationship'])) {
                 $confidant->documentsRelationship()->createMany(
-                    $personData['confidant_person']['documents_relationship']
+                    $personData['confidant_person']['documents_relationship'],
                 );
             }
         }
@@ -134,6 +134,33 @@ class PersonRepository
     }
 
     /**
+     * Fill in the birthdate and last names the person was stored without. The person search leaves out the values
+     * that were not searched for or did not match, so a later search may bring the ones missing so far.
+     *
+     * @param  Person  $person
+     * @param  array  $personData
+     * @return void
+     */
+    public function fillMissingSearchData(Person $person, array $personData): void
+    {
+        if ($person->birthDate === null && !empty($personData['birth_date'])) {
+            $person->update(['birth_date' => $personData['birth_date']]);
+        }
+
+        foreach ($personData['names'] ?? [] as $name) {
+            if (empty($name['last_name'])) {
+                continue;
+            }
+
+            $person->names()
+                ->whereLanguage($name['language'])
+                ->whereNull('last_name')
+                ->whereNoLastName(false)
+                ->update(['last_name' => $name['last_name']]);
+        }
+    }
+
+    /**
      * Sync the person relations that both update and sync rebuild from the eHealth response.
      *
      * @param  Person  $person
@@ -174,7 +201,7 @@ class PersonRepository
             }
         }
 
-        $existingRows->slice(count($rows))->each(static fn (Model $extra): ?bool => $extra->delete());
+        $existingRows->slice(count($rows))->each(static fn(Model $extra): ?bool => $extra->delete());
     }
 
     /**
@@ -200,11 +227,11 @@ class PersonRepository
     {
         $columns = array_fill_keys(new PersonVerificationDetail()->getFillable(), null);
 
-        $rows = Arr::map($details, static fn (array $detail, string $source): array => [
+        $rows = Arr::map($details, static fn(array $detail, string $source): array => [
             ...$columns,
             ...$detail,
             'person_id' => $personId,
-            'source' => $source
+            'source' => $source,
         ]);
 
         PersonVerificationDetail::upsert(array_values($rows), ['person_id', 'source']);

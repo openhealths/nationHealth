@@ -68,5 +68,9 @@
         >
             {{ __('forms.addresses.add') }}
         </button>
+
+        @error('form.person.addresses')
+            <p class="text-error">{{ $message }}</p>
+        @enderror
     </div>
 </fieldset>

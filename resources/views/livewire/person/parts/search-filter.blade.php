@@ -1,5 +1,5 @@
 <div x-show="showFilter" wire:key="{{ time() }}">
-    <div class="form-row-4">
+    <div class="form-row-2">
         <div class="form-group group">
             <input
                 wire:model="form.firstName"
@@ -49,7 +49,9 @@
                 <p class="text-error">{{ $message }}</p>
             @enderror
         </div>
+    </div>
 
+    <div class="form-row-2">
         <x-forms.listbox
             :options="$this->dictionaries['LANGUAGE']"
             bind="form.language"
@@ -185,7 +187,7 @@
                             <input
                                 type="text"
                                 id="filterDropdown"
-                                class="input peer w-full cursor-pointer text-gray-500 dark:text-gray-400"
+                                class="peer input w-full cursor-pointer text-gray-500 dark:text-gray-400"
                                 placeholder="{{ __('forms.select_filter') }}"
                                 @click="open = ! open"
                                 :value="

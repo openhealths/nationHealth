@@ -148,9 +148,10 @@ class PersonForm extends BaseForm
             ],
         ];
 
-        // A birthdate in the future gives no age to check against, the birthdate rule reports it instead
-        if (!empty($this->person['birthDate']) && !CarbonImmutable::parse($this->person['birthDate'])->isFuture()) {
-            $this->personAge = CarbonImmutable::parse($this->person['birthDate'])->age;
+        $birthDate = $this->pastBirthDate();
+
+        if ($birthDate !== null) {
+            $this->personAge = $birthDate->age;
 
             $this->validateNecessityOfConfidantPerson();
         }
@@ -334,9 +335,10 @@ class PersonForm extends BaseForm
             $this->validateForeignDocumentsExclusivity();
         }
 
-        // A birthdate in the future gives no age to check against, the birth date rule reports it instead
-        if (!empty($this->person['birthDate']) && !CarbonImmutable::parse($this->person['birthDate'])->isFuture()) {
-            $this->personAge = CarbonImmutable::parse($this->person['birthDate'])->age;
+        $birthDate = $this->pastBirthDate();
+
+        if ($birthDate !== null) {
+            $this->personAge = $birthDate->age;
 
             if (!empty($this->person['documents'])) {
                 $this->validateDocumentsForMinorPerson();
@@ -418,12 +420,14 @@ class PersonForm extends BaseForm
 
         return [
             'language' => ['required', new InDictionary('LANGUAGE')],
-            'firstName' => ['required', 'string', new NameFields($language)],
-            'lastName' => $this->noLastName ? ['prohibited'] : ['nullable', 'string', new NameFields($language)],
+            'firstName' => ['required', 'string', 'max:255', new NameFields($language)],
+            'lastName' => $this->noLastName
+                ? ['prohibited']
+                : ['nullable', 'string', 'max:255', new NameFields($language)],
             'noLastName' => ['boolean'],
-            'secondName' => ['nullable', 'string', new NameFields($language)],
+            'secondName' => ['nullable', 'string', 'max:255', new NameFields($language)],
             'birthDate' => ['required', 'date_format:' . config('app.date_format')],
-            'taxId' => ['nullable', 'numeric'],
+            'taxId' => ['nullable', 'digits:10'],
             'phoneNumber' => ['nullable', 'string', 'min:13', 'max:13'],
             'documentType' => ['nullable', 'required_with:documentNumber', new InDictionary('DOCUMENT_TYPE')],
             'documentNumber' => $documentNumberRules,
@@ -453,7 +457,7 @@ class PersonForm extends BaseForm
         }
 
         throw ValidationException::withMessages([
-            'lastName' => __('validation.custom.person.search_without_last_name_requires_document_or_tax_id'),
+            'form.lastName' => __('validation.custom.person.search_without_last_name_requires_document_or_tax_id'),
         ]);
     }
 
@@ -613,7 +617,9 @@ class PersonForm extends BaseForm
      */
     public function confidantRejectionReason(array $personData, bool $requiresVerification = true): ?string
     {
-        if (CarbonImmutable::parse($personData['birthDate'])->age < config('ehealth.system_global_parameters.no_self_registration_age')) {
+        // The search leaves the birthdate out when it differs from the searched one, the request itself checks the age then
+        if (!empty($personData['birthDate'])
+            && CarbonImmutable::parse($personData['birthDate'])->age < config('ehealth.system_global_parameters.no_self_registration_age')) {
             return __('patients.age_insufficient_for_confidant_person');
         }
 
@@ -907,15 +913,9 @@ class PersonForm extends BaseForm
      */
     private function issuedAtRequiresExpirationDate(?string $issuedAt): bool
     {
-        if (empty($issuedAt)) {
-            return false;
-        }
-
-        $issuedAtDate = CarbonImmutable::createFromFormat(config('app.date_format'), $issuedAt)->startOfDay();
-
-        return $issuedAtDate->greaterThanOrEqualTo(
+        return $this->parseExactDate($issuedAt)?->greaterThanOrEqualTo(
             CarbonImmutable::parse(self::EXPIRATION_DATE_ISSUED_AT_REQUIRED_FROM)->startOfDay(),
-        );
+        ) ?? false;
     }
 
     /**
@@ -983,17 +983,50 @@ class PersonForm extends BaseForm
     }
 
     /**
+     * Birthdate the age of the person is counted from. An empty, malformed or future one gives no age to check
+     * against, the birthdate rule reports it instead.
+     *
+     * @return CarbonImmutable|null
+     */
+    protected function pastBirthDate(): ?CarbonImmutable
+    {
+        $birthDate = $this->parseExactDate($this->person['birthDate'] ?? null);
+
+        return $birthDate?->isFuture() ? null : $birthDate;
+    }
+
+    /**
+     * Read a date entered in the form. A day the month does not have, like 31.02, would silently move to the next
+     * month, so it is not accepted as a date.
+     *
+     * @param  string|null  $value
+     * @return CarbonImmutable|null
+     */
+    protected function parseExactDate(?string $value): ?CarbonImmutable
+    {
+        $format = config('app.date_format');
+
+        if (!CarbonImmutable::canBeCreatedFromFormat($value, $format)) {
+            return null;
+        }
+
+        $date = CarbonImmutable::createFromFormat("!$format", $value);
+
+        return $date->format($format) === $value ? $date : null;
+    }
+
+    /**
      * Validate birth certificate documents based on person age for relationship documents
      *
      * @return void
      */
-    private function validateBirthCertificateAge(): void
+    protected function validateBirthCertificateAge(): void
     {
-        if (empty($this->person['birthDate'])) {
+        $personAge = $this->pastBirthDate()?->age;
+
+        if ($personAge === null) {
             return;
         }
-
-        $personAge = CarbonImmutable::parse($this->person['birthDate'])->age;
 
         foreach ($this->person['confidantPerson']['documentsRelationship'] as $document) {
             if ($personAge >= config('ehealth.system_global_parameters.person_full_legal_capacity_age')
@@ -1018,7 +1051,7 @@ class PersonForm extends BaseForm
      *
      * @return void
      */
-    private function validateConfidantPersonAuthenticationMethod(): void
+    protected function validateConfidantPersonAuthenticationMethod(): void
     {
         $authenticationMethod = $this->person['authenticationMethods'][0] ?? [];
         $type = $authenticationMethod['type'] ?? null;
@@ -1068,7 +1101,7 @@ class PersonForm extends BaseForm
      *
      * @return void
      */
-    private function validateNonConfidantAuthenticationMethod(): void
+    protected function validateNonConfidantAuthenticationMethod(): void
     {
         $authenticationMethod = $this->person['authenticationMethods'][0] ?? [];
         $type = $authenticationMethod['type'] ?? null;
@@ -1090,7 +1123,7 @@ class PersonForm extends BaseForm
      *
      * @return void
      */
-    private function validateNoTaxIdFlag(): void
+    protected function validateNoTaxIdFlag(): void
     {
         $noTaxId = $this->person['noTaxId'] ?? null;
         $taxIdFilled = !empty($this->person['taxId']);
@@ -1110,14 +1143,12 @@ class PersonForm extends BaseForm
         }
 
         // no_tax_id = false above the self-auth age requires a tax_id
-        if ($noTaxId === false && !$taxIdFilled && !empty($this->person['birthDate'])) {
-            $personAge = CarbonImmutable::parse($this->person['birthDate'])->age;
-
-            if ($personAge > config('ehealth.system_global_parameters.no_self_auth_age')) {
-                throw ValidationException::withMessages([
-                    'form.person.taxId' => __('validation.custom.person.no_tax_id_false_requires_tax_id'),
-                ]);
-            }
+        if ($noTaxId === false
+            && !$taxIdFilled
+            && $this->pastBirthDate()?->age > config('ehealth.system_global_parameters.no_self_auth_age')) {
+            throw ValidationException::withMessages([
+                'form.person.taxId' => __('validation.custom.person.no_tax_id_false_requires_tax_id'),
+            ]);
         }
 
         $hasForeignDocument = $this->hasForeignDocument();
@@ -1144,7 +1175,7 @@ class PersonForm extends BaseForm
      * @param  array  $rules
      * @return void
      */
-    private function addIssuingCountryValidation(array &$rules): void
+    protected function addIssuingCountryValidation(array &$rules): void
     {
         $uaOnlyTypes = config('ehealth.person_documents.document_types_issuing_country_ua_only');
         $notUaTypes = config('ehealth.person_documents.document_types_issuing_country_not_ua');
@@ -1166,7 +1197,7 @@ class PersonForm extends BaseForm
      *
      * @return void
      */
-    private function validateForeignDocumentsExclusivity(): void
+    protected function validateForeignDocumentsExclusivity(): void
     {
         $foreignTypes = config('ehealth.person_documents.identity_document_types_foreign');
         $submittedTypes = array_column($this->person['documents'], 'type');
@@ -1199,7 +1230,7 @@ class PersonForm extends BaseForm
      * @param  array  $rules
      * @return void
      */
-    private function addNamesAlphabetValidation(array &$rules): void
+    protected function addNamesAlphabetValidation(array &$rules): void
     {
         foreach ($this->person['names'] ?? [] as $index => $name) {
             $language = $name['language'] ?? 'uk';
@@ -1221,7 +1252,7 @@ class PersonForm extends BaseForm
      * @param  array  $rules
      * @return void
      */
-    private function addEmergencyContactNameValidation(array &$rules): void
+    protected function addEmergencyContactNameValidation(array &$rules): void
     {
         $nameRules = [
             $this->hasForeignDocument()
@@ -1241,7 +1272,7 @@ class PersonForm extends BaseForm
      *
      * @return bool
      */
-    private function hasForeignDocument(): bool
+    protected function hasForeignDocument(): bool
     {
         $foreignTypes = config('ehealth.person_documents.identity_document_types_foreign');
 
@@ -1255,7 +1286,7 @@ class PersonForm extends BaseForm
      * @param  array  $rules
      * @return void
      */
-    private function addNamesLastNameValidation(array &$rules): void
+    protected function addNamesLastNameValidation(array &$rules): void
     {
         foreach ($this->person['names'] ?? [] as $index => $name) {
             $rules["person.names.$index.lastName"] = filter_var($name['noLastName'] ?? false, FILTER_VALIDATE_BOOL)
@@ -1272,7 +1303,7 @@ class PersonForm extends BaseForm
      * @param  array  $rules
      * @return void
      */
-    private function addNamesLanguagePresenceValidation(array &$rules): void
+    protected function addNamesLanguagePresenceValidation(array &$rules): void
     {
         $rules['person.names'][] = function (string $attribute, mixed $value, Closure $fail): void {
             $foreignTypes = config('ehealth.person_documents.identity_document_types_foreign');
@@ -1304,7 +1335,7 @@ class PersonForm extends BaseForm
      *
      * @return void
      */
-    private function validateNecessityOfConfidantPerson(): void
+    protected function validateNecessityOfConfidantPerson(): void
     {
         // Below the self-registration age a confidant person is mandatory
         if (empty($this->person['confidantPerson']['personId'])
@@ -1350,7 +1381,7 @@ class PersonForm extends BaseForm
      *
      * @return void
      */
-    private function validateDocumentsForMinorPerson(): void
+    protected function validateDocumentsForMinorPerson(): void
     {
         if ($this->personAge < config('ehealth.system_global_parameters.no_self_auth_age')) {
             $requiredDocumentTypes = ['BIRTH_CERTIFICATE', 'BIRTH_CERTIFICATE_FOREIGN'];
@@ -1376,7 +1407,7 @@ class PersonForm extends BaseForm
      *
      * @return void
      */
-    private function validatePersonDocuments(): void
+    protected function validatePersonDocuments(): void
     {
         $personLegalCapacityDocumentTypes = config('ehealth.person_documents.person_legal_capacity_document_types');
         $personRegistrationDocumentTypes = config('ehealth.person_documents.person_registration_document_types');

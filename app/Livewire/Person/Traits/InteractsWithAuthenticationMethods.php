@@ -769,10 +769,13 @@ trait InteractsWithAuthenticationMethods
                         return;
                     }
 
-                    if ($person->age <= config('ehealth.system_global_parameters.no_self_auth_age') && in_array($value, [
-                        AuthenticationMethod::OTP->value,
-                        AuthenticationMethod::OFFLINE->value,
-                    ], true)) {
+                    // The age is unknown when the patient was found without a birthdate, the request itself checks it then
+                    if ($person->age !== null
+                        && $person->age <= config('ehealth.system_global_parameters.no_self_auth_age')
+                        && in_array($value, [
+                            AuthenticationMethod::OTP->value,
+                            AuthenticationMethod::OFFLINE->value,
+                        ], true)) {
                         $fail(__('patients.errors.cannot_have_self_auth_method'));
                     }
                 },

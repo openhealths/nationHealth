@@ -9,7 +9,7 @@
         <x-header-navigation x-data="{ showFilter: true }" class="breadcrumb-form">
             <x-slot name="title">{{ __('patients.patients') }}</x-slot>
             <x-slot name="navigation">
-                <div class="mb-8 block justify-end sm:flex md:divide-x md:divide-gray-100 dark:divide-gray-700">
+                <div class="mb-8 block max-w-6xl justify-end sm:flex md:divide-x md:divide-gray-100 dark:divide-gray-700">
                     @can('create', PersonRequest::class)
                         <x-buttons.create :href="route('persons.create', [legalEntity()])">
                             {{ __('patients.add_patient') }}
@@ -17,7 +17,7 @@
                     @endcan
                 </div>
 
-                <form wire:submit="searchForPerson">
+                <form wire:submit="searchForPerson" class="max-w-6xl">
                     <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
                         @icon('search-outline', 'w-4.5 h-4.5')
                         <p>{{ __('patients.patient_search') }}</p>
@@ -37,7 +37,7 @@
             </x-slot>
         </x-header-navigation>
 
-        <div class="space-y-6 pl-3.5" wire:key="patients-{{ $paginatedPatients->total() }}">
+        <div class="space-y-6 pl-4" wire:key="patients-{{ $paginatedPatients->total() }}">
             @forelse ($paginatedPatients->items() as $patient)
                 @php
                     // A request linked to a person changes that person's data, any other one registers a new person
@@ -108,7 +108,7 @@
                                     <span>{{ $isUpdateRequest ? __('patients.continue_update') : __('patients.continue_registration') }}</span>
                                 </a>
                             @else
-                                @can('view', Person::class)
+                                @can('viewAny', Person::class)
                                     <button
                                         wire:click="redirectTo('{{ $patient['id'] }}', 'persons.personal-data')"
                                         class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800"

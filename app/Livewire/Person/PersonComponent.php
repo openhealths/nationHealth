@@ -226,7 +226,7 @@ class PersonComponent extends Component
 
     /**
      * Document types that prove legal capacity. They are offered only between the self-registration age and the
-     * full legal capacity age, which the document modal decides on its own from the entered birth date.
+     * full legal capacity age, which the document modal decides on its own from the entered birthdate.
      *
      * @return array
      */
@@ -303,6 +303,8 @@ class PersonComponent extends Component
         }
 
         $this->form->person['addresses'] = $this->addresses;
+        // The leaflet is shown anew each time, so an answer given to it before does not count
+        $this->form->processDisclosureDataConsent = false;
 
         try {
             // The consent is the answer the leaflet collects, so it cannot be required to pass yet
@@ -364,7 +366,7 @@ class PersonComponent extends Component
         try {
             if ($this instanceof PersonRequestEdit) {
                 Repository::personRequest()->updateDraft(
-                    $this->form->person['id'],
+                    $this->personId,
                     removeEmptyKeys($this->withSettlementTypes($response->map($response->validate()))),
                     $selectedConfidantPersonData,
                 );
@@ -434,7 +436,7 @@ class PersonComponent extends Component
             $validated['person']['addresses'] = array_values($validated['person']['addresses']);
             if ($this instanceof PersonRequestEdit) {
                 Repository::personRequest()->updateDraft(
-                    $this->form->person['id'],
+                    $this->personId,
                     removeEmptyKeys(Arr::toSnakeCase($validated)),
                     $selectedConfidantPersonData,
                 );
@@ -1023,12 +1025,12 @@ class PersonComponent extends Component
 
                     $this->uploadedFiles[$key] = true;
                 } else {
-                    Session::flash('error', __('messages.database_error'));
+                    Session::flash('error', __('declarations.document_upload_failed'));
 
                     $this->uploadedFiles[$key] = false;
                 }
             } catch (Exception) {
-                Session::flash('error', __('messages.database_error'));
+                Session::flash('error', __('declarations.document_upload_failed'));
 
                 $this->uploadedFiles[$key] = false;
             }

@@ -11,11 +11,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-4">
-            <button
-                type="submit"
-                wire:click.prevent="createLocally"
-                class="button-primary-outline flex items-center gap-2"
-            >
+            <button type="button" wire:click="createLocally" class="button-primary-outline flex items-center gap-2">
                 @icon('archive', 'w-4 h-4')
                 {{ __('forms.save') }}
             </button>

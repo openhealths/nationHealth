@@ -198,9 +198,13 @@ abstract class DeclarationComponent extends Component
         $authMethodTypes = collect($this->authMethods)->pluck('type');
         $hasThirdPerson = $authMethodTypes->contains(AuthenticationMethod::THIRD_PERSON->value);
 
-        // A child below the self-authentication age can act only through a confidant person, whose presence is proven by the THIRD_PERSON method
+        // A child below the self-authentication age can act only through a confidant person, whose presence is proven by the THIRD_PERSON method.
+        // The age is unknown when the patient was found without a birthdate, the declaration request itself checks it then
+        $isChild = $patient->age !== null
+            && $patient->age < config('ehealth.system_global_parameters.no_self_auth_age');
+
         $this->isNeedToPersonUpdate = !$this->isNeedToResign && (
-            $hasNoAuthMethod || ($patient->age < config('ehealth.system_global_parameters.no_self_auth_age') && !$hasThirdPerson)
+            $hasNoAuthMethod || ($isChild && !$hasThirdPerson)
         );
 
         // The simplified flow signs the form built by the System, so there is no mark for the user to confirm

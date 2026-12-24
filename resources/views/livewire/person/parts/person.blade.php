@@ -234,7 +234,7 @@
                                 x-model="name.firstName"
                                 type="text"
                                 :id="'patientFirstName-' + index"
-                                class="input peer"
+                                class="peer input"
                                 :class="{ 'input-error': nameError(index, 'firstName') }"
                                 placeholder=" "
                                 required
@@ -274,7 +274,7 @@
                                 x-model="name.lastName"
                                 type="text"
                                 :id="'patientLastName-' + index"
-                                class="input peer"
+                                class="peer input"
                                 :class="{ 'input-error': nameError(index, 'lastName') }"
                                 placeholder=" "
                                 :required="! name.noLastName"
@@ -293,7 +293,7 @@
                                 x-model="name.secondName"
                                 type="text"
                                 :id="'patientSecondName-' + index"
-                                class="input peer"
+                                class="peer input"
                                 :class="{ 'input-error': nameError(index, 'secondName') }"
                                 placeholder=" "
                             />
@@ -341,5 +341,9 @@
         >
             {{ __('patients.add_name') }}
         </button>
+
+        @error('form.person.names')
+            <p class="text-error">{{ $message }}</p>
+        @enderror
     </div>
 </fieldset>

@@ -55,8 +55,23 @@
         </div>
     </div>
 
-    {{-- Using Alpine to dynamically add and remove phone input fields --}}
-    <div class="mb-4" x-data="{ emergencyContactPhones: $wire.entangle('form.person.emergencyContact.phones') }">
+    {{-- Using Alpine to dynamically add and remove phone input fields. The rows are drawn by Alpine, so they read
+         their errors from the data attribute --}}
+    <div
+        class="mb-4"
+        data-phone-errors="{{ json_encode($errors->get('form.person.emergencyContact.phones.*')) }}"
+        x-data="{
+            emergencyContactPhones: $wire.entangle('form.person.emergencyContact.phones'),
+
+            phoneError(index, field) {
+                return (
+                    (JSON.parse(this.$root.dataset.phoneErrors)[
+                        `form.person.emergencyContact.phones.${index}.${field}`
+                    ] ?? [])[0] ?? ''
+                );
+            },
+        }"
+    >
         <template x-for="(phone, index) in emergencyContactPhones">
             <div class="form-row-3 md:mb-0">
                 <div class="form-group group">
@@ -75,9 +90,7 @@
                         @endforeach
                     </select>
 
-                    @error('form.person.emergencyContact.phones.*.type')
-                        <p class="text-error">{{ $message }}</p>
-                    @enderror
+                    <p class="text-error" x-show="phoneError(index, 'type')" x-text="phoneError(index, 'type')"></p>
                 </div>
 
                 <div class="form-group group">
@@ -85,12 +98,13 @@
                         <input
                             x-model="phone.number"
                             x-mask="+999999999999"
-                            @focus="if (!phone.number) phone.number = '+380'"
-                            @blur="if (phone.number === '+380') phone.number = ''"
+                            @focus="if (! phone.number) phone.number = '+380';"
+                            @blur="if (phone.number === '+380') phone.number = '';"
                             type="tel"
                             name="emergencyContactPhone"
                             :id="'emergencyContactPhone-' + index"
-                            class="input with-leading-icon peer @error('form.person.emergencyContact.phones.*.number') input-error @enderror"
+                            class="with-leading-icon peer input"
+                            :class="{ 'input-error': phoneError(index, 'number') }"
                             placeholder=" "
                             required
                         />
@@ -99,19 +113,18 @@
                         </label>
                     </div>
 
-                    @error('form.person.emergencyContact.phones.*.number')
-                        <p class="text-error">{{ $message }}</p>
-                    @enderror
+                    <p class="text-error" x-show="phoneError(index, 'number')" x-text="phoneError(index, 'number')"></p>
                 </div>
                 <template x-if="(index == emergencyContactPhones.length - 1) & (index != 0)">
                     {{-- Remove a phone if button is clicked --}}
-                    <button @click="(emergencyContactPhones.pop(), index--)" class="item-remove">
+                    <button type="button" @click="(emergencyContactPhones.pop(), index--)" class="item-remove">
                         {{ __('forms.remove_phone') }}
                     </button>
                 </template>
                 <template x-if="index == emergencyContactPhones.length - 1">
                     {{-- Add new phone if button is clicked --}}
                     <button
+                        type="button"
                         @click="emergencyContactPhones.push({ type: '', number: '' })"
                         class="item-add lg:justify-self-start"
                         :class="{ 'lg:justify-self-start': index > 0 }"
