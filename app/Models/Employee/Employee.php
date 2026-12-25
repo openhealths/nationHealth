@@ -286,6 +286,23 @@ class Employee extends BaseEmployee
             ->with('party:id,first_name,last_name,second_name');
     }
 
+    /**
+     * Scope to the employees that may be co-authors of a care plan.
+     *
+     * @param  Builder  $query
+     * @param  int  $legalEntityId
+     * @return Builder
+     */
+    #[Scope]
+    protected function carePlanContributors(Builder $query, int $legalEntityId): Builder
+    {
+        return $query->whereLegalEntityId($legalEntityId)
+            ->whereIn('employee_type', [Role::DOCTOR, Role::SPECIALIST])
+            ->active()
+            ->select(['id', 'uuid', 'party_id', 'position'])
+            ->with('party:id,first_name,last_name,second_name');
+    }
+
     #[Scope]
     protected function activeRecorders(Builder $query, int $legalEntityId): Builder
     {
