@@ -14,13 +14,13 @@
     "devDependencies": {
         "autoprefixer": "^10.7.1",
         "esbuild": "^0.28.2",
-        "laravel-vite-plugin": "^3.2.1",
-        "playwright": "^1.66.0",
+        "laravel-vite-plugin": "^3.2.2",
+        "playwright": "^1.66.1",
         "prettier": "^3.10.3",
         "prettier-plugin-blade": "^3.3.3",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "tailwindcss": "^4.3.5",
-        "vite": "^8.4.4"
+        "vite": "^8.4.6"
     },
     "dependencies": {
         "@alpinejs/focus": "^3.17.6",
