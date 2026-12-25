@@ -42,8 +42,8 @@
                         ? "\$set('showInformationMessageModal', true)"
                         : (
                             $status === RequestStatus::APPROVED
-                        ? 'openSignatureModal'
-                        : 'create'
+                            ? "\$set('showSignModal', true)"
+                            : 'create'
                         )
                         )
                     }}"

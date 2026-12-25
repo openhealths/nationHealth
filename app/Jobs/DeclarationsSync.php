@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Classes\eHealth\EHealth;
+use App\Classes\eHealth\EHealthResponse;
 use App\Core\EHealthJob;
 use App\Enums\User\Role;
-use App\Models\LegalEntity;
 use App\Models\Employee\Employee;
-use App\Classes\eHealth\EHealth;
+use App\Models\LegalEntity;
 use App\Repositories\Repository;
 use GuzzleHttp\Promise\PromiseInterface;
-use App\Classes\eHealth\EHealthResponse;
 use Illuminate\Queue\Middleware\RateLimited;
 
 class DeclarationsSync extends EHealthJob
@@ -42,7 +42,9 @@ class DeclarationsSync extends EHealthJob
                 ->firstOrFail()->uuid;
         }
 
-        return EHealth::declaration()->withToken($token)->getMany(query: $query, groupByEntities: true);
+        return EHealth::declaration()
+            ->withToken($token)
+            ->getMany(query: $query);
     }
 
     /**
@@ -53,9 +55,16 @@ class DeclarationsSync extends EHealthJob
      */
     protected function processResponse(?EHealthResponse $response): void
     {
-        $declarations = $response->validate();
+        $declarations = $response?->validate();
 
-        Repository::declaration()->storeMany($declarations, $this->legalEntity);
+        if ($declarations === null || $declarations->isEmpty()) {
+            return;
+        }
+
+        Repository::declaration()->sync(
+            $this->legalEntity,
+            collect($response->map($declarations->all(), $this->legalEntity)),
+        );
     }
 
     /**
@@ -66,7 +75,7 @@ class DeclarationsSync extends EHealthJob
     protected function getAdditionalMiddleware(): array
     {
         return [
-            new RateLimited('ehealth-declaration-get')
+            new RateLimited('ehealth-declaration-get'),
         ];
     }
 
@@ -86,7 +95,7 @@ class DeclarationsSync extends EHealthJob
             : new DeclarationRequestsSync(
                 legalEntity: $this->legalEntity,
                 nextEntity: $this->nextEntity,
-                isFirstLogin: $this->isFirstLogin
+                isFirstLogin: $this->isFirstLogin,
             );
     }
 }
