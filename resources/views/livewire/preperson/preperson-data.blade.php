@@ -2,36 +2,44 @@
 
 <div
     x-data="{
-    showMergePatientDrawer: false,
-    showMergeAuthDrawer: false,
-    showMergeConfirmationDrawer: false,
-    showMergeDocumentsDrawer: false,
-    showMergeSmsDrawer: false,
-    showMergeFinalConsentDrawer: false,
-    showMergeSignatureDrawer: false,
-    showConsentFormModal: false,
-    selectedMergePatient: null,
-    currentMethod: '',
-    isEditModalOpen: false,
-    editSnapshot: null,
-    openEdit() {
-        this.editSnapshot = JSON.parse(JSON.stringify(this.$wire.get('form.person')));
-        this.isEditModalOpen = true;
-    },
-    cancelEdit() {
-        this.$wire.set('form.person', this.editSnapshot, false);
-        this.isEditModalOpen = false;
-    },
-    confirmEdit() {
-        this.$wire.saveEdit(this.$wire.get('editingId')).then(() => {
+        showMergePatientDrawer: false,
+        showMergeAuthDrawer: false,
+        showMergeConfirmationDrawer: false,
+        showMergeDocumentsDrawer: false,
+        showMergeSmsDrawer: false,
+        showMergeFinalConsentDrawer: false,
+        showMergeSignatureDrawer: false,
+        showConsentFormModal: false,
+        selectedMergePatient: null,
+        currentMethod: '',
+        isEditModalOpen: false,
+        editSnapshot: null,
+        editErrors: {},
+        openEdit() {
             this.editSnapshot = JSON.parse(JSON.stringify(this.$wire.get('form.person')));
+            this.editErrors = {};
+            this.isEditModalOpen = true;
+        },
+        cancelEdit() {
+            this.$wire.set('form.person', this.editSnapshot, false);
             this.isEditModalOpen = false;
-        });
-    },
-    deathPrepersonId: {{ $preperson->id }},
-    showRegisterDeathModal: false,
-    showRegisterDeathDateModal: false
-}"
+        },
+        confirmEdit() {
+            this.$wire.saveEdit(this.$wire.get('editingId')).then((isSaved) => {
+                if (! isSaved) {
+                    this.editErrors = this.$wire.$errors.messages();
+
+                    return;
+                }
+
+                this.editSnapshot = JSON.parse(JSON.stringify(this.$wire.get('form.person')));
+                this.isEditModalOpen = false;
+            });
+        },
+        deathPrepersonId: {{ $preperson->id }},
+        showRegisterDeathModal: false,
+        showRegisterDeathDateModal: false
+    }"
 >
     <x-layouts.patient
         :prepersonId="$preperson->id"

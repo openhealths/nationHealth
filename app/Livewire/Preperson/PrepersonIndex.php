@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Livewire\Preperson;
 
 use App\Classes\eHealth\EHealth;
-use App\Core\Arr;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Livewire\Preperson\Forms\PrepersonForm as Form;
+use App\Livewire\Preperson\Traits\UpdatesPreperson;
 use App\Models\Preperson;
 use App\Traits\LogsExceptions;
 use Illuminate\Contracts\View\View;
@@ -27,6 +27,7 @@ use Throwable;
 class PrepersonIndex extends Component
 {
     use LogsExceptions;
+    use UpdatesPreperson;
     use WithPagination;
 
     public Form $form;
@@ -121,72 +122,7 @@ class PrepersonIndex extends Component
 
         $this->editingId = $preperson->id;
 
-        $person = Arr::only(
-            Arr::toCamelCase($preperson->toArray()),
-            ['uuid', 'firstName', 'lastName', 'secondName', 'birthDate', 'gender', 'emergencyContact'],
-        );
-
-        if (!empty($person['birthDate'])) {
-            $person['birthDate'] = convertToAppDateFormat($person['birthDate']);
-        }
-
-        // keep the phones row the emergency-contact inputs bind to even when no contact was stored
-        $person['emergencyContact'] ??= [];
-        $person['emergencyContact']['phones'] ??= [['type' => null, 'number' => null]];
-
-        $this->form->person = $person;
-        // the reason is never edited here, but it drives the "newborn requires a contact person" update rule
-        $this->form->reasonContext['reason'] = $preperson->reasonContext['reason'] ?? '';
-    }
-
-    /**
-     * Validate the edited preperson, push the changes to eHealth and persist the response locally, then close the modal.
-     *
-     * @param  Preperson  $preperson
-     * @return void
-     */
-    public function saveEdit(Preperson $preperson): void
-    {
-        if (Auth::user()->cannot('update', $preperson)) {
-            Session::flash('error', __('preperson.policy.update'));
-
-            return;
-        }
-
-        try {
-            $validated = $this->form->validate($this->form->rulesForUpdate());
-        } catch (ValidationException $exception) {
-            Session::flash('error', $exception->validator->errors()->first());
-
-            throw $exception;
-        }
-
-        $personData = $validated['person'];
-
-        if (!empty($personData['birthDate'])) {
-            $personData['birthDate'] = convertToYmd($personData['birthDate']);
-        }
-
-        $payload = removeEmptyKeys(Arr::toSnakeCase($personData));
-
-        try {
-            $response = EHealth::preperson()->update($preperson->uuid, $payload);
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when updating a preperson');
-
-            return;
-        }
-
-        try {
-            $preperson->update($response->validate());
-        } catch (Throwable $exception) {
-            $this->handleDatabaseErrors($exception, 'Failed to update preperson');
-
-            return;
-        }
-
-        $this->reset('editingId');
-        Session::flash('success', __('preperson.messages.updated'));
+        $this->form->fillFromPreperson($preperson);
     }
 
     /**
@@ -206,44 +142,6 @@ class PrepersonIndex extends Component
         $preperson->delete();
 
         Session::flash('success', __('preperson.messages.draft_deleted'));
-    }
-
-    /**
-     * Validate the death date, register it in eHealth (which deactivates the record) and persist the response locally.
-     *
-     * @param  Preperson  $preperson
-     * @return void
-     */
-    public function registerDeath(Preperson $preperson): void
-    {
-        if (Auth::user()->cannot('update', $preperson)) {
-            Session::flash('error', __('preperson.policy.update'));
-
-            return;
-        }
-
-        $validated = $this->form->validate($this->form->rulesForDeath());
-
-        $payload = ['death_date' => convertToYmd($validated['deathDate'])];
-
-        try {
-            $response = EHealth::preperson()->update($preperson->uuid, $payload);
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle('Error when registering a preperson death');
-
-            return;
-        }
-
-        try {
-            $preperson->update($response->validate());
-        } catch (Throwable $exception) {
-            $this->handleDatabaseErrors($exception, 'Failed to register preperson death');
-
-            return;
-        }
-
-        $this->form->reset('deathDate');
-        Session::flash('success', __('preperson.messages.death_registered'));
     }
 
     /**

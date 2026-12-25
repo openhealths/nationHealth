@@ -14,9 +14,11 @@
         showDeleteDraftModal: false,
         deleteDraftId: null,
         editSnapshot: null,
+        editErrors: {},
         openEdit(id) {
             this.$wire.startEdit(id).then(() => {
                 this.editSnapshot = JSON.parse(JSON.stringify(this.$wire.get('form.person')));
+                this.editErrors = {};
                 this.isEditModalOpen = true;
             });
         },
@@ -25,7 +27,13 @@
             this.isEditModalOpen = false;
         },
         confirmEdit() {
-            this.$wire.saveEdit(this.$wire.get('editingId')).then(() => {
+            this.$wire.saveEdit(this.$wire.get('editingId')).then((isSaved) => {
+                if (! isSaved) {
+                    this.editErrors = this.$wire.$errors.messages();
+
+                    return;
+                }
+
                 this.editSnapshot = JSON.parse(JSON.stringify(this.$wire.get('form.person')));
                 this.isEditModalOpen = false;
             });

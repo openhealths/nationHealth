@@ -1,6 +1,16 @@
 <fieldset
     class="fieldset"
-    x-data="{ showContactPerson: {{ ($showContactPersonOpen ?? false) ? 'true' : 'false' }} }"
+    x-data="{
+        showContactPerson: {{ ($showContactPersonOpen ?? false) ? 'true' : 'false' }},
+        contactErrors: $wire.$errors.messages(),
+
+        init() {
+            // The fields below are added by Alpine, so Livewire does not update the errors rendered in them
+            this.$wire.$hook('morphed', () => {
+                this.contactErrors = this.$wire.$errors.messages();
+            });
+        },
+    }"
     x-effect="if (reason === 'NEWBORN_WITHOUT_CERTIFICATE') showContactPerson = true;"
 >
     <legend class="legend flex items-baseline gap-2">
@@ -31,7 +41,8 @@
                             type="text"
                             name="emergencyContactFirstName"
                             id="prepersonEmergencyContactFirstName"
-                            class="input peer @error('form.person.emergencyContact.firstName') input-error @enderror"
+                            class="peer input"
+                            :class="{ 'input-error': contactErrors['form.person.emergencyContact.firstName'] }"
                             placeholder=" "
                             :required="showContactPerson"
                             autocomplete="off"
@@ -48,9 +59,11 @@
                             @icon('close', 'w-4 h-4')
                         </button>
                     </div>
-                    @error('form.person.emergencyContact.firstName')
-                        <p class="text-error">{{ $message }}</p>
-                    @enderror
+                    <p
+                        x-show="contactErrors['form.person.emergencyContact.firstName']"
+                        x-text="contactErrors['form.person.emergencyContact.firstName']?.[0]"
+                        class="text-error"
+                    ></p>
                 </div>
 
                 <div class="form-group group">
@@ -60,7 +73,8 @@
                             type="text"
                             name="emergencyContactLastName"
                             id="prepersonEmergencyContactLastName"
-                            class="input peer @error('form.person.emergencyContact.lastName') input-error @enderror"
+                            class="peer input"
+                            :class="{ 'input-error': contactErrors['form.person.emergencyContact.lastName'] }"
                             placeholder=" "
                             :required="showContactPerson"
                             autocomplete="off"
@@ -77,9 +91,11 @@
                             @icon('close', 'w-4 h-4')
                         </button>
                     </div>
-                    @error('form.person.emergencyContact.lastName')
-                        <p class="text-error">{{ $message }}</p>
-                    @enderror
+                    <p
+                        x-show="contactErrors['form.person.emergencyContact.lastName']"
+                        x-text="contactErrors['form.person.emergencyContact.lastName']?.[0]"
+                        class="text-error"
+                    ></p>
                 </div>
 
                 <div class="form-group group">
@@ -89,7 +105,8 @@
                             type="text"
                             name="emergencyContactSecondName"
                             id="prepersonEmergencyContactSecondName"
-                            class="input peer @error('form.person.emergencyContact.secondName') input-error @enderror"
+                            class="peer input"
+                            :class="{ 'input-error': contactErrors['form.person.emergencyContact.secondName'] }"
                             placeholder=" "
                             autocomplete="off"
                         />
@@ -105,9 +122,11 @@
                             @icon('close', 'w-4 h-4')
                         </button>
                     </div>
-                    @error('form.person.emergencyContact.secondName')
-                        <p class="text-error">{{ $message }}</p>
-                    @enderror
+                    <p
+                        x-show="contactErrors['form.person.emergencyContact.secondName']"
+                        x-text="contactErrors['form.person.emergencyContact.secondName']?.[0]"
+                        class="text-error"
+                    ></p>
                 </div>
             </div>
 
@@ -117,7 +136,8 @@
                         wire:model="form.person.emergencyContact.phones.0.type"
                         name="emergencyContactPhoneType"
                         id="emergencyContactPhoneType"
-                        class="input-select peer @error('form.person.emergencyContact.phones.0.type') input-error @enderror"
+                        class="input-select peer"
+                        :class="{ 'input-error': contactErrors['form.person.emergencyContact.phones.0.type'] }"
                         :required="showContactPerson"
                     >
                         <option value="" selected>{{ __('forms.select') }} *</option>
@@ -126,9 +146,11 @@
                         @endforeach
                     </select>
                     <label for="emergencyContactPhoneType" class="label"> {{ __('forms.phone_type') }} </label>
-                    @error('form.person.emergencyContact.phones.0.type')
-                        <p class="text-error">{{ $message }}</p>
-                    @enderror
+                    <p
+                        x-show="contactErrors['form.person.emergencyContact.phones.0.type']"
+                        x-text="contactErrors['form.person.emergencyContact.phones.0.type']?.[0]"
+                        class="text-error"
+                    ></p>
                 </div>
 
                 <div class="form-group group">
@@ -139,15 +161,18 @@
                             type="tel"
                             name="emergencyContactPhone"
                             id="emergencyContactPhone"
-                            class="input with-leading-icon peer @error('form.person.emergencyContact.phones.0.number') input-error @enderror"
+                            class="with-leading-icon peer input"
+                            :class="{ 'input-error': contactErrors['form.person.emergencyContact.phones.0.number'] }"
                             placeholder=" "
                             :required="showContactPerson"
                         />
                         <label for="emergencyContactPhone" class="wrapped-label"> {{ __('forms.phone') }} </label>
                     </div>
-                    @error('form.person.emergencyContact.phones.0.number')
-                        <p class="text-error">{{ $message }}</p>
-                    @enderror
+                    <p
+                        x-show="contactErrors['form.person.emergencyContact.phones.0.number']"
+                        x-text="contactErrors['form.person.emergencyContact.phones.0.number']?.[0]"
+                        class="text-error"
+                    ></p>
                 </div>
             </div>
         </div>
