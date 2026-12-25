@@ -94,13 +94,13 @@
             </x-slot>
         </x-header-navigation>
 
-        <div class="mb-16 space-y-6 pl-3.5">
+        <div class="shift-content mb-16 max-w-7xl space-y-6 pl-4">
             @if ($isEHealthSearch)
                 @forelse ($this->paginatedVerifications as $verification)
                     @php($person = $this->personsByUuid->get($verification['personId']))
                     <fieldset
                         wire:key="verification-{{ $verification['personId'] }}"
-                        class="shift-content mt-6 mb-16 max-w-6xl rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
+                        class="mt-6 mb-16 rounded-lg border border-gray-200 p-4 shadow sm:p-8 sm:pb-10 dark:border-gray-700 dark:bg-gray-800"
                     >
                         <legend class="legend flex flex-wrap items-center gap-3">
                             <span class="inline-flex items-center gap-2">
@@ -175,14 +175,14 @@
                                             @foreach (PatientVerifications::VERIFICATION_STREAMS as $languageKey)
                                                 <th
                                                     scope="col"
-                                                    class="th-input w-1/4 text-left text-xs font-bold tracking-wider text-gray-500 uppercase"
+                                                    class="th-input px-3! text-left text-xs font-bold tracking-wider text-gray-500 uppercase"
                                                 >
                                                     {{ mb_strtoupper(__('patient-verifications.sources.' . $languageKey)) }}
                                                 </th>
                                             @endforeach
                                             <th
                                                 scope="col"
-                                                class="th-input w-16 text-center text-xs font-bold tracking-wider text-gray-500 uppercase"
+                                                class="th-input w-16 px-3! text-center text-xs font-bold tracking-wider text-gray-500 uppercase"
                                             >
                                                 {{ mb_strtoupper(__('forms.action')) }}
                                             </th>
@@ -191,13 +191,13 @@
                                     <tbody>
                                         <tr>
                                             @foreach (PatientVerifications::VERIFICATION_STREAMS as $streamKey => $languageKey)
-                                                <td class="td-input align-middle whitespace-nowrap">
+                                                <td class="td-input px-3! align-middle whitespace-nowrap">
                                                     <span class="{{ VerificationStatus::from($verification['details'][$streamKey]['verificationStatus'])->color() }} rounded px-2 py-0.5 text-xs">
-                                                        {{ VerificationStatus::from($verification['details'][$streamKey]['verificationStatus'])->label() }}
+                                                        {{ $this->dictionaries['PERSON_VERIFICATION_STATUSES'][$verification['details'][$streamKey]['verificationStatus']] }}
                                                     </span>
                                                 </td>
                                             @endforeach
-                                            <td class="td-input text-center align-middle">
+                                            <td class="td-input px-3! text-center align-middle">
                                                 @if ($person)
                                                     <div
                                                         class="relative inline-block"
@@ -273,14 +273,14 @@
                         </div>
                     </fieldset>
                 @empty
-                    <div class="shift-content mt-6 max-w-6xl">
+                    <div class="mt-6">
                         <x-nothing-found />
                     </div>
                 @endforelse
 
-                <div class="shift-content mt-8 max-w-6xl">{{ $this->paginatedVerifications->links() }}</div>
+                <div class="mt-8">{{ $this->paginatedVerifications->links() }}</div>
             @else
-                <div class="shift-content mt-6 max-w-6xl">
+                <div class="mt-6">
                     <x-nothing-found />
                 </div>
             @endif

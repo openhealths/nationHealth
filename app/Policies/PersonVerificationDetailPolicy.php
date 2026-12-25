@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\Person\VerificationSource;
 use App\Enums\Person\VerificationStatus;
 use App\Enums\User\Role;
+use App\Models\Employee\Employee;
 use App\Models\Person\Person;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -62,18 +63,10 @@ class PersonVerificationDetailPolicy
             return Response::denyWithStatus(404);
         }
 
-        $employee = $user->employees()
-            ->whereLegalEntityId(legalEntity()->id)
-            ->whereEmployeeType(Role::DOCTOR)
-            ->first();
-
-        if ($employee === null) {
-            return Response::denyWithStatus(404);
-        }
-
+        // The user may hold several doctor positions, and the declaration may be signed with any of them
         $hasActiveDeclaration = $person->declarations()
             ->active()
-            ->whereEmployeeId($employee->id)
+            ->whereIn('employee_id', Employee::forUserInLegalEntity($user, legalEntity())->doctor()->select('id'))
             ->exists();
 
         if (!$hasActiveDeclaration) {

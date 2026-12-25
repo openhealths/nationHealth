@@ -20,18 +20,6 @@ enum VerificationStatus: string
     case VERIFICATION_NOT_NEEDED = 'VERIFICATION_NOT_NEEDED';
     case VERIFIED = 'VERIFIED';
 
-    public function label(): string
-    {
-        return match ($this) {
-            self::CHANGES_NEEDED => __('patient-verifications.statuses.changes_needed'),
-            self::IN_REVIEW => __('patient-verifications.statuses.in_review'),
-            self::NOT_VERIFIED => __('patient-verifications.statuses.not_verified'),
-            self::VERIFICATION_NEEDED => __('patient-verifications.statuses.verification_needed'),
-            self::VERIFICATION_NOT_NEEDED => __('patient-verifications.statuses.verification_not_needed'),
-            self::VERIFIED => __('patient-verifications.statuses.verified')
-        };
-    }
-
     public function color(): string
     {
         return match ($this) {

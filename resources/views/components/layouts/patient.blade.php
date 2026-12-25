@@ -34,11 +34,7 @@
 @endphp
 
 <section>
-    <x-header-navigation
-        x-data="{ showFilter: true }"
-        class="breadcrumb-form"
-        :breadcrumbs="$breadcrumbs"
-    >
+    <x-header-navigation x-data="{ showFilter: true }" class="breadcrumb-form" :breadcrumbs="$breadcrumbs">
         @isset($titleMarker)
             <x-slot name="titleMarker">{{ $titleMarker }}</x-slot>
         @endisset
@@ -69,12 +65,14 @@
             <x-slot name="navigation">
                 <div class="space-y-1">
                     <div class="summary-nav-row">
-                        <a
-                            href="{{ route("$routePrefix.personal-data", [legalEntity(), $routeParamKey => $recordId]) }}"
-                            class="summary-tab {{ ($activeTab === 'personal-data' || $isCurrentRoute("$routePrefix.personal-data")) ? 'summary-tab-active' : 'summary-tab-inactive' }}"
-                        >
-                            {{ __('patients.patient_data') }}
-                        </a>
+                        @if ($prepersonId || Auth::user()->can('viewAny', Person::class))
+                            <a
+                                href="{{ route("$routePrefix.personal-data", [legalEntity(), $routeParamKey => $recordId]) }}"
+                                class="summary-tab {{ ($activeTab === 'personal-data' || $isCurrentRoute("$routePrefix.personal-data")) ? 'summary-tab-active' : 'summary-tab-inactive' }}"
+                            >
+                                {{ __('patients.patient_data') }}
+                            </a>
+                        @endif
 
                         @if ($personId)
                             @can('view', PersonVerificationDetail::class)

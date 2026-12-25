@@ -62,7 +62,7 @@
                     </td>
                     <td class="align-top whitespace-nowrap">
                         <span class="{{ $detail->verificationStatus->color() }} inline-block whitespace-nowrap">
-                            {{ $detail->verificationStatus->label() }}
+                            {{ $this->dictionaries['PERSON_VERIFICATION_STATUSES'][$detail->verificationStatus->value] }}
                         </span>
                     </td>
                     <td class="align-top whitespace-nowrap text-gray-600 dark:text-gray-400">
@@ -163,7 +163,7 @@
                                     class="w-full cursor-pointer border-0 bg-transparent p-0 py-1.5 text-sm font-normal text-gray-900 focus:outline-none dark:text-white"
                                 >
                                     <option value="VERIFIED" class="dark:bg-gray-800">
-                                        {{ __('patient-verifications.statuses.verified') }}
+                                        {{ $this->dictionaries['PERSON_VERIFICATION_STATUSES'][VerificationStatus::VERIFIED->value] }}
                                     </option>
                                 </select>
                             </div>

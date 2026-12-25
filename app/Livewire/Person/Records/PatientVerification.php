@@ -46,15 +46,15 @@ class PatientVerification extends BasePatientComponent
         VerificationSource::DRACS_BIRTH->value,
         VerificationSource::DMS_PASSPORT->value,
         VerificationSource::UNZR->value,
-        VerificationSource::NHS->value
+        VerificationSource::NHS->value,
     ];
 
     /**
-     * Dictionaries used to resolve the verification reason labels.
+     * Dictionaries used to resolve the verification status and reason labels.
      *
      * @var array
      */
-    protected array $dictionaryNames = ['PERSON_VERIFICATION_STATUS_REASONS'];
+    protected array $dictionaryNames = ['PERSON_VERIFICATION_STATUSES', 'PERSON_VERIFICATION_STATUS_REASONS'];
 
     protected function initializeComponent(): void
     {
@@ -74,7 +74,7 @@ class PatientVerification extends BasePatientComponent
         return PersonVerificationDetail::wherePersonId($this->personId)
             ->whereIn('source', self::DISPLAYED_SOURCES)
             ->get()
-            ->sortBy(static fn (PersonVerificationDetail $detail): int => $sourceOrder[$detail->source->value])
+            ->sortBy(static fn(PersonVerificationDetail $detail): int => $sourceOrder[$detail->source->value])
             ->values();
     }
 
@@ -98,7 +98,7 @@ class PatientVerification extends BasePatientComponent
             try {
                 Repository::person()->updateVerificationStatusById(
                     $this->personId,
-                    $validated['verification_status']
+                    $validated['verification_status'],
                 );
                 Repository::person()->syncVerificationDetails($this->personId, $validated['details']);
             } catch (Exception $exception) {
@@ -159,7 +159,7 @@ class PatientVerification extends BasePatientComponent
         $dracsDeath = [
             'dracs_death' => Arr::only($validated, array_keys($dracsDeathRules))
                 |> Arr::toSnakeCase(...)
-                |> removeEmptyKeys(...)
+                |> removeEmptyKeys(...),
         ];
 
         try {
@@ -168,7 +168,7 @@ class PatientVerification extends BasePatientComponent
                 $validated['knedp'],
                 $validated['keyContainer'],
                 $validated['password'],
-                Auth::user()->party->taxId
+                Auth::user()->party->taxId,
             );
         } catch (SignatureException $exception) {
             $exception->handle('Error when signing data');
@@ -179,7 +179,7 @@ class PatientVerification extends BasePatientComponent
         try {
             $response = EHealth::person()->updateVerificationStatus(
                 $this->uuid,
-                ['signed_content' => $signedContent]
+                ['signed_content' => $signedContent],
             );
             $validatedResponse = $response->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
@@ -191,7 +191,7 @@ class PatientVerification extends BasePatientComponent
         try {
             Repository::person()->updateVerificationStatusById(
                 $this->personId,
-                $validatedResponse['verification_status']
+                $validatedResponse['verification_status'],
             );
             Repository::person()->syncVerificationDetails($this->personId, $validatedResponse['details']);
         } catch (Exception $exception) {
@@ -214,8 +214,8 @@ class PatientVerification extends BasePatientComponent
     public function hasVerificationIssues(): bool
     {
         return $this->verificationDetails->contains(
-            static fn (PersonVerificationDetail $detail): bool
-                => $detail->verificationStatus === VerificationStatus::NOT_VERIFIED
+            static fn(PersonVerificationDetail $detail): bool
+                => $detail->verificationStatus === VerificationStatus::NOT_VERIFIED,
         );
     }
 
