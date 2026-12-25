@@ -119,7 +119,8 @@ class PrepersonData extends Component
 
         try {
             if (!empty($mergeRequests)) {
-                MergeRequest::upsert($mergeRequests, ['uuid'], new MergeRequest()->getFillable());
+                // Only the received columns are updated, as the list doesn't carry the consent form kept on approve
+                MergeRequest::upsert($mergeRequests, ['uuid']);
             }
         } catch (Throwable $exception) {
             $this->handleDatabaseErrors($exception, 'Failed to sync merge requests');

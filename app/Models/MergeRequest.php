@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\MergeRequest\Status;
+use App\Enums\Person\AuthenticationMethod;
 use App\Models\Person\Person;
 use Eloquence\Behaviours\HasCamelCasing;
 use Illuminate\Database\Eloquent\Model;
@@ -19,23 +20,25 @@ class MergeRequest extends Model
         'master_person_id',
         'merge_person_id',
         'status',
+        'authentication_method',
         'data_to_be_signed',
         'ehealth_inserted_at',
         'ehealth_inserted_by',
         'ehealth_updated_at',
-        'ehealth_updated_by'
+        'ehealth_updated_by',
     ];
 
     protected $hidden = [
         'id',
         'data_to_be_signed',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $casts = [
         'status' => Status::class,
-        'data_to_be_signed' => 'array'
+        'authentication_method' => AuthenticationMethod::class,
+        'data_to_be_signed' => 'array',
     ];
 
     /**

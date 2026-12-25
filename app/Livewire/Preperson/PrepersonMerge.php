@@ -218,23 +218,25 @@ class PrepersonMerge extends Component
      * Store the chosen identified patient and load their existing authentication methods from eHealth.
      *
      * @param  string  $personId
-     * @return void
+     * @return bool
      */
-    public function selectPatient(string $personId): void
+    public function selectPatient(string $personId): bool
     {
         if (Auth::user()->cannot('viewAny', Person::class)) {
             Session::flash('error', __('patients.policy.view_any'));
 
-            return;
+            return false;
         }
 
         if (!collect($this->mergeSearchPatients)->contains('id', $personId)) {
             Session::flash('error', __('preperson.messages.merge_patient_not_found'));
 
-            return;
+            return false;
         }
 
         $this->selectedPersonId = $personId;
+        // The methods of the patient chosen before must not be offered if the request below fails
+        $this->authMethods = [];
 
         try {
             $this->authMethods = Arr::toCamelCase(
@@ -243,8 +245,10 @@ class PrepersonMerge extends Component
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when getting person authentication methods');
 
-            return;
+            return false;
         }
+
+        return true;
     }
 
     /**
@@ -324,6 +328,7 @@ class PrepersonMerge extends Component
                 ...$mergeRequest,
                 'master_person_id' => $masterPersonId,
                 'merge_person_id' => $this->prepersonId,
+                'authentication_method' => $this->selectedAuthMethod['type'] ?? null,
             ]);
         } catch (Throwable $exception) {
             Session::flash('error', __('messages.database_error'));
@@ -739,10 +744,10 @@ class PrepersonMerge extends Component
                 if ($uploadResponse->successful()) {
                     $successCount++;
                 } else {
-                    Session::flash('error', __('messages.database_error'));
+                    Session::flash('error', __('declarations.document_upload_failed'));
                 }
             } catch (Exception) {
-                Session::flash('error', __('messages.database_error'));
+                Session::flash('error', __('declarations.document_upload_failed'));
             }
         }
 

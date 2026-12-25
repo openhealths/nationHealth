@@ -43,7 +43,7 @@
     <x-header-navigation class="breadcrumb-form">
         <x-slot name="title">{{ __('preperson.label') }}</x-slot>
         <x-slot name="navigation">
-            <div class="mb-8 flex items-center justify-end gap-4">
+            <div class="mb-8 flex max-w-6xl items-center justify-end gap-4">
                 @can('create', Preperson::class)
                     <x-buttons.create :href="route('persons.create', [legalEntity(), 'type' => 'preperson'])">
                         {{ __('preperson.label_single') }}
@@ -51,7 +51,7 @@
                 @endcan
             </div>
 
-            <form wire:submit="search">
+            <form wire:submit="search" class="max-w-6xl">
                 <div class="mb-8 flex items-center gap-1 font-semibold text-gray-900 dark:text-white">
                     @icon('search-outline', 'w-4.5 h-4.5')
                     <p>{{ __('patients.patient_search') }}</p>
@@ -112,7 +112,7 @@
     </x-header-navigation>
 
     <!-- Search Results List -->
-    <div class="mt-12 space-y-6 pl-3.5">
+    <div class="mt-12 space-y-6 pl-4">
         @forelse ($prepersons as $preperson)
             <fieldset
                 wire:key="preperson-{{ $preperson->id }}"

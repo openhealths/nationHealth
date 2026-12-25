@@ -88,7 +88,8 @@
                 type="button"
                 @click="
                     showMergeConfirmationDrawer = false;
-                    showMergeAuthDrawer = true;
+                    // A request continued after a page reload has no patient chosen to return to
+                    showMergeAuthDrawer = $wire.authMethods.length > 0;
                 "
             >
                 {{ __('forms.back') }}
