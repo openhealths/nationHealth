@@ -1,23 +1,29 @@
 @use('Carbon\CarbonImmutable')
 @use('App\Models\Declaration')
+@use('App\Models\Relations\PersonVerificationDetail')
 
 @php
     $hasLegators = legalEntity()->legators->isNotEmpty();
 @endphp
 
-<section class="shift-content section-form w-full max-w-7xl">
-    <div class="flex items-center justify-between gap-4 flex-wrap w-full">
-        <x-header-navigation class="breadcrumb-form flex-1 min-w-0">
-            <x-slot name="titleMarker">
-                <x-ehealth-marker scope="mixed" />
-            </x-slot>
-            <x-slot name="title">
-                {{ __('declarations.label') }} - {{ $declaration->person->fullName }}
-            </x-slot>
-        </x-header-navigation>
+<section class="section-form">
+    <x-header-navigation class="breadcrumb-form">
+        <x-slot name="titleMarker">
+            <x-ehealth-marker scope="mixed" />
+        </x-slot>
+        <x-slot name="title">{{ __('declarations.label') }} - {{ $declaration->person->fullName }}</x-slot>
+        <x-slot name="actions">
+            @can('view', PersonVerificationDetail::class)
+                <a
+                    href="{{ route('persons.verification', [legalEntity(), 'person' => $declaration->personId]) }}"
+                    class="button-minor flex items-center gap-2"
+                >
+                    @icon('verifications', 'w-4 h-4 dark:text-white')
+                    {{ __('patient-verifications.label') }}
+                </a>
+            @endcan
 
-        @if (!$declaration->hasParentDeclaration())
-            <div class="shrink-0">
+            @if (!$declaration->hasParentDeclaration())
                 <button
                     @click="
                         let printWindow = window.open('', '_blank');
@@ -30,15 +36,13 @@
                     @icon('printer', 'w-4 h-4 dark:text-white')
                     {{ __('declarations.print_declaration') }}
                 </button>
-            </div>
-        @endif
-    </div>
+            @endif
+        </x-slot>
+    </x-header-navigation>
 
-    <div class="shift-content pl-3.5 mt-8 w-full">
+    <div class="shift-content mt-8 max-w-7xl pl-4">
         <fieldset class="fieldset">
-            <legend class="legend">
-                {{ __('declarations.label') }} № {{ $declaration->declarationNumber }}
-            </legend>
+            <legend class="legend">{{ __('declarations.label') }} № {{ $declaration->declarationNumber }}</legend>
 
             <div class="form-row-2">
                 <div class="form-group group">
@@ -50,7 +54,7 @@
                         type="text"
                         name="uuid"
                         id="uuid"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -66,7 +70,7 @@
                         type="text"
                         name="startDate"
                         id="startDate"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -76,7 +80,11 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <label for="status" class="label" title="{{ (!$declaration->isResigned()) ? __('ehealth-marking.label') : '' }}">
+                    <label
+                        for="status"
+                        class="label"
+                        title="{{ (!$declaration->isResigned()) ? __('ehealth-marking.label') : '' }}"
+                    >
                         {{ __('declarations.status.label') }}
                     </label>
                     <input
@@ -84,7 +92,7 @@
                         type="text"
                         name="status"
                         id="status"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -100,7 +108,7 @@
                         type="text"
                         name="endDate"
                         id="endDate"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -110,16 +118,16 @@
 
             <div class="form-row-2">
                 <div class="form-group group">
-                    <span id="reasonLabel" class="label">
-                        {{ __('declarations.change_reason_if_exist') }}
-                    </span>
+                    <span id="reasonLabel" class="label"> {{ __('declarations.change_reason_if_exist') }} </span>
                     <div
                         id="reason"
                         role="textbox"
                         aria-readonly="true"
                         aria-labelledby="reasonLabel"
-                        class="input h-auto min-h-10.5 whitespace-normal wrap-break-word"
-                    >{{ $declarationReasons[$declaration->reason] ?? $declaration->reason }}</div>
+                        class="input h-auto min-h-10.5 wrap-break-word whitespace-normal"
+                    >
+                        {{ $declarationReasons[$declaration->reason] ?? $declaration->reason }}
+                    </div>
                 </div>
 
                 <div class="form-group group">
@@ -131,8 +139,10 @@
                         role="textbox"
                         aria-readonly="true"
                         aria-labelledby="reasonDescriptionLabel"
-                        class="input h-auto min-h-10.5 whitespace-pre-wrap wrap-break-word"
-                    >{{ $declaration->reasonDescription }}</div>
+                        class="input h-auto min-h-10.5 wrap-break-word whitespace-pre-wrap"
+                    >
+                        {{ $declaration->reasonDescription }}
+                    </div>
                 </div>
             </div>
 
@@ -146,7 +156,7 @@
                         type="text"
                         name="patientFullName"
                         id="patientFullName"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -162,7 +172,7 @@
                         type="text"
                         name="birthDate"
                         id="birthDate"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -180,7 +190,7 @@
                         type="text"
                         name="employeeFullName"
                         id="employeeFullName"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -196,7 +206,7 @@
                         type="text"
                         name="employeePosition"
                         id="employeePosition"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -214,7 +224,7 @@
                         type="text"
                         name="divisionName"
                         id="divisionName"
-                        class="input peer"
+                        class="peer input"
                         placeholder=" "
                         disabled
                         autocomplete="off"
@@ -222,7 +232,7 @@
                 </div>
             </div>
 
-            @if($hasLegators && ($declaration->reorganizedEmployeeDeclaration || $declaration->hasParentDeclaration()))
+            @if ($hasLegators && ($declaration->reorganizedEmployeeDeclaration || $declaration->hasParentDeclaration()))
                 <div class="form-row-2">
                     <div class="form-group group">
                         <label for="divisionName" class="label" title="{{ __('ehealth-marking.label') }}">
@@ -233,7 +243,7 @@
                             type="text"
                             name="divisionName"
                             id="divisionName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             disabled
                             autocomplete="off"
@@ -249,7 +259,7 @@
                             type="text"
                             name="patientLastName"
                             id="patientLastName"
-                            class="input peer"
+                            class="peer input"
                             placeholder=" "
                             disabled
                             autocomplete="off"
@@ -259,9 +269,6 @@
             @endif
         </fieldset>
 
-        <a href="{{ url()->previous() }}" type="submit" class="button-minor">
-            {{ __('forms.back') }}
-        </a>
-
+        <a href="{{ url()->previous() }}" type="submit" class="button-minor"> {{ __('forms.back') }} </a>
     </div>
 </section>

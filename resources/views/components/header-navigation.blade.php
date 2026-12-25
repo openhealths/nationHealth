@@ -7,6 +7,7 @@
     use App\Models\Person\Person;
     use App\Models\Preperson;
     use Illuminate\Http\Request;
+    use Illuminate\Support\Facades\Auth;
     use Livewire\Livewire;
 
     $crumbs = $breadcrumbs;
@@ -52,25 +53,30 @@
         }
 
         if ($person) {
-            $isPreperson = $person instanceof Preperson;
+            if ($person instanceof Preperson) {
+                $listLabel = __('preperson.label');
+                $listUrl = route('prepersons.index', [legalEntity()]);
+                $personalDataUrl = route('prepersons.personal-data', [legalEntity(), 'preperson' => $person->id]);
+            } else {
+                // The declaration and verification pages are also open to roles that can't view the patients themselves
+                $canViewPatients = Auth::user()->can('viewAny', Person::class);
+                $listLabel = __('patients.patients');
+                $listUrl = $canViewPatients ? route('persons.index', [legalEntity()]) : null;
+                $personalDataUrl = $canViewPatients
+                    ? route('persons.personal-data', [legalEntity(), 'person' => $person->id])
+                    : null;
+            }
 
             $crumbs = [
                 ['label' => __('forms.home'), 'url' => $dashboardUrl],
-                $isPreperson
-                    ? ['label' => __('preperson.label'), 'url' => route('prepersons.index', [legalEntity()])]
-                    : ['label' => __('patients.patients'), 'url' => route('persons.index', [legalEntity()])],
+                ['label' => $listLabel, 'url' => $listUrl],
             ];
 
             $patientName = $person->fullName;
             $cleanTitle = trim(str_replace([' - ' . $patientName, $patientName . ' - '], '', $title ?? ''));
 
             if ($cleanTitle && $cleanTitle !== $patientName) {
-                $crumbs[] = [
-                    'label' => $patientName,
-                    'url' => $isPreperson
-                        ? route('prepersons.personal-data', [legalEntity(), 'preperson' => $person->id])
-                        : route('persons.personal-data', [legalEntity(), 'person' => $person->id]),
-                ];
+                $crumbs[] = ['label' => $patientName, 'url' => $personalDataUrl];
                 $crumbs[] = ['label' => $cleanTitle];
             } else {
                 $crumbs[] = ['label' => $patientName];
@@ -137,10 +143,7 @@
             <div class="flex w-full flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div class="page-header-content min-w-0">
                     @if ($title)
-                        <h1 class="page-title mb-0!">
-                            {{ $titleMarker ?? '' }}
-                            {{ $title }}
-                        </h1>
+                        <h1 class="page-title mb-0!">{{ $titleMarker ?? '' }} {{ $title }}</h1>
                     @endif
                     @if ($description)
                         <p class="page-description">{{ $description }}</p>
