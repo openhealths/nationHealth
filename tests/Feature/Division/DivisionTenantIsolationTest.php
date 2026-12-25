@@ -10,6 +10,7 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\Middleware\CheckSessionToken;
 use App\Dto\Division\Model as DivisionData;
 use App\Enums\User\Role;
+use App\Enums\Status;
 use App\Http\Middleware\EnsureSingleSession;
 use App\Livewire\Division\DivisionComponent;
 use App\Livewire\Division\DivisionCreate;
@@ -491,7 +492,7 @@ class DivisionTenantIsolationTest extends TestCase
             'workingHours' => [], 'phones' => [], 'addresses' => [],
         ];
         $this->mock(DivisionRepository::class)->shouldReceive('saveMappedDivision')->once()
-            ->with(Mockery::on(fn(DivisionData $data): bool => $data->uuid === null && $data->status === 'DRAFT'), Mockery::type(Division::class), $entity)
+            ->with(Mockery::on(fn (DivisionData $data): bool => $data->uuid === null && $data->status === Status::DRAFT->value), Mockery::type(Division::class), $entity)
             ->andReturnUsing(function (DivisionData $data, Division $division): Division {
                 $this->assertNull($division->uuid);
                 $division->id = 77;
@@ -608,10 +609,10 @@ class DivisionTenantIsolationTest extends TestCase
         ];
         $this->mock(DivisionRepository::class)->shouldReceive('saveMappedDivision')->once()
             ->with(
-                Mockery::on(fn(DivisionData $data): bool => $data->uuid === 'division-one' && $data->status === 'UNSYNCED'),
-                Mockery::on(fn(Division $division): bool => $division->id === 11 && $division->uuid === 'division-one'),
-                $entity,
-            )->andReturnUsing(fn(DivisionData $data, Division $division): Division => $division);
+                Mockery::on(fn (DivisionData $data): bool => $data->uuid === 'division-one' && $data->status === Status::UNSYNCED->value),
+                Mockery::on(fn (Division $division): bool => $division->id === 11 && $division->uuid === 'division-one'),
+                $entity
+            )->andReturnUsing(fn (DivisionData $data, Division $division): Division => $division);
 
         $this->assertSame(11, $component->store(false)->id);
         $this->assertSame('division-one', $component->divisionForm->division['uuid']);
@@ -792,7 +793,7 @@ class DivisionTenantIsolationTest extends TestCase
             'workingHours' => [], 'phones' => [], 'addresses' => [],
         ];
         $this->mock(DivisionRepository::class)->shouldReceive('saveMappedDivision')->once()
-            ->with(Mockery::on(fn(DivisionData $data): bool => $data->uuid === 'division-one' && $data->status === 'UNSYNCED'), $division, $entity)
+            ->with(Mockery::on(fn (DivisionData $data): bool => $data->uuid === 'division-one' && $data->status === Status::UNSYNCED->value), $division, $entity)
             ->andReturn($division);
 
         (new ReflectionMethod(DivisionComponent::class, 'saveToDB'))->invoke($component, $division);

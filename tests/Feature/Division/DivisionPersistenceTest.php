@@ -107,7 +107,8 @@ class DivisionPersistenceTest extends TestCase
         $division->addresses()->create($response['addresses'][0]);
         $division->phones()->create(['type' => 'MOBILE', 'number' => '+380501111111']);
 
-        $saved = (new DivisionRepository())->saveMappedDivision($this->mapResponse($response), $division, $entity);
+        $data = $this->mapResponse($response);
+        $saved = app(DivisionRepository::class)->saveMappedDivision($data, $division, $entity);
 
         $this->assertModelExists($saved);
         $this->assertSame($id, $saved->id);
@@ -146,7 +147,7 @@ class DivisionPersistenceTest extends TestCase
         }];
 
         try {
-            (new DivisionRepository())->saveMappedDivision($data, $division, $entity);
+            app(DivisionRepository::class)->saveMappedDivision($data, $division, $entity);
             $this->fail('Expected a related model save failure.');
         } catch (\RuntimeException $exception) {
             $this->assertSame('Cannot save division phone.', $exception->getMessage());
