@@ -323,7 +323,7 @@ abstract class LegalEntity extends Component
                 'signed_content_encoding' => 'base64',
             ]);
         } catch (Throwable $exception) {
-            $this->dispatchErrorMessage('ЕСОЗ: '.$exception->getMessage());
+            $this->dispatchErrorMessage(Str::start($exception->getMessage(), __('ЕСОЗ:').' '));
 
             throw new Exception();
         }

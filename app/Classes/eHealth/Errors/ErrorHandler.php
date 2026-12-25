@@ -72,10 +72,17 @@ class ErrorHandler
         return (['errors' => $errorMessages]);
     }
 
+    /**
+     * Translate known eHealth messages and leave unknown messages unchanged.
+     *
+     * @param  string  $message
+     * @return string
+     */
     private function translateMessage(string $message): string
     {
         $translations = [
             'Does not match the signer last name' => 'errors.ehealth.messages.signer_last_name_mismatch',
+            'Failed to send email due to status attempts limit' => 'errors.ehealth.messages.email_send_attempts_limit',
         ];
 
         return isset($translations[$message]) ? __($translations[$message]) : $message;
