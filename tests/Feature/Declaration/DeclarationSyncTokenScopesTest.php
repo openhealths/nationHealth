@@ -45,6 +45,11 @@ class DeclarationSyncTokenScopesTest extends TestCase
         Cache::put(BasicDictionary::KEY . ':fresh', true);
     }
 
+    /**
+     * An owner can sync declarations while person:read awaits a new token with the doctor scope.
+     *
+     * @return void
+     */
     public function test_owner_can_sync_without_person_read_and_doctor_role_added_after_login_does_not_grant_it(): void
     {
         Auth::shouldUse('ehealth');
@@ -76,9 +81,12 @@ class DeclarationSyncTokenScopesTest extends TestCase
         $user = $user->fresh();
         $this->actingAs($user, 'ehealth');
 
-        $this->assertTrue($user->can('person:read'));
-        $this->assertFalse($user->getDirectPermissions()->pluck('name')->contains('person:read'));
+        $this->assertTrue($user->hasRole(Role::DOCTOR->value, 'ehealth'));
+        $nextScopes = explode(' ', $user->getScopes());
+        $this->assertContains('person:read', $nextScopes);
+        $this->assertFalse($user->hasDirectPermission('person:read'));
         $this->assertNotContains('person:read', $storage->getTokenScopes());
+        $this->assertFalse($user->can('person:read'));
         $this->assertTrue($user->can('viewAny', Declaration::class));
         // The synchronization does not need person:read, only the patient data part of it is skipped without the scope.
         $this->assertTrue($user->can('sync', Declaration::class));
@@ -88,12 +96,13 @@ class DeclarationSyncTokenScopesTest extends TestCase
         Http::assertNothingSent();
 
         // A new login grants the scopes of both roles; adding a local role alone cannot do this.
-        $user->syncPermissions(array_values(array_unique(array_merge(
-            config('ehealth.roles.OWNER'),
-            config('ehealth.roles.DOCTOR')
-        ))));
+        $user->syncPermissions($nextScopes);
+        $this->assertTrue($user->hasDirectPermission('person:read'));
+        $this->assertFalse($user->can('person:read'));
+
         $storage->storeScopesFromUserPermissions($user);
 
         $this->assertContains('person:read', $storage->getTokenScopes());
+        $this->assertTrue($user->can('person:read'));
     }
 }

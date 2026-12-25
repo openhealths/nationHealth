@@ -8,6 +8,7 @@ use Closure;
 use Throwable;
 use Carbon\Carbon;
 use App\Models\User;
+use App\Enums\User\Role;
 use App\Models\LegalEntity;
 use Illuminate\Support\Str;
 use App\Auth\SessionBinder;
@@ -39,7 +40,8 @@ class EHealthLoginController extends Controller
     protected bool $isFirstLogin = false;
 
     /**
-     * This method is called when the user is redirected back from eHealth after it's successful authentication
+     * Complete eHealth authentication, preserve external email warnings
+     * and notify a newly assigned owner if the token lacks OWNER scopes.
      *
      * @param  Request  $request
      * @return null|RedirectResponse
@@ -50,6 +52,12 @@ class EHealthLoginController extends Controller
         // get the email entered by the user in the login form
         $sessionEmail = Session::pull('selected_email');
         $testUser = $sessionEmail && in_array($sessionEmail, config('ehealth.test.emails'), true);
+
+        $isDevLogin = App::isLocal() && Session::pull('dev_login_callback', false);
+
+        if ($request->query('error') === ApiException::ACCESS_DENIED) {
+            return $this->redirectAfterAccessDenied($isDevLogin);
+        }
 
         // exchange code to token && Pass certain emails anyway for testing purposes
         if (!$testUser && (config('ehealth.api.callback_prod') === false)) {
@@ -83,7 +91,15 @@ class EHealthLoginController extends Controller
             return $this->breakAuth('auth.login.error.legal_entity_identity');
         }
 
-        $eHealthTokenResponseData = $this->sendEHealthTokenRequest($request, $selectedLegalEntityUuidFromSession);
+        try {
+            $eHealthTokenResponseData = $this->sendEHealthTokenRequest($request, $selectedLegalEntityUuidFromSession);
+        } catch (ApiException $exception) {
+            if (!$exception->isAccessDenied()) {
+                throw $exception;
+            }
+
+            return $this->redirectAfterAccessDenied($isDevLogin);
+        }
 
         if (empty($eHealthTokenResponseData)) {
             return Redirect::route('login')->with('error', __('auth.login.error.user_identity'));
@@ -155,6 +171,9 @@ class EHealthLoginController extends Controller
         $user->syncPermissions($ehealthScopes);
         app(TokenStorage::class)->storeScopesFromUserPermissions($user);
 
+        // EmployeeCreate may assign OWNER before OwnerNewReplace runs.
+        $hadOwnerRole = $user->hasRole(Role::OWNER->value, $loginedGuard);
+
         try {
             EHealthUserLogin::dispatch($user, $legalEntity, $authUserUUID, $ehealthScopes, $this->isFirstLogin, $loginedGuard);
         } catch (Throwable $exception) {
@@ -191,6 +210,23 @@ class EHealthLoginController extends Controller
 
             $user->syncPermissions($ehealthScopes);
             app(TokenStorage::class)->storeScopesFromUserPermissions($user);
+
+            // Login listeners may assign OWNER after eHealth issues the token. Prompt for a new
+            // combined login only if OWNER was just assigned and the current token lacks its scopes.
+            if (!$hadOwnerRole
+                && !Session::has('single_role_login')
+                && $user->hasRole(Role::OWNER->value, $loginedGuard)
+                && !$user->fresh()->hasAllowedRole(Role::OWNER)
+            ) {
+                Session::flash('owner_login_notice', __('auth.login.owner_assigned'));
+            } elseif (Session::has('owner_login_notice')) {
+                // TokenStorage saves the session, aging the notice flashed by OwnerNewReplace.
+                Session::keep('owner_login_notice');
+            }
+
+            if (Session::has('owner_login_warning')) {
+                Session::keep('owner_login_warning');
+            }
 
             return Redirect::route('dashboard', [$legalEntity])->with(
                 'success',
@@ -331,6 +367,21 @@ class EHealthLoginController extends Controller
             $request->input('code'),
             $selectedLegalEntityUuidFromSession,
         );
+    }
+
+    /**
+     * Only development login bypasses the eHealth page that displays the denial.
+     *
+     * @param  bool  $isDevLogin
+     * @return RedirectResponse
+     */
+    protected function redirectAfterAccessDenied(bool $isDevLogin): RedirectResponse
+    {
+        Session::forget(['selected_legal_entity_uuid_for_ehealth', 'single_role_login', 'logined_guard']);
+
+        return $isDevLogin
+            ? Redirect::route('dev.login')->with('error', __('auth.login.error.access_denied'))
+            : Redirect::route('login');
     }
 
     /**

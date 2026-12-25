@@ -356,9 +356,10 @@ abstract class EHealthJob implements ShouldQueue
      * Otherwise an empty string is returned, so a token issued for another legal entity is never used.
      *
      * @param  User  $user
+     * @param  string|null  $additionalScope  Scope required by an optional dependent job.
      * @return string
      */
-    protected function getSessionToken(User $user): string
+    protected function getSessionToken(User $user, ?string $additionalScope = null): string
     {
         $sessionId = $user->getAttribute('session_id');
 
@@ -387,6 +388,7 @@ abstract class EHealthJob implements ShouldQueue
         $isValid = $token !== ''
             && ($payload['ehealth_legal_entity_uuid'] ?? null) === $this->legalEntity->uuid
             && (int)($payload['auth_token_expires_at'] ?? 0) > time()
+            && ($additionalScope === null || \in_array($additionalScope, (array)$scopes, true))
             && ($this->requiredScope() === '' || \in_array($this->requiredScope(), (array)$scopes, true));
 
         return $isValid ? $token : '';

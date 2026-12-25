@@ -19,6 +19,9 @@ return [
     'password' => 'The provided password is incorrect.',
     'throttle' => 'Too many login attempts. Please try again in :seconds sec',
     'login' => [
+        'external_owner_email' => 'You signed in as Owner with a different email address. This system has no request confirming the change. If someone changed the email or password outside this system without your knowledge, access to the legal entity may be at risk. Sign out and contact support.',
+        'owner_assigned' => 'You have been assigned the Owner role. Sign out and sign in again to access the owner functions.',
+        'confirm_owner' => 'If you accepted an invitation to manage this legal entity, sign out, select single-role login and sign in as Owner.',
         'success' => [
             'user_auth' => 'AUTH: Login successful',
             'new_user_create' => 'User has been successfully created',
@@ -27,6 +30,7 @@ return [
             'reset_link' => 'A password reset link has been sent to the specified email'
         ],
         'error' => [
+            'owner_account_changed' => 'You cannot sign in as Owner with this account. Use the current owner email address or contact support.',
             'registration_verification_failed' => 'Your account was created, but the verification email could not be sent. Please request another email.',
             'vlink_not_sent' => 'The verification email could not be sent.',
             'server' => [
@@ -54,6 +58,7 @@ return [
             'email_verification' => 'Your email has not been verified. Please check your email!',
             'common' => 'AUTH: Common error',
             'unexpected' => 'AUTH: Unexpected error',
+            'access_denied' => 'eHealth denied access. Check that you selected the correct legal entity and role, then try again.',
             'user_identity' => 'AUTH: User identity error',
             'legal_entity_identity' => 'AUTH: Legal entity identity error',
             'unexistent_legal_entity' => 'AUTH: Unexistent Legal Entity',

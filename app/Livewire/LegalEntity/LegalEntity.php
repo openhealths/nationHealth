@@ -269,9 +269,11 @@ abstract class LegalEntity extends Component
     }
 
     /**
-     * Step 8 for handling sign legal entity  submission.
+     * Sign and submit the legal entity request in step 8.
      *
+     * @return array|null
      * @throws ValidationException
+     * @throws Exception
      */
     protected function signLegalEntity(): array|null
     {
@@ -1048,7 +1050,8 @@ abstract class LegalEntity extends Component
     }
 
     /**
-     * Create a new user for the legal entity.
+     * Find or create the owner's account and send credentials only for a new account.
+     * A replacement receives roles when the approved OWNER position is synchronized from eHealth.
      *
      * @return User|null
      */
@@ -1083,23 +1086,27 @@ abstract class LegalEntity extends Component
             return null;
         }
 
-        $currentDriver = Auth::getDefaultDriver();
+        if (!$this->isOwnerChanged) {
+            $currentDriver = Auth::getDefaultDriver();
 
-        Auth::shouldUse('web');
+            try {
+                // Assign the OWNER's roles to the user authenticated via web guard
+                Auth::shouldUse('web');
+                $owner->assignRole([Role::OWNER, Role::REORGANIZATION_OWNER]);
 
-        // Assign the OWNER's roles to the user authenticated via web guard
-        $owner->assignRole([Role::OWNER, Role::REORGANIZATION_OWNER]);
+                // Assign the OWNER's roles to the user authenticated via ehealth guard
+                Auth::shouldUse('ehealth');
+                $owner->assignRole([Role::OWNER, Role::REORGANIZATION_OWNER]);
+            } finally {
+                // Restore the guard used to log in.
+                Auth::shouldUse($currentDriver);
+            }
+        }
 
-        Auth::shouldUse('ehealth');
-
-        // Assign the OWNER's roles to the user authenticated via ehealth guard
-        $owner->assignRole([Role::OWNER, Role::REORGANIZATION_OWNER]);
-
-        // Send credentials and email verification link
-        event(new LegalEntityCreate($authenticatedUser, $owner, $password));
-
-        // Restore guard logined with
-        Auth::shouldUse($currentDriver);
+        // Send credentials and email verification link only for a newly created owner.
+        if ($owner->wasRecentlyCreated) {
+            event(new LegalEntityCreate($authenticatedUser, $owner, $password));
+        }
 
         return $owner;
     }

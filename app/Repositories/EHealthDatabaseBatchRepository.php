@@ -11,6 +11,17 @@ use Illuminate\Bus\DatabaseBatchRepository;
 
 class EHealthDatabaseBatchRepository extends DatabaseBatchRepository
 {
+    /**
+     * Read the sync entity from an already loaded batch using the queue driver's option format.
+     *
+     * @param  string|null  $options
+     * @return string|null
+     */
+    public function getSyncEntity(?string $options): ?string
+    {
+        return $options ? ($this->unserialize($options)['sync_entity'] ?? null) : null;
+    }
+
     public function store(PendingBatch $batch): Batch
     {
         $id = (string) Str::orderedUuid();

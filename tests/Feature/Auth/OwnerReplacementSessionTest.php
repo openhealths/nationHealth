@@ -8,17 +8,24 @@ use App\Auth\EHealth\Services\TokenStorage;
 use App\Auth\SessionBinder;
 use App\Classes\eHealth\Api\Auth as AuthApi;
 use App\Classes\eHealth\Api\Employee as EmployeeApi;
+use App\Classes\eHealth\Api\EmployeeRequest as EmployeeRequestApi;
+use App\Classes\eHealth\Api\EmployeeApi as EmployeeOAuth;
 use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\Middleware\CheckSessionToken;
 use App\Events\EHealthUserLogin;
 use App\Events\LegalEntityCreate;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Http\Controllers\Auth\EHealthLoginController;
+use App\Http\Controllers\HomeController;
 use App\Listeners\OwnerNewReplace;
 use App\Listeners\eHealth\EmployeeCreate;
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\LoginDev;
+use App\Livewire\LegalEntity\CreateLegalEntity;
 use App\Livewire\LegalEntity\EditLegalEntity;
 use App\Livewire\LegalEntity\Forms\LegalEntitiesForms;
 use App\Livewire\LegalEntity\LegalEntity as LegalEntityComponent;
+use App\Models\Connection;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
@@ -36,11 +43,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionProperty;
 use Tests\TestCase;
 
@@ -103,6 +112,10 @@ class OwnerReplacementSessionTest extends TestCase
     public function test_new_owner_login_replaces_the_old_employee_and_keeps_the_new_session(string $scenario): void
     {
         [$entity, $oldUser, $newUser, $oldEmployee, $details] = $this->fixture($scenario);
+        $permission = Permission::findByName('employee:read', 'ehealth');
+        $oldUser->syncPermissions($permission);
+        $this->assertTrue($oldUser->fresh()->hasDirectPermission($permission));
+        $details['position'] = 'P2';
         $this->mockEmployees($entity, $details);
 
         $response = $this->completeLogin($entity, $newUser);
@@ -113,10 +126,17 @@ class OwnerReplacementSessionTest extends TestCase
         $this->assertTrue(app(TokenStorage::class)->hasBearerToken());
         $this->assertFalse(session()->has('error'));
         $this->assertSame('STOPPED', $oldEmployee->fresh()->status->value);
+        $this->assertDatabaseHas('employees', [
+            'id' => $oldEmployee->id, 'uuid' => $oldEmployee->uuid, 'user_id' => $oldUser->id,
+            'position' => 'P1', 'status' => 'STOPPED',
+        ]);
         $newEmployee = Employee::whereUuid($details['uuid'])->sole();
+        $this->assertNotSame($oldEmployee->id, $newEmployee->id);
+        $this->assertSame('P2', $newEmployee->position);
         $this->assertSame($newUser->id, $newEmployee->userId);
         $this->assertDatabaseHas('employee_users', ['employee_id' => $newEmployee->id, 'user_id' => $newUser->id]);
         $this->assertDatabaseMissing('employee_users', ['employee_id' => $oldEmployee->id, 'user_id' => $oldUser->id]);
+        $this->assertSame($oldUser->is($newUser), $oldUser->fresh()->hasPermissionTo('employee:read'));
         foreach (['web', 'ehealth'] as $guard) {
             $this->assertTrue($newUser->fresh()->hasRole('OWNER', $guard));
             $this->assertTrue($newUser->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
@@ -355,10 +375,17 @@ class OwnerReplacementSessionTest extends TestCase
         $this->assertSame(1, Employee::activeOwners($entity->id)->count());
     }
 
+    /**
+     * A returning owner can select OWNER after acceptance and keep all previous positions.
+     *
+     * @param  bool  $hasOtherEntity
+     * @return void
+     */
     #[DataProvider('otherEmploymentStates')]
     public function test_returning_owner_regains_owner_alongside_all_previous_positions_after_multiple_replacements(bool $hasOtherEntity): void
     {
         [$entity, $original, $second, $firstEmployee, $details] = $this->fixture('different_party');
+        $second->revokeOwnerAccess();
         $third = $this->user($this->party());
         $positions = [];
         foreach (['ADMIN', 'DOCTOR', 'MED_ADMIN'] as $role) {
@@ -394,25 +421,47 @@ class OwnerReplacementSessionTest extends TestCase
                 $this->assertSame('employee:read', $original->fresh()->getScopes());
             }
 
-            // Use the actual replacement preparation, including role assignment for an existing email.
+            // Use the actual replacement preparation for an existing email.
             $component = new EditLegalEntity();
+            $component->isOwnerChanged = true;
             $component->legalEntityForm = new LegalEntitiesForms($component, 'legalEntityForm');
             $component->legalEntityForm->owner = ['email' => $target->email];
             $preparedUser = new \ReflectionMethod(LegalEntityComponent::class, 'createUser')->invoke($component);
             $this->assertSame($target->id, $preparedUser->id);
+            $this->assertFalse($preparedUser->hasRole(['OWNER', 'REORGANIZATION_OWNER']));
 
-            $login = new \App\Livewire\Auth\Login();
+            // The replacement invitation is stored before its new OWNER position is available locally.
+            EmployeeRequest::create([
+                'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id,
+                'email' => $target->email, 'employee_type' => 'OWNER', 'status' => 'NEW',
+            ]);
+            // A background sync before the first OWNER login must preserve existing positions.
+            Repository::party()->syncUserEmployeesAndRoles($target->party, $entity);
+
+            $this->assertFalse($preparedUser->fresh()->hasRole(['OWNER', 'REORGANIZATION_OWNER']));
+            $this->assertFalse($preparedUser->fresh()->hasPermissionTo('connection:write'));
+
+            $login = new Login();
+            $login->mount();
+            $login->email = $preparedUser->email;
             $login->legalEntityUuid = $entity->uuid;
-            $url = new \ReflectionMethod($login, 'buildEHealthLoginUrl')->invoke($login, $preparedUser);
+            $login->isSingleRoleAuth = true;
+            $login->role = 'OWNER';
+            $url = $login->login()->getTargetUrl();
             parse_str(parse_url($url, PHP_URL_QUERY), $query);
             $scopes = explode(' ', $query['scope']);
-            $this->assertContains('connection:write', $scopes);
+            $this->assertEqualsCanonicalizing(['employee:read', 'connection:write'], $scopes);
+            $this->assertSame('OWNER', Session::get('single_role_login'));
 
             $details['uuid'] = (string) Str::uuid();
             $details['party']['uuid'] = $target->party->uuid;
             $this->mockEmployees($entity, $details);
-            $response = $this->completeLogin($entity, $target, null, $scopes);
+            $response = $this->completeLogin($entity, $target, 'OWNER', $scopes);
             $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl());
+            $this->app->instance('legalEntity', $entity);
+            $this->assertTrue(Auth::user()->hasAllowedRole('OWNER'));
+            $this->assertContains('connection:write', app(TokenStorage::class)->getTokenScopes());
+            $this->assertTrue(Gate::forUser(Auth::user())->allows('edit', $entity));
             foreach ($historicalOwners as $employee) {
                 $this->assertSame('STOPPED', $employee->fresh()->status->value);
                 $this->assertSame($employee->userId, $employee->fresh()->userId);
@@ -446,6 +495,206 @@ class OwnerReplacementSessionTest extends TestCase
         }
     }
 
+    /**
+     * A token with all OWNER scopes cannot undo an approved transfer of the same employee UUID.
+     * The earlier account can still sign in with an independent staff position.
+     *
+     * @param  string|null  $role
+     * @return void
+     */
+    #[TestWith(['OWNER'], 'single owner login')]
+    #[TestWith([null], 'combined staff login')]
+    public function test_owner_scopes_cannot_reverse_a_confirmed_email_change(?string $role): void
+    {
+        [$entity, $old, $current, $owner, $details] = $this->fixture('same_party');
+        $hr = $this->additionalEmployee($entity, $old, 'HR');
+        $details['uuid'] = $owner->uuid;
+        $details['start_date'] = $owner->getRawOriginal('start_date');
+        EmployeeRequest::create([
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id, 'employee_id' => $owner->id,
+            'party_id' => $owner->partyId, 'email' => $current->email, 'employee_type' => 'OWNER',
+            'status' => 'APPROVED', 'sync_status' => 'COMPLETED', 'applied_at' => now(), 'start_date' => null,
+        ]);
+        Repository::employee()->linkAccountFromApprovedEdit($current, $entity);
+        $this->assertSame($current->id, $owner->fresh()->userId);
+        $before = $owner->fresh()->getRawOriginal();
+        Event::forget(EHealthUserLogin::class);
+        Event::listen(EHealthUserLogin::class, EmployeeCreate::class);
+        Event::listen(EHealthUserLogin::class, OwnerNewReplace::class);
+        $this->mockEmployees($entity, $details);
+
+        $response = $this->completeLogin($entity, $old->fresh(), $role);
+        if ($role === 'OWNER') {
+            $this->assertSame(route('login'), $response->getTargetUrl());
+            $this->assertSame(__('auth.login.error.owner_account_changed'), session('error'));
+            $this->assertGuest('ehealth');
+        } else {
+            $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl());
+            $this->assertAuthenticatedAs($old, 'ehealth');
+        }
+        $this->assertNull(session('owner_login_warning'));
+        $this->assertSame($before, $owner->fresh()->getRawOriginal());
+        $this->assertSame([$current->id], $owner->users()->get()->modelKeys());
+        $this->assertDatabaseHas('employee_users', ['employee_id' => $hr->id, 'user_id' => $old->id]);
+        foreach (activeGuards() as $guard) {
+            $this->assertFalse($old->fresh()->hasRole('OWNER', $guard));
+            $this->assertFalse($old->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+            $this->assertTrue($old->fresh()->hasRole('HR', $guard));
+            $this->assertTrue($current->fresh()->hasRole('OWNER', $guard));
+        }
+    }
+
+    #[TestWith(['APPROVED'])]
+    #[TestWith(['NEW'])]
+    #[TestWith(['APPROVED', false], 'different remote email')]
+    #[TestWith([null], 'no request scope')]
+    public function test_login_verifies_pending_owner_email_before_transferring_access(?string $status, bool $sameEmail = true): void
+    {
+        [$entity, $old, $target, $owner, $details] = $this->fixture('same_party');
+        $details['uuid'] = $owner->uuid;
+        $details['start_date'] = $owner->getRawOriginal('start_date');
+        $this->mockEmployees($entity, $details);
+        $fields = [
+            'legal_entity_id' => $entity->id, 'employee_id' => $owner->id, 'party_id' => $owner->partyId,
+            'employee_type' => 'OWNER', 'applied_at' => now(),
+        ];
+        if ($status === 'APPROVED' && $sameEmail) {
+            EmployeeRequest::create($fields + [
+                'uuid' => (string) Str::uuid(), 'email' => $old->email, 'status' => 'APPROVED', 'sync_status' => 'FAILED',
+                'start_date' => $details['start_date'], 'user_id' => $old->id,
+            ]);
+            // Imported history has higher local IDs than the current position's original request.
+            $history = EmployeeRequest::create([
+                'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id, 'party_id' => $old->partyId,
+                'email' => $old->email, 'user_id' => $old->id, 'employee_type' => 'OWNER',
+                'status' => 'APPROVED', 'sync_status' => 'PARTIAL', 'applied_at' => now()->subMonth(),
+            ]);
+            $history->created_at = now()->subMonth();
+            $history->save();
+        }
+        $edit = EmployeeRequest::create($fields + [
+            'uuid' => (string) Str::uuid(), 'email' => $target->email, 'status' => 'NEW', 'sync_status' => 'PARTIAL',
+        ]);
+        $edit->revision()->create(['status' => 'SENT', 'data' => ['party' => $details['party'] + ['tax_id' => '1234567890']]]);
+        $api = Mockery::mock(EmployeeRequestApi::class)->makePartial();
+        $this->instance(EmployeeRequestApi::class, $api);
+        $scopes = ['employee:read'];
+        if ($status !== null) {
+            $scopes[] = 'employee_request:read';
+            config(['ehealth.roles.OWNER' => $scopes]);
+            Permission::findOrCreate('employee_request:read', 'ehealth')->legalEntityTypes()
+                ->syncWithoutDetaching([$entity->legal_entity_type_id]);
+            $api->shouldReceive('timeout')->once()->andReturnSelf();
+            $api->shouldReceive('getDetails')->once()->with($edit->uuid)->andReturn($this->response([
+                'uuid' => $edit->uuid, 'legal_entity_uuid' => $entity->uuid, 'employee_type' => 'OWNER',
+                'email' => $sameEmail ? $target->email : $old->email, 'status' => $status,
+                'updated_at' => now()->toIso8601String(), 'start_date' => null,
+            ]));
+        } else {
+            $api->shouldNotReceive('getDetails');
+        }
+
+        $response = $this->completeLogin($entity, $target, 'OWNER', $scopes);
+        if ($status !== 'APPROVED' || !$sameEmail) {
+            $this->assertSame(__('auth.login.error.owner_account_changed'), session('error'));
+            $this->assertSame($old->id, $owner->fresh()->userId);
+            $this->assertGuest('ehealth');
+
+            return;
+        }
+
+        $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl(), (string) session('error'));
+        $this->assertSame('COMPLETED', $edit->fresh()->syncStatus);
+        $this->assertSame($target->id, $owner->fresh()->userId);
+        $this->assertFalse(Repository::employee()->isPendingOwnerRequest($old, $entity->id));
+        foreach (activeGuards() as $guard) {
+            foreach (['OWNER', 'REORGANIZATION_OWNER'] as $name) {
+                $role = Role::findByName($name, $guard);
+                $fields = ['legal_entity_id' => $entity->id, 'role_id' => $role->id, 'model_type' => $old->getMorphClass()];
+                $this->assertDatabaseMissing('model_has_roles', $fields + ['model_id' => $old->id]);
+                $this->assertDatabaseHas('model_has_roles', $fields + ['model_id' => $target->id]);
+            }
+        }
+        $this->assertNull(session('owner_login_warning'));
+    }
+
+    /**
+     * Display the risk warning once across the dashboard redirect for an external email change.
+     *
+     * @param  bool  $hasCreation
+     * @return void
+     */
+    #[TestWith([false], 'no local requests')]
+    #[TestWith([true], 'only the original creation')]
+    public function test_owner_email_changed_outside_the_mis_warns_without_blocking_login(bool $hasCreation): void
+    {
+        [$entity, $old, $target, $owner, $details] = $this->fixture('same_party');
+        $details['uuid'] = $owner->uuid;
+        $details['start_date'] = $owner->getRawOriginal('start_date');
+        if ($hasCreation) {
+            EmployeeRequest::create([
+                'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id, 'employee_id' => $owner->id,
+                'party_id' => $owner->partyId, 'email' => $old->email, 'employee_type' => 'OWNER',
+                'status' => 'APPROVED', 'sync_status' => 'COMPLETED', 'applied_at' => $owner->insertedAt, 'start_date' => $details['start_date'],
+            ]);
+        }
+        $this->mockEmployees($entity, $details);
+        $this->loginWithOwnerIdentity($entity, $target);
+
+        $this->assertSame($target->id, $owner->fresh()->userId);
+        $this->assertSame([$target->id], $owner->users()->get()->modelKeys());
+        foreach (activeGuards() as $guard) {
+            $this->assertFalse($old->fresh()->hasRole('OWNER', $guard));
+            $this->assertTrue($target->fresh()->hasRole('OWNER', $guard));
+        }
+        Session::ageFlashData();
+        $this->instance('legalEntity', $entity);
+        $this->assertSame(route('employee.index', [$entity]), (new HomeController())->dashboard()->getTargetUrl());
+        Session::ageFlashData();
+        $this->assertSame(__('auth.login.external_owner_email'), session('warning'));
+        $this->assertNull(session('owner_login_warning'));
+        Session::ageFlashData();
+        $this->assertNull(session('warning'));
+
+        Repository::employee()->syncEmployeeAccounts([$owner->id], $entity);
+        $this->assertSame($target->id, $owner->fresh()->userId);
+        $this->mockEmployees($entity, $details);
+        $this->loginWithOwnerIdentity($entity, $target->fresh());
+        $this->assertNull(session('owner_login_warning'));
+    }
+
+    /**
+     * Revoke only the previous account's session in the legal entity where OWNER changed.
+     *
+     * @param  bool  $sameEntity
+     * @return void
+     */
+    #[TestWith([true], 'revoke session for this legal entity')]
+    #[TestWith([false], 'preserve session for another legal entity')]
+    public function test_owner_transfer_scopes_session_revocation_to_the_legal_entity(bool $sameEntity): void
+    {
+        [$entity, $old, $target, $owner, $details] = $this->fixture('same_party');
+        $owner->users()->detach();
+        $sessionId = Str::random(40);
+        $old->forceFill(['session_id' => $sessionId])->save();
+        DB::table('sessions')->insert([
+            'id' => $sessionId, 'user_id' => $old->id, 'last_activity' => time(),
+            'payload' => base64_encode(serialize([
+                'ehealth_legal_entity_uuid' => $sameEntity ? $entity->uuid : (string) Str::uuid(),
+                config('ehealth.api.oauth.bearer_token') => 'former-owner-token',
+            ])),
+        ]);
+        $auth = Mockery::mock(AuthApi::class);
+        $auth->shouldReceive('timeout')->times((int) $sameEntity)->andReturnSelf();
+        $auth->shouldReceive('logout')->with('former-owner-token')->times((int) $sameEntity)->andReturn($this->response([]));
+        $this->instance(AuthApi::class, $auth);
+        $details['uuid'] = $owner->uuid;
+        $this->mockEmployees($entity, $details);
+        $this->loginWithOwnerIdentity($entity, $target);
+        $this->assertSame($sameEntity ? null : $sessionId, $old->fresh()->sessionId);
+        $this->assertSame(Session::getId(), $target->fresh()->sessionId);
+    }
+
     public function test_owner_role_is_not_shared_with_an_hr_user_in_the_same_party(): void
     {
         [$entity, $oldUser, $newUser, $oldEmployee, $details] = $this->fixture('same_party');
@@ -469,6 +718,228 @@ class OwnerReplacementSessionTest extends TestCase
             $this->assertFalse($hrUser->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
         }
         $this->assertDatabaseMissing('employee_users', ['employee_id' => Employee::whereUuid($details['uuid'])->sole()->id, 'user_id' => $hrUser->id]);
+    }
+
+    /**
+     * Verify that synchronization revokes OWNER access when only a stopped position links the account.
+     *
+     * @param  bool  $hasDirectLink
+     * @param  bool  $hasPivot
+     * @param  bool  $hasPendingInvitation
+     * @param  bool  $hasActivePartyPosition
+     * @param  bool  $isActive
+     * @return void
+     */
+    #[DataProvider('stoppedOwnerLinks')]
+    public function test_role_sync_revokes_access_to_a_stopped_owner_position(
+        bool $hasDirectLink,
+        bool $hasPivot,
+        bool $hasPendingInvitation,
+        bool $hasActivePartyPosition = true,
+        bool $isActive = false
+    ): void {
+        [$entity, $user, , $owner] = $this->fixture('different_party');
+        [$otherEntity, $otherOwner] = $this->employInAnotherEntity($entity, $user, $owner);
+        $permission = Permission::findByName('employee:read', 'ehealth');
+        $user->syncPermissions($permission);
+        $this->assertTrue($user->fresh()->hasDirectPermission($permission));
+
+        $userId = $hasDirectLink ? $user->id : null;
+        $owner->update(['status' => 'STOPPED', 'is_active' => $isActive, 'user_id' => $userId]);
+        if (!$hasPivot) {
+            $owner->users()->detach($user->id);
+        }
+
+        // The other account's active HR position is newer than the stopped owner's registration.
+        if ($hasActivePartyPosition) {
+            $hrUser = $this->user($user->party);
+            $hr = $this->additionalEmployee($entity, $hrUser, 'HR');
+        }
+
+        Auth::guard('ehealth')->setUser($user);
+        Session::put('single_role_login', 'OWNER');
+
+        if ($hasPendingInvitation) {
+            $invitation = EmployeeRequest::create([
+                'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id,
+                'email' => $user->email, 'employee_type' => 'OWNER', 'status' => 'NEW',
+            ]);
+
+            Repository::employee()->syncEmployeeAccounts([$owner->id], $entity);
+
+            $this->assertTrue($user->fresh()->hasRole('OWNER', 'ehealth'));
+            $this->assertDatabaseHas('employee_users', ['employee_id' => $owner->id, 'user_id' => $user->id]);
+            $invitation->update(['status' => 'REJECTED']);
+        }
+
+        Repository::employee()->syncEmployeeAccounts([$owner->id], $entity);
+
+        $this->assertSame($userId, $owner->fresh()->userId);
+        $this->assertDatabaseMissing('employee_users', ['employee_id' => $owner->id, 'user_id' => $user->id]);
+        if ($hasActivePartyPosition) {
+            $this->assertDatabaseMissing('employee_users', ['employee_id' => $hr->id, 'user_id' => $user->id]);
+            $this->assertDatabaseHas('employee_users', ['employee_id' => $hr->id, 'user_id' => $hrUser->id]);
+        }
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertFalse($user->fresh()->hasRole('OWNER', $guard));
+            $this->assertFalse($user->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+            $this->assertFalse($user->fresh()->hasRole('HR', $guard));
+        }
+        $this->assertFalse($user->fresh()->hasDirectPermission($permission));
+
+        setPermissionsTeamId($otherEntity->id);
+        $this->assertDatabaseHas('employee_users', ['employee_id' => $otherOwner->id, 'user_id' => $user->id]);
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertTrue($user->fresh()->hasRole('OWNER', $guard));
+        }
+    }
+
+    /**
+     * Cover historical links, pending invitations, and parties with no remaining active positions.
+     *
+     * @return array<string, array{bool, bool, bool, 3?: bool, 4?: bool}>
+     */
+    public static function stoppedOwnerLinks(): array
+    {
+        return [
+            'direct link only' => [true, false, false],
+            'pivot link only' => [false, true, false],
+            'direct and pivot links' => [true, true, false],
+            'pivot only with pending invitation' => [false, true, true],
+            'direct link without active party positions' => [true, false, false, false],
+            'pivot link without active party positions' => [false, true, false, false],
+            'stopped position still marked active' => [true, true, false, false, true],
+        ];
+    }
+
+    /**
+     * Keep previously assigned roles only while the invitation is current.
+     *
+     * @param  string  $scenario
+     * @param  bool  $keepOwner
+     * @return void
+     */
+    #[DataProvider('ownerInvitationStates')]
+    public function test_role_sync_keeps_prepared_owner_access_only_for_an_unfinished_invitation(string $scenario, bool $keepOwner): void
+    {
+        [$entity, $user, , $oldOwner] = $this->fixture('different_party');
+        $oldOwner->update(['status' => 'STOPPED']);
+        $doctor = $this->additionalEmployee($entity, $user, 'DOCTOR');
+        $this->createOwnerInvitation($entity, $user, $scenario);
+
+        Repository::party()->syncUserEmployeesAndRoles($user->party, $entity);
+
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertSame($keepOwner, $user->fresh()->hasRole('OWNER', $guard));
+            $this->assertSame($keepOwner, $user->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+            $this->assertTrue($user->fresh()->hasRole('DOCTOR', $guard));
+        }
+        $this->assertSame('STOPPED', $oldOwner->fresh()->status->value);
+        $this->assertDatabaseHas('employee_users', ['employee_id' => $doctor->id, 'user_id' => $user->id]);
+    }
+
+    /**
+     * An unaccepted OWNER invitation must not expand ADMIN and HR scopes at either OAuth step.
+     *
+     * @param  bool  $isDevLogin
+     * @return void
+     */
+    #[TestWith([false], 'standard login')]
+    #[TestWith([true], 'development login')]
+    public function test_combined_login_ignores_an_unaccepted_owner_invitation(bool $isDevLogin): void
+    {
+        [$entity, , $user] = $this->fixture('different_party');
+        $user->revokeOwnerAccess();
+        $scopes = ['ADMIN' => 'employee:read', 'HR' => 'employee:write'];
+        foreach ([...$scopes, 'OWNER' => 'connection:write'] as $role => $scope) {
+            if ($role !== 'OWNER') {
+                $this->additionalEmployee($entity, $user, $role);
+            }
+            $permission = Permission::findOrCreate($scope, 'ehealth');
+            $permission->legalEntityTypes()->syncWithoutDetaching([$entity->legal_entity_type_id]);
+            Role::findByName($role, 'ehealth')->givePermissionTo($permission);
+        }
+        $this->createOwnerInvitation($entity, $user, 'NEW');
+        $this->assertTrue(Repository::employee()->isPendingOwnerRequest($user, $entity->id));
+
+        $expected = array_values($scopes);
+        $login = $isDevLogin ? new LoginDev() : new Login();
+        $login->mount();
+        $login->email = $user->email;
+        $login->legalEntityUuid = $entity->uuid;
+        if ($isDevLogin) {
+            $login->password = 'password';
+            $auth = Mockery::mock(AuthApi::class);
+            $auth->shouldReceive('login')->once()->andReturn($this->response(['user_id' => $user->uuid, 'value' => 'app-token']));
+            $auth->shouldReceive('authorize')->once()->with('app-token', Mockery::capture($requested), $entity->uuid)
+                ->andReturn($this->response(['value' => 'test-code', 'details' => ['client_id' => $entity->uuid]]));
+            $this->instance(AuthApi::class, $auth);
+            $login->login();
+        } else {
+            $url = $login->login()->getTargetUrl();
+            parse_str(parse_url($url, PHP_URL_QUERY), $query);
+            $requested = $query['scope'];
+        }
+        $this->assertEqualsCanonicalizing($expected, explode(' ', $requested));
+
+        config(['ehealth.api.oauth.tokens' => 'https://example.test/tokens']);
+        Http::fake(['example.test/tokens' => Http::response(['data' => []])]);
+        EmployeeOAuth::authenticate('test-code', $entity->uuid);
+        $this->assertEqualsCanonicalizing($expected, explode(' ', Http::recorded()->sole()[0]['token']['scope']));
+        $this->assertFalse($user->fresh()->hasRole(['OWNER', 'REORGANIZATION_OWNER']));
+    }
+
+    /**
+     * Set up the submitted request and any later decision for an invitation scenario.
+     *
+     * @param  LegalEntity  $entity
+     * @param  User  $user
+     * @param  string  $scenario
+     * @return void
+     */
+    protected function createOwnerInvitation(LegalEntity $entity, User $user, string $scenario): void
+    {
+        $attributes = [
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id,
+            'email' => $user->email, 'employee_type' => 'OWNER', 'status' => 'NEW',
+        ];
+
+        if ($scenario === 'another legal entity') {
+            $otherEntity = $entity->replicate();
+            $otherEntity->uuid = (string) Str::uuid();
+            $otherEntity->save();
+            $attributes['legal_entity_id'] = $otherEntity->id;
+        } elseif ($scenario === 'another email') {
+            $attributes['email'] = 'another-'.$user->email;
+        } elseif ($scenario === 'another employee type') {
+            $attributes['employee_type'] = 'DOCTOR';
+        } elseif ($scenario === 'unsigned draft') {
+            $attributes['uuid'] = null;
+        } elseif ($scenario === 'SIGNED') {
+            $attributes['status'] = 'SIGNED';
+        } elseif (in_array($scenario, ['REJECTED', 'EXPIRED'], true)) {
+            $attributes['status'] = $scenario;
+        } elseif (in_array($scenario, ['unresolved approval', 'completed approval'], true)) {
+            $attributes['status'] = 'APPROVED';
+            $attributes['sync_status'] = $scenario === 'unresolved approval' ? 'PARTIAL' : 'COMPLETED';
+        }
+
+        $request = EmployeeRequest::create($attributes);
+        if ($scenario === 'outdated invitation') {
+            $request->revision()->create(['status' => 'OUTDATED', 'data' => []]);
+        } elseif ($scenario === 'newer rejected invitation') {
+            EmployeeRequest::create(array_replace($attributes, ['uuid' => (string) Str::uuid(), 'status' => 'REJECTED']));
+        }
+    }
+
+    public static function ownerInvitationStates(): array
+    {
+        return [
+            ['NEW', true], ['SIGNED', true], ['unresolved approval', true],
+            ['completed approval', false], ['REJECTED', false], ['EXPIRED', false],
+            ['unsigned draft', false], ['another legal entity', false], ['another email', false],
+            ['another employee type', false], ['outdated invitation', false], ['newer rejected invitation', false],
+        ];
     }
 
     #[DataProvider('otherEmploymentStates')]
@@ -560,6 +1031,154 @@ class OwnerReplacementSessionTest extends TestCase
         return ['empty OWNER configuration' => [true], 'only non-owner scopes granted' => [false]];
     }
 
+    /**
+     * A combined login can discover an external replacement without claiming another account's position.
+     * Owner discovery must not unlock connection creation before the next scoped login.
+     *
+     * @param  string  $scenario
+     * @return void
+     */
+    #[TestWith(['unlinked'])]
+    #[TestWith(['linked'])]
+    #[TestWith(['other account'])]
+    #[TestWith(['other party'])]
+    #[TestWith(['inactive'])]
+    #[TestWith(['wrong legal entity'])]
+    #[TestWith(['unavailable'])]
+    #[TestWith(['ambiguous'])]
+    #[TestWith(['assigned during login'])]
+    public function test_combined_owner_discovery_and_dashboard_notice(string $scenario): void
+    {
+        [$entity, $oldUser, $user, $previous, $details] = $this->fixture('different_party');
+        $user->revokeOwnerAccess();
+        $this->instance('legalEntity', $entity);
+        foreach (['ADMIN', 'HR', 'RECEPTIONIST'] as $role) {
+            $this->additionalEmployee($entity, $user, $role);
+        }
+        $scopes = ['employee:read', 'employee:details'];
+        config(['ehealth.roles.ADMIN' => $scopes, 'ehealth.roles.OWNER' => [...$scopes, 'connection:write']]);
+        foreach (['web', 'ehealth'] as $guard) {
+            foreach (config('ehealth.roles.OWNER') as $name) {
+                $permission = Permission::findOrCreate($name, $guard);
+                $permission->legalEntityTypes()->syncWithoutDetaching([$entity->legal_entity_type_id]);
+                Role::findByName('OWNER', $guard)->givePermissionTo($permission);
+                if (in_array($name, $scopes, true)) {
+                    Role::findByName('ADMIN', $guard)->givePermissionTo($permission);
+                }
+            }
+        }
+
+        if (in_array($scenario, ['linked', 'other account'], true)) {
+            $account = $scenario === 'linked' ? $user : $this->user($user->party);
+            Employee::create([
+                'uuid' => $details['uuid'], 'legal_entity_id' => $entity->id,
+                'user_id' => $account->id, 'party_id' => $user->partyId, 'employee_type' => 'OWNER',
+                'status' => 'APPROVED', 'is_active' => true, 'position' => $details['position'],
+                'start_date' => $details['start_date'],
+            ]);
+        }
+        if ($scenario === 'assigned during login') {
+            Event::forget(EHealthUserLogin::class);
+            Event::listen(EHealthUserLogin::class, function (EHealthUserLogin $event): void {
+                $event->user->assignRole(['OWNER', 'REORGANIZATION_OWNER']);
+            });
+            Event::listen(EHealthUserLogin::class, OwnerNewReplace::class);
+        }
+        if ($scenario === 'other party') {
+            $details['party']['uuid'] = $oldUser->party->uuid;
+        }
+        if ($scenario === 'wrong legal entity') {
+            $details['legal_entity_uuid'] = (string) Str::uuid();
+        }
+        $details['is_active'] = $scenario !== 'inactive';
+        $calls = [];
+        $this->stubOwnerDiscovery($details, $scenario, $entity, $calls);
+        $response = $this->completeLogin($entity, $user, null, $scopes);
+        $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl());
+        $this->assertSame(match ($scenario) {
+            'assigned during login' => [],
+            'other party', 'ambiguous' => ['/api/employees'],
+            default => ['/api/employees', '/api/employees/' . $details['uuid']],
+        }, $calls);
+        $assigned = in_array($scenario, ['linked', 'assigned during login'], true);
+        $this->assertSame($assigned, $user->fresh()->hasRole('OWNER', 'ehealth'));
+        $this->assertSame($scenario === 'linked', $previous->fresh()->status->value === 'STOPPED');
+        $this->assertSame($scenario !== 'linked', $oldUser->fresh()->hasRole('OWNER', 'ehealth'));
+        $this->assertFalse($user->fresh()->hasDirectPermission('connection:write'));
+        $this->assertFalse($user->fresh()->can('connection:write'));
+        $this->assertFalse($user->fresh()->can('create', Connection::class));
+        if ($scenario === 'other account') {
+            $this->assertSame($account->id, Employee::whereUuid($details['uuid'])->sole()->userId);
+        }
+
+        // Advance through the intermediate dashboard redirect before the layout consumes the message.
+        Session::ageFlashData();
+        $redirect = (new HomeController())->dashboard();
+        $this->assertSame(route('employee.index', [$entity]), $redirect->getTargetUrl());
+        Session::ageFlashData();
+        $notice = match ($scenario) {
+            'linked', 'assigned during login' => __('auth.login.owner_assigned'),
+            'unlinked' => __('auth.login.confirm_owner'),
+            default => null,
+        };
+        $this->assertSame($notice, session('info'));
+        Session::ageFlashData();
+        $this->assertNull(session('info'));
+        $this->assertNull(session('owner_login_notice'));
+
+        if ($scenario === 'unlinked') {
+            $this->assertDatabaseMissing('employees', ['uuid' => $details['uuid']]);
+            $this->mockEmployees($entity, $details);
+            $response = $this->completeLogin($entity, $user->fresh(), 'OWNER', config('ehealth.roles.OWNER'));
+            $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl());
+            $this->assertSame($user->id, Employee::whereUuid($details['uuid'])->sole()->userId);
+            $this->assertTrue($user->fresh()->hasAllowedRole('OWNER'));
+            $this->assertTrue($user->fresh()->can('create', Connection::class));
+            $this->assertSame('STOPPED', $previous->fresh()->status->value);
+            $this->assertNull(session('owner_login_notice'));
+        }
+    }
+
+    /**
+     * Exercise the employee validators with the list and details responses returned by eHealth.
+     *
+     * @param  array  $details
+     * @param  string  $scenario
+     * @param  LegalEntity  $entity
+     * @param  string[]  $calls
+     * @return void
+     */
+    protected function stubOwnerDiscovery(array $details, string $scenario, LegalEntity $entity, array &$calls): void
+    {
+        $remote = $details;
+        $remote['id'] = $details['uuid'];
+        $remote['legal_entity_id'] = $details['legal_entity_uuid'] ?? $entity->uuid;
+        $remote['party']['id'] = $details['party']['uuid'];
+        $remote['party']['tax_id'] = '1234567890';
+        $remote['party']['verification_status'] = 'VERIFIED';
+        unset($remote['uuid'], $remote['legal_entity_uuid'], $remote['party']['uuid']);
+        config(['ehealth.api.domain' => 'https://example.test']);
+        $api = new EmployeeApi();
+        $api->preventStrayRequests()->stub([function ($request) use ($remote, $scenario, $entity, &$calls) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            $calls[] = $path;
+            if ($path === '/api/employees') {
+                $this->assertSame($entity->uuid, $request['legal_entity_id']);
+                $this->assertSame('APPROVED', $request['status']);
+                $this->assertSame('OWNER', $request['employee_type']);
+                $listed = array_diff_key($remote, ['is_active' => true]);
+
+                return Http::response(['data' => $scenario === 'ambiguous' ? [$listed, $listed] : [$listed]]);
+            }
+            if ($scenario === 'unavailable') {
+                throw new EHealthConnectionException('offline');
+            }
+
+            return Http::response(['data' => $remote]);
+        }]);
+        $this->instance(EmployeeApi::class, $api);
+    }
+
     public function test_combined_login_of_a_different_party_does_not_take_over_the_owner(): void
     {
         [$entity, $oldUser, $newUser, $oldEmployee, $details] = $this->fixture('different_party');
@@ -614,9 +1233,47 @@ class OwnerReplacementSessionTest extends TestCase
         }
     }
 
+    /**
+     * Send credentials once for a new account and assign roles only on initial registration.
+     *
+     * @param  bool  $isReplacement
+     * @return void
+     */
+    #[TestWith([true], 'replacement')]
+    #[TestWith([false], 'registration')]
+    public function test_creating_a_new_owner_account_defers_roles_only_for_replacement(bool $isReplacement): void
+    {
+        [$entity, $oldUser, , $oldEmployee] = $this->fixture('same_user');
+        $guard = $isReplacement ? 'ehealth' : 'web';
+        $this->actingAs($oldUser, $guard);
+        Event::fake([LegalEntityCreate::class]);
+        $component = $isReplacement ? new EditLegalEntity() : new CreateLegalEntity();
+        $component->isOwnerChanged = $isReplacement;
+        $component->legalEntityForm = new LegalEntitiesForms($component, 'legalEntityForm');
+        $component->legalEntityForm->owner = ['email' => 'invited@example.test'];
+
+        $user = new \ReflectionMethod(LegalEntityComponent::class, 'createUser')->invoke($component);
+
+        $this->assertSame('invited@example.test', $user->email);
+        $this->assertSame($guard, Auth::getDefaultDriver());
+        Event::assertDispatchedOnce(LegalEntityCreate::class);
+        Event::assertDispatched(LegalEntityCreate::class, fn ($event) => $event->authenticatedUser->is($oldUser) && $event->owner->is($user));
+        foreach (['web', 'ehealth'] as $driver) {
+            $this->assertSame(!$isReplacement, $user->fresh()->hasRole('OWNER', $driver));
+            $this->assertSame(!$isReplacement, $user->fresh()->hasRole('REORGANIZATION_OWNER', $driver));
+        }
+        $this->assertSame($oldEmployee->id, $entity->getOwner()->id);
+    }
+
+    /**
+     * Synchronize the confirmed position on first OWNER login without preassigned roles.
+     *
+     * @return void
+     */
     public function test_a_new_owner_without_a_local_party_can_complete_the_first_login(): void
     {
         [$entity, $oldUser, $newUser, $oldEmployee, $details] = $this->fixture('different_party');
+        $newUser->revokeOwnerAccess();
         $newUser->update(['party_id' => null]);
         $newUser->unsetRelation('party');
         $this->mockEmployees($entity, $details);
@@ -625,6 +1282,10 @@ class OwnerReplacementSessionTest extends TestCase
 
         $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl());
         $this->assertSame($details['party']['uuid'], $newUser->fresh()->party->uuid);
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertTrue($newUser->fresh()->hasRole('OWNER', $guard));
+            $this->assertTrue($newUser->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+        }
         $this->assertSame('STOPPED', $oldEmployee->fresh()->status->value);
         $this->assertSame($oldUser->id, $oldEmployee->fresh()->userId);
     }
@@ -650,6 +1311,123 @@ class OwnerReplacementSessionTest extends TestCase
         return [[0], [2]];
     }
 
+    /**
+     * Exercise EmployeeCreate before the independent OWNER discovery listener can change the result.
+     *
+     * @param  string  $status
+     * @param  bool|null  $active  Null means the list omits is_active.
+     * @param  string  $details  Expected details lookup and response.
+     * @param  bool  $replace
+     * @param  bool  $imported
+     * @return void
+     */
+    #[TestWith(['APPROVED', false, 'none', false], 'inactive pending creation')]
+    #[TestWith(['APPROVED', false, 'none', false, true], 'inactive imported position')]
+    #[TestWith(['STOPPED', true, 'none', false], 'stopped despite active flag')]
+    #[TestWith(['REORGANIZED', true, 'none', false], 'reorganized owner')]
+    #[TestWith(['APPROVED', true, 'none', true], 'confirmed by list')]
+    #[TestWith(['APPROVED', null, 'active', true], 'confirmed by details')]
+    #[TestWith(['APPROVED', null, 'inactive', false], 'inactive details')]
+    #[TestWith(['APPROVED', null, 'stopped', false], 'stopped details')]
+    #[TestWith(['APPROVED', null, 'other employee', false], 'different employee UUID')]
+    #[TestWith(['APPROVED', null, 'other party', false], 'different party UUID')]
+    #[TestWith(['APPROVED', null, 'other type', false], 'different employee type')]
+    #[TestWith(['APPROVED', null, 'other entity', false], 'another legal entity')]
+    #[TestWith(['APPROVED', null, 'unavailable', false], 'details unavailable')]
+    #[TestWith(['APPROVED', null, 'ambiguous', false], 'multiple possible owners without activity flags')]
+    #[TestWith(['APPROVED', null, 'one candidate', true], 'ignore inactive and stopped positions before lookup')]
+    public function test_employee_create_requires_an_active_approved_owner_in_the_login_legal_entity(
+        string $status,
+        ?bool $active,
+        string $details,
+        bool $replace,
+        bool $imported = false,
+    ): void {
+        [$entity, $oldUser, $user, $owner, $remote] = $this->fixture('different_party');
+        [$otherEntity, $otherOwner] = $this->employInAnotherEntity($entity, $oldUser, $owner);
+        $remote['party']['tax_id'] = '1234567890';
+        $remote['party']['second_name'] = 'Test';
+        $remote['status'] = $status;
+        if ($active === null) {
+            unset($remote['is_active']);
+        } else {
+            $remote['is_active'] = $active;
+        }
+
+        $position = [
+            'legal_entity_id' => $entity->id, 'legal_entity_uuid' => $entity->uuid, 'party_id' => $user->partyId,
+            'employee_type' => 'OWNER', 'position' => $remote['position'], 'start_date' => $remote['start_date'],
+        ];
+        $employee = $imported ? Employee::create($position + [
+            'uuid' => $remote['uuid'], 'status' => 'APPROVED', 'is_active' => false,
+        ]) : null;
+        $request = EmployeeRequest::create($position + [
+            'uuid' => (string) Str::uuid(), 'email' => $user->email, 'employee_id' => $employee?->id,
+            'status' => $imported ? 'APPROVED' : 'NEW', 'applied_at' => $imported ? now() : null,
+            'sync_status' => $imported ? 'COMPLETED' : null,
+        ]);
+        $request->revision()->create(['status' => 'SENT', 'data' => ['party' => $remote['party']]]);
+
+        $listed = [$remote];
+        if ($details === 'ambiguous') {
+            $listed[] = array_replace($remote, ['uuid' => (string) Str::uuid()]);
+        } elseif ($details === 'one candidate') {
+            $listed[] = array_replace($remote, ['uuid' => (string) Str::uuid(), 'is_active' => false]);
+            $listed[] = array_replace($remote, ['uuid' => (string) Str::uuid(), 'status' => 'STOPPED', 'is_active' => true]);
+        }
+
+        $api = Mockery::mock(EmployeeApi::class);
+        $api->shouldReceive('getMany')->once()->andReturn($this->response($listed));
+        if ($details === 'none' || $details === 'ambiguous') {
+            $api->shouldNotReceive('getDetails');
+        } elseif ($details === 'unavailable') {
+            $api->shouldReceive('getDetails')->once()->with($remote['uuid'])
+                ->andThrow(new EHealthConnectionException('Test connection failure'));
+        } else {
+            $response = array_replace_recursive($remote, [
+                'is_active' => true, 'legal_entity_uuid' => $entity->uuid,
+            ], match ($details) {
+                'active', 'one candidate' => [],
+                'inactive' => ['is_active' => false],
+                'stopped' => ['status' => 'STOPPED'],
+                'other employee' => ['uuid' => $owner->uuid],
+                'other party' => ['party' => ['uuid' => $oldUser->party->uuid]],
+                'other type' => ['employee_type' => 'HR'],
+                'other entity' => ['legal_entity_uuid' => $otherEntity->uuid],
+            });
+            $api->shouldReceive('getDetails')->once()->with($remote['uuid'])->andReturn($this->response($response));
+        }
+        $this->instance(EmployeeApi::class, $api);
+        Event::forget(EHealthUserLogin::class);
+        Event::listen(EHealthUserLogin::class, EmployeeCreate::class);
+        $response = $this->completeLogin($entity, $user);
+
+        $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl());
+        $this->assertSame($replace ? 'STOPPED' : 'APPROVED', $owner->fresh()->status->value);
+        $this->assertSame($replace ? $remote['uuid'] : $owner->uuid, Employee::activeOwners($entity->id)->sole()->uuid);
+        $this->assertSame($replace ? [] : [$oldUser->id], $owner->users()->get()->modelKeys());
+        $this->assertSame($replace ? $user->id : null, $request->fresh()->userId);
+        if (!$replace) {
+            $this->assertSame($employee?->id, $request->fresh()->employeeId);
+            $this->assertSame($imported ? 'APPROVED' : 'NEW', $request->fresh()->status->value);
+            $this->assertSame($imported ? 1 : 0, Employee::whereUuid($remote['uuid'])->count());
+        }
+        $this->assertSame($replace ? 'APPLIED' : 'SENT', $request->revision->status->value);
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertSame(!$replace, $oldUser->fresh()->hasRole('OWNER', $guard));
+            $this->assertSame(!$replace, $oldUser->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+        }
+
+        // The same account and party remain OWNER in the other legal entity.
+        setPermissionsTeamId($otherEntity->id);
+        $this->assertSame($otherOwner->id, Employee::activeOwners($otherEntity->id)->sole()->id);
+        $this->assertSame([$oldUser->id], $otherOwner->users()->get()->modelKeys());
+        foreach (['web', 'ehealth'] as $guard) {
+            $this->assertTrue($oldUser->fresh()->hasRole('OWNER', $guard));
+            $this->assertTrue($oldUser->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+        }
+    }
+
     public function test_ambiguous_employee_requests_do_not_block_combined_owner_replacement(): void
     {
         [$entity, $oldUser, $newUser, $oldEmployee, $details] = $this->fixture('different_party');
@@ -664,7 +1442,11 @@ class OwnerReplacementSessionTest extends TestCase
             $request->revision()->create(['status' => 'SENT', 'data' => ['party' => $details['party']]]);
         }
         $api = Mockery::mock(EmployeeApi::class);
-        $api->shouldReceive('getMany')->once()->with(['legal_entity_id' => $entity->uuid, 'tax_id' => '1234567890'], 1, true)
+        $api->shouldReceive('getMany')->once()->with([
+            'legal_entity_id' => $entity->uuid,
+            'tax_id' => '1234567890',
+            'page_size' => config('ehealth.api.page_size'),
+        ], 1, true)
             ->andReturn($this->response([$details]));
         $api->shouldReceive('getMany')->once()->with(['legal_entity_id' => $entity->uuid, 'status' => 'APPROVED', 'employee_type' => 'OWNER'])
             ->andReturn($this->response([['uuid' => $details['uuid']]]));
@@ -757,6 +1539,8 @@ class OwnerReplacementSessionTest extends TestCase
     }
 
     /**
+     * Log out the current owner without sending credentials to an existing replacement account.
+     *
      * @param  bool  $hasOtherEmployment
      * @return void
      */
@@ -809,7 +1593,7 @@ class OwnerReplacementSessionTest extends TestCase
         $this->assertNull($oldUser->fresh()->sessionId);
         $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
         $this->assertFalse(app(TokenStorage::class)->hasBearerToken());
-        Event::assertDispatched(LegalEntityCreate::class, fn ($event) => $event->authenticatedUser->is($oldUser) && $event->owner->is($newUser));
+        Event::assertNotDispatched(LegalEntityCreate::class);
         $this->assertSame('APPROVED', $oldEmployee->fresh()->status->value);
         $this->assertDatabaseHas('employee_users', ['employee_id' => $oldEmployee->id, 'user_id' => $oldUser->id]);
 
@@ -856,6 +1640,260 @@ class OwnerReplacementSessionTest extends TestCase
         Auth::shouldUse('ehealth');
 
         return [$otherEntity, $otherEmployee];
+    }
+
+    /**
+     * Each step represents an accepted invitation confirmed by eHealth during OWNER login.
+     *
+     * @param  list<array{string, string}>  $steps
+     * @return void
+     */
+    #[DataProvider('ownerLoginSequences')]
+    public function test_owner_logins_preserve_positions_in_both_legal_entities(array $steps): void
+    {
+        [$entities, $owners, $accounts, $staff, $details] = $this->twoLegalEntitiesWithSharedStaff();
+
+        if (in_array('existingEmail', array_column($steps, 1), true)) {
+            $accounts['existingEmail'] = $this->user($accounts['original']->party);
+        }
+
+        // Run approved email recovery before the replacement listener, as on a real login.
+        Event::forget(EHealthUserLogin::class);
+        Event::listen(EHealthUserLogin::class, EmployeeCreate::class);
+        Event::listen(EHealthUserLogin::class, OwnerNewReplace::class);
+        config(['ehealth.api.oauth.user' => 'https://example.test/oauth/user']);
+        $responses = Http::fakeSequence('example.test/oauth/user');
+        Mail::fake();
+        $this->assertOwnerAndStaffLinks($entities, $owners, $staff, $accounts);
+
+        foreach ($steps as [$key, $name]) {
+            $entity = $entities[$key];
+            setPermissionsTeamId($entity->id);
+            $previous = $owners[$key];
+            $target = $accounts[$name] ?? null;
+            $email = $target?->email ?? $name.'@example.test';
+            $party = $target?->party;
+            if (!$party && in_array($name, ['newEmail', 'otherEmail'], true)) {
+                $party = Party::findOrFail($previous->partyId);
+            }
+            if (!$party) {
+                $party = new Party([
+                    'uuid' => (string) Str::uuid(), 'first_name' => 'External', 'last_name' => $name,
+                    'gender' => 'MALE', 'tax_id' => (string) (2000000000 + count($accounts)),
+                ]);
+                $this->assertDatabaseMissing('parties', ['tax_id' => $party->taxId]);
+            }
+
+            $emailChange = $party->id === $previous->partyId;
+            $details['legal_entity_uuid'] = $entity->uuid;
+            $details['uuid'] = $emailChange ? $previous->uuid : (string) Str::uuid();
+            $details['party'] = array_merge($details['party'], $party->only(['uuid', 'first_name', 'last_name', 'tax_id']));
+            if ($emailChange && $target) {
+                EmployeeRequest::create([
+                    'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id, 'employee_id' => $previous->id,
+                    'party_id' => $party->id, 'email' => $email, 'employee_type' => 'OWNER', 'status' => 'APPROVED',
+                    'sync_status' => 'COMPLETED', 'applied_at' => now(), 'start_date' => null,
+                ]);
+            }
+
+            if (!$target) {
+                $this->assertDatabaseMissing('users', ['email' => $email]);
+                $this->assertDatabaseMissing('employee_requests', ['email' => $email]);
+                $target = new User();
+                $target->uuid = (string) Str::uuid();
+                $responses->push(['data' => [
+                    'id' => $target->uuid, 'email' => $email, 'is_blocked' => false,
+                    'inserted_at' => '2026-01-01T00:00:00Z', 'updated_at' => '2026-01-01T00:00:00Z',
+                ]]);
+            }
+            $this->mockEmployees($entity, $details);
+            $this->loginWithOwnerIdentity($entity, $target);
+            $account = User::whereEmail($email)->sole();
+            $this->assertSame($target->uuid, $account->uuid);
+            $this->assertSame($party->uuid, $account->party->uuid);
+            $this->assertSame($party->taxId, $account->party->taxId);
+            $this->assertAuthenticatedAs($account, 'ehealth');
+            $accounts[$name] = $account;
+
+            if (!$emailChange) {
+                $this->assertSame('STOPPED', $previous->fresh()->status->value);
+                $this->assertSame($previous->userId, $previous->fresh()->userId);
+                $this->assertDatabaseMissing('employee_users', ['employee_id' => $previous->id]);
+            }
+
+            $owner = Employee::whereUuid($details['uuid'])->sole();
+            if ($emailChange) {
+                $this->assertSame($previous->id, $owner->id);
+            }
+            $this->assertSame($account->id, $owner->userId);
+            $this->assertSame($account->partyId, $owner->partyId);
+            $owners[$key] = $owner;
+            $this->assertOwnerAndStaffLinks($entities, $owners, $staff, $accounts);
+        }
+    }
+
+    /**
+     * @return array<string, array{list<array{string, string}>}>
+     */
+    public static function ownerLoginSequences(): array
+    {
+        $promote = [['primary', 'B'], ['outpatient', 'A']];
+        $restore = [['primary', 'original'], ['outpatient', 'original']];
+        $changeEmails = [['primary', 'newEmail'], ['outpatient', 'otherEmail']];
+
+        return [
+            'staff promotions and original owner returning' => [[...$promote, ...$restore]],
+            'reverse order' => [[...array_reverse($promote), ...array_reverse($restore)]],
+            'owners from another MIS' => [[['primary', 'externalB'], ['outpatient', 'externalA'], ...$restore]],
+            'shared owner first seen in another MIS' => [[
+                ...$promote, ['primary', 'externalOriginal'], ['outpatient', 'externalOriginal'],
+            ]],
+            'new emails and return to the original email' => [[...$changeEmails, ...$restore]],
+            'existing account shared across legal entities' => [[['outpatient', 'existingEmail'], ['primary', 'existingEmail']]],
+            'staff keep their original jobs when owner emails change' => [[...$promote, ...$changeEmails, ...$promote]],
+        ];
+    }
+
+    /**
+     * A verified MIS account cannot authorize the creation of a different user during the regular callback.
+     *
+     * @return void
+     */
+    public function test_regular_owner_callback_rejects_an_unknown_identity_after_another_users_two_factor_check(): void
+    {
+        [$entities, $owners, $accounts, $staff] = $this->twoLegalEntitiesWithSharedStaff();
+        $entity = $entities['primary'];
+        $external = new User();
+        $external->uuid = (string) Str::uuid();
+        $email = 'external-owner@example.test';
+        config(['ehealth.api.oauth.user' => 'https://example.test/oauth/user']);
+        Http::fake([
+            'example.test/oauth/user' => Http::response(['data' => [
+                'id' => $external->uuid, 'email' => $email, 'is_blocked' => false,
+                'inserted_at' => '2026-01-01T00:00:00Z', 'updated_at' => '2026-01-01T00:00:00Z',
+            ]]),
+            '*' => Http::response(['data' => []]),
+        ]);
+        Session::start();
+        Session::put('selected_legal_entity_uuid_for_ehealth', $entity->uuid);
+        Session::put('logined_guard', 'ehealth');
+        Session::put('single_role_login', 'OWNER');
+        Session::put('mis_2fa', ['user_id' => $accounts['original']->id, 'verified_at' => now()->toIso8601String()]);
+        $controller = Mockery::mock(EHealthLoginController::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $controller->shouldReceive('sendEHealthTokenRequest')->once()->andReturn($this->tokenData($entity, $external));
+
+        $response = $controller(Request::create('/ehealth/oauth', 'GET', ['code' => 'test-code']));
+
+        $this->assertSame(route('login'), $response->getTargetUrl());
+        $this->assertSame(__('auth.login.error.user_authentication'), session('error'));
+        $this->assertGuest('ehealth');
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+        $this->assertOwnerAndStaffLinks($entities, $owners, $staff, $accounts);
+    }
+
+    /**
+     * Create the same owner and two staff accounts with distinct jobs in both legal entities.
+     *
+     * @return array{array<string, LegalEntity>, array<string, Employee>, array<string, User>, array<string, array<string, Employee>>, array}
+     */
+    protected function twoLegalEntitiesWithSharedStaff(): array
+    {
+        [$primary, $original, , $firstOwner, $details] = $this->fixture('same_user');
+        [$outpatient, $secondOwner] = $this->employInAnotherEntity($primary, $original, $firstOwner);
+        $typeId = DB::table('legal_entity_types')->where('name', LegalEntity::TYPE_OUTPATIENT)->value('id');
+        $outpatient->update(['legal_entity_type_id' => $typeId]);
+        foreach (['web', 'ehealth'] as $guard) {
+            Permission::findByName('employee:read', $guard)->legalEntityTypes()->syncWithoutDetaching([$typeId]);
+        }
+
+        $entities = ['primary' => $primary, 'outpatient' => $outpatient];
+        $owners = ['primary' => $firstOwner, 'outpatient' => $secondOwner];
+        $accounts = ['original' => $original, 'A' => $this->user($this->party()), 'B' => $this->user($this->party())];
+        foreach (['original' => '1000000001', 'A' => '1000000002', 'B' => '1000000003'] as $name => $taxId) {
+            $accounts[$name]->party->update(['tax_id' => $taxId]);
+        }
+
+        $staff = [];
+        foreach ($entities as $key => $entity) {
+            setPermissionsTeamId($entity->id);
+            $staff[$key] = [
+                'A' => $this->additionalEmployee($entity, $accounts['A'], $key === 'primary' ? 'RECEPTIONIST' : 'ADMIN'),
+                'B' => $this->additionalEmployee($entity, $accounts['B'], $key === 'primary' ? 'DOCTOR' : 'RECEPTIONIST'),
+            ];
+        }
+        $this->assertSame(LegalEntity::TYPE_PRIMARY_CARE, $primary->fresh()->type->name);
+        $this->assertSame(LegalEntity::TYPE_OUTPATIENT, $outpatient->fresh()->type->name);
+
+        return [$entities, $owners, $accounts, $staff, $details];
+    }
+
+    /**
+     * Use the real account lookup, including first login via the local eHealth callback.
+     *
+     * @param  LegalEntity  $entity
+     * @param  User  $target
+     * @return void
+     */
+    protected function loginWithOwnerIdentity(LegalEntity $entity, User $target): void
+    {
+        Session::start();
+        Session::put('selected_legal_entity_uuid_for_ehealth', $entity->uuid);
+        Session::put('logined_guard', 'ehealth');
+        Session::put('single_role_login', 'OWNER');
+        $environment = $this->app->environment();
+        if ($target->exists) {
+            Session::put('mis_2fa', ['user_id' => $target->id, 'verified_at' => now()->toIso8601String()]);
+        } else {
+            // Only the local callback accepts an identity without a pre-existing MIS account.
+            $this->app->instance('env', 'local');
+        }
+
+        try {
+            $controller = Mockery::mock(EHealthLoginController::class)->makePartial()->shouldAllowMockingProtectedMethods();
+            $controller->shouldReceive('sendEHealthTokenRequest')->once()->andReturn($this->tokenData($entity, $target));
+            $response = $controller(Request::create('/ehealth/oauth', 'GET', ['code' => 'test-code']));
+            $this->assertSame(route('dashboard', [$entity]), $response->getTargetUrl(), (string) session('error'));
+        } finally {
+            $this->app->instance('env', $environment);
+        }
+    }
+
+    /**
+     * Verify direct and pivot links and the complete role set for each guard after every login.
+     *
+     * @param  array<string, LegalEntity>  $entities
+     * @param  array<string, Employee>  $owners
+     * @param  array<string, array<string, Employee>>  $staff
+     * @param  array<string, User>  $accounts
+     * @return void
+     */
+    protected function assertOwnerAndStaffLinks(array $entities, array $owners, array $staff, array $accounts): void
+    {
+        foreach ($entities as $key => $entity) {
+            setPermissionsTeamId($entity->id);
+            $owner = Employee::currentOwners($entity->id)->sole();
+            $this->assertTrue((bool) $owner->isActive);
+            $this->assertSame($owners[$key]->id, $owner->id);
+            $this->assertSame($owners[$key]->userId, $owner->userId);
+            $this->assertSame($owners[$key]->partyId, $owner->partyId);
+            $this->assertSame([$owner->userId], $owner->users()->get()->modelKeys());
+            foreach ($accounts as $name => $account) {
+                $expected = $account->id === $owner->userId ? ['OWNER', 'REORGANIZATION_OWNER'] : [];
+                if (isset($staff[$key][$name])) {
+                    $job = $staff[$key][$name];
+                    $expected[] = $job->employeeType;
+                    $this->assertDatabaseHas('employees', [
+                        'id' => $job->id, 'legal_entity_id' => $entity->id, 'employee_type' => $job->employeeType,
+                        'user_id' => $account->id, 'party_id' => $account->partyId, 'status' => 'APPROVED', 'is_active' => true,
+                    ]);
+                    $this->assertSame([$account->id], $job->users()->get()->modelKeys());
+                }
+                $roles = $account->fresh()->roles;
+                foreach (['web', 'ehealth'] as $guard) {
+                    $this->assertEqualsCanonicalizing($expected, $roles->where('guard_name', $guard)->pluck('name')->all(), "$key $name $guard");
+                }
+            }
+        }
     }
 
     private function fixture(string $scenario): array

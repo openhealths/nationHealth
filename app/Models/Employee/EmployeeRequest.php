@@ -9,6 +9,8 @@ use App\Models\Revision;
 use App\Casts\EHealthDateCast;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
+use App\Enums\JobStatus;
+use App\Enums\User\Role;
 use App\Models\Relations\ScienceDegree;
 use App\Models\Relations\Education;
 use App\Models\Relations\Qualification;
@@ -26,6 +28,8 @@ use Illuminate\Support\Facades\DB;
 class EmployeeRequest extends BaseEmployee
 {
     protected $table = 'employee_requests';
+
+    protected $hidden = ['account_sync_status'];
 
     /**
      * The attributes that are mass assignable.
@@ -64,6 +68,54 @@ class EmployeeRequest extends BaseEmployee
         'inserted_at' => 'datetime',
         'created_at' => 'datetime'
     ];
+
+    /**
+     * A pending OWNER invitation can temporarily protect access to an ended position.
+     * Recheck the same party in this legal entity once eHealth rejects or expires the invitation.
+     *
+     * @return void
+     */
+    protected static function booted(): void
+    {
+        static::saved(static function (EmployeeRequest $request): void {
+            if ($request->employeeType !== Role::OWNER->value || !$request->email || !$request->uuid
+                || !\in_array($request->status, [RequestStatus::REJECTED, RequestStatus::EXPIRED], true)
+                || (!$request->wasRecentlyCreated && !$request->wasChanged(['status', 'email', 'employee_type', 'uuid']))
+            ) {
+                return;
+            }
+
+            static::whereLegalEntityId($request->legalEntityId)
+                ->whereIn('party_id', User::whereEmail($request->email)->select('party_id'))
+                ->whereNotNull('account_sync_status')
+                ->toBase()
+                ->update(['account_sync_status' => null]);
+        });
+    }
+
+    /**
+     * Reset account_sync_status when request fields affecting account synchronization change.
+     * Explicitly include the reset in the update even if the loaded model already has a null status,
+     * because a background job may have completed synchronization since the model was loaded.
+     *
+     * @return array<string, mixed>
+     */
+    protected function getDirtyForUpdate(): array
+    {
+        $dirty = parent::getDirtyForUpdate();
+
+        $accountFields = [
+            'uuid', 'legal_entity_id', 'employee_id', 'party_id', 'user_id', 'email',
+            'status', 'sync_status', 'applied_at', 'start_date',
+        ];
+
+        if (array_intersect(array_keys($dirty), $accountFields)) {
+            $this->accountSyncStatus = null;
+            $dirty['account_sync_status'] = null;
+        }
+
+        return $dirty;
+    }
 
     // --- REQUEST-SPECIFIC RELATIONS ---
 
@@ -129,6 +181,54 @@ class EmployeeRequest extends BaseEmployee
         }
 
         return $this->status === RequestStatus::NEW && filled($this->uuid);
+    }
+
+    /**
+     * Identify requests that can supply the position's creation date.
+     * An edit can carry the existing position's start date too.
+     *
+     * @return bool
+     */
+    public function isCreationRequest(): bool
+    {
+        return $this->startDate !== null
+            && blank(data_get($this->revision?->data, 'employee_uuid'))
+            && blank(data_get($this->revision?->ehealthResponse, 'data.employee_id'));
+    }
+
+    /**
+     * Select synchronized approved requests that could provide the employee's creation date.
+     *
+     * @param  Builder<EmployeeRequest>  $query
+     * @param  Employee  $employee
+     * @return Builder<EmployeeRequest>
+     */
+    public function scopeForCreationDate(Builder $query, Employee $employee): Builder
+    {
+        return $query
+            ->whereLegalEntityId($employee->legalEntityId)
+            ->whereEmployeeId($employee->id)
+            ->whereStatus(RequestStatus::APPROVED)
+            ->whereSyncStatus(JobStatus::COMPLETED->value)
+            ->whereNotNull(['uuid', 'start_date', 'applied_at'])
+            ->whereDoesntHave('revision', fn(Builder $query) => $query->whereStatus(RevisionStatus::OUTDATED));
+    }
+
+    /**
+     * OWNER requests submitted to eHealth for the given email and legal entity.
+     *
+     * @param  Builder<EmployeeRequest>  $query
+     * @param  int  $legalEntityId
+     * @param  string  $email
+     * @return Builder<EmployeeRequest>
+     */
+    public function scopeSubmittedOwnerByEmail(Builder $query, int $legalEntityId, string $email): Builder
+    {
+        return $query
+            ->whereLegalEntityId($legalEntityId)
+            ->whereEmail($email)
+            ->whereEmployeeType(Role::OWNER->value)
+            ->whereNotNull('uuid');
     }
 
     /**

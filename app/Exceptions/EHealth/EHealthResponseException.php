@@ -30,6 +30,20 @@ class EHealthResponseException extends EHealthException
     }
 
     /**
+     * Check for an OAuth denial in the eHealth authorization response.
+     *
+     * @return bool
+     */
+    public function isAuthorizationDenied(): bool
+    {
+        $error = $this->response->json('error');
+
+        return $error === 'access_denied'
+            || data_get($error, 'type') === 'access_denied'
+            || data_get($error, 'message') === 'access_denied';
+    }
+
+    /**
      * A CF-Ray header alone can also accompany an ordinary eHealth JSON denial.
      *
      * @return bool

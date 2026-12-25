@@ -22,7 +22,8 @@ class EmployeeEdit extends AbstractEmployeeFormManager
     /**
      * Loads the open draft, the request sent to eHealth without a synchronized decision or the position, and locks
      * the shown personal data. A new request replaces the whole position in eHealth, so it starts from the data
-     * already sent. A draft or a sent request of a current owner shows the stored party data.
+     * already sent, including the requested email. For a current owner, use the stored party data
+     * and the account assigned to the position.
      *
      * @param  LegalEntity  $legalEntity
      * @param  Employee  $employee
@@ -45,7 +46,8 @@ class EmployeeEdit extends AbstractEmployeeFormManager
 
         $this->employeeRequestId = $existingDraft?->id;
         $this->employeeRequest = $existingDraft;
-        $this->form->hydrate(($existingDraft ?? $sentRequest) ?? $employee);
+        $sourceRequest = $existingDraft ?? $sentRequest;
+        $this->form->hydrate($sourceRequest ?? $employee);
 
         if ($existingDraft) {
             session()->flash('info', __('forms.draft_loaded_automatically'));
@@ -55,11 +57,14 @@ class EmployeeEdit extends AbstractEmployeeFormManager
             session()->flash('info', __('employees.sent_request_loaded'));
         }
 
-        if (($existingDraft || $sentRequest) && $employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
+        $requestEmail = $sourceRequest?->email ?? data_get($sourceRequest?->revision?->data, 'party.email');
+
+        if ($sourceRequest && $employee->party->employees()->currentOwners($legalEntity->id)->exists()) {
             $this->form->restorePersonalData($employee->party);
+            $requestEmail = null;
         }
 
-        $this->lockPersonalData();
+        $this->lockPersonalData($requestEmail);
     }
 
     public function boot(): void
@@ -69,6 +74,11 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         }
     }
 
+    /**
+     * Save the validated email and its matching account on the draft without changing the position's account.
+     *
+     * @return EmployeeRequest
+     */
     protected function saveDraft(): EmployeeRequest
     {
         $preparedData = $this->form->getPreparedData();
@@ -131,7 +141,9 @@ class EmployeeEdit extends AbstractEmployeeFormManager
         // We reuse the logic to update it.
 
         $employeeRequestData = Arr::only($preparedData, ['position', 'start_date', 'end_date', 'employee_type', 'division_id', 'email']);
-        $employeeRequestData['user_id'] = $this->employee->party?->users()->first()?->id;
+        $employeeRequestData['user_id'] = filled($preparedData['email'] ?? null)
+            ? Repository::user()->findByEmail($preparedData['email'])?->id
+            : null;
         $employeeRequestData['party_id'] = $this->employee->party->id;
         $employeeRequestData['employee_id'] = $this->employee->id;
 

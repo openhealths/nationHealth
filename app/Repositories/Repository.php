@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Repositories\MedicalEvents\ApprovalRepository;
+use Illuminate\Bus\BatchRepository;
 
 final class Repository
 {
@@ -131,5 +132,15 @@ final class Repository
     public static function observationConfig(): ObservationConfigRepository
     {
         return app(ObservationConfigRepository::class);
+    }
+
+    /**
+     * Resolve Laravel's batch repository with the eHealth extension registered in AppServiceProvider.
+     *
+     * @return EHealthDatabaseBatchRepository
+     */
+    public static function laravelBatch(): BatchRepository
+    {
+        return app(BatchRepository::class);
     }
 }

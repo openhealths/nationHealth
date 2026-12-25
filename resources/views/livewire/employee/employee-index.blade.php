@@ -1,5 +1,4 @@
 @use('App\Enums\Status')
-@use('App\Enums\User\Role')
 @use('App\Enums\JobStatus')
 @use('App\Enums\Party\VerificationStatus')
 @use('App\Models\Employee\Employee')
@@ -12,13 +11,7 @@
         // We cache the hospital ID so as not to call the legalEntity() function 100 times in a loop
         $currentLegalEntityId = legalEntity()->id;
 
-        $isElevated = $currentUser->hasAllowedRole([Role::ADMIN, Role::HR, Role::OWNER, Role::PHARMACY_OWNER])
-            || $currentUser->hasRole([
-                Role::ADMIN->value,
-                Role::HR->value,
-                Role::OWNER->value,
-                Role::PHARMACY_OWNER->value,
-            ]);
+        $isElevated = $currentUser->hasElevatedEmployeeRole();
         $canDeactivateElevated = $isElevated;
 
         // Cache access rights with an array.

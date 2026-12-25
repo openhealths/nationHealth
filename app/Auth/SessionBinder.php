@@ -7,9 +7,11 @@ namespace App\Auth;
 use App\Classes\eHealth\EHealth;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Models\LegalEntity;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
@@ -132,6 +134,39 @@ class SessionBinder
     }
 
     /**
+     * End the former owner's session only in the affected legal entity.
+     * Protect a concurrent login and defer remote logout until the role change commits.
+     *
+     * @param  User  $user
+     * @param  int  $legalEntityId
+     * @return void
+     */
+    public function revokeOwnerSession(User $user, int $legalEntityId): void
+    {
+        $sessionId = $user->sessionId;
+
+        if (!$sessionId || $sessionId === Session::getId()) {
+            return;
+        }
+
+        $attributes = $this->readSessionAttributes($sessionId);
+
+        $uuid = $attributes['ehealth_legal_entity_uuid'] ?? null;
+
+        if (!$uuid || !LegalEntity::whereKey($legalEntityId)->whereUuid($uuid)->exists()) {
+            return;
+        }
+
+        if (User::whereKey($user->id)->where('session_id', $sessionId)->update(['session_id' => null])) {
+            $token = $attributes[config('ehealth.api.oauth.bearer_token')] ?? null;
+
+            if (\is_string($token) && $token !== '') {
+                DB::afterCommit(fn () => $this->revokeEHealthToken($token));
+            }
+        }
+    }
+
+    /**
      * Hand the client a freshly generated companion token, keeping the one it replaces for a moment.
      *
      * @param  string|null  $replacedToken
@@ -220,10 +255,23 @@ class SessionBinder
      */
     protected function readBearerToken(string $sessionId): ?string
     {
-        $payload = Session::getHandler()->read($sessionId);
+        $token = $this->readSessionAttributes($sessionId)[config('ehealth.api.oauth.bearer_token')] ?? null;
+
+        return is_string($token) ? $token : null;
+    }
+
+    /**
+     * Read another session without changing the current database handler's insert/update state.
+     *
+     * @param  string  $sessionId
+     * @return array<string, mixed>
+     */
+    protected function readSessionAttributes(string $sessionId): array
+    {
+        $payload = (clone Session::getHandler())->read($sessionId);
 
         if (empty($payload)) {
-            return null;
+            return [];
         }
 
         $attributes = @unserialize($payload, ['allowed_classes' => false]);
@@ -235,12 +283,10 @@ class SessionBinder
                 'Could not read the payload of the previous session, its eHealth token is left untouched'
             );
 
-            return null;
+            return [];
         }
 
-        $token = $attributes[config('ehealth.api.oauth.bearer_token')] ?? null;
-
-        return is_string($token) ? $token : null;
+        return $attributes;
     }
 
     /**

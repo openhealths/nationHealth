@@ -15,11 +15,13 @@ use App\Livewire\Actions\Logout;
 use App\Livewire\Employee\EmployeeIndex;
 use App\Livewire\Employee\EmployeeShow;
 use App\Models\Employee\Employee;
+use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\Permission;
 use App\Models\Relations\Party;
 use App\Models\Role as ModelsRole;
 use App\Models\User;
+use App\Repositories\Repository;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Response;
@@ -40,6 +42,12 @@ class EmployeeDeactivationFlowTest extends TestCase
 {
     use DatabaseTransactions;
     use MocksBasicDictionaries;
+
+    protected const STAFF_PERMISSIONS = [
+        'RECEPTIONIST' => ['employee:read', 'receptionist:write'],
+        'HR' => ['employee:read', 'employee:write'],
+        'DOCTOR' => ['encounter:write'],
+    ];
 
     protected function setUp(): void
     {
@@ -132,6 +140,154 @@ class EmployeeDeactivationFlowTest extends TestCase
             ->assertSet('showDeactivateModal', false);
 
         $this->assertSame(Status::STOPPED, $employee->fresh()->status);
+    }
+
+    /**
+     * Moving a receptionist job must preserve the worker's other jobs and their shared permissions.
+     *
+     * @return void
+     */
+    public function test_staff_access_after_deactivation_and_rehiring_in_another_legal_entity(): void
+    {
+        [$primary, $admin, $receptionist, $user] = $this->scenario(sameParty: false);
+        $user->update(['inserted_at' => '2019-01-01 00:00:00']);
+        $outpatient = LegalEntity::create([
+            'uuid' => (string) Str::uuid(), 'status' => 'ACTIVE', 'is_active' => true, 'sync_status' => 'COMPLETED',
+            'legal_entity_type_id' => DB::table('legal_entity_types')->where('name', LegalEntity::TYPE_OUTPATIENT)->sole()->id,
+        ]);
+        $permissions = self::STAFF_PERMISSIONS;
+        foreach (activeGuards() as $guard) {
+            foreach ($permissions as $role => $names) {
+                foreach ($names as $name) {
+                    Permission::findOrCreate($name, $guard)->legalEntityTypes()->syncWithoutDetaching([
+                        $primary->legalEntityTypeId, $outpatient->legalEntityTypeId,
+                    ]);
+                }
+                ModelsRole::findOrCreate($role, $guard)->syncPermissions($names);
+            }
+        }
+
+        $this->actingAs($user, 'ehealth');
+        session()->put('single_role_login', 'RECEPTIONIST');
+        Repository::party()->syncUserEmployeesAndRoles($user->party, $primary);
+        $user->fresh()->syncPermissions($permissions['RECEPTIONIST']);
+        $this->assertStaffAccess($primary, $user, [$receptionist], $permissions['RECEPTIONIST']);
+        $this->assertStaffAccess($outpatient, $user, [], []);
+
+        session()->forget('single_role_login');
+        $hr = $this->addApprovedPosition($primary, $user, 'HR', 'P11');
+        $this->assertStaffAccess($primary, $user, [$receptionist, $hr], $permissions['RECEPTIONIST']);
+        $this->assertStaffAccess($outpatient, $user, [], []);
+        $doctor = $this->addApprovedPosition($primary, $user, 'DOCTOR', 'P12');
+
+        // A combined login supplies scopes for all three positions before the administrator dismisses one.
+        $scopes = ['employee:read', 'receptionist:write', 'employee:write', 'encounter:write'];
+        $user->fresh()->syncPermissions($scopes);
+        $this->assertStaffAccess($primary, $user, [$receptionist, $hr, $doctor], $scopes);
+        $this->assertStaffAccess($outpatient, $user, [], []);
+
+        $this->mockDeactivateSuccess($receptionist);
+        $this->mockLogout(null);
+        $this->card($admin, $primary, $receptionist)
+            ->call('showModalDeactivate', $receptionist->id)
+            ->call('deactivate')
+            ->assertRedirect(route('employee.index', [$primary]));
+
+        $remaining = ['employee:read', 'employee:write', 'encounter:write'];
+        $this->assertStaffAccess($primary, $user, [$hr, $doctor], $remaining);
+        $this->assertStaffAccess($outpatient, $user, [], []);
+
+        $this->instance('legalEntity', $outpatient);
+        $newJob = $this->addApprovedPosition($outpatient, $user, $receptionist->employeeType, $receptionist->position);
+        $this->assertNotSame($receptionist->id, $newJob->id);
+        $this->assertStaffAccess($outpatient, $user, [$newJob], []);
+        $this->assertStaffAccess($primary, $user, [$hr, $doctor], $remaining);
+        $this->actingAs($user->fresh(), 'ehealth');
+        session()->put('single_role_login', 'RECEPTIONIST');
+        Repository::party()->syncUserEmployeesAndRoles($user->party, $outpatient);
+        $user->fresh()->syncPermissions($permissions['RECEPTIONIST']);
+        $this->assertStaffAccess($outpatient, $user, [$newJob], $permissions['RECEPTIONIST']);
+        $this->assertStaffAccess($primary, $user, [$hr, $doctor], $remaining);
+
+        session()->forget('single_role_login');
+        $this->instance('legalEntity', $primary);
+        setPermissionsTeamId($primary->id);
+        Repository::employee()->syncEmployeeAccounts([$receptionist->id, $hr->id, $doctor->id], $primary);
+        $this->assertStaffAccess($primary, $user, [$hr, $doctor], $remaining);
+        $this->assertStaffAccess($outpatient, $user, [$newJob], $permissions['RECEPTIONIST']);
+        $this->assertDatabaseHas('employees', [
+            'id' => $receptionist->id, 'user_id' => $user->id, 'party_id' => $user->partyId,
+            'legal_entity_id' => $primary->id, 'status' => 'STOPPED',
+        ]);
+        $this->assertDatabaseMissing('employee_users', ['employee_id' => $receptionist->id]);
+    }
+
+    /**
+     * Let synchronization resolve the account from an approved request and assign its roles.
+     *
+     * @param  LegalEntity  $entity
+     * @param  User  $user
+     * @param  string  $type
+     * @param  string  $position
+     * @return Employee
+     */
+    protected function addApprovedPosition(LegalEntity $entity, User $user, string $type, string $position): Employee
+    {
+        setPermissionsTeamId($entity->id);
+        $employee = Employee::create([
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id, 'legal_entity_uuid' => $entity->uuid,
+            'party_id' => $user->partyId, 'employee_type' => $type, 'position' => $position,
+            'status' => 'APPROVED', 'is_active' => true, 'start_date' => now()->toDateString(),
+        ]);
+        EmployeeRequest::create([
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $entity->id, 'employee_id' => $employee->id,
+            'party_id' => $user->partyId, 'email' => $user->email, 'employee_type' => $type, 'position' => $position,
+            'status' => 'APPROVED', 'sync_status' => 'COMPLETED', 'start_date' => now()->toDateString(), 'applied_at' => now(),
+        ]);
+        Repository::employee()->syncEmployeeAccounts([$employee->id], $entity);
+
+        return $employee->refresh();
+    }
+
+    /**
+     * Check active positions, both account links, guard roles and permissions for one legal entity.
+     *
+     * @param  LegalEntity  $entity
+     * @param  User  $user
+     * @param  list<Employee>  $jobs
+     * @param  list<string>  $direct
+     * @return void
+     */
+    protected function assertStaffAccess(LegalEntity $entity, User $user, array $jobs, array $direct): void
+    {
+        $previousTeam = getPermissionsTeamId();
+        $previousEntity = legalEntity();
+        $this->instance('legalEntity', $entity);
+        setPermissionsTeamId($entity->id);
+        try {
+            $account = $user->fresh();
+            $roles = collect($jobs)->pluck('employeeType')->all();
+            $ids = collect($jobs)->pluck('id')->all();
+            $this->assertEqualsCanonicalizing($ids, Employee::whereLegalEntityId($entity->id)
+                ->whereUserId($account->id)->active($entity)->pluck('id')->all());
+            $this->assertEqualsCanonicalizing($ids, $account->employees()->where('employees.legal_entity_id', $entity->id)->get()->modelKeys());
+            foreach ($jobs as $job) {
+                $this->assertSame([$user->id], $job->users()->get()->modelKeys());
+                $this->assertSame($user->partyId, $job->fresh()->partyId);
+            }
+            $expected = collect($roles)->flatMap(fn (string $role) => self::STAFF_PERMISSIONS[$role])->unique()->values()->all();
+            foreach (activeGuards() as $guard) {
+                $this->assertEqualsCanonicalizing($roles, $account->roles->where('guard_name', $guard)->pluck('name')->all());
+                $this->assertEqualsCanonicalizing($expected, $account->getPermissionsViaRoles()
+                    ->where('guard_name', $guard)->pluck('name')->unique()->values()->all());
+            }
+            $this->assertEqualsCanonicalizing($direct, $account->getDirectPermissions()->pluck('name')->all());
+            $this->assertEqualsCanonicalizing($expected, $account->getAllPermissions()->pluck('name')->unique()->values()->all());
+            $this->assertEqualsCanonicalizing($expected, array_filter(explode(' ', $account->getScopes())));
+        } finally {
+            $this->instance('legalEntity', $previousEntity);
+            setPermissionsTeamId($previousTeam);
+        }
     }
 
     #[Test]

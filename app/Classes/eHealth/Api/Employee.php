@@ -82,8 +82,8 @@ class Employee extends EHealthRequest
     /**
      * Validates the response for a list of employees.
      *
-     * Get Employees list: start_date and end_date are UTC timestamps, is_active is absent.
-     * employee_type is required for local storage. Dates are returned as Y-m-d.
+     * Get Employees returns is_active for each position. Accept older responses without the flag.
+     * employee_type is required for local storage. Normalize dates and UTC timestamps to Y-m-d.
      *
      * @param  EHealthResponse  $response  The response from the eHealth API.
      * @param  bool  $withIdentity  Keep division, division_id and party.tax_id.
@@ -150,6 +150,7 @@ class Employee extends EHealthRequest
 
     /**
      * Validates the response for a single employee.
+     * Keep the legal entity UUID, when provided, for the owner login check.
      *
      * start_date and end_date are returned as Y-m-d.
      * Grouped result: a section absent in the response is null, an explicit null or empty list is [].
@@ -201,6 +202,16 @@ class Employee extends EHealthRequest
             'party.documents.*.issued_at' => 'nullable|date_format:Y-m-d',
             'party.documents.*.expiration_date' => 'nullable|date_format:Y-m-d',
         ];
+
+        // If not grouping by entities, extract and validate the legal entity UUID from the transformed data.
+        if (!$this->groupByEntities) {
+            $legalEntityUuid = $transformedData['legal_entity_id'] ?? $transformedData['legal_entity']['uuid'] ?? null;
+
+            if ($legalEntityUuid !== null) {
+                $transformedData['legal_entity_uuid'] = $legalEntityUuid;
+                $rules['legal_entity_uuid'] = 'required|uuid';
+            }
+        }
 
         if (!empty($employeeTypeKey)) {
             $rules[$employeeTypeKey] = 'required_if:employee_type,' . $medTypes . '|array';

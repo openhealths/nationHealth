@@ -66,6 +66,21 @@ class EHealthJobUserSelectionTest extends TestCase
         $this->assertNull($this->job()->pick($this->initiator));
     }
 
+    /**
+     * A replacement session must cover both the current job and its optional dependent job.
+     *
+     * @return void
+     */
+    public function test_dependent_scope_is_checked_against_the_bound_session(): void
+    {
+        $job = $this->job();
+        $this->openSession($this->initiator, $this->legalEntity->uuid, 'request-only', [self::SCOPE]);
+        $this->assertSame('', $job->tokenOf($this->initiator, 'employee:details'));
+
+        $this->openSession($this->initiator, $this->legalEntity->uuid, 'both', [self::SCOPE, 'employee:details']);
+        $this->assertSame('both', $job->tokenOf($this->initiator, 'employee:details'));
+    }
+
     public function test_user_without_the_required_permission_is_skipped(): void
     {
         $colleague = $this->createUser($this->legalEntity, false);
@@ -151,9 +166,14 @@ class EHealthJobUserSelectionTest extends TestCase
                 return $this->getUserWithActiveSession($user, $revokedToken, $rejectedTokenHashes);
             }
 
-            public function tokenOf(User $user): string
+            /**
+             * @param  User  $user
+             * @param  string|null  $additionalScope
+             * @return string
+             */
+            public function tokenOf(User $user, ?string $additionalScope = null): string
             {
-                return $this->getSessionToken($user);
+                return $this->getSessionToken($user, $additionalScope);
             }
         };
     }

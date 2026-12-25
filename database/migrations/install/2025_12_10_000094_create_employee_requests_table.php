@@ -34,6 +34,8 @@ return new class extends Migration
             $table->foreignId('party_id')->nullable()->constrained('parties')->onDelete('cascade');
             $table->timestamp('applied_at')->nullable();
             $table->enum('sync_status', JobStatus::values())->nullable();
+            $table->enum('account_sync_status', [JobStatus::COMPLETED->value, JobStatus::SUSPENDED->value])->nullable();
+            $table->index(['legal_entity_id', 'employee_id', 'account_sync_status'], 'employee_requests_account_sync_idx');
             $table->timestamps();
         });
     }
