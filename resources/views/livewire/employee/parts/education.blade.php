@@ -20,8 +20,7 @@
                           && this.modalEducation.institutionName
                           && this.modalEducation.speciality
                           && this.modalEducation.degree
-                          && this.modalEducation.diplomaNumber
-                          && this.modalEducation.issuedDate;
+                          && this.modalEducation.diplomaNumber;
                   }
               }"
         x-init="
