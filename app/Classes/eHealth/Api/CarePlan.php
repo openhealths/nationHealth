@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Classes\eHealth\Api;
 
-use App\Core\Arr;
-
-use App\Classes\eHealth\EHealthRequest as Request;
+use App\Classes\eHealth\Api\Patient\PatientApiBase;
 use App\Classes\eHealth\EHealthResponse;
+use App\Classes\eHealth\Errors\MedicalEventsErrorTranslator;
+use App\Contracts\ApiErrorTranslator;
+use App\Core\Arr;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
@@ -15,24 +16,27 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
-class CarePlan extends Request
+class CarePlan extends PatientApiBase
 {
     protected const string URL = '/api/care_plans';
 
     /**
-     * Create a new Care Plan in eHealth.
+     * Create a care plan for the patient from its signed content.
      *
      * @param  string  $patientId
-     * @param  array  $payload
+     * @param  array{signed_data: string, signed_data_encoding: string}  $payload
      * @return PromiseInterface|EHealthResponse
      * @throws EHealthConnectionException|EHealthValidationException|EHealthResponseException
+     *
+     * @see https://docs-preprod.ehealth.gov.ua/medical-events/tag/care-plan/POST/api/patients/%7Bpatient_id%7D/care_plans
      */
     public function create(string $patientId, array $payload): PromiseInterface|EHealthResponse
     {
-        $this->setValidator(\App\Classes\eHealth\Api\Job::validateSubmissionResponse(...));
+        $this->setValidator($this->validateSubmission(...));
 
-        return $this->post("/api/patients/{$patientId}/care_plans", $payload);
+        return $this->post(parent::URL . "/$patientId/care_plans", $payload);
     }
 
     /**
@@ -78,7 +82,7 @@ class CarePlan extends Request
      */
     public function cancel(string $personId, string $id, array $payload): PromiseInterface|EHealthResponse
     {
-        $this->setValidator(\App\Classes\eHealth\Api\Job::validateSubmissionResponse(...));
+        $this->setValidator($this->validateSubmission(...));
 
         return $this->patch("/api/patients/$personId/care_plans/$id/actions/cancel", $payload);
     }
@@ -96,7 +100,7 @@ class CarePlan extends Request
      */
     public function complete(string $personId, string $id, array $payload): PromiseInterface|EHealthResponse
     {
-        $this->setValidator(\App\Classes\eHealth\Api\Job::validateSubmissionResponse(...));
+        $this->setValidator($this->validateSubmission(...));
 
         return $this->patch("/api/patients/$personId/care_plans/$id/actions/complete", $payload);
     }
@@ -160,6 +164,21 @@ class CarePlan extends Request
         return $preserveApiKeys ? $native : $data;
     }
 
+    /**
+     * Validate the response to a request that creates, cancels or completes a care plan. eHealth either processes
+     * the request at once and returns the care plan (201), or returns the job processing it (202).
+     *
+     * @param  EHealthResponse  $response
+     * @return array
+     * @throws ValidationException
+     */
+    protected function validateSubmission(EHealthResponse $response): array
+    {
+        return $response->getStatusCode() === Response::HTTP_CREATED
+            ? $this->validateDetails($response)
+            : $this->validateSubmittedJob($response);
+    }
+
     protected function validateMany(EHealthResponse $response): array
     {
         $transformedData = [];
@@ -187,4 +206,13 @@ class CarePlan extends Request
         return $transformedData;
     }
 
+    /**
+     * Get the translator of the errors the medical events resources return.
+     *
+     * @return ApiErrorTranslator
+     */
+    protected function errorTranslator(): ApiErrorTranslator
+    {
+        return new MedicalEventsErrorTranslator();
+    }
 }

@@ -38,6 +38,53 @@ class Model
     }
 
     /**
+     * Reference to the patient with the given UUID.
+     *
+     * @param  string  $uuid
+     * @return self
+     */
+    public static function patient(string $uuid): self
+    {
+        return self::reference($uuid, ResourceType::PATIENT);
+    }
+
+    /**
+     * Reference to the encounter with the given UUID.
+     *
+     * @param  string  $uuid
+     * @return self
+     */
+    public static function encounter(string $uuid): self
+    {
+        return self::reference($uuid, ResourceType::ENCOUNTER);
+    }
+
+    /**
+     * References to the employees with the given UUIDs; an empty selection and a repeated employee are skipped.
+     *
+     * @param  list<string|null>  $uuids
+     * @return list<self>
+     */
+    public static function employees(array $uuids): array
+    {
+        return array_map(self::employee(...), array_values(array_unique(array_filter($uuids))));
+    }
+
+    /**
+     * References to the episodes of care selected in the form, each given with its UUID.
+     *
+     * @param  list<array{uuid: string}>  $episodes
+     * @return list<self>
+     */
+    public static function episodesOfCare(array $episodes): array
+    {
+        return array_map(
+            static fn(string $uuid): self => self::reference($uuid, ResourceType::EPISODE_OF_CARE),
+            array_column($episodes, 'uuid'),
+        );
+    }
+
+    /**
      * Reference to the resource of the given type, identified by its UUID.
      *
      * @param  string  $uuid
