@@ -15,5 +15,6 @@ trait RefreshCompositionDatabase
     protected function setUpRefreshCompositionDatabase(): void
     {
         \Illuminate\Support\Facades\Bus::fake();
+        $this->withSession([config('ehealth.api.oauth.bearer_token') => 'composition-test-token']);
     }
 }

@@ -109,7 +109,7 @@ trait SearchesPersons
      */
     protected function paginatePatients(Collection $patients): LengthAwarePaginator
     {
-        $perPage = config('pagination.per_page');
+        $perPage = max(1, (int) (config('pagination.per_page') ?: 10));
         $page = $this->getPage();
 
         return new LengthAwarePaginator($patients->forPage($page, $perPage), $patients->count(), $perPage, $page);

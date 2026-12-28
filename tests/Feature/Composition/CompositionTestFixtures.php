@@ -54,6 +54,8 @@ use Mockery;
  */
 trait CompositionTestFixtures
 {
+    private array $initializedFixtureRoles = [];
+
     private function followCompositionRedirect(Testable $source): Testable
     {
         $patient = $source->get('prepersonId') ? Preperson::findOrFail($source->get('prepersonId')) : Person::findOrFail($source->get('personId'));
@@ -204,7 +206,6 @@ trait CompositionTestFixtures
 
         config(['ehealth.preperson.legal_entities_allowed_types' => [$entityType]]);
         $this->actingAs($user, $guard);
-        $this->withSession([config('ehealth.api.oauth.bearer_token') => 'composition-test-token']);
         $permissions = [];
         foreach (['preperson:read', ...$scopes] as $scope) {
             $permission = Permission::findOrCreate($scope, $guard);
@@ -212,7 +213,11 @@ trait CompositionTestFixtures
             $permissions[$scope] = $permission;
         }
         $assignedRole = RoleModel::findOrCreate($role->value, $guard);
-        $assignedRole->syncPermissions([$permissions['preperson:read']]);
+        // A second clinic can share the role. Keep permissions the test granted to the first clinic.
+        if (!isset($this->initializedFixtureRoles[$assignedRole->id])) {
+            $assignedRole->syncPermissions([$permissions['preperson:read']]);
+            $this->initializedFixtureRoles[$assignedRole->id] = true;
+        }
         $user->assignRoleParent($assignedRole);
         $user->givePermissionToParent(...array_values($permissions));
 
