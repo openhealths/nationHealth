@@ -204,6 +204,29 @@ function initializeDateInputs() {
     if (dateInputsInitialized) return;
     dateInputsInitialized = true;
 
+    const datepickers = new Set();
+
+    function attachPopup({ picker, config }) {
+        // Livewire can remove the popup separately. Flowbite also expects it in its container on destroy().
+        if (picker.element.parentNode !== config.container) {
+            config.container.appendChild(picker.element);
+        }
+    }
+
+    function destroyDatepicker(datepicker) {
+        datepickers.delete(datepicker);
+        attachPopup(datepicker);
+        datepicker.destroy();
+        // Flowbite removes the class Livewire needs to restore the field from history.
+        datepicker.element.classList.add('datepicker-input');
+    }
+
+    function onDateChange(event) {
+        const inputEvent = new InputEvent('input', { bubbles: true, composed: true });
+        inputEvent._fromChangeDate = true;
+        event.currentTarget.dispatchEvent(inputEvent);
+    }
+
     function initDatepickers(root = document) {
         const inputs = root.matches?.('.datepicker-input') ? [root] : root.querySelectorAll('.datepicker-input');
         inputs.forEach((datepickerEl) => {
@@ -212,11 +235,7 @@ function initializeDateInputs() {
             guardDatepickerKeydown(datepickerEl);
 
             if (datepickerEl.datepicker?.picker) {
-                // Livewire can remove the popup while preserving its input and instance.
-                const datepicker = datepickerEl.datepicker;
-                if (!datepicker.picker.element.isConnected) {
-                    datepicker.config.container.appendChild(datepicker.picker.element);
-                }
+                attachPopup(datepickerEl.datepicker);
                 if (!datepickerEl.hasAttribute('data-initialized')) {
                     datepickerEl.setAttribute('data-initialized', 'true');
                 }
@@ -251,7 +270,7 @@ function initializeDateInputs() {
                     modalContainer.id = `employee-datepicker-${crypto.randomUUID()}`;
                 }
 
-                new Datepicker(datepickerEl, {
+                const datepicker = new Datepicker(datepickerEl, {
                     container: modalContainer ? `#${CSS.escape(modalContainer.id)}` : undefined,
                     defaultViewDate: datepickerEl.value || todayDate,
                     minDate: minDate || undefined,
@@ -261,6 +280,7 @@ function initializeDateInputs() {
                     autohide: true,
                     showOnFocus: true
                 });
+                datepickers.add(datepicker);
             } catch (error) {
                 if (import.meta.env.DEV) console.warn('Datepicker init failed, falling back to mask only', error);
                 attachDateMask(datepickerEl);
@@ -275,14 +295,7 @@ function initializeDateInputs() {
 
             datepickerEl._datepicker_initialized = true;
             datepickerEl.setAttribute('data-initialized', 'true');
-            datepickerEl.addEventListener('changeDate', () => {
-                const inputEvent = new InputEvent('input', {
-                    bubbles: true,
-                    composed: true
-                });
-                inputEvent._fromChangeDate = true;
-                datepickerEl.dispatchEvent(inputEvent);
-            });
+            datepickerEl.addEventListener('changeDate', onDateChange);
 
             attachDateMask(datepickerEl);
         });
@@ -308,9 +321,15 @@ function initializeDateInputs() {
     initDatepickers();
 
     const observer = new MutationObserver(() => {
+        // A form step can disappear while its popup remains under document.body.
+        for (const datepicker of datepickers) {
+            if (!datepicker.element.isConnected) destroyDatepicker(datepicker);
+        }
         initDatepickers();
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
+
+    document.addEventListener('livewire:navigating', () => datepickers.forEach(destroyDatepicker));
 
     document.addEventListener('focus', (event) => {
         const input = event.target;
