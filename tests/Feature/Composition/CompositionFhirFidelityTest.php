@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature\Composition;
 
 use App\Models\Person\Person;
-use App\Repositories\MedicalEvents\CompositionRepository;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -13,6 +12,27 @@ use Tests\TestCase;
 class CompositionFhirFidelityTest extends TestCase
 {
     use DatabaseTransactions;
+    use StoresCompositionDocuments;
+
+    public function test_clearing_an_event_code_and_removing_an_event_delete_only_their_owned_concepts(): void
+    {
+        $person = Person::create(['uuid' => (string) Str::uuid(), 'birth_date' => '1990-01-01', 'gender' => 'MALE']);
+        $document = ['identifier' => ['value' => (string) Str::uuid()], 'status' => 'PRELIMINARY'];
+        $event = ['code' => ['coding' => [['system' => 'COMPOSITION_EVENTS', 'code' => 'test']]]];
+        $record = $this->storeDocument($document + ['event' => [$event, $event, $event]], $person);
+        [$cleared, $kept, $removed] = $record->events()->with('code.coding')->get()->all();
+
+        $this->storeDocument($document + ['event' => [['code' => null], $event]], $person);
+
+        $this->assertNull($cleared->fresh()->codeId);
+        $this->assertModelMissing($removed);
+        foreach ([$cleared, $removed] as $event) {
+            $this->assertModelMissing($event->code);
+            $this->assertModelMissing($event->code->coding->sole());
+        }
+        $this->assertSame($kept->codeId, $kept->fresh()->codeId);
+        $this->assertModelExists($kept->code->coding->sole());
+    }
 
     public function test_complete_details_preserve_false_codes_events_and_fractional_utc(): void
     {
@@ -28,10 +48,9 @@ class CompositionFhirFidelityTest extends TestCase
             'subject' => ['value' => $person->uuid, 'type' => $concept],
             'extension' => [['valueCode' => 'IS_ACCIDENT', 'valueBoolean' => false]],
             'event' => [['code' => $concept, 'period' => ['start' => '2026-10-24T00:41:12.123456+03:00', 'end' => '2026-10-24T01:41:12.123456+03:00']],
-                ['code' => $concept]],
+                ['code' => $concept, 'period' => ['start' => '2026-10-25T00:00:01Z']]],
         ];
-        $repository = app(CompositionRepository::class);
-        $composition = $repository->store($details, $person);
+        $composition = $this->storeDocument($details, $person);
         $result = $composition->toDetail();
         $this->assertSame('2026-10-23T21:41:12.123456Z', $result['date']);
         $this->assertSame($details['extension'], $result['extension']);
@@ -41,22 +60,28 @@ class CompositionFhirFidelityTest extends TestCase
         $this->assertEquals($concept, $result['event'][0]['code']);
         $this->assertCount(2, $result['event']);
         $this->assertSame('2026-10-23T21:41:12.123456Z', $result['event'][0]['period']['start']);
-        $updated = $repository->store(['identifier' => $details['identifier'], 'status' => 'FINAL'], $person)->toDetail();
+        $this->assertSame('2026-10-25T00:00:01Z', $result['event'][1]['period']['start']);
+        $periods = $composition->events->pluck('period');
+        foreach ($composition->events as $event) {
+            $this->assertTrue($event->period->periodable->is($event));
+        }
+        $details['status'] = 'FINAL';
+        $updated = $this->storeDocument(['identifier' => $details['identifier'], 'status' => $details['status']], $person)->toDetail();
         $this->assertSame($result['event'], $updated['event']);
         $this->assertSame($result['extension'], $updated['extension']);
         $concept['coding'] = [$concept['coding'][1]];
         $details['subject']['type'] = $concept;
         $details['extension'] = [];
         $details['event'] = [];
-        $updated = $repository->store($details, $person)->toDetail();
+        $updated = $this->storeDocument($details, $person)->toDetail();
         $this->assertEquals($concept, $updated['subject']['type']);
         $this->assertSame([], $updated['extension']);
         $this->assertSame([], $updated['event']);
         $this->assertSame('2026-10-23T21:41:12.123456Z', $updated['date']);
         $composition = $composition->fresh();
         $this->assertSame(0, $composition->events()->count());
-        $period = ['start' => '2026-10-23T21:41:12.123456Z', 'end' => '2026-10-24T21:41:12.123456Z'];
-        \App\Repositories\MedicalEvents\Repository::period()->sync($composition, $period, relation: 'eventPeriod');
-        $this->assertSame([['period' => $period]], $composition->fresh()->toDetail()['event']);
+        foreach ($periods as $period) {
+            $this->assertModelMissing($period);
+        }
     }
 }

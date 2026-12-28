@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Composition\CompositionType;
 use App\Enums\Status;
 use App\Enums\User\Role;
 use App\Enums\JobStatus;
@@ -299,6 +300,18 @@ class LegalEntity extends Model
     public function isPharmacy(): bool
     {
         return $this->type?->name === self::TYPE_PHARMACY;
+    }
+
+    /**
+     * A null role means this entity cannot issue the requested conclusion (TV 3.8.1.1 and 3.8.2.1).
+     */
+    public function compositionAuthorRole(CompositionType $type): ?Role
+    {
+        return match ($this->type?->name) {
+            self::TYPE_OUTPATIENT => Role::SPECIALIST,
+            self::TYPE_PRIMARY_CARE => $type === CompositionType::TEMP_DISABILITY ? Role::DOCTOR : null,
+            default => null,
+        };
     }
 
     /**

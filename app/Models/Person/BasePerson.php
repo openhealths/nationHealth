@@ -50,6 +50,24 @@ abstract class BasePerson extends Model
     ];
 
     /**
+     * Apply the same criteria to patients and registration requests. Each set of name or
+     * document fields must match one related row, not a combination of different rows.
+     *
+     * @param  array{person: array, names: array, documents: array, phone: ?string}  $filters
+     */
+    #[Scope]
+    protected function matchingSearch(Builder $query, array $filters): Builder
+    {
+        return $query->where($filters['person'])
+            ->forNameFilters($filters['names'])
+            ->forDocumentFilters($filters['documents'])
+            ->when(
+                $filters['phone'],
+                static fn(Builder $query, string $phone) => $query->whereRelation('phones', 'number', $phone),
+            );
+    }
+
+    /**
      * Narrow the search down to persons having a name group that matches every given column.
      *
      * @param  Builder  $query

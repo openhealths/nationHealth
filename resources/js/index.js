@@ -1,9 +1,11 @@
 import { referralIndex, referralDropdown } from './referral-index';
+import { compositionPreview } from './composition-preview';
 import ui from '@alpinejs/ui';
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('referralIndex', referralIndex);
     window.Alpine.data('referralDropdown', referralDropdown);
+    window.Alpine.data('compositionPreview', compositionPreview);
     window.Alpine.plugin(ui);
 
     /**

@@ -4,792 +4,610 @@ declare(strict_types=1);
 
 namespace App\Livewire\Person\Records;
 
+use App\Classes\eHealth\Api\Responses\Collections\CompositionDetails;
 use App\Classes\eHealth\EHealth;
-use App\Enums\Composition\CompositionAsyncOperation;
-use App\Enums\Composition\CompositionCategory;
+use App\Dto\Composition\EhealthCancel;
+use App\Dto\Composition\Integration\Model as IntegrationData;
+use App\Dto\Composition\Model as CompositionData;
 use App\Enums\Composition\CompositionStatus;
 use App\Enums\Composition\CompositionType;
-use App\Enums\MergeRequest\Status as MergeRequestStatus;
+use App\Enums\JobStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
+use App\Exceptions\EHealth\EHealthResponseException;
+use App\Exceptions\MedicalEvents\ClinicalStorageException;
+use App\Exceptions\MedicalEvents\CompositionGuardException;
+use App\Exceptions\MedicalEvents\CompositionSubmissionException;
 use App\Exceptions\Signature\SignatureException;
+use App\Jobs\ProcessComposition;
 use App\Livewire\Composition\Forms\CompositionCancellationForm;
+use App\Livewire\Composition\SubmitsComposition;
 use App\Models\MedicalEvents\Sql\Composition;
-use App\Models\MedicalEvents\Sql\CompositionOperation;
-use App\Models\MergeRequest;
+use App\Models\MedicalEvents\Sql\CompositionLink;
 use App\Models\Preperson;
-use App\Repositories\MedicalEvents\CompositionOperationRepository;
+use App\Policies\CompositionPolicy;
 use App\Repositories\MedicalEvents\Repository;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
-use Livewire\WithFileUploads;
 use Livewire\WithPagination;
-use Throwable;
 
-/**
- * Patient Compositions list component — displays МВН and МВТН for a patient.
- *
- * Supports:
- *  - Listing compositions from local DB (default view)
- *  - Searching compositions via eHealth API searchCompositions
- *  - Viewing composition details and print form
- *  - Cancelling a composition (entered in error) with ЕП signing
- *  - Re-sending a МВТН to ERLN on integration failure
- *
- * ТЗ references: 3.8.1.3, 3.8.1.9, 3.8.1.10, 3.8.2.3, 3.8.2.11, 3.8.2.14, 3.8.2.15
- */
 class PatientCompositions extends BasePatientComponent
 {
-    use \App\Livewire\Composition\Concerns\InteractsWithCompositions;
-    use WithFileUploads;
+    use SubmitsComposition;
     use WithPagination;
 
     public CompositionCancellationForm $form;
 
-    /**
-     * Whether the KEP signing modal is open.
-     *
-     * Cancellation always requires a signature, so the shared signature modal doubles as
-     * the cancellation dialog and carries the reason field in its custom slot.
-     */
-    public bool $showSignatureModal = false;
-
-    /** @var string|null UUID of the composition being cancelled */
-    #[Locked]
-    public ?string $cancellingCompositionUuid = null;
-
-    /** @var bool Whether to show the composition detail modal */
-    public bool $showDetailModal = false;
-
-    /** @var string|null UUID of the composition being displayed in detail */
-    public ?string $viewingCompositionUuid = null;
-
-    /** @var array|null Full composition data fetched from eHealth for detail view */
-    public ?array $compositionDetail = null;
-
-    /** @var array|null Integration status from getIntegrationData */
-    public ?array $integrationData = null;
-
-    /** @var string|null HTML print form from eHealth getPrintForm */
-    public ?string $printFormHtml = null;
-
-    /** @var bool Whether to show the print form modal */
-    public bool $showPrintModal = false;
-
     #[Url(as: 'type', except: '')]
     public string $filterType = '';
-
     #[Url(as: 'status', except: '')]
     public string $filterStatus = '';
-
     #[Url(as: 'encounter', except: '')]
     public string $filterEncounterId = '';
-
     public string $filterEpisodeOfCareId = '';
-
     public string $filterSectionFocusUuid = '';
 
-    /** @var string|null UUID of the composition being re-sent to ERLN */
+    /** Search summaries are not clinical records on the focus person's card. */
+    #[Locked]
+    public array $focusSummaries = [];
+
+    public bool $showSignatureModal = false;
+    public bool $showDetailModal = false;
+    public bool $showPrintModal = false;
+    public bool $showErlnResendModal = false;
+    public ?string $printFormHtml = null;
+    #[Locked]
+    public ?string $viewingCompositionUuid = null;
     #[Locked]
     public ?string $resendingErlnCompositionUuid = null;
 
-    /** @var bool Whether to show the ERLN re-send confirmation modal */
-    public bool $showErlnResendModal = false;
-
-    // Lifecycle
-
-    protected function initializeComponent(): void
+    #[Computed]
+    public function createNewbornUrl(): string
     {
-        // Nothing extra to initialise here; patient data is loaded by BasePatientComponent.
+        return $this->creationUrl(CompositionType::NEWBORN);
     }
 
-    // Computed properties
+    #[Computed]
+    public function createTempDisabilityUrl(): string
+    {
+        return $this->creationUrl(CompositionType::TEMP_DISABILITY);
+    }
 
     /**
-     * Paginated compositions, always read from the local table.
-     *
-     * Searching refreshes that table from eHealth first rather than returning the raw
-     * API payload, so the view never has to deal with two different record shapes.
+     * @return LengthAwarePaginator<int, Composition>
      */
     #[Computed]
     public function paginatedCompositions(): LengthAwarePaginator
     {
-        return $this->paginateLocalCompositions();
-    }
+        $query = Composition::visibleOnCard($this->patient(), Auth::user())
+            ->withAllRelations()
+            ->with('preperson')
+            ->withExists([
+                'blockingSubmissions as has_blocking_submission',
+                'pendingSubmissions',
+            ])
+            ->latest('synced_at')
+            ->latest('id');
 
-    /**
-     * All available composition statuses for filter dropdown.
-     *
-     * @return Collection<int, array{value: string, label: string}>
-     */
-    #[Computed]
-    public function statuses(): Collection
-    {
-        return collect(CompositionStatus::cases())->map(fn(CompositionStatus $s) => [
-            'value' => $s->value,
-            'label' => $s->label(),
-        ]);
-    }
-
-    /**
-     * Available composition types for the filter dropdown.
-     * Adjust based on the current user's role.
-     *
-     * @return Collection<int, array{value: string, label: string}>
-     */
-    #[Computed]
-    public function types(): Collection
-    {
-        return collect(CompositionType::cases())->map(fn(CompositionType $t) => [
-            'value' => $t->value,
-            'label' => $t->label(),
-        ]);
-    }
-
-    // Search & filtering
-
-    public function search(): void
-    {
-        $this->validate($this->filterValidationRules());
-
-        $this->resetPage();
-        $this->refreshFromEHealth();
-        unset($this->paginatedCompositions);
-    }
-
-    public function sync(): void
-    {
-        $this->resetPage();
-
-        if ($this->refreshFromEHealth(applyFilters: false)) {
-            Session::flash('success', __('compositions.messages.sync_success'));
+        if (!empty($this->filterType)) {
+            $query->forType($this->filterType);
         }
 
-        unset($this->paginatedCompositions);
+        if (!empty($this->filterStatus)) {
+            $query->whereStatus($this->filterStatus);
+        }
+
+        if (Str::isUuid($this->filterEncounterId)) {
+            $query->forEncounter($this->filterEncounterId);
+        }
+
+        if (Str::isUuid($this->filterEpisodeOfCareId)) {
+            $query->forEpisode($this->filterEpisodeOfCareId);
+        }
+
+        if (Str::isUuid($this->filterSectionFocusUuid)) {
+            $query->forFocus($this->filterSectionFocusUuid);
+        }
+
+        return $query->paginate((int) config('ehealth.api.page_size', 15));
+    }
+
+    #[Computed]
+    public function clarifiableUnidentifiedConclusions(): Collection
+    {
+        $user = Auth::user();
+        if ($user->cannot('viewClarifications', Composition::class)) {
+            return collect();
+        }
+
+        return Repository::composition()->getClarifiableCompositions($this->patient())
+            ->filter(fn(Composition $record) => $user->can('viewRelated', $record))->values();
+    }
+
+    #[Computed]
+    public function hasPendingAsyncJobs(): bool
+    {
+        return CompositionLink::visibleOnCard($this->patient(), Auth::user())->whereNotNull('href')
+            ->whereRelation('job', 'status', JobStatus::PENDING->value)->exists();
+    }
+
+    #[Computed]
+    public function submissionWarnings(): Collection
+    {
+        return CompositionLink::visibleOnCard($this->patient(), Auth::user())->whereRelation('job', 'status', JobStatus::SUSPENDED->value)
+            ->with('job:id,status')->get(['href', 'ehealth_job_id'])->pluck('errorMessage')->unique();
+    }
+
+    #[Computed]
+    public function recoverableSubmissions(): Collection
+    {
+        if (Auth::user()->cannot('composition:read')) {
+            return collect();
+        }
+
+        return CompositionLink::visibleForPatient($this->patient(), Auth::user())->recoverableBy(Auth::id(), legalEntity()->id)
+            ->with('job')->get();
+    }
+
+    #[Computed]
+    public function viewingComposition(): ?Composition
+    {
+        return $this->viewingCompositionUuid ? $this->record($this->viewingCompositionUuid) : null;
+    }
+
+    #[Computed]
+    public function deniedContexts(): array
+    {
+        return Session::get(CompositionPolicy::deniedContextsKey(Auth::user(), $this->patient()->uuid), []);
+    }
+
+    #[Computed]
+    public function relatedDocuments(): Collection
+    {
+        $source = $this->viewingComposition;
+        $user = Auth::user();
+        if (!$source || $user->cannot('viewRelated', $source)) {
+            return collect();
+        }
+
+        return Repository::composition()->relatedDocuments($source)->filter(fn(Composition $target) => $user->can('viewRelated', $target));
+    }
+
+    #[Computed]
+    public function cancellationReasons(): array
+    {
+        return $this->form->reasonDictionary ? dictionary()->basics()->byName($this->form->reasonDictionary)->asCodeDescription()->all() : [];
+    }
+
+    public function recoverSubmission(int $id): void
+    {
+        $this->authorize('viewAny', Composition::class);
+        $this->authorize('composition:read');
+        try {
+            $recovered = ProcessComposition::recover($this->patient(), $id, EHealth::composition());
+            if ($recovered) {
+                $this->resetFilters();
+                Session::flash('success', __('compositions.messages.result_recovered'));
+            } else {
+                Session::flash('info', __('compositions.async.result_unavailable'));
+            }
+        } catch (EHealthConnectionException|EHealthException $exception) {
+            $exception->handle('Unable to recover medical conclusion submission');
+        } catch (ValidationException) {
+            Session::flash('error', __('compositions.errors.invalid_response'));
+        } catch (ClinicalStorageException|CompositionGuardException $exception) {
+            Session::flash('error', $exception->getMessage());
+        }
     }
 
     public function resetFilters(): void
     {
-        $this->reset([
-            'filterType',
-            'filterStatus',
-            'filterEncounterId',
-            'filterEpisodeOfCareId',
-            'filterSectionFocusUuid',
-            'isEHealthSearch',
-        ]);
-
+        $this->reset('filterType', 'filterStatus', 'filterEncounterId', 'filterEpisodeOfCareId', 'filterSectionFocusUuid', 'focusSummaries');
         $this->resetValidation();
         $this->resetPage();
     }
 
-    // Detail view
-
-    /**
-     * Show the locally stored composition payload (TV 3.8.1.6.1 / 3.8.2.8.1).
-     */
-    public function viewComposition(string $compositionUuid): void
+    public function search(): void
     {
-        $this->viewingCompositionUuid = $compositionUuid;
-        $this->compositionDetail = null;
-        $this->integrationData = null;
-        $this->printFormHtml = null;
-
-        $composition = $this->findLocalComposition($compositionUuid);
-
-        if (!$composition) {
-            Session::flash('error', __('compositions.errors.not_found'));
+        $this->authorize('viewAny', Composition::class);
+        $this->reset('focusSummaries');
+        $this->validate([
+            'filterType' => ['nullable', Rule::enum(CompositionType::class)],
+            'filterStatus' => ['nullable', Rule::enum(CompositionStatus::class)],
+            'filterEncounterId' => 'nullable|uuid', 'filterEpisodeOfCareId' => 'nullable|uuid', 'filterSectionFocusUuid' => 'nullable|uuid',
+        ]);
+        if ($this->filterStatus === CompositionStatus::DRAFT->value) {
+            $this->resetPage();
 
             return;
         }
+        $this->refreshRecords($this->eHealthFilters());
+    }
 
-        abort_unless(Auth::user()->can('view', $composition), 404);
+    public function sync(): void
+    {
+        if (!$this->refreshRecords([])) {
+            return;
+        }
 
-        $this->compositionDetail = $composition->toDetail();
+        try {
+            ProcessComposition::resumePolling($this->patient());
+            Session::flash('success', __('compositions.messages.sync_success'));
+        } catch (ClinicalStorageException|CompositionSubmissionException $exception) {
+            Session::flash('error', $exception->getMessage());
+        }
+    }
+
+    public function viewComposition(string $uuid): void
+    {
+        $this->viewingCompositionUuid = $this->record($uuid)->uuid;
         $this->showDetailModal = true;
-        $this->integrationData = $composition->integrationDetails();
     }
 
     public function closeDetailModal(): void
     {
-        $this->showDetailModal = false;
-        $this->viewingCompositionUuid = null;
-        $this->compositionDetail = null;
-        $this->integrationData = null;
+        $this->reset('showDetailModal', 'viewingCompositionUuid');
     }
 
-    /**
-     * Load print form from eHealth API (getPrintForm).
-     * ТЗ 3.8.1.6.2 / 3.8.1.8.2 / 3.8.2.8.3
-     *
-     * IMPORTANT per ТЗ 3.8.1.1.5.1 / 3.8.2.8.3.1:
-     * MIS must NOT add any logos, ads, or other information to this content.
-     */
-    public function loadPrintForm(string $compositionUuid): void
+    public function loadPrintForm(string $uuid): void
     {
-        $composition = $this->findLocalComposition($compositionUuid);
-
-        if (!$composition?->hasReadContext) {
-            Session::flash('error', __('compositions.errors.missing_read_context'));
+        $record = $this->record($uuid);
+        if (!$record->isPrintable) {
+            $this->closePrintModal();
+            Session::flash('error', $record->hasReadContext ? __('compositions.errors.print_unavailable') : __('compositions.errors.missing_read_context'));
 
             return;
         }
-
-        abort_unless(Auth::user()->can('view', $composition), 404);
-
         try {
-            $templateId = $composition->type->printTemplateId();
-            $response = EHealth::composition()->getPrintForm(
-                $composition->patientUuid,
-                $composition->uuid,
-                $composition->episodeOfCareUuid,
-                $composition->encounterUuid,
-                $templateId,
-            );
-
-            $this->showDetailModal = false;
-            $this->printFormHtml = $response->body();
+            $this->printFormHtml = EHealth::composition()->getPrintForm(
+                ...$record->readContext(),
+                templateId: $record->type?->printTemplateId(),
+            )->body();
             $this->showPrintModal = true;
-        } catch (EHealthConnectionException|EHealthException $exception) {
+        } catch (EHealthConnectionException|EHealthException) {
             Session::flash('error', __('compositions.errors.print_form_failed'));
-
-            Log::error('Failed to load composition print form', [
-                'compositionUuid' => $compositionUuid,
-                'error' => $exception->getMessage(),
-            ]);
         }
     }
 
     public function closePrintModal(): void
     {
-        $this->showPrintModal = false;
-        $this->printFormHtml = null;
+        $this->reset('showPrintModal', 'printFormHtml');
     }
 
-    // Cancellation (entered in error)
-
-    /**
-     * Open the cancellation modal after pre-flight checks.
-     * ТЗ 3.8.1.10.1 / 3.8.2.15.1
-     */
-    public function openCancellationModal(string $compositionUuid): void
+    public function refreshIntegration(string $uuid): void
     {
-        $composition = $this->findLocalComposition($compositionUuid);
-
-        if (!$composition) {
-            Session::flash('error', __('compositions.errors.not_found'));
-
-            return;
-        }
-
-        // Status and authorship are checked by the policy. The remaining preconditions from
-        // TV 3.8.1.10.1 and 3.8.2.15.1 — that no integration process has started, and that
-        // the cancellation timeout has not elapsed — are only known to eHealth, which
-        // rejects the request itself.
-        abort_unless(Auth::user()->can('cancel', $composition), 404);
-
-        // TV 3.8.1.10.1 — a birth conclusion cannot be cancelled once DRACS / DIIA
-        // processing has started. The call is skipped for МВТН: those may already
-        // have an ERLN record and are cancelled together with it.
-        if ($composition->isNewborn && ($this->fetchIntegration($composition) !== [])) {
-            Session::flash('error', __('compositions.errors.cancel_has_integration'));
+        $record = $this->record($uuid);
+        if (!$record->hasReadContext) {
+            Session::flash('error', __('compositions.errors.missing_read_context'));
 
             return;
         }
+        try {
+            if (!$this->refreshIntegrationSnapshot($record)) {
+                return;
+            }
+            $this->viewingCompositionUuid = $record->uuid;
+            $this->showDetailModal = true;
+            Session::flash('success', __('compositions.messages.integration_refreshed'));
+        } catch (EHealthConnectionException|EHealthException $exception) {
+            $exception->handle('Unable to refresh medical conclusion integration data');
+        } catch (ValidationException) {
+            Session::flash('error', __('compositions.errors.invalid_response'));
+        } catch (ClinicalStorageException $exception) {
+            Session::flash('error', $exception->getMessage());
+        }
+    }
 
-        $this->cancellingCompositionUuid = $compositionUuid;
-        unset($this->cancellationReasons, $this->cancellationWarning);
-        $this->form->resetCancellationFields();
+    public function openCancellationModal(string $uuid): void
+    {
+        $this->closeCancellationModal();
+        $record = $this->cancellationRecord($uuid);
+        if (!$record || !$this->canSubmitCancellation($record)) {
+            return;
+        }
+        $this->form->compositionUuid = $record->uuid;
+        $this->form->reasonDictionary = $record->type->cancellationReasonDictionary();
         $this->showSignatureModal = true;
     }
 
     public function closeCancellationModal(): void
     {
-        $this->showSignatureModal = false;
-        $this->cancellingCompositionUuid = null;
         $this->form->resetCancellationFields();
+        $this->resetValidation();
+        $this->showSignatureModal = false;
     }
 
-    /**
-     * Where the "new disability conclusion" action leads for this patient.
-     *
-     * Prepersons live under their own route family, so the link cannot be built from a
-     * single named route.
-     */
-    #[Computed]
-    public function createTempDisabilityUrl(): string
-    {
-        return $this->prepersonId !== null
-            ? route('prepersons.compositions.temp-disability.create', [legalEntity(), 'preperson' => $this->prepersonId])
-            : route('persons.compositions.temp-disability.create', [legalEntity(), 'person' => $this->personId]);
-    }
-
-    /**
-     * A birth conclusion is filed against the newborn, so the default entry point is
-     * the preperson card. Opening it from the mother's card asks for the child next.
-     */
-    #[Computed]
-    public function createNewbornUrl(): string
-    {
-        return $this->prepersonId !== null
-            ? route('prepersons.compositions.newborn.create', [legalEntity(), 'preperson' => $this->prepersonId])
-            : route('persons.compositions.newborn.create', [legalEntity(), 'person' => $this->personId]);
-    }
-
-    public function refineUrl(Composition $composition): string
-    {
-        return $this->createTempDisabilityUrl . '?' . http_build_query(['refineFrom' => $composition->uuid]);
-    }
-
-    public function continueUrl(Composition $composition): string
-    {
-        return $this->createTempDisabilityUrl . '?' . http_build_query(['continueFrom' => $composition->uuid]);
-    }
-
-    /**
-     * Cancellation reasons allowed for the conclusion being cancelled.
-     *
-     * The two conclusion types have separate reason dictionaries, so the list depends on
-     * which one is open (TV 3.8.1.10.3, 3.8.2.15.3).
-     *
-     * @return array<string, string>
-     */
-    #[Computed]
-    public function cancellationReasons(): array
-    {
-        $composition = $this->cancellingCompositionUuid
-            ? $this->findLocalComposition($this->cancellingCompositionUuid)
-            : null;
-
-        if (!$composition) {
-            return [];
-        }
-
-        return dictionary()->basics()
-            ->byName($composition->type->cancellationReasonDictionary())
-            ->asCodeDescription()
-            ->all();
-    }
-
-    /**
-     * Consequences the user must read before cancelling (TV 3.8.1.10.3, 3.8.2.15.3).
-     */
-    #[Computed]
-    public function cancellationWarning(): string
-    {
-        $composition = $this->cancellingCompositionUuid
-            ? $this->findLocalComposition($this->cancellingCompositionUuid)
-            : null;
-
-        return $composition?->isNewborn
-            ? __('compositions.cancel.warning_message_newborn')
-            : __('compositions.cancel.warning_message');
-    }
-
-    /**
-     * Sign and submit the cancelComposition request.
-     * ТЗ 3.8.1.10.4 / 3.8.2.15.4
-     */
     public function cancelComposition(string $keyContainer = '', string $password = ''): void
     {
-        $this->form->useSigningSecrets($keyContainer, $password);
-
-        try {
-            // Validate on the form object so rules resolve against form.* properties
-            // (component-level validate() looks for $this->reason, which does not exist).
-            $validated = $this->form->validate(array_merge(
-                $this->form->cancellationRules($this->cancellationReasons),
-                $this->form->signingRules(),
-            ));
-        } catch (ValidationException $e) {
-            $this->setErrorBag($e->validator->getMessageBag());
-
-            return;
-        }
-
-        $composition = $this->findLocalComposition((string) $this->cancellingCompositionUuid);
-
-        if (!$composition) {
-            return;
-        }
-
-        $this->authorize('cancel', $composition);
-
-        // TV 3.8.1.10.1 — re-checked here rather than only when the modal opened. The
-        // modal can stay open for as long as signing takes, and DRACS / DIIA processing
-        // may well have started in between.
-        if ($composition->isNewborn && ($this->fetchIntegration($composition) !== [])) {
+        $record = $this->cancellationRecord($this->form->compositionUuid);
+        if (!$record) {
             $this->closeCancellationModal();
-            Session::flash('error', __('compositions.errors.cancel_has_integration'));
 
             return;
         }
+        $this->form->useSigningSecrets($keyContainer, $password);
+        $signing = $this->form->validate($this->form->cancellationRules($this->cancellationReasons) + $this->form->signingRules());
+        if (!$this->canSubmitCancellation($record)) {
+            $this->closeCancellationModal();
 
+            return;
+        }
         try {
-            $signedContent = signatureService()->signData(
-                $this->form->toCancellationPayload($composition->uuid, $composition->type),
-                $validated['knedp'],
-                $validated['keyContainer'],
-                $validated['password'],
-                Auth::user()->party->taxId,
-            );
-
-            $job = EHealth::composition()->cancel($composition->uuid, ['data' => $signedContent])->validate();
-
-            // eHealth processes the cancellation asynchronously, so the conclusion is not
-            // in error yet. The job is recorded so the poller can finish the job off;
-            // discarding it would leave the row permanently claiming to be pending.
-            app(CompositionOperationRepository::class)->store($job, CompositionAsyncOperation::CANCEL, $this->patient(), [
-                'composition_id' => $composition->id,
-                'composition_type' => $composition->type,
-                'encounter_uuid' => $composition->encounterUuid,
-                'episode_uuid' => $composition->episodeOfCareUuid,
-                'author_uuid' => $composition->authorUuid,
-            ]);
-
+            $user = $this->submissionUser();
+            $payload = objectMapper()->map($this->form, EhealthCancel::class)->toArray();
+            $signed = signatureService()->signData($payload, $signing['knedp'], $signing['keyContainer'], $signing['password'], $user->party->taxId);
+            $this->authorize('cancel', $record);
+            $operation = Repository::composition()->beginCancellation($record, $this->patient(), $user, legalEntity()->id);
+            $this->sendComposition($operation, fn() => EHealth::composition()->cancel($record->uuid, ['data' => $signed]));
             $this->closeCancellationModal();
             Session::flash('success', __('compositions.messages.cancellation_submitted'));
-        } catch (SignatureException $exception) {
-            $exception->handle('Error when signing composition cancellation');
-        } catch (Throwable $e) {
-            Session::flash('error', $e->getMessage());
-
-            Log::error('Failed to cancel composition', [
-                'compositionUuid' => $this->cancellingCompositionUuid,
-                'error' => $e->getMessage(),
-            ]);
+        } catch (SignatureException|EHealthConnectionException|EHealthException $exception) {
+            $exception->handle('Unable to cancel a medical conclusion');
+        } catch (CompositionGuardException|ClinicalStorageException|CompositionSubmissionException $exception) {
+            Session::flash('error', $exception->getMessage());
         }
     }
 
-    /**
-     * Advance every conclusion whose async request eHealth has now finished.
-     *
-     * Driven from the list by `wire:poll`, because cancellation and the ERLN retry both
-     * complete after the user has left the modal behind (TV 3.8.2.14, 3.8.2.15.4).
-     */
-    public function pollAsyncJobs(): void
+    public function openErlnResendModal(string $uuid): void
     {
-        unset($this->paginatedCompositions, $this->hasPendingAsyncJobs);
-    }
-
-    /**
-     * Whether the list should keep polling.
-     */
-    #[Computed]
-    public function hasPendingAsyncJobs(): bool
-    {
-        return $this->pendingOperations()->isNotEmpty();
-    }
-
-    /**
-     * @return Collection<int, CompositionOperation>
-     */
-    private function pendingOperations(): Collection
-    {
-        return app(CompositionOperationRepository::class)->pendingForPatient($this->patient());
-    }
-
-    // ERLN re-send (МВТН only — ТЗ 3.8.2.14)
-
-    /**
-     * Open the ERLN re-send confirmation modal.
-     * Only allowed when status = FINAL and erlnStatus = ERROR.
-     */
-    public function openErlnResendModal(string $compositionUuid): void
-    {
-        $composition = $this->findLocalComposition($compositionUuid);
-
-        if (!$composition) {
-            Session::flash('error', __('compositions.errors.not_found'));
+        $record = $this->patientRecord($uuid, writing: true);
+        $decision = Gate::inspect('resendErln', $record);
+        if ($decision->code() === 'unavailable') {
+            Session::flash('info', $decision->message());
 
             return;
         }
-
-        abort_unless(Auth::user()->can('resendErln', $composition), 404);
-
-        $this->resendingErlnCompositionUuid = $compositionUuid;
+        $decision->authorize();
+        $this->resendingErlnCompositionUuid = $record->uuid;
         $this->showErlnResendModal = true;
     }
 
     public function closeErlnResendModal(): void
     {
-        $this->showErlnResendModal = false;
-        $this->resendingErlnCompositionUuid = null;
+        $this->reset('resendingErlnCompositionUuid', 'showErlnResendModal');
     }
 
-    /**
-     * Execute the ERLN re-send request.
-     * ТЗ 3.8.2.14 — patch_patients_composition__compositionId__erln
-     */
     public function resendErln(): void
     {
-        $composition = $this->findLocalComposition((string) $this->resendingErlnCompositionUuid);
-
-        if (!$composition) {
+        if (!$this->resendingErlnCompositionUuid) {
             return;
         }
-
-        $this->authorize('resendErln', $composition);
-
-        try {
-            $job = EHealth::composition()->resendErln($composition->uuid)->validate();
-
-            // The retry is asynchronous: the ERLN status will not change until the job
-            // finishes, so the job is recorded and the list poller reports the outcome
-            // instead of an immediate refresh that can only show the stale status.
-            app(CompositionOperationRepository::class)->store($job, CompositionAsyncOperation::ERLN_RETRY, $this->patient(), [
-                'composition_id' => $composition->id,
-                'composition_type' => $composition->type,
-                'encounter_uuid' => $composition->encounterUuid,
-                'episode_uuid' => $composition->episodeOfCareUuid,
-                'author_uuid' => $composition->authorUuid,
-            ]);
-
-            $this->closeErlnResendModal();
-            Session::flash('success', __('compositions.messages.erln_resent_successfully'));
-        } catch (Throwable $e) {
-            Session::flash('error', $e->getMessage());
-
-            Log::error('Failed to resend МВТН to ERLN', [
-                'compositionUuid' => $this->resendingErlnCompositionUuid,
-                'error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    // Private helpers
-
-    /**
-     * Re-read ERLN / DRACS status without opening the details (TV 3.8.1.8.5, 3.8.2.10.5).
-     */
-    public function refreshIntegration(string $compositionUuid): void
-    {
-        $composition = $this->findLocalComposition($compositionUuid);
-
-        if (!$composition?->hasReadContext) {
+        $record = $this->record((string) $this->resendingErlnCompositionUuid, 'resendErln');
+        $this->closeErlnResendModal();
+        if (!$record->hasReadContext || !$record->authorUuid) {
             Session::flash('error', __('compositions.errors.missing_read_context'));
 
             return;
         }
-
-        abort_unless(Auth::user()->can('view', $composition), 404);
-
         try {
-            $this->syncIntegration($composition);
-            Session::flash('success', __('compositions.messages.integration_refreshed'));
+            $user = $this->submissionUser();
+            if (!$this->refreshIntegrationSnapshot($record)) {
+                return;
+            }
+            $decision = Gate::inspect('resendErln', $record);
+            if ($decision->denied()) {
+                Session::flash('info', $decision->message());
+
+                return;
+            }
+            $operation = Repository::composition()->beginErlnRetry($record, $this->patient(), $user, legalEntity()->id);
+            $this->sendComposition($operation, fn() => EHealth::composition()->resendErln($record->uuid));
+            Session::flash('success', __('compositions.messages.erln_resent_successfully'));
         } catch (EHealthConnectionException|EHealthException $exception) {
-            $exception->handle('Error refreshing composition integration data');
+            $exception->handle('Unable to resend a medical conclusion');
+        } catch (ValidationException) {
+            Session::flash('error', __('compositions.errors.invalid_response'));
+        } catch (CompositionGuardException|ClinicalStorageException|CompositionSubmissionException $exception) {
+            Session::flash('error', $exception->getMessage());
         }
     }
 
-    /**
-     * Rules of the composition search filters.
-     *
-     * @return array
-     */
-    protected function filterValidationRules(): array
+    protected function creationUrl(CompositionType $type): string
     {
-        return [
-            'filterType' => ['nullable', 'string', Rule::in(CompositionType::values())],
-            'filterStatus' => ['nullable', 'string', Rule::in(CompositionStatus::values())],
-            'filterEncounterId' => ['nullable', 'uuid'],
-            'filterEpisodeOfCareId' => ['nullable', 'uuid'],
-            'filterSectionFocusUuid' => ['nullable', 'uuid'],
-        ];
+        $family = $this->prepersonId ? 'prepersons' : 'persons';
+        $segment = $type->routeSegment();
+
+        return route("$family.compositions.$segment.create", [legalEntity(), $this->prepersonId ?? $this->personId]);
     }
 
-    /**
-     * Name the filter fields the way they are labeled for the user.
-     *
-     * @return array
-     */
-    protected function validationAttributes(): array
+    /** An older response cannot confirm that the registry still needs a retry. */
+    protected function refreshIntegrationSnapshot(Composition $record): bool
     {
-        return [
-            'filterType' => __('compositions.filter.type'),
-            'filterStatus' => __('compositions.filter.status'),
-            'filterEncounterId' => __('compositions.filter.encounter'),
-            'filterEpisodeOfCareId' => __('compositions.detail.episodeOfCare'),
-            'filterSectionFocusUuid' => __('compositions.detail.focus'),
-        ];
-    }
-
-    /**
-     * Paginate compositions from the local database.
-     */
-    private function paginateLocalCompositions(): LengthAwarePaginator
-    {
-        return Repository::composition()->paginateForPatient($this->patient(), [
-            'type' => $this->filterType,
-            'status' => $this->filterStatus,
-            'encounterUuid' => $this->filterEncounterId,
-            'episodeUuid' => $this->filterEpisodeOfCareId,
-            'focusUuid' => $this->filterSectionFocusUuid,
-        ], (int) config('ehealth.api.page_size', 15));
-    }
-
-    /**
-     * Pull matching compositions from eHealth into the local table.
-     * ТЗ 3.8.1.9 / 3.8.2.11
-     */
-    private function refreshFromEHealth(bool $applyFilters = true): bool
-    {
-        // TV 3.8.1.9 / 3.8.2.11 — searching is its own capability, and a user who may not
-        // see conclusions here must not be able to pull them into the local table either.
-        abort_unless(Auth::user()->can('viewAny', Composition::class), 404);
-
-        try {
-            // `subject` and `focus` are mutually exclusive, so searching by an explicit
-            // focus replaces the implicit search by the patient being viewed.
-            $searchByFocus = $applyFilters && filled($this->filterSectionFocusUuid);
-            $limit = (int) config('ehealth.api.page_size', 15);
-
-            $query = array_filter([
-                'subject' => $searchByFocus ? null : $this->uuid,
-                'focus' => $searchByFocus ? $this->filterSectionFocusUuid : null,
-                'type' => $applyFilters ? ($this->filterType ?: null) : null,
-                'status' => $applyFilters ? ($this->filterStatus ?: null) : null,
-                'encounter' => $applyFilters ? ($this->filterEncounterId ?: null) : null,
-                'episodeOfCare' => $applyFilters ? ($this->filterEpisodeOfCareId ?: null) : null,
-                // Synchronize remote pages before applying local pagination.
-                'offset' => 0,
-                'limit' => $limit,
-            ]);
-
-            $seen = [];
-            do {
-                $items = EHealth::composition()->search($query)->validate();
-                $newItems = array_filter(
-                    $items,
-                    static fn(array $item): bool
-                    => !isset($seen[data_get($item, 'identifier.value')]),
-                );
-                if ($newItems === []) {
-                    break;
-                }
-                $this->syncLocalCompositions($newItems, $searchByFocus);
-                foreach ($newItems as $item) {
-                    $seen[data_get($item, 'identifier.value')] = true;
-                }
-                $query['offset'] = ($query['offset'] ?? 0) + $limit;
-            } while (count($items) === $limit);
-
-            return true;
-        } catch (EHealthConnectionException|EHealthException $exception) {
-            $exception->handle('Error searching compositions');
+        $data = EHealth::composition()->getIntegrationData(...$record->readContext())->validate();
+        if (!Repository::composition()->syncIntegrations($record, IntegrationData::mapMany($data))) {
+            Session::flash('info', __('compositions.errors.integration_stale'));
 
             return false;
         }
+
+        return true;
     }
 
-    /**
-     * Conclusions of a merged-in unidentified record that may now be clarified.
-     *
-     * @return Collection<int, Composition>
-     */
-    #[Computed]
-    public function clarifiableUnidentifiedConclusions(): Collection
+    protected function eHealthFilters(): array
     {
+        return array_filter([
+            'type' => $this->filterType,
+            'status' => $this->filterStatus,
+            'encounter' => $this->filterEncounterId,
+            'episodeOfCare' => $this->filterEpisodeOfCareId,
+            'focus' => $this->filterSectionFocusUuid,
+        ]);
+    }
+
+    private function refreshRecords(array $filters): bool
+    {
+        $this->authorize('viewAny', Composition::class);
+        $this->resetPage();
+        $this->reset('focusSummaries');
         $patient = $this->patient();
-
-        if ($patient instanceof Preperson) {
-            return collect();
+        $denials = CompositionPolicy::deniedContextsKey(Auth::user(), $patient->uuid);
+        if (!isset($filters['focus'])) {
+            $filters['subject'] = $patient->uuid;
         }
 
-        $mergedPrepersonIds = MergeRequest::query()
-            ->whereMasterPersonId($patient->id)
-            ->whereIn('status', [MergeRequestStatus::APPROVED->value, MergeRequestStatus::SIGNED->value])
-            ->pluck('merge_person_id');
+        try {
+            $api = EHealth::composition();
+            $records = Repository::composition();
+            $limit = (int) config('ehealth.api.page_size', 15);
+            $seen = [];
+            for ($offset = 0; ; $offset += $limit) {
+                $page = $api->getBySearchParams($filters + compact('offset', 'limit'))->validate();
+                $before = count($seen);
+                $summaries = $page->filter(function (CompositionDetails $item) use (&$seen, $filters, $patient): bool {
+                    $uuid = $item['identifier']['value'];
+                    if (isset($seen[$uuid])) {
+                        return false;
+                    }
+                    $seen[$uuid] = true;
 
-        if ($mergedPrepersonIds->isEmpty()) {
-            return collect();
+                    $subject = data_get($item, 'subject.value') ?? $filters['subject'] ?? null;
+                    if (isset($filters['focus'])) {
+                        if (data_get($item, 'section.focus.value', $filters['focus']) !== $filters['focus']) {
+                            return false;
+                        }
+                        if ($subject !== $patient->uuid) {
+                            $this->focusSummaries[] = [
+                                'uuid' => $uuid, 'title' => $item->get('title'), 'status' => $item['status'], 'date' => $item->get('date'),
+                                'subject' => $subject, 'type' => data_get($item, 'type.coding.0.code'), 'category' => data_get($item, 'category.coding.0.code'),
+                                'encounter' => data_get($item, 'encounter.value'), 'episodeOfCare' => data_get($item, 'episodeOfCare.value'),
+                            ];
+                        }
+                    }
+
+                    return $subject === $patient->uuid;
+                });
+
+                $confirmed = [];
+                foreach ($records->sync($patient, $summaries) as $record) {
+                    if ($record->hasReadContext && Auth::user()->can('refreshDetails', $record)) {
+                        try {
+                            $document = $api->getById(...$record->readContext())->validate();
+                        } catch (EHealthResponseException $exception) {
+                            if ($exception->getCode() !== 403 || $exception->isCloudflareBlock()) {
+                                throw $exception;
+                            }
+                            Session::put("$denials.$record->uuid", [$record->episodeOfCareUuid, $record->encounterUuid]);
+                            unset($this->deniedContexts);
+                            if ($this->viewingCompositionUuid === $record->uuid) {
+                                $this->closeDetailModal();
+                            }
+
+                            continue;
+                        }
+                        $details = objectMapper()->map($document, new CompositionData($patient, $record->episodeOfCareUuid));
+                        $stored = $records->syncOne($patient, $details);
+                        Session::forget("$denials.$record->uuid");
+                        unset($this->deniedContexts);
+                        if ($stored->status === $details->status) {
+                            $confirmed[$stored->id] = $details;
+                        }
+                    }
+                }
+                $records->reconcileStatusChanges($patient, $confirmed);
+                if (count($page) < $limit || count($seen) === $before) {
+                    return true;
+                }
+            }
+        } catch (EHealthConnectionException|EHealthException $exception) {
+            $exception->handle('Unable to synchronize medical conclusions');
+        } catch (ValidationException) {
+            Session::flash('error', __('compositions.errors.invalid_response'));
+        } catch (ClinicalStorageException $exception) {
+            Session::flash('error', $exception->getMessage());
         }
 
-        return Composition::query()
-            ->whereIn('preperson_id', $mergedPrepersonIds)
-            ->ofType(CompositionType::TEMP_DISABILITY)
-            ->whereHas(
-                'categoryConcept.coding',
-                static fn($query) => $query->where('code', CompositionCategory::SICKNESS->value),
-            )
-            ->signed()
-            // Only the newest one per merged record is offered: clarifying an already
-            // superseded conclusion is not what TV 3.8.2.12 describes.
-            ->orderByDesc('date')
-            ->get()
-            ->unique('preperson_id')
-            ->values();
+        return false;
     }
 
-    /**
-     * Upsert compositions returned by the eHealth search into the local DB.
-     *
-     * Search rows are merged into the local record, then enriched when read context is available.
-     */
-    private function syncLocalCompositions(array $compositions, bool $searchByFocus): void
+    private function record(string $uuid, string $ability = 'view'): Composition
     {
+        $record = $this->patientRecord($uuid, $ability !== 'view');
+        $this->authorize($ability, $record);
+
+        return $record;
+    }
+
+    private function patientRecord(string $uuid, bool $writing): Composition
+    {
+        abort_unless(Str::isUuid($uuid) && !isset($this->deniedContexts[$uuid]), 404);
         $patient = $this->patient();
-        $repository = Repository::composition();
-
-        foreach ($compositions as $item) {
-            if (!is_array($item) || !data_get($item, 'identifier.value')) {
-                continue;
-            }
-
-            // A focus search can return another patient's conclusion; never reassign it.
-            $subjectUuid = data_get($item, 'subject.value');
-            if ($subjectUuid && $subjectUuid !== $this->uuid) {
-                continue;
-            }
-            if (!$subjectUuid && $searchByFocus) {
-                continue;
-            }
-            if (!$subjectUuid) {
-                $item['subject'] = [
-                    'value' => $this->uuid,
-                    'type' => [
-                        'coding' => [[
-                            'system' => 'eHealth/resources',
-                            'code' => $patient instanceof Preperson ? 'preperson' : 'person',
-                        ]],
-                    ],
-                ];
-            }
-
-            $composition = $repository->store(
-                $item,
-                $patient,
-                data_get($item, 'episodeOfCare.value'),
-            );
-
-            // Synchronization loads the full record; opening its detail modal stays local.
-            if ($composition?->hasReadContext && Auth::user()->can('view', $composition)) {
-                $repository->store($this->fetchComposition($composition), $patient, $composition->episodeOfCareUuid);
-            }
+        if ($patient instanceof Preperson && $writing) {
+            $this->authorize('writeForPreperson', [Composition::class, $patient]);
         }
+        $record = Repository::composition()->findForPatientByUuid($patient, $uuid);
+        abort_unless($record, 404);
+
+        return $record;
     }
 
-    /**
-     * Find a locally stored Composition by UUID.
-     */
-    private function findLocalComposition(string $uuid): ?Composition
+    private function cancellationRecord(string $uuid): ?Composition
     {
-        return Repository::composition()->findForPatient($this->patient(), $uuid);
+        $record = $this->patientRecord($uuid, writing: true);
+        $decision = Gate::inspect('cancel', $record);
+        if ($decision->code() === 'unavailable') {
+            Session::flash($record->hasReadContext ? 'info' : 'error', $decision->message());
+
+            return null;
+        }
+        $decision->authorize();
+
+        return $record;
     }
 
-    // Render
+    private function canSubmitCancellation(Composition $record): bool
+    {
+        try {
+            if (Repository::composition()->hasSignedSuccessor($record)) {
+                Session::flash('error', __('compositions.errors.cancel_successor'));
+
+                return false;
+            }
+            $encounter = EHealth::encounter()->getById($record->subjectUuid, $record->encounterUuid)->validate();
+            if ($encounter['uuid'] !== $record->encounterUuid || data_get($encounter, 'performer.identifier.value') !== $record->authorUuid
+                || data_get($encounter, 'episode.identifier.value') !== $record->episodeOfCareUuid) {
+                Session::flash('error', __('compositions.errors.cancel_not_author'));
+
+                return false;
+            }
+            $items = EHealth::composition()->getIntegrationData(...$record->readContext())->validate();
+            if ($record->type === CompositionType::NEWBORN) {
+                if ($items->isEmpty()) {
+                    return true;
+                }
+                Session::flash('error', __('compositions.errors.cancel_has_integration'));
+
+                return false;
+            }
+            $erln = $items->where('component', 'ERLN')->firstWhere('type', 'CREATE_ERLN_RECORD');
+            if (!$erln && $record->prepersonId && $record->subjectUuid === $record->sectionFocusUuid) {
+                return true;
+            }
+            if (in_array($erln['integrationStatus'] ?? null, ['DONE', 'ERROR', 'SUCCESS'], true)
+                && !in_array($erln['taskStatus'] ?? null, ['PENDING', 'IN_PROGRESS'], true)) {
+                return true;
+            }
+            Session::flash('error', __('compositions.errors.cancel_erln_pending'));
+        } catch (EHealthConnectionException|EHealthException $exception) {
+            $exception->handle('Unable to check integration data before cancellation');
+        } catch (ValidationException) {
+            Session::flash('error', __('compositions.errors.invalid_response'));
+        }
+
+        return false;
+    }
 
     public function render(): View
     {
-        return view('livewire.composition.composition-index');
+        return view('livewire.composition.index');
     }
 }

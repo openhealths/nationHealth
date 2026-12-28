@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Composition;
 
-use App\Livewire\Composition\Forms\CompositionForm;
+use App\Dto\Composition\Extension\Ehealth as ExtensionData;
+use App\Dto\Composition\Newborn\Ehealth as NewbornData;
+use App\Dto\Composition\TempDisability\Ehealth as TempDisabilityData;
+use App\Dto\Input\FormCompositionExtension;
+use App\Enums\Composition\CompositionExtension;
+use App\Livewire\Composition\Forms\CompositionNewbornForm;
 use App\Livewire\Composition\Forms\CompositionTempDisabilityForm;
+use InvalidArgumentException;
 use Livewire\Component;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -57,13 +64,15 @@ class CompositionPayloadTest extends TestCase
             $this->assertArrayNotHasKey(
                 'identifier',
                 $payload[$reference],
-                "$reference must not be nested under an identifier key."
+                "$reference must not be nested under an identifier key.",
             );
             $this->assertArrayHasKey('value', $payload[$reference]);
             $this->assertArrayHasKey('type', $payload[$reference]);
+            $this->assertArrayNotHasKey('text', $payload[$reference]['type']);
         }
 
         $this->assertArrayNotHasKey('identifier', $payload['section']['focus']);
+        $this->assertArrayNotHasKey('text', $payload['section']['focus']['type']);
         $this->assertSame(self::SUBJECT, $payload['subject']['value']);
         $this->assertSame(self::ENCOUNTER, $payload['encounter']['value']);
         $this->assertSame(self::AUTHOR, $payload['author']['value']);
@@ -81,8 +90,8 @@ class CompositionPayloadTest extends TestCase
         date_default_timezone_set('Europe/Kyiv');
 
         $payload = $this->tempDisability([
-            'eventPeriodStart' => '2026-08-13',
-            'eventPeriodEnd' => '2026-08-20',
+            'eventPeriodStart' => '13.08.2026',
+            'eventPeriodEnd' => '20.08.2026',
         ]);
 
         $this->assertSame('2026-08-13T00:00:01Z', $payload['event'][0]['period']['start']);
@@ -96,17 +105,59 @@ class CompositionPayloadTest extends TestCase
             'informWithUuid' => self::AUTH_METHOD,
             'isAccident' => true,
             'isIntoxicated' => true,
+            'isForeignTreatment' => true,
+            'isForceRenew' => true,
             'treatmentViolation' => 'reject_recommendation',
-            'treatmentViolationDate' => '2026-08-15',
+            'treatmentViolationDate' => '15.08.2026',
         ]);
 
-        $byCode = collect($payload['extension'])->keyBy('valueCode');
+        $this->assertSame([
+            ['valueCode' => 'INFORM_WITH', 'valueUuid' => self::AUTH_METHOD],
+            ['valueCode' => 'IS_ACCIDENT', 'valueBoolean' => true],
+            ['valueCode' => 'IS_INTOXICATED', 'valueBoolean' => true],
+            ['valueCode' => 'IS_FOREIGN_TREATMENT', 'valueBoolean' => true],
+            ['valueCode' => 'IS_FORCE_RENEW', 'valueBoolean' => true],
+            ['valueCode' => 'TREATMENT_VIOLATION', 'valueString' => 'reject_recommendation'],
+            ['valueCode' => 'TREATMENT_VIOLATION_DATE', 'valueDate' => '2026-08-15'],
+        ], $payload['extension']);
+    }
 
-        $this->assertSame(self::AUTH_METHOD, ($byCode['AUTHORIZE_WITH'] ?? $byCode['INFORM_WITH'])['valueUuid']);
-        $this->assertTrue($byCode['IS_ACCIDENT']['valueBoolean']);
-        $this->assertTrue($byCode['IS_INTOXICATED']['valueBoolean']);
-        $this->assertSame('reject_recommendation', $byCode['TREATMENT_VIOLATION']['valueString']);
-        $this->assertSame('2026-08-15', $byCode['TREATMENT_VIOLATION_DATE']['valueDate']);
+    #[Test]
+    #[TestWith([CompositionExtension::IS_ACCIDENT, 'false'])]
+    #[TestWith([CompositionExtension::NEWBORN_SEX, true])]
+    #[TestWith([CompositionExtension::NEWBORN_BIRTH_DATE, false])]
+    #[TestWith([CompositionExtension::INFORM_WITH, true])]
+    public function extension_values_cannot_be_coerced_to_the_wrong_type(CompositionExtension $field, string|bool $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        ExtensionData::map($field, $value);
+    }
+
+    #[Test]
+    public function a_registry_ticket_cannot_be_submitted_as_a_clinical_extension(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        ExtensionData::map(CompositionExtension::ERLN_DISABILITY_TICKET, '0001-1234-5678');
+    }
+
+    #[Test]
+    public function an_extension_preserves_an_explicit_false_value(): void
+    {
+        $extension = ExtensionData::map(CompositionExtension::IS_ACCIDENT, false);
+
+        $this->assertFalse($extension->valueBoolean);
+    }
+
+    #[Test]
+    public function an_extension_cannot_supply_two_values_for_one_code(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        objectMapper()->map(new FormCompositionExtension([
+            'valueCode' => 'IS_ACCIDENT', 'valueBoolean' => true, 'valueString' => 'false',
+        ]), ExtensionData::class);
     }
 
     #[Test]
@@ -121,7 +172,7 @@ class CompositionPayloadTest extends TestCase
     #[Test]
     public function a_violation_date_is_dropped_when_no_violation_was_recorded(): void
     {
-        $payload = $this->tempDisability(['treatmentViolationDate' => '2026-08-15']);
+        $payload = $this->tempDisability(['treatmentViolationDate' => '15.08.2026']);
 
         $this->assertSame([], $payload['extension']);
     }
@@ -140,13 +191,14 @@ class CompositionPayloadTest extends TestCase
     {
         $previous = '5f21c9a6-0000-4000-8000-000000000001';
 
-        $payload = $this->tempDisability(['relatesToTargetUuid' => $previous]);
+        $payload = $this->tempDisability(['relatesToTargetUuid' => $previous, 'relatesToCode' => 'replaces']);
 
         $this->assertSame('replaces', $payload['relatesTo']['code']);
         $this->assertSame($previous, $payload['relatesTo']['targetIdentifier']['value']);
+        $this->assertArrayNotHasKey('text', $payload['relatesTo']['targetIdentifier']['type']);
         $this->assertSame(
             'composition',
-            $payload['relatesTo']['targetIdentifier']['type']['coding'][0]['code']
+            $payload['relatesTo']['targetIdentifier']['type']['coding'][0]['code'],
         );
     }
 
@@ -155,10 +207,10 @@ class CompositionPayloadTest extends TestCase
     {
         $payload = $this->newborn([
             'category' => 'LIVE_BIRTH',
-            'prepersonUuid' => 'c7c41d7e-f0e5-4118-b5be-fedfb5a1e8ed',
+            'subjectUuid' => 'c7c41d7e-f0e5-4118-b5be-fedfb5a1e8ed',
             'encounterUuid' => self::ENCOUNTER,
-            'personUuid' => self::SUBJECT,
-            'newbornBirthDate' => '2026-08-13',
+            'sectionFocusUuid' => self::SUBJECT,
+            'newbornBirthDate' => '13.08.2026',
             'newbornSex' => 'MALE',
         ], self::AUTHOR);
 
@@ -166,17 +218,18 @@ class CompositionPayloadTest extends TestCase
         $this->assertArrayHasKey('end', $payload['event'][0]['period']);
         $this->assertNull(
             $payload['event'][0]['period']['end'],
-            'Open-ended МВН period must send end: null, matching Confluence createComposition examples.'
+            'Open-ended МВН period must send end: null, matching Confluence createComposition examples.',
         );
         $this->assertArrayNotHasKey(
             'text',
             $payload['type'],
-            'type must match Confluence examples: coding only, no empty text.'
+            'type must match Confluence examples: coding only, no empty text.',
         );
 
-        $byCode = collect($payload['extension'])->keyBy('valueCode');
-        $this->assertSame('2026-08-13', $byCode['NEWBORN_BIRTH_DATE']['valueDate']);
-        $this->assertSame('MALE', $byCode['NEWBORN_SEX']['valueString']);
+        $this->assertSame([
+            ['valueCode' => 'NEWBORN_BIRTH_DATE', 'valueDate' => '2026-08-13'],
+            ['valueCode' => 'NEWBORN_SEX', 'valueString' => 'MALE'],
+        ], $payload['extension']);
     }
 
     #[Test]
@@ -184,10 +237,10 @@ class CompositionPayloadTest extends TestCase
     {
         $payload = $this->newborn([
             'category' => 'LIVE_BIRTH',
-            'prepersonUuid' => 'c7c41d7e-f0e5-4118-b5be-fedfb5a1e8ed',
+            'subjectUuid' => 'c7c41d7e-f0e5-4118-b5be-fedfb5a1e8ed',
             'encounterUuid' => self::ENCOUNTER,
-            'personUuid' => self::SUBJECT,
-            'newbornBirthDate' => '2026-08-13',
+            'sectionFocusUuid' => self::SUBJECT,
+            'newbornBirthDate' => '13.08.2026',
             'newbornSex' => 'FEMALE',
         ], self::AUTHOR);
 
@@ -208,22 +261,20 @@ class CompositionPayloadTest extends TestCase
             'isUnidentified' => false,
             'encounterUuid' => self::ENCOUNTER,
             'sectionFocusUuid' => self::SUBJECT,
-            'eventPeriodStart' => '2026-08-01',
-            'eventPeriodEnd' => '2026-08-10',
+            'eventPeriodStart' => '01.08.2026',
+            'eventPeriodEnd' => '10.08.2026',
         ], $overrides);
-        $form = new CompositionTempDisabilityForm(new class extends Component
-        {}, 'form');
+        $form = new CompositionTempDisabilityForm(new class extends Component {}, 'form');
         $form->fill($data);
 
-        return $form->toPayload(self::AUTHOR);
+        return objectMapper()->map($form, new TempDisabilityData(self::AUTHOR))->toArray();
     }
 
     private function newborn(array $data, string $authorUuid): array
     {
-        $form = new CompositionForm(new class extends Component
-        {}, 'form');
+        $form = new CompositionNewbornForm(new class extends Component {}, 'form');
         $form->fill($data);
 
-        return $form->toPayload($authorUuid);
+        return objectMapper()->map($form, new NewbornData($authorUuid))->toArray();
     }
 }

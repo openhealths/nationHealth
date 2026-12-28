@@ -13,11 +13,11 @@ class CompositionEvent extends Model
 {
     use HasCamelCasing;
 
+    public $timestamps = false;
+
     protected $fillable = ['composition_id', 'code_id', 'position'];
 
     protected $casts = ['position' => 'integer'];
-
-    public $timestamps = false;
 
     public function code(): BelongsTo
     {

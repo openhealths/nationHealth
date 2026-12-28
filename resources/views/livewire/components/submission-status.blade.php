@@ -1,5 +1,5 @@
 <div @if ($carePlanId !== null) data-livewire-background-actions="checkStatus" @endif>
-    <fieldset class="fieldset-card p-4 sm:p-8">
+    <fieldset @class(['fieldset-card p-4 sm:p-8', 'min-w-0 rounded-[20px]! border-gray-300! dark:border-gray-600!' => $compositionId !== null])>
         <legend class="legend">{{ __('encounters.submission.label') }}</legend>
 
         <div class="flex flex-col gap-6 sm:flex-row sm:items-end">
@@ -14,7 +14,7 @@
                     </a>
                 </div>
             @endif
-            @if ($carePlanId !== null)
+            @if ($compositionId !== null || $carePlanId !== null)
                 <div class="mb-1">
                     <button
                         type="button"
@@ -22,7 +22,7 @@
                         wire:loading.attr="disabled"
                         class="button-primary px-8"
                     >
-                        {{ __('care-plan.submission_check') }}
+                        {{ __($compositionId !== null ? 'forms.update' : 'care-plan.submission_check') }}
                     </button>
                 </div>
             @endif

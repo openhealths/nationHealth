@@ -8,6 +8,7 @@ use App\Models\LegalEntity;
 use App\Models\Person\Person;
 use App\Models\Preperson;
 use App\Traits\FormTrait;
+use App\Traits\ResolvesDictionaryLabels;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,7 @@ use Livewire\Component;
 abstract class BasePatientComponent extends Component
 {
     use FormTrait;
+    use ResolvesDictionaryLabels;
 
     /**
      * Person ID (set when the patient is a person).
@@ -134,30 +136,7 @@ abstract class BasePatientComponent extends Component
     #[Computed]
     public function dictionaryLabel(?array $record, string $path, ?array $parentRecord = null): string
     {
-        if (empty($record)) {
-            return '-';
-        }
-
-        $coding = data_get($record, $path . '.coding.0') ?: data_get($record, $path);
-        $system = data_get($coding, 'system');
-        $code = data_get($coding, 'code');
-
-        if ($system === null || $code === null) {
-            return '-';
-        }
-
-        // A record found in eHealth carries inserted_at and a stored one ehealth_inserted_at, while a draft has neither
-        // and reads the current wording
-        $datedRecord = $parentRecord ?? $record;
-        $description = dictionary()->basics()->descriptionAt(
-            $system,
-            $code,
-            data_get($datedRecord, 'insertedAt') ?? data_get($datedRecord, 'ehealthInsertedAt'),
-        );
-
-        // Dictionaries kept apart from the basic ones, such as ICD-10-AM from its table or the nested ICF codes, are
-        // named by the page. Codes are read by key rather than by a dot path, since ICD-10 codes contain dots.
-        return $description ?? ($this->dictionaries[$system][$code] ?? '-');
+        return $this->resolveDictionaryLabel($record, $path, $parentRecord);
     }
 
     /**

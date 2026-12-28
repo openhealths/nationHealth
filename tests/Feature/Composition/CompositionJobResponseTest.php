@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Composition;
 
-use App\Classes\eHealth\EHealth;
 use App\Classes\eHealth\Api\Patient\Composition as CompositionApi;
+use App\Classes\eHealth\EHealth;
 use App\Models\MedicalEvents\Sql\Composition;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -29,7 +29,7 @@ class CompositionJobResponseTest extends TestCase
         $this->assertSame(
             0,
             Composition::count(),
-            'A conclusion must not be mirrored locally before eHealth has assigned it an id.'
+            'The HTTP client must leave persistence to the submission workflow.',
         );
     }
 

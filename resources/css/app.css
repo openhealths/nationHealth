@@ -93,6 +93,10 @@ input[required] ~ label:after {
     @apply bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-none;
 }
 
+.fieldset-outlined {
+    @apply min-w-0 rounded-[20px] border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800;
+}
+
 .legend {
     @apply px-1 text-xl font-bold text-gray-900 dark:text-white
 }

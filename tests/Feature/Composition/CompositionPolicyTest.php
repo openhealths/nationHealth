@@ -11,6 +11,7 @@ use App\Enums\User\Role;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
 use App\Models\MedicalEvents\Sql\Composition;
+use App\Models\MedicalEvents\Sql\Identifier;
 use App\Models\Relations\Party;
 use App\Models\User;
 use App\Policies\CompositionPolicy;
@@ -36,7 +37,7 @@ class CompositionPolicyTest extends TestCase
         ['user' => $user] = $this->actingInEntity(
             LegalEntity::TYPE_OUTPATIENT,
             ['composition:create'],
-            Role::SPECIALIST
+            Role::SPECIALIST,
         );
 
         $policy = new CompositionPolicy();
@@ -50,7 +51,7 @@ class CompositionPolicyTest extends TestCase
         ['user' => $user] = $this->actingInEntity(
             LegalEntity::TYPE_PRIMARY_CARE,
             ['composition:create'],
-            Role::DOCTOR
+            Role::DOCTOR,
         );
 
         $policy = new CompositionPolicy();
@@ -58,7 +59,7 @@ class CompositionPolicyTest extends TestCase
         $this->assertTrue($policy->createTempDisability($user)->allowed());
         $this->assertTrue(
             $policy->createNewborn($user)->denied(),
-            'A birth conclusion must not be issuable from a primary care entity.'
+            'A birth conclusion must not be issuable from a primary care entity.',
         );
     }
 
@@ -74,27 +75,27 @@ class CompositionPolicyTest extends TestCase
         ['user' => $outpatientDoctor] = $this->actingInEntity(
             LegalEntity::TYPE_OUTPATIENT,
             ['composition:create'],
-            Role::DOCTOR
+            Role::DOCTOR,
         );
 
         $this->assertTrue(
             $policy->createNewborn($outpatientDoctor)->denied(),
-            'An outpatient DOCTOR is not a permitted author of a birth conclusion.'
+            'An outpatient DOCTOR is not a permitted author of a birth conclusion.',
         );
         $this->assertTrue(
             $policy->createTempDisability($outpatientDoctor)->denied(),
-            'Outpatient disability conclusions are reserved for a SPECIALIST.'
+            'Outpatient disability conclusions are reserved for a SPECIALIST.',
         );
 
         ['user' => $primaryCareSpecialist] = $this->actingInEntity(
             LegalEntity::TYPE_PRIMARY_CARE,
             ['composition:create'],
-            Role::SPECIALIST
+            Role::SPECIALIST,
         );
 
         $this->assertTrue(
             $policy->createTempDisability($primaryCareSpecialist)->denied(),
-            'Primary care disability conclusions are reserved for a DOCTOR.'
+            'Primary care disability conclusions are reserved for a DOCTOR.',
         );
         $this->assertTrue($policy->createNewborn($primaryCareSpecialist)->denied());
     }
@@ -104,7 +105,7 @@ class CompositionPolicyTest extends TestCase
         ['user' => $user, 'employee' => $employee] = $this->actingInEntity(
             LegalEntity::TYPE_OUTPATIENT,
             ['composition:create'],
-            Role::SPECIALIST
+            Role::SPECIALIST,
         );
 
         // The scope and the entity type still line up; only the employee is gone.
@@ -145,7 +146,8 @@ class CompositionPolicyTest extends TestCase
     {
         ['user' => $user, 'employee' => $employee] = $this->actingInEntity(
             LegalEntity::TYPE_OUTPATIENT,
-            ['composition:sign']
+            ['composition:sign'],
+            Role::SPECIALIST,
         );
 
         $policy = new CompositionPolicy();
@@ -161,7 +163,8 @@ class CompositionPolicyTest extends TestCase
     {
         ['user' => $user, 'employee' => $employee] = $this->actingInEntity(
             LegalEntity::TYPE_OUTPATIENT,
-            ['composition:sign']
+            ['composition:sign'],
+            Role::SPECIALIST,
         );
 
         $composition = $this->composition(CompositionStatus::FINAL, $employee->uuid);
@@ -171,9 +174,11 @@ class CompositionPolicyTest extends TestCase
 
     public function test_cancellation_requires_a_signed_conclusion_owned_by_the_caller(): void
     {
+        $this->travelTo('2026-12-27 12:00:00');
         ['user' => $user, 'employee' => $employee] = $this->actingInEntity(
             LegalEntity::TYPE_OUTPATIENT,
-            ['composition:cancel']
+            ['composition:cancel'],
+            Role::SPECIALIST,
         );
 
         $policy = new CompositionPolicy();
@@ -185,13 +190,19 @@ class CompositionPolicyTest extends TestCase
         $this->assertTrue($policy->cancel($user, $signed)->allowed());
         $this->assertTrue($policy->cancel($user, $draft)->denied());
         $this->assertTrue($policy->cancel($user, $foreign)->denied());
+        foreach (['TEMP_DISABILITY' => 7, 'NEWBORN' => 180] as $type => $days) {
+            $record = $this->composition(CompositionStatus::FINAL, $employee->uuid, ['type' => $type, 'date' => now()->utc()->subDays($days)]);
+            $this->assertTrue($policy->cancel($user, $record->refresh())->allowed());
+            $record->update(['date' => now()->utc()->subDays($days)->subSecond()]);
+            $this->assertSame('unavailable', $policy->cancel($user, $record->refresh())->code());
+        }
     }
 
     public function test_erln_resend_is_limited_to_failed_disability_conclusions(): void
     {
         ['user' => $user, 'employee' => $employee] = $this->actingInEntity(
             LegalEntity::TYPE_PRIMARY_CARE,
-            ['composition:write']
+            ['composition:create', 'composition:read'],
         );
 
         $policy = new CompositionPolicy();
@@ -208,10 +219,18 @@ class CompositionPolicyTest extends TestCase
         ]);
 
         $this->assertTrue($policy->resendErln($user, $failed)->allowed());
+        $failed->erln->taskStatus = 'IN_PROGRESS';
+        $this->assertTrue($policy->resendErln($user, $failed)->denied());
+        $failed->erln->taskStatus = null;
+        $failed->erln->statusMessage = ' ';
+        $this->assertTrue($policy->resendErln($user, $failed)->denied());
+        $failed->erln->statusMessage = 'Registry error';
+        $failed->sectionFocus->type->first()->coding->first()->code = 'preperson';
+        $this->assertTrue($policy->resendErln($user, $failed)->denied());
         $this->assertTrue($policy->resendErln($user, $succeeded)->denied());
         $this->assertTrue(
             $policy->resendErln($user, $birth)->denied(),
-            'A birth conclusion is never registered in the ERLN registry.'
+            'A birth conclusion is never registered in the ERLN registry.',
         );
     }
 
@@ -221,7 +240,7 @@ class CompositionPolicyTest extends TestCase
     private function composition(
         CompositionStatus $status,
         string $authorUuid,
-        array $overrides = []
+        array $overrides = [],
     ): Composition {
         $erlnStatus = $overrides['erln_status'] ?? null;
         unset($overrides['erln_status']);
@@ -234,17 +253,25 @@ class CompositionPolicyTest extends TestCase
             'code' => $type->value,
         ]);
 
-        $author = \App\Models\MedicalEvents\Sql\Identifier::create(['value' => $authorUuid]);
+        $author = Identifier::create(['value' => $authorUuid]);
 
         $composition = Composition::create(array_merge([
             'uuid' => (string) Str::uuid(),
             'status' => $status->value,
+            'date' => now()->utc(),
             'type_id' => $typeConcept->id,
             'author_id' => $author->id,
+            'subject_id' => Identifier::create(['value' => (string) Str::uuid()])->id,
+            'episode_of_care_id' => Identifier::create(['value' => (string) Str::uuid()])->id,
+            'encounter_id' => Identifier::create(['value' => (string) Str::uuid()])->id,
         ], $overrides));
         if ($erlnStatus !== null) {
+            $composition->update(['section_focus_id' => \App\Repositories\MedicalEvents\Repository::identifier()->store(
+                \App\Dto\Reference\Model::patient($composition->subjectUuid, false)->identifier,
+            )->id]);
             $composition->integrations()->create([
                 'component' => 'ERLN', 'type' => 'CREATE_ERLN_RECORD', 'integration_status' => $erlnStatus,
+                'status_message' => 'Registry error',
             ]);
         }
 
@@ -257,7 +284,7 @@ class CompositionPolicyTest extends TestCase
             LegalEntity::TYPE_OUTPATIENT,
             ['composition:create'],
             Role::SPECIALIST,
-            'P56'
+            'P56',
         );
 
         $pediatrician = Employee::create([
@@ -275,7 +302,7 @@ class CompositionPolicyTest extends TestCase
         $user->employees()->attach($pediatrician->id);
         $user->unsetRelation('party');
 
-        $author = $user->getCompositionAuthorEmployee(CompositionType::NEWBORN);
+        $author = $user->getConclusionAuthorEmployees(CompositionType::NEWBORN)->first();
 
         $this->assertSame($pediatrician->uuid, $author?->uuid);
         $this->assertNotSame($endocrinologist->uuid, $author?->uuid);
@@ -288,7 +315,7 @@ class CompositionPolicyTest extends TestCase
             LegalEntity::TYPE_OUTPATIENT,
             ['composition:create'],
             Role::SPECIALIST,
-            'P56'
+            'P56',
         );
 
         $response = (new CompositionPolicy())->createNewborn($user);
@@ -296,7 +323,7 @@ class CompositionPolicyTest extends TestCase
         $this->assertTrue($response->denied());
         $this->assertSame(
             __('errors.ehealth.messages.illegal_author_position'),
-            $response->message()
+            $response->message(),
         );
     }
 
@@ -306,7 +333,7 @@ class CompositionPolicyTest extends TestCase
             LegalEntity::TYPE_OUTPATIENT,
             ['composition:create'],
             Role::SPECIALIST,
-            'P8'
+            'P8',
         );
 
         Employee::create([
@@ -324,7 +351,7 @@ class CompositionPolicyTest extends TestCase
 
         $pediatricianUser->unsetRelation('party');
 
-        $author = $pediatricianUser->getCompositionAuthorEmployee(CompositionType::NEWBORN);
+        $author = $pediatricianUser->getConclusionAuthorEmployees(CompositionType::NEWBORN)->first();
 
         $this->assertSame('P8', $author?->position);
         $this->assertTrue((new CompositionPolicy())->createNewborn($pediatricianUser)->allowed());
@@ -336,7 +363,7 @@ class CompositionPolicyTest extends TestCase
             LegalEntity::TYPE_OUTPATIENT,
             ['composition:create'],
             Role::SPECIALIST,
-            'P56'
+            'P56',
         );
 
         $this->assertTrue((new CompositionPolicy())->createTempDisability($user)->allowed());
@@ -406,9 +433,9 @@ class CompositionPolicyTest extends TestCase
         if ($scopes !== []) {
             $user->givePermissionToParent(
                 ...array_map(
-                    static fn (string $scope) => Permission::findOrCreate($scope, 'web'),
-                    $scopes
-                )
+                    static fn(string $scope) => Permission::findOrCreate($scope, 'web'),
+                    $scopes,
+                ),
             );
         }
 

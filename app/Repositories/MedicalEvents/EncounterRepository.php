@@ -47,6 +47,16 @@ use Throwable;
  */
 class EncounterRepository extends BaseRepository
 {
+    public function findUuidForPatient(int $id, Person|Preperson $patient): ?string
+    {
+        return Encounter::forPatient($patient)->whereKey($id)->value('uuid');
+    }
+
+    public function findForComposition(Person|Preperson $patient, string $uuid): ?Encounter
+    {
+        return Encounter::forPatient($patient)->whereUuid($uuid)->with('class')->first(['class_id', 'ehealth_inserted_at']);
+    }
+
     public function findForStandaloneDocument(int $id, Person|Preperson $patient): Encounter
     {
         return Encounter::forPatient($patient)

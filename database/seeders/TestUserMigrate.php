@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use Exception;
 use RuntimeException;
 use App\Models\User;
+use App\Models\Person\Person;
 use App\Enums\JobStatus;
 use App\Enums\User\Role;
 use Illuminate\Support\Str;
@@ -407,11 +408,52 @@ class TestUserMigrate extends Seeder
                     'addressable_type' => 'App\Models\Person\Person',
                     'addressable_id' => $personId
                 ]);
+
+                $this->seedTestMother();
             });
         } catch (Exception $err) {
             $this->command->error('ERROR: ' . $err->getMessage());
 
             throw $err;
         }
+    }
+
+    private function seedTestMother(): void
+    {
+        $mother = Person::firstOrCreate(['uuid' => '3d96fdd6-c439-4983-8b69-f8b9101e7eb0'], [
+            'verification_status' => 'IN_REVIEW',
+            'birth_date' => '1997-08-17',
+            'birth_country' => 'Україна',
+            'gender' => 'FEMALE',
+            'no_tax_id' => true,
+            'emergency_contact' => [
+                'phones' => [['type' => 'MOBILE', 'number' => '+380000000000']],
+                'last_name' => 'Тестовий',
+                'first_name' => 'Андрій',
+            ],
+            'patient_signed' => false,
+            'process_disclosure_data_consent' => true,
+        ]);
+
+        if (!$mother->wasRecentlyCreated) {
+            return;
+        }
+
+        $mother->names()->create([
+            'language' => 'uk',
+            'first_name' => 'Олена',
+            'last_name' => 'Тестова',
+            'second_name' => 'Іванівна',
+            'no_last_name' => false,
+        ]);
+
+        $mother->addresses()->create([
+            'area' => 'М.КИЇВ',
+            'country' => 'UA',
+            'settlement' => 'КИЇВ',
+            'settlement_id' => 'adaa4abf-f530-461c-bcbf-a0ac210d955b',
+            'settlement_type' => 'CITY',
+            'type' => 'RESIDENCE',
+        ]);
     }
 }

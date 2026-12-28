@@ -117,13 +117,17 @@ class EncounterPackageEdit extends EncounterPackageComponent
     #[Computed]
     public function createCompositionFromEncounterUrl(): ?string
     {
-        if (blank($this->encounterUuid)) {
+        if (!$this->isFinished || blank($this->encounterUuid)) {
             return null;
         }
 
         $query = http_build_query(['encounter' => $this->encounterId]);
 
         if ($this->prepersonId !== null) {
+            if (Auth::user()->cannot('createMedicalEvents', $this->patient())) {
+                return null;
+            }
+
             if (Auth::user()->can('createNewborn', Composition::class)) {
                 return route('prepersons.compositions.newborn.create', [
                     legalEntity(),

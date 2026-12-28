@@ -4,20 +4,22 @@ declare(strict_types=1);
 
 namespace App\Dto\Identifier;
 
+use App\Classes\eHealth\Api\Responses\Collections\EhealthIdentifier;
 use App\Dto\CodeableConcept\Model as CodeableConceptModel;
 use App\Dto\Input\FormIdentifier;
+use App\Dto\Transform\Ehealth\DefaultCodingSystem;
 use Symfony\Component\ObjectMapper\Attribute\Map;
+use Symfony\Component\ObjectMapper\Condition\SourceClass;
 
-/**
- * Identifier from the form mapped to database attributes.
- */
-#[Map(source: FormIdentifier::class)]
+#[Map(source: EhealthIdentifier::class, if: new SourceClass(EhealthIdentifier::class))]
+#[Map(source: FormIdentifier::class, if: new SourceClass(FormIdentifier::class))]
 class Model
 {
     #[Map(source: '[value]')]
     public string $value;
 
-    #[Map(source: '[type]', transform: [CodeableConceptModel::class, 'map'])]
+    #[Map(source: '[type]', if: new SourceClass(EhealthIdentifier::class), transform: new DefaultCodingSystem('eHealth/resources'))]
+    #[Map(source: '[type]', if: new SourceClass(FormIdentifier::class), transform: [CodeableConceptModel::class, 'map'])]
     public CodeableConceptModel $type;
 
     /**

@@ -203,6 +203,8 @@ return [
     */
 
     'aliases' => Facade::defaultAliases()->merge([
-        // 'Example' => App\Facades\Example::class,
+        // Polls queued before the Composition upgrade contain both original class names.
+        'App\Jobs\CompositionAsyncProcessing' => App\Jobs\ProcessComposition::class,
+        'App\Models\MedicalEvents\Sql\CompositionOperation' => App\Models\MedicalEvents\Sql\CompositionLink::class,
     ])->toArray(),
 ];

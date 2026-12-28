@@ -11,6 +11,7 @@ use App\Enums\Person\VerificationStatus;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
 use App\Exceptions\EHealth\EHealthValidationException;
+use App\Livewire\Person\Traits\HasPersonSearchFields;
 use App\Models\Person\Person;
 use App\Models\Relations\AuthenticationMethod as AuthenticationMethodModel;
 use App\Rules\AlphaNumericWithSymbols;
@@ -19,8 +20,6 @@ use App\Rules\ExcludeEmptyAddressRegion;
 use App\Rules\InDictionary;
 use App\Rules\NameFields;
 use App\Rules\PhoneNumber;
-use App\Rules\TwoLettersFourToSixDigitsOrComplex;
-use App\Rules\TwoLettersSixDigits;
 use App\Rules\Zip;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -30,6 +29,8 @@ use Illuminate\Validation\ValidationException;
 
 class PersonForm extends BaseForm
 {
+    use HasPersonSearchFields;
+
     public const array EXPIRATION_DATE_REQUIRED_DOCUMENT_TYPES = [
         'NATIONAL_ID',
         'COMPLEMENTARY_PROTECTION_CERTIFICATE',
@@ -40,18 +41,6 @@ class PersonForm extends BaseForm
     ];
     public const string EXPIRATION_DATE_ISSUED_AT_CONDITIONAL_TYPE = 'PERMANENT_RESIDENCE_PERMIT';
     public const string EXPIRATION_DATE_ISSUED_AT_REQUIRED_FROM = '2018-06-01';
-
-    // For search
-    public string $language = 'uk';
-    public string $firstName = '';
-    public string $lastName = '';
-    public bool $noLastName = false;
-    public string $birthDate = '';
-    public string $secondName = '';
-    public string $taxId = '';
-    public string $phoneNumber = '';
-    public string $documentType = '';
-    public string $documentNumber = '';
 
     public array $person = [
         'names' => [
@@ -399,66 +388,6 @@ class PersonForm extends BaseForm
                 : ['nullable', $buildingPattern],
             "person.addresses.$index.zip" => ['nullable', 'string', new Zip()],
         ];
-    }
-
-    /**
-     * Rules for searching a person, where the selected language defines the alphabet allowed in the name fields.
-     *
-     * @return array
-     */
-    public function rulesForSearch(): array
-    {
-        $language = $this->language ?: 'uk';
-        $documentNumberRules = ['nullable', 'required_with:documentType', 'string', 'max:100'];
-        $documentNumberFormatRule = $this->documentNumberFormatRule($this->documentType);
-
-        if ($documentNumberFormatRule !== null) {
-            $documentNumberRules[] = $documentNumberFormatRule;
-        }
-
-        $this->validateSearchWithoutLastName();
-
-        return [
-            'language' => ['required', new InDictionary('LANGUAGE')],
-            'firstName' => ['required', 'string', 'max:255', new NameFields($language)],
-            'lastName' => $this->noLastName
-                ? ['prohibited']
-                : ['nullable', 'string', 'max:255', new NameFields($language)],
-            'noLastName' => ['boolean'],
-            'secondName' => ['nullable', 'string', 'max:255', new NameFields($language)],
-            'birthDate' => ['required', 'date_format:' . config('app.date_format')],
-            'taxId' => ['nullable', 'digits:10'],
-            'phoneNumber' => ['nullable', 'string', 'min:13', 'max:13'],
-            'documentType' => ['nullable', 'required_with:documentNumber', new InDictionary('DOCUMENT_TYPE')],
-            'documentNumber' => $documentNumberRules,
-        ];
-    }
-
-    /**
-     * A search that omits the last name must be narrowed down by either a full document or the tax id.
-     * Searching for a person who has no last name at all is exempt: it sends an empty last_name instead of omitting it.
-     * Skipped until the mandatory fields are filled in, so that their own rules report first.
-     *
-     * @return void
-     * @throws ValidationException
-     */
-    private function validateSearchWithoutLastName(): void
-    {
-        if (blank($this->firstName) || blank($this->birthDate)) {
-            return;
-        }
-
-        if ($this->noLastName || filled($this->lastName) || filled($this->taxId)) {
-            return;
-        }
-
-        if (filled($this->documentType) && filled($this->documentNumber)) {
-            return;
-        }
-
-        throw ValidationException::withMessages([
-            'form.lastName' => __('validation.custom.person.search_without_last_name_requires_document_or_tax_id'),
-        ]);
     }
 
     /**
@@ -943,25 +872,6 @@ class PersonForm extends BaseForm
                 $rules["person.documents.$key.number"][] = $formatRule;
             }
         }
-    }
-
-    /**
-     * Get the number format rule that matches the given document type, or null when the type has no fixed format.
-     *
-     * @param  string  $documentType
-     * @return mixed
-     */
-    private function documentNumberFormatRule(string $documentType): mixed
-    {
-        return match ($documentType) {
-            'PASSPORT', 'REFUGEE_CERTIFICATE', 'COMPLEMENTARY_PROTECTION_CERTIFICATE' => new TwoLettersSixDigits(),
-            'NATIONAL_ID' => 'digits:9',
-            'BIRTH_CERTIFICATE', 'TEMPORARY_PASSPORT', 'CHILD_BIRTH_CERTIFICATE', 'MARRIAGE_CERTIFICATE',
-            'DIVORCE_CERTIFICATE' => new AlphaNumericWithSymbols(),
-            'TEMPORARY_CERTIFICATE' => new TwoLettersFourToSixDigitsOrComplex(),
-            'BIRTH_CERTIFICATE_FOREIGN', 'PERMANENT_RESIDENCE_PERMIT' => 'string',
-            default => null,
-        };
     }
 
     /**

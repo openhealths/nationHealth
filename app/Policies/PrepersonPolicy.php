@@ -198,8 +198,7 @@ class PrepersonPolicy
             return Response::denyWithStatus(404);
         }
 
-        // An inactive preperson, whose death is registered or who was deactivated without medical data, takes no new data
-        if ($preperson->status !== PrepersonStatus::ACTIVE) {
+        if (!$preperson->isActive) {
             return Response::denyWithStatus(404);
         }
 

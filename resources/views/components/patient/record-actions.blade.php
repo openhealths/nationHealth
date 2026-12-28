@@ -1,4 +1,10 @@
-@props(['href' => null])
+@props(['href' => null, 'scrollable' => false, 'hideIfEmpty' => false])
+
+@php
+    if ($hideIfEmpty && !$href && !$slot->hasActualContent()) {
+        return;
+    }
+@endphp
 
 <div
     x-data="{
@@ -42,10 +48,18 @@
         x-cloak
         x-ref="panel"
         x-transition.origin.top.right
-        x-anchor.fixed.bottom-end.offset.4="$refs.button"
+        @if ($scrollable)
+            x-anchor.bottom-end.offset.4="$refs.button"
+        @else
+            x-anchor.fixed.bottom-end.offset.4="$refs.button"
+        @endif
         @click.outside="close($refs.button)"
         :id="$id('record-actions')"
-        class="z-50 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-md dark:border-gray-600 dark:bg-gray-700"
+        @class([
+            'z-50 rounded-md border border-gray-200 bg-white py-1 shadow-md dark:border-gray-600 dark:bg-gray-700',
+            'w-56' => !$scrollable,
+            'w-72 max-h-[calc(50dvh-2rem)] max-w-[calc(100vw-2rem)] overflow-y-auto' => $scrollable,
+        ])
     >
         @if ($href)
             <a

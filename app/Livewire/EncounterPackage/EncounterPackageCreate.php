@@ -55,6 +55,10 @@ class EncounterPackageCreate extends EncounterPackageComponent
 
         $this->initializeComponent();
 
+        if ($preperson !== null) {
+            $this->form->encounter['typeCode'] = 'patient_identity';
+        }
+
         match (request()->query('type')) {
             'discharge' => $this->presetDischarge(),
             'hospitalization_refusal' => $this->presetHospitalizationRefusal(),

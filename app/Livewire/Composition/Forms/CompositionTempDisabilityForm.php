@@ -4,47 +4,23 @@ declare(strict_types=1);
 
 namespace App\Livewire\Composition\Forms;
 
-use App\Core\BaseForm;
-use App\Livewire\Composition\Forms\Concerns\BuildsCompositionPayload;
-use App\Enums\Composition\CompositionRelation;
+use App\Dto\Composition\TempDisability\Form as FormData;
 use App\Enums\Composition\CompositionCategory;
 use App\Enums\Composition\CompositionType;
+use App\Exceptions\MedicalEvents\CompositionGuardException;
+use App\Models\MedicalEvents\Sql\Composition;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 
-class CompositionTempDisabilityForm extends BaseForm
+class CompositionTempDisabilityForm extends BaseCompositionForm
 {
-    use BuildsCompositionPayload;
+    private const string VIOLATION_DICTIONARY = 'COMPOSITION_TREATMENT_VIOLATION';
 
-    /** Fixed — this form only ever produces a МВТН. */
-    public string $type = CompositionType::TEMP_DISABILITY->value;
-
-    /** Code from COMPOSITION_CATEGORIES, limited to the disability categories. */
-    public string $category = '';
-
-    /** Person UUID, or preperson UUID when the patient is unidentified. */
-    public string $subjectUuid = '';
-
-    public bool $isUnidentified = false;
-
-    public string $encounterUuid = '';
-
-    /**
-     * The incapacitated person (section.focus).
-     *
-     * Usually the patient themselves, but they differ when the conclusion is issued for
-     * caring for someone else, which is why it is captured separately.
-     */
-    public string $sectionFocusUuid = '';
-
-    /** Start of the incapacity period, as `d.m.Y` (app date format). */
     public string $eventPeriodStart = '';
 
-    /** End of the incapacity period, as `d.m.Y` (app date format). */
     public string $eventPeriodEnd = '';
-
-    /** Chosen authentication method (INFORM_WITH); may be left unset per TV 3.8.2.4.4. */
-    public ?string $informWithUuid = null;
 
     public bool $isAccident = false;
 
@@ -54,224 +30,311 @@ class CompositionTempDisabilityForm extends BaseForm
 
     public bool $isForceRenew = false;
 
-    /** Code from COMPOSITION_TREATMENT_VIOLATION. */
     public ?string $treatmentViolation = null;
 
     public ?string $treatmentViolationDate = null;
 
-    /** Previous conclusion this one refines or replaces (TV 3.8.2.5.2, 3.8.2.12). */
+    #[Locked]
+    public bool $acknowledgedUnidentifiedErln = false;
+
+    #[Locked]
     public ?string $relatesToTargetUuid = null;
 
-    /** Relation type: 'appends' for continuation, 'replaces' for refinement. */
+    #[Locked]
     public ?string $relatesToCode = null;
 
     /**
-     * @param  array<string, string>  $allowedCategories  Options offered to the user.
-     * @param  list<string>  $allowedTreatmentViolations
+     * @return array<string, string> Categories available for the current patient identity.
      */
-    public function compositionRules(array $allowedCategories = [], array $allowedTreatmentViolations = []): array
+    public function categoryOptions(): array
     {
+        $active = dictionary()->basics()->byName(CompositionCategory::DICTIONARY)->asCodeDescription();
+
+        return collect(CompositionCategory::forType(CompositionType::TEMP_DISABILITY))
+            ->filter(fn(CompositionCategory $category) => $active->has($category->value)
+                && (!$this->isUnidentified || $category->isAllowedForPreperson()))
+            ->mapWithKeys(fn(CompositionCategory $category) => [$category->value => $active->get($category->value)])->all();
+    }
+
+    /**
+     * Offer and accept only active codes when editing a conclusion.
+     *
+     * @return array<string, string>
+     */
+    public function violationOptions(): array
+    {
+        return dictionary()->basics()->byName(self::VIOLATION_DICTIONARY)->asCodeDescription()->all();
+    }
+
+    /**
+     * Keep the wording used when eHealth recorded the conclusion, even for withdrawn codes.
+     */
+    public static function violationLabel(?Composition $record, ?string $formCode = null): string
+    {
+        $code = $record ? $record->treatmentViolation : $formCode;
+        if (blank($code)) {
+            return '-';
+        }
+
+        $label = dictionary()->basics()->descriptionAt(self::VIOLATION_DICTIONARY, $code, $record?->dictionaryTimestamp());
+
+        return filled($label) ? $label : $code;
+    }
+
+    /**
+     * Only sickness for an unidentified patient requires the ERLN warning.
+     */
+    public function needsErlnAcknowledgment(): bool
+    {
+        return $this->isUnidentified && $this->category === CompositionCategory::SICKNESS->value;
+    }
+
+    /**
+     * Use the same restrictions for displaying, clearing and validating extensions.
+     */
+    public function allowsExtension(string $field): bool
+    {
+        return !($field === 'isForeignTreatment' && $this->isUnidentified)
+            && in_array($this->category, config("composition.extensions.$field", []), true);
+    }
+
+    /**
+     * For care categories the patient and the person unable to work must be different.
+     */
+    public function requiresCaregiver(): bool
+    {
+        return CompositionCategory::tryFrom($this->category)?->requiresCaregiver() ?? false;
+    }
+
+    /**
+     * A continuation uses the previous period locally. Only a clarification sends a replacement link.
+     */
+    public function isContinuation(): bool
+    {
+        return $this->relatesToCode === 'appends';
+    }
+
+    /**
+     * Discard values hidden by the new category and require a fresh ERLN acknowledgement.
+     */
+    public function resetCategoryDependentFields(): void
+    {
+        $this->acknowledgedUnidentifiedErln = false;
+        foreach (array_keys(config('composition.extensions')) as $field) {
+            if (!$this->allowsExtension($field)) {
+                $this->$field = $field === 'treatmentViolation' ? null : false;
+            }
+        }
+        if (!$this->treatmentViolation) {
+            $this->treatmentViolationDate = null;
+        }
+        if ($this->category === CompositionCategory::PREGNANCY->value) {
+            $this->eventPeriodEnd = '';
+        }
+    }
+
+    /**
+     * Validate both drafts and submissions. A continuation can report a violation from an earlier period.
+     */
+    public function rules(): array
+    {
+        $format = config('app.date_format');
+
         return [
-            'type' => ['required', Rule::in([CompositionType::TEMP_DISABILITY->value])],
-            'category' => [
-                'required',
-                'string',
-                Rule::in($allowedCategories === []
-                    ? array_map(
-                        static fn (CompositionCategory $category) => $category->value,
-                        CompositionCategory::forType(CompositionType::TEMP_DISABILITY)
-                    )
-                    : array_keys($allowedCategories)),
+            ...parent::rules(),
+            'sectionFocusUuid' => [
+                'required', 'uuid',
+                $this->requiresCaregiver()
+                    ? 'different:subjectUuid' : 'same:subjectUuid',
             ],
-            'subjectUuid' => ['required', 'uuid'],
-            'encounterUuid' => ['required', 'uuid'],
-            'sectionFocusUuid' => ['required', 'uuid'],
-
-            // UI uses the application date format; toPayload preserves the calendar date.
-            'eventPeriodStart' => ['required', 'date_format:'.config('app.date_format')],
-            'eventPeriodEnd' => [
-                'required',
-                'date_format:'.config('app.date_format'),
-                'after_or_equal:eventPeriodStart',
-            ],
-
-            'informWithUuid' => ['nullable', 'uuid'],
-            'isAccident' => ['boolean'],
-            'isIntoxicated' => ['boolean'],
-            'isForeignTreatment' => ['boolean'],
-            'isForceRenew' => ['boolean'],
-            'treatmentViolation' => array_filter([
-                'nullable',
-                'string',
-                $allowedTreatmentViolations === [] ? null : Rule::in($allowedTreatmentViolations),
-            ]),
-
-            // TV 3.8.2.5.3 ties the violation date to the incapacity period it falls in;
-            // eHealth rule 1172 also rejects dates after "now".
+            'category' => ['required', Rule::in(array_keys($this->categoryOptions()))],
+            'eventPeriodStart' => ['required', 'date_format:' . $format],
+            'eventPeriodEnd' => ['required', 'date_format:' . $format, 'after_or_equal:eventPeriodStart'],
+            'isAccident' => [$this->allowsExtension('isAccident') ? 'boolean' : 'declined'],
+            'isIntoxicated' => [$this->allowsExtension('isIntoxicated') ? 'boolean' : 'declined'],
+            'isForeignTreatment' => [$this->allowsExtension('isForeignTreatment') ? 'boolean' : 'declined'],
+            'isForceRenew' => [$this->allowsExtension('isForceRenew') ? 'boolean' : 'declined'],
+            'treatmentViolation' => ['nullable', 'string', Rule::prohibitedIf(!$this->allowsExtension('treatmentViolation')), Rule::in(array_keys($this->violationOptions()))],
             'treatmentViolationDate' => [
-                'nullable',
-                'required_with:treatmentViolation',
-                'date_format:'.config('app.date_format'),
-                'after_or_equal:eventPeriodStart',
-                'before_or_equal:'.now()->format(config('app.date_format')),
+                'exclude_without:treatmentViolation', 'required', 'date_format:' . $format,
+                Rule::when(!$this->isContinuation() || $this->isForceRenew, 'after_or_equal:eventPeriodStart'),
+                'before_or_equal:eventPeriodEnd', 'before_or_equal:today',
             ],
-            'relatesToTargetUuid' => ['nullable', 'uuid'],
-            'relatesToCode' => ['nullable', Rule::enum(CompositionRelation::class)],
+            'relatesToTargetUuid' => ['nullable', 'required_with:relatesToCode', 'uuid'],
+            'relatesToCode' => ['nullable', 'required_with:relatesToTargetUuid', Rule::in(['appends', 'replaces'])],
+            'acknowledgedUnidentifiedErln' => $this->needsErlnAcknowledgment() ? ['accepted'] : ['boolean'],
         ];
     }
 
-    protected function rules(): array
+    /**
+     * Leave the pregnancy end date for the clinician to choose from the permitted durations.
+     */
+    public function applyDefaultPeriodDates(): void
     {
-        return $this->compositionRules();
+        $this->eventPeriodStart = $this->eventPeriodStart ?: now()->format(config('app.date_format'));
+
+        if (!$this->eventPeriodEnd && $this->category !== CompositionCategory::PREGNANCY->value) {
+            $this->eventPeriodEnd = $this->eventPeriodStart;
+        }
     }
 
     /**
-     * Build the unsigned createComposition request.
-     *
-     * @return array<string, mixed>
+     * Wait for a complete start date before displaying pregnancy options or a configuration error.
      */
-    public function toPayload(string $authorEmployeeUuid): array
+    public function hasPregnancyStart(): bool
     {
-        $subjectResource = $this->isUnidentified ? 'preperson' : 'person';
+        return $this->category === CompositionCategory::PREGNANCY->value
+            && CarbonImmutable::canBeCreatedFromFormat($this->eventPeriodStart, config('app.date_format'));
+    }
 
-        $payload = $this->base([
-            'type' => CompositionType::TEMP_DISABILITY,
-            'category' => $this->category,
-            'subjectUuid' => $this->subjectUuid,
-            'subjectResource' => $subjectResource,
-            'encounterUuid' => $this->encounterUuid,
-            'authorEmployeeUuid' => $authorEmployeeUuid,
-            'focusUuid' => $this->sectionFocusUuid,
-            'focusResource' => $subjectResource,
-            'periodStart' => $this->startOfDay($this->eventPeriodStart),
-            'periodEnd' => $this->endOfDay($this->eventPeriodEnd),
-        ]);
+    /**
+     * Count the first day in the configured duration (TV 3.8.2.5.4).
+     *
+     * @return array<int, string> End dates keyed by duration in days.
+     */
+    public function allowedPregnancyEndDates(): array
+    {
+        if (!$this->hasPregnancyStart()) {
+            return [];
+        }
 
-        $extensions = $this->informWith($this->informWithUuid ?? null);
+        $setting = $this->isContinuation() ? 'appended' : 'new';
+        $format = config('app.date_format');
+        $start = $this->periodDate($this->eventPeriodStart);
 
-        foreach ([
-            'IS_ACCIDENT' => $this->isAccident ?? false,
-            'IS_INTOXICATED' => $this->isIntoxicated ?? false,
-            'IS_FOREIGN_TREATMENT' => $this->isForeignTreatment ?? false,
-            'IS_FORCE_RENEW' => $this->isForceRenew ?? false,
-        ] as $code => $isSet) {
-            if ($isSet) {
-                $extensions[] = ['valueCode' => $code, 'valueBoolean' => true];
+        return collect(config("composition.pregnancy.$setting"))
+            ->filter(fn($days) => filter_var($days, FILTER_VALIDATE_INT) && $days > 0)
+            ->sort()->mapWithKeys(fn($days) => [$days => $start->addDays($days - 1)->format($format)])->all();
+    }
+
+    /**
+     * Check issuance limits after form validation, only when submitting to eHealth.
+     *
+     * @throws CompositionGuardException
+     */
+    public function assertPeriodAllowed(): void
+    {
+        $start = $this->periodDate($this->eventPeriodStart);
+        $end = $this->periodDate($this->eventPeriodEnd);
+        $today = CarbonImmutable::today();
+        $pregnancy = $this->category === CompositionCategory::PREGNANCY->value;
+        if (!$pregnancy && $start->gt($today)) {
+            throw new CompositionGuardException(__('compositions.errors.future_period'));
+        }
+
+        $delay = config("composition.start_days.$this->category", config('composition.start_days.default'));
+        $limit = config("composition.single_days.$this->category", config('composition.single_days.default'));
+        if ($this->relatesToCode !== 'replaces' && !$this->isForeignTreatment && !$this->isForceRenew
+            && ($start->lt($today->subDays($delay)) || $end->gte($start->addDays($limit)))) {
+            throw new CompositionGuardException(__('compositions.errors.period_restricted', compact('delay', 'limit')));
+        }
+
+        if (!$pregnancy) {
+            return;
+        }
+        if ($start->gt($today) !== $this->isContinuation()) {
+            throw new CompositionGuardException(__('compositions.errors.pregnancy_start'));
+        }
+        $dates = $this->allowedPregnancyEndDates();
+        if (!$dates) {
+            throw new CompositionGuardException(__('compositions.errors.pregnancy_periods_unavailable'));
+        }
+        if (!in_array($this->eventPeriodEnd, $dates, true)) {
+            throw new CompositionGuardException(__('compositions.errors.pregnancy_period_not_allowed', ['periods' => implode(', ', $dates)]));
+        }
+    }
+
+    /**
+     * Overlaps can shorten a case. A gap or forced renewal starts a new case.
+     *
+     * @throws CompositionGuardException
+     */
+    public function assertContinuationAllowed(string $caseStart, string $previousEnd): void
+    {
+        $start = $this->periodDate($this->eventPeriodStart);
+        $nextDay = $this->periodDate($previousEnd)->addDay();
+        if ($this->category === CompositionCategory::PREGNANCY->value && !$start->isSameDay($nextDay)) {
+            throw new CompositionGuardException(__('compositions.errors.pregnancy_start'));
+        }
+        if (!$this->isForceRenew && $start->lte($nextDay)) {
+            $limit = config("composition.case_days.$this->category", config('composition.case_days.default'));
+            $first = $this->periodDate($caseStart);
+            if ($this->periodDate($this->eventPeriodEnd)->gte($first->addDays($limit))) {
+                throw new CompositionGuardException(__('compositions.errors.case_limit', compact('limit')));
             }
+            $start = $start->min($first);
         }
-
-        if (!empty($this->treatmentViolation)) {
-            $extensions[] = [
-                'valueCode' => 'TREATMENT_VIOLATION',
-                'valueString' => $this->treatmentViolation,
-            ];
-
-            if (!empty($this->treatmentViolationDate)) {
-                $extensions[] = [
-                    'valueCode' => 'TREATMENT_VIOLATION_DATE',
-                    'valueDate' => $this->date($this->treatmentViolationDate),
-                ];
-            }
+        if ($this->treatmentViolation && $this->periodDate($this->treatmentViolationDate)->lt($start)) {
+            throw new CompositionGuardException(__('compositions.errors.violation_before_case'));
         }
-
-        $payload['extension'] = $extensions;
-
-        if (!empty($this->relatesToTargetUuid)) {
-            $payload['relatesTo'] = [
-                'code' => $this->relatesToCode ?? CompositionRelation::REPLACES->value,
-                'targetIdentifier' => $this->resourceIdentifier('composition', $this->relatesToTargetUuid),
-            ];
-        }
-
-        return $payload;
     }
 
     /**
-     * Carry period and flags over from the conclusion being refined (TV 3.8.2.13).
+     * A clarification preserves the case findings. The clinician chooses force renewal separately.
      *
-     * Reads a stored getComposition response, where the period lives inside the `event`
-     * list and extensions are a flat list of `{valueCode, value<Type>}` pairs.
-     *
-     * @param  array<string, mixed>  $previous
+     * @throws CompositionGuardException
      */
-    public function prefillFromPrevious(array $previous): void
+    public function assertClarificationAllowed(FormData $expected): void
     {
-        $previousFocusUuid = data_get($previous, 'section.focus.value');
-        if (is_string($previousFocusUuid) && $previousFocusUuid !== '') {
-            // Keep the care recipient; a clarified patient's own UUID follows their identification.
-            $this->sectionFocusUuid = $previousFocusUuid === data_get($previous, 'subject.value') && $this->subjectUuid !== ''
-                ? $this->subjectUuid
-                : $previousFocusUuid;
+        if ($this->eventPeriodStart !== $expected->eventPeriodStart
+            || $this->eventPeriodEnd !== $expected->eventPeriodEnd
+            || $this->isAccident !== $expected->isAccident
+            || $this->isIntoxicated !== $expected->isIntoxicated
+            || $this->isForeignTreatment !== $expected->isForeignTreatment
+            || $this->treatmentViolation !== $expected->treatmentViolation
+            || $this->treatmentViolationDate !== $expected->treatmentViolationDate) {
+            throw new CompositionGuardException(__('compositions.errors.related_not_clarifiable'));
         }
-        $this->eventPeriodStart = $this->asDate(data_get($previous, 'event.0.period.start'));
-        $this->eventPeriodEnd = $this->asDate(data_get($previous, 'event.0.period.end'));
-
-        $extensions = collect(data_get($previous, 'extension', []))
-            ->filter(static fn ($extension) => is_array($extension) && isset($extension['valueCode']))
-            ->mapWithKeys(static fn (array $extension) => [
-                $extension['valueCode'] => $extension['valueBoolean']
-                    ?? $extension['valueString']
-                    ?? $extension['valueDate']
-                    ?? $extension['valueUuid']
-                    ?? null,
-            ]);
-
-        $this->isAccident = (bool) $extensions->get('IS_ACCIDENT', false);
-        $this->isIntoxicated = (bool) $extensions->get('IS_INTOXICATED', false);
-        $this->isForeignTreatment = (bool) $extensions->get('IS_FOREIGN_TREATMENT', false);
-        $this->isForceRenew = (bool) $extensions->get('IS_FORCE_RENEW', false);
-        $this->treatmentViolation = $extensions->get('TREATMENT_VIOLATION');
-        $this->treatmentViolationDate = $this->asDate($extensions->get('TREATMENT_VIOLATION_DATE')) ?: null;
-        $this->informWithUuid = $extensions->get('INFORM_WITH');
-
-        $this->relatesToTargetUuid = data_get($previous, 'identifier.value');
-        $this->relatesToCode = CompositionRelation::REPLACES->value;
     }
 
     /**
-     * Continue a previous disability case: start the day after it ended (TV 3.8.2.5.4).
+     * Use the same case period, findings and first violation for prefill and submission checks.
+     * The last conclusion supplies the replacement target and end date.
      *
-     * Flags and the relation are inherited; the end date is left empty so the author
-     * picks a fresh allowed period rather than silently extending the old one.
-     *
-     * @param  array<string, mixed>  $previous
+     * @param  Collection<int, FormData>  $case  Oldest document first.
      */
-    public function prefillForContinuation(array $previous): void
+    public function clarificationValues(Collection $case): FormData
     {
-        $this->prefillFromPrevious($previous);
+        $expected = clone $case->last();
+        $expected->eventPeriodStart = $case->first()->eventPeriodStart;
+        $expected->isAccident = $case->contains('isAccident', true);
+        $expected->isIntoxicated = $case->contains('isIntoxicated', true);
+        $expected->isForeignTreatment = false;
+        $expected->isForceRenew = false;
+        $violation = $case->first(fn(FormData $item) => filled($item->treatmentViolation));
+        $expected->treatmentViolation = $violation?->treatmentViolation;
+        $expected->treatmentViolationDate = $violation?->treatmentViolationDate;
 
-        $ended = $this->asDate(data_get($previous, 'event.0.period.end'));
-        $this->eventPeriodStart = $ended
-            ? CarbonImmutable::parse($ended)->addDay()->format(config('app.date_format'))
-            : '';
-        $this->eventPeriodEnd = '';
-        $this->treatmentViolation = null;
-        $this->treatmentViolationDate = null;
-        $this->relatesToCode = CompositionRelation::APPENDS->value;
+        return $expected;
     }
 
-    public function resetCompositionFields(): void
+    /**
+     * A continuation starts a new period. A clarification preserves the previous case findings.
+     */
+    public function prefill(FormData $previous, bool $continue): void
     {
-        $this->category = '';
-        $this->subjectUuid = '';
-        $this->isUnidentified = false;
-        $this->encounterUuid = '';
-        $this->sectionFocusUuid = '';
-        $this->eventPeriodStart = '';
-        $this->eventPeriodEnd = '';
-        $this->informWithUuid = null;
-        $this->isAccident = false;
-        $this->isIntoxicated = false;
-        $this->isForeignTreatment = false;
-        $this->isForceRenew = false;
-        $this->treatmentViolation = null;
-        $this->treatmentViolationDate = null;
-        $this->relatesToTargetUuid = null;
-        $this->relatesToCode = null;
+        $this->fill($previous);
+        $this->sectionFocusUuid = $this->requiresCaregiver()
+            ? $previous->sectionFocusUuid : $this->subjectUuid;
+        $this->relatesToCode = 'replaces';
+
+        if ($continue) {
+            $this->relatesToCode = 'appends';
+            $this->isForceRenew = false;
+            $this->eventPeriodStart = $previous->eventPeriodEnd
+                ? $this->periodDate($previous->eventPeriodEnd)->addDay()->format(config('app.date_format'))
+                : '';
+            $this->eventPeriodEnd = '';
+            $this->treatmentViolation = null;
+            $this->treatmentViolationDate = null;
+        }
     }
 
-    private function asDate(mixed $value): string
+    /**
+     * Reset the time to midnight so a period starting today never compares as a future date.
+     */
+    private function periodDate(string $date): CarbonImmutable
     {
-        return $value ? convertToAppDateFormat((string) $value) : '';
+        return CarbonImmutable::createFromFormat('!' . config('app.date_format'), $date);
     }
 }

@@ -17,7 +17,7 @@ return new class extends Migration
 
         Schema::create('compositions', static function (Blueprint $table): void {
             $table->id();
-            $table->uuid()->unique();
+            $table->uuid()->nullable()->unique();
 
             $table->unsignedBigInteger('person_id')->nullable()->index();
             $table->unsignedBigInteger('preperson_id')->nullable()->index();
@@ -35,10 +35,8 @@ return new class extends Migration
             $table->foreignId('section_focus_id')->nullable()->constrained('identifiers');
             $table->foreignId('episode_of_care_id')->nullable()->constrained('identifiers');
 
-            $table->string('relates_to_code')->nullable();
-            $table->foreignId('relates_to_target_id')->nullable()->constrained('identifiers');
-
             $table->uuid('inform_with_uuid')->nullable();
+            $table->text('erln_disability_ticket')->nullable();
             $table->boolean('is_accident')->nullable();
             $table->boolean('is_intoxicated')->nullable();
             $table->boolean('is_foreign_treatment')->nullable();
@@ -48,9 +46,10 @@ return new class extends Migration
             $table->date('newborn_birth_date')->nullable();
             $table->string('newborn_sex')->nullable();
 
-            $table->timestampTz('ehealth_inserted_at')->nullable();
-            $table->timestampTz('ehealth_updated_at')->nullable();
+            $table->timestampTz('ehealth_inserted_at', 6)->nullable();
+            $table->timestampTz('synced_at', 6)->nullable();
             $table->timestamps();
+            $table->unsignedInteger('draft_revision')->default(0);
 
             // Patient tables can arrive later on a from-scratch install.
             if (Schema::hasTable('persons')) {

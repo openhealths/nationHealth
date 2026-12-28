@@ -1,0 +1,84 @@
+/* The preview uses an A4 content width. The printer supplies the actual paper margins. */
+html {
+    width: 190mm;
+    box-sizing: border-box;
+}
+
+@media print {
+    html {
+        width: auto;
+    }
+}
+
+.container {
+    width: auto;
+    position: relative;
+    display: flow-root;
+}
+
+.container > .diia {
+    position: absolute;
+    inset-inline: 0;
+    top: 15px;
+    margin-inline: auto;
+}
+
+.table-about,
+.table-about tbody {
+    display: block;
+    width: 100%;
+}
+
+.table-about tr {
+    display: grid;
+    grid-template-columns: 38% 1fr;
+    break-inside: avoid;
+    border-bottom: 1px solid #ddd;
+}
+
+.table-about tr:not(:has(td, th)) {
+    display: none;
+}
+
+.table-about tr > td {
+    min-width: 0;
+    padding: 2mm 3mm;
+    font-size: 11pt;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.table-about tr:has(h1) {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    break-after: avoid;
+}
+
+.table-about tr:has(h2) {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding: 4mm 0;
+    break-after: avoid;
+}
+
+.table-about tr:has(h2) > td,
+.table-about h2 {
+    padding: 0;
+}
+
+.table-about h2 {
+    font-size: 13pt;
+}
+
+.table-about .bar {
+    display: block;
+}
+
+.comments {
+    font-size: 10pt;
+    line-height: 1.4;
+}
+
+.diiaqr {
+    margin-left: 4mm;
+}

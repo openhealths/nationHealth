@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Dto\Transform;
 
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 
 /**
  * Date and time the user enters in the application timezone.
@@ -13,6 +14,21 @@ use Carbon\CarbonImmutable;
 
 class LocalDateTime
 {
+    public static function toDate(string $date): string
+    {
+        return CarbonImmutable::createFromFormat(config('app.date_format'), $date)->toDateString();
+    }
+
+    public static function toFormDate(?DateTimeInterface $date): ?string
+    {
+        return $date?->format(config('app.date_format'));
+    }
+
+    public static function utcTimestamp(?string $date): ?string
+    {
+        return $date === null ? null : CarbonImmutable::parse($date, 'UTC')->utc()->format('Y-m-d H:i:s.u');
+    }
+
     /**
      * Date and time entered in the application timezone as an ISO 8601 date-time in UTC.
      *

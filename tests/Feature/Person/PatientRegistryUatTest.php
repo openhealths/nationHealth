@@ -6,13 +6,13 @@ namespace Tests\Feature\Person;
 
 use App\Livewire\Person\Records\PatientCompositions;
 use App\Models\MedicalEvents\Sql\Composition;
-use App\Repositories\MedicalEvents\Repository;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Feature\Composition\CompositionTestFixtures;
+use Tests\Feature\Composition\StoresCompositionDocuments;
 use Tests\Feature\Composition\UsesCompositionDictionaries;
 use Tests\TestCase;
 
@@ -22,6 +22,7 @@ class PatientRegistryUatTest extends TestCase
     use DatabaseTransactions {
         beginDatabaseTransaction as beginIsolatedTransaction;
     }
+    use StoresCompositionDocuments;
     use UsesCompositionDictionaries;
 
     public function beginDatabaseTransaction(): void
@@ -41,7 +42,7 @@ class PatientRegistryUatTest extends TestCase
     public function test_composition_registry_has_translated_controls_and_explicit_sync(): void
     {
         ['person' => $person, 'employee' => $employee, 'legalEntity' => $legalEntity] = $this->compositionFixture();
-        Repository::composition()->store($this->compositionRow($person->uuid, $employee->uuid, $legalEntity->uuid), $person);
+        $this->storeDocument($this->compositionRow($person->uuid, $employee->uuid, $legalEntity->uuid), $person);
 
         Livewire::test(PatientCompositions::class, ['legalEntity' => $legalEntity, 'personId' => $person->id])
             ->assertOk()
