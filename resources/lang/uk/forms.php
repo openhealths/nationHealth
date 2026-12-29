@@ -49,6 +49,7 @@ return [
     'create' => 'Створити',
     'create_locally' => 'Створити локально',
     'update' => 'Оновити',
+    'check_status' => 'Перевірити статус',
     'description' => 'Опис',
     'field_empty' => 'Це поле не має бути пустим',
     'information' => 'Інформація',

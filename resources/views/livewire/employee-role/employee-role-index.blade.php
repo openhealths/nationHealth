@@ -1,6 +1,5 @@
 @use('App\Dto\Transform\LocalDateTime')
 @use('App\Enums\EmployeeRole\Status')
-@use('App\Enums\JobStatus')
 @use('App\Models\EmployeeRole')
 
 {{-- One deactivation dialog serves every row: a row opens it with its role id and label --}}
@@ -19,7 +18,9 @@
                 <x-buttons.sync
                     wire:click="sync"
                     :disabled="$this->isSync"
-                    :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                    :retry="$this->isSyncResumable"
+                    :entities="$this->pendingSyncEntities"
+                    :remote="$isEHealthSearch"
                 />
             @endcan
         </div>

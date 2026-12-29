@@ -12,7 +12,9 @@ use App\Models\Contracts\Contract;
 use App\Models\LegalEntity;
 use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
+use App\Traits\BatchLegalEntityQueries;
 use App\Traits\FormTrait;
+use App\Traits\WatchesEntitySync;
 use Auth;
 use Illuminate\Bus\Batch;
 use Illuminate\Support\Facades\Bus;
@@ -24,8 +26,13 @@ use Log;
 
 class ContractIndex extends Component
 {
+    use BatchLegalEntityQueries;
     use FormTrait;
+    use WatchesEntitySync;
     use WithPagination;
+
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_CONTRACT;
+    protected const string SYNC_MODEL = Contract::class;
 
     public array $typeFilter = [];
     public array $statusFilter = [];
@@ -59,9 +66,10 @@ class ContractIndex extends Component
 
     public function sync(): void
     {
+        $this->authorize('sync', Contract::class);
         $currentLegalEntity = legalEntity();
 
-        if ($currentLegalEntity->getEntityStatus(LegalEntity::ENTITY_CONTRACT) === JobStatus::PROCESSING) {
+        if ($this->isSync()) {
             Session::flash('error', 'Синхронізація вже триває.');
 
             return;
@@ -88,7 +96,7 @@ class ContractIndex extends Component
 
                 $user->notify(new SyncNotification('contract', 'started'));
 
-                Bus::batch([
+                $batch = Bus::batch([
                     new ContractSync(
                         legalEntity: $currentLegalEntity,
                         page: 2,
@@ -106,10 +114,9 @@ class ContractIndex extends Component
                         $user->notify(new SyncNotification('contract', 'failed'));
                     })
                     ->onQueue('sync')
-                    ->name('Contract Hybrid Sync')
-                    ->dispatch();
+                    ->name('Contract Hybrid Sync');
 
-                $currentLegalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_CONTRACT);
+                $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
             } else {
                 $this->dispatch('flashMessage', ['message' => 'Синхронізацію контрактів успішно виконано', 'type' => 'success']);
 

@@ -53,12 +53,7 @@ abstract class EHealthJob implements ShouldQueue
 
     protected const array ERR_TO_RETRY = [401, 403, 429];
 
-    /**
-     * Authentication token for EHealth API requests
-     *
-     * @var string
-     */
-    protected string $token = '';
+    private const int MAX_REPLACEMENTS = 3;
 
     /**
      * The user associated with the job, if has an active session
@@ -80,6 +75,16 @@ abstract class EHealthJob implements ShouldQueue
      * @var int
      */
     public int $timeout = 60;
+
+    // Laravel reads this timestamp before calling retryUntil() on a replacement job.
+    public ?int $retryUntil = null;
+
+    /**
+     * Authentication token for EHealth API requests
+     *
+     * @var string
+     */
+    protected string $token = '';
 
     /**
      * Amount of time (in seconds) to wait before retrying the job if it fails.
@@ -168,9 +173,7 @@ abstract class EHealthJob implements ShouldQueue
         if ($response?->isNotLast()) {
             $this->workerProgress('Scheduling next page: ' . ($this->page + 1));
 
-            $this->batch()
-                ?->add(new static(legalEntity: $this->legalEntity, page: $this->page + 1, isFirstLogin: $this->isFirstLogin, nextEntity: $this->nextEntity, standalone: $this->standalone)
-                    ->delay(now()->addSeconds(self::RATE_LIMIT_DELAY)));
+            $this->batch()?->add($this->nextPageJob()->delay(now()->addSeconds(self::RATE_LIMIT_DELAY)));
 
             return;
         }
@@ -182,7 +185,7 @@ abstract class EHealthJob implements ShouldQueue
             $syncEntity = $this->batch()->options['sync_entity'] ?? null;
 
             if (
-                $syncEntity !== static::ENTITY
+                $this->syncStatusOwner($syncEntity) !== static::ENTITY
                 && ($nextJob::BATCH_NAME === CompleteSync::BATCH_NAME || $nextJob::ENTITY !== static::ENTITY)
             ) {
                 $this->setEntityStatus(JobStatus::COMPLETED);
@@ -212,17 +215,17 @@ abstract class EHealthJob implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         // An exhausted job may fail before handle() or middleware(), including jobs queued before this fix.
-        $this->isFirstLogin = $this->isFirstLogin || ($this->batch()?->options['sync_entity'] ?? null) === '';
-
-        // It is need because if job is failed the middleware doesn't called
-        $olduser = $this->user ?? ($this->batch()->options['user'] ?? null);
+        $batch = $this->batch();
+        $options = $batch?->options ?? [];
+        $this->isFirstLogin = $this->isFirstLogin || ($options['sync_entity'] ?? null) === '';
+        $olduser = $this->user ?? $options['user'] ?? null;
         $blocked = $exception instanceof EHealthResponseException && $exception->isCloudflareBlock();
 
         Log::channel('e_health_errors')->error('Sync job failed: ', [
-            'EXCEPTION' => $exception::class,
-            'message' => $exception->getMessage(),
+            'EXCEPTION' => $exception ? $exception::class : null,
+            'message' => $exception?->getMessage(),
             'attempts' => $this->attempts(),
-            'batch_id' => $this->batch()?->id,
+            'batch_id' => $batch?->id,
             'batch_name' => static::BATCH_NAME,
             'user_id' => $olduser?->id,
             ...($blocked ? $exception->responseLogContext() : []),
@@ -230,101 +233,133 @@ abstract class EHealthJob implements ShouldQueue
 
         // Changing the user cannot resolve a Cloudflare block.
         if ($blocked) {
-            $this->setEntityStatus(JobStatus::PAUSED);
             $this->workerProgress('Paused due to Cloudflare block');
-
-            $olduser?->notify(new SyncNotification('legal_entity', 'paused', $exception->getMessage()));
+            $this->handleTerminalFailure(JobStatus::PAUSED, $olduser, $exception->getMessage());
 
             return;
         }
 
         // Set entity status based on error code
-        if (!in_array($exception->getCode(), static::ERR_TO_RETRY, true)) {
-            $this->setEntityStatus(JobStatus::FAILED);
-
+        if (!in_array($exception?->getCode(), static::ERR_TO_RETRY, true)) {
             $this->workerProgress('Failed');
-
-            $olduser?->notify(new SyncNotification('legal_entity', 'failed'));
+            $this->handleTerminalFailure(JobStatus::FAILED, $olduser);
 
             return;
         }
 
-        // A revoked token (401) does not spoil the same user's new login, unlike 403 or 429 that follow the user
-        $revokedToken = $exception->getCode() === 401 ? $this->getBatchToken() : null;
+        $replacements = $options['replacement_count'] ?? 0;
+        if (!$batch || !$olduser || $replacements >= self::MAX_REPLACEMENTS) {
+            $this->handleTerminalFailure(JobStatus::PAUSED, $olduser);
 
-        // Hashes of the tokens rejected along the retry chain, so the A -> B -> A loop of rejected tokens is impossible
-        $rejectedTokenHashes = $this->batch()?->options['rejected_tokens'] ?? [];
-
-        if ($revokedToken !== null) {
-            $rejectedTokenHashes[] = hash('sha256', $revokedToken);
+            return;
         }
 
-        $rejectedTokenHashes = array_values(array_unique($rejectedTokenHashes));
+        // A new login can fix a 401. A 403 or 429 rules out the same party for this retry chain.
+        $token = $this->getBatchToken();
+        $revokedToken = $exception->getCode() === 401 ? $token : null;
+        $rejectedTokenHashes = $options['rejected_tokens'] ?? [];
+        $rejectedParties = $options['rejected_parties'] ?? [];
+        if ($token !== null) {
+            $rejectedTokenHashes[] = hash('sha256', $token);
+        }
+        if ($exception->getCode() !== 401 && $olduser->party_id !== null) {
+            $rejectedParties[] = $olduser->party_id;
+        }
 
-        $this->user = $this->getUserWithActiveSession($olduser, $revokedToken, $rejectedTokenHashes);
+        $this->user = $this->getUserWithActiveSession($olduser, $revokedToken, $rejectedTokenHashes, $rejectedParties);
 
         $this->workerProgress($this->user ? "Retrying with new user" : "No user found for retrying");
 
-        if ($this->user) {
-            $this->token = $this->getToken();
+        if (!$this->user) {
+            $this->handleTerminalFailure(JobStatus::PAUSED, $olduser);
 
-            $reflection = new ReflectionClass(static::class);
-
-            $args = [];
-
-            // Use reflection to get the constructor parameters of the current job class
-            // This need due to some of job's params doesn't exist in all job classes,
-            // so we need to dynamically determine which parameters to pass when creating a new instance of the job for retry
-            foreach ($reflection->getConstructor()?->getParameters() ?? [] as $param) {
-                $name = $param->getName();
-
-                if (property_exists($this, $name)) {
-                    $args[$name] = $this->{$name};
-                }
-            }
-
-            $retryJob = new static(...$args);
-
-            $failedJobUuids = $this->batch()?->failedJobIds ?? [];
-            $failedBatchId = $this->batch()?->id;
-
-            // For first login jobs, prefix the retry batch name with "FirstLoginSync_". For others, just use "retry_"
-            $retryName = ($this->isFirstLogin ? self::BATCH_NAME . '_' : '') . 'retry_' . static::BATCH_NAME;
-
-            $this->workerProgress('Scheduling retry');
-
-            Bus::batch([$retryJob])
-                ->name(name: $retryName)
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($this->token)) // Passing the same token to the next job
-                ->withOption('user', $this->user)
-                ->withOption('rejected_tokens', $rejectedTokenHashes)
-                ->withOption('sync_entity', $this->batch()?->options['sync_entity'] ?? null)
-                ->withOption('query', $this->batch()?->options['query'] ?? null)
-                ->withOption('patient_uuid', $this->batch()?->options['patient_uuid'] ?? null)
-                ->withOption('person_id', $this->batch()?->options['person_id'] ?? null)
-                ->withOption('preperson_id', $this->batch()?->options['preperson_id'] ?? null)
-                ->withOption('has_patient_access', $this->batch()?->options['has_patient_access'] ?? false)
-                ->onQueue('sync')
-                ->finally(function (Batch $batch) use ($failedJobUuids) {
-                    if (!empty($failedJobUuids)) {
-                        // Clean up failed jobs from previous batch to avoid clutter
-                        DB::table('failed_jobs')->whereIn('uuid', $failedJobUuids)->delete();
-
-                        Log::debug('Cleaned up failed jobs', ['count' => \count($failedJobUuids)]);
-                    }
-                })->dispatch();
-
-            app(BatchRepository::class)->delete($failedBatchId);
-        } else {
-            $this->setEntityStatus(JobStatus::PAUSED);
-
-            $this->workerProgress('Paused');
-
-            // Notifications should be last in the failed() method beacuse it stopped job working
-            // TODO: find out why notification stopped job's working
-            $olduser->notify(new SyncNotification('legal_entity', 'paused'));
+            return;
         }
+
+        try {
+            $this->dispatchReplacement($batch, $rejectedTokenHashes, $rejectedParties);
+        } catch (Throwable $failure) {
+            // The failed job has no retries left. Keep the original batch available for recovery.
+            $this->handleTerminalFailure(JobStatus::PAUSED, $olduser);
+            report($failure);
+
+            return;
+        }
+
+        app(BatchRepository::class)->delete($batch->id);
+    }
+
+    protected function dispatchReplacement(Batch $batch, array $rejectedTokenHashes, array $rejectedParties): void
+    {
+        // Each job has its own constructor. Rebuild it without carrying over queue or middleware state.
+        $args = [];
+        foreach ((new ReflectionClass(static::class))->getConstructor()->getParameters() as $param) {
+            $name = $param->getName();
+            if (property_exists($this, $name)) {
+                $args[$name] = $this->{$name};
+            }
+        }
+
+        $retryJob = new static(...$args);
+        $retryJob->retryUntil = $this->job?->retryUntil();
+        $failedJobUuids = $batch->failedJobIds;
+        $options = $batch->options;
+        $retryName = ($this->isFirstLogin ? self::BATCH_NAME . '_' : '') . 'retry_' . static::BATCH_NAME;
+
+        $this->workerProgress('Scheduling retry');
+        $replacement = Bus::batch([$retryJob])
+            ->name($retryName)
+            ->withOption('legal_entity_id', $this->legalEntity->id)
+            ->withOption('token', Crypt::encryptString($this->getToken()))
+            ->withOption('user', $this->user)
+            ->withOption('rejected_tokens', $rejectedTokenHashes)
+            ->withOption('rejected_parties', $rejectedParties)
+            ->withOption('replacement_count', ($options['replacement_count'] ?? 0) + 1)
+            ->withOption('sync_entity', $options['sync_entity'] ?? null)
+            ->withOption('sync_channel', $options['sync_channel'] ?? null)
+            ->withOption('query', $options['query'] ?? null)
+            ->withOption('patient_uuid', $options['patient_uuid'] ?? null)
+            ->withOption('person_id', $options['person_id'] ?? null)
+            ->withOption('preperson_id', $options['preperson_id'] ?? null)
+            ->withOption('has_patient_access', $options['has_patient_access'] ?? false)
+            ->onQueue('sync')
+            ->finally(static function (Batch $batch) use ($failedJobUuids) {
+                if (!empty($failedJobUuids)) {
+                    DB::table('failed_jobs')->whereIn('uuid', $failedJobUuids)->delete();
+                    Log::debug('Cleaned up failed jobs', ['count' => \count($failedJobUuids)]);
+                }
+            });
+
+        $this->configurePatientSyncNotifications($replacement, $options['patient_notification'] ?? null);
+        $replacement->dispatch();
+    }
+
+    protected function handleTerminalFailure(JobStatus $status, ?User $user, ?string $message = null): void
+    {
+        $this->setEntityStatus($status);
+
+        $options = $this->batch()?->options ?? [];
+        $notification = $options['patient_notification'] ?? null;
+        if ($notification !== null) {
+            User::find($notification['user_id'])?->notify(new SyncNotification($notification['type'], strtolower($status->value), $message));
+
+            return;
+        }
+
+        // The generic failure message also covers standalone requests with no sync to broadcast.
+        $entity = $this->isFirstLogin ? 'legal_entity' : ($options['sync_entity'] ?? static::ENTITY);
+        $user?->notify(new SyncNotification('legal_entity', strtolower($status->value), $message, syncEntity: $entity));
+    }
+
+    protected function nextPageJob(): static
+    {
+        return new static(
+            legalEntity: $this->legalEntity,
+            page: $this->page + 1,
+            isFirstLogin: $this->isFirstLogin,
+            nextEntity: $this->nextEntity,
+            standalone: $this->standalone,
+        );
     }
 
     /**
@@ -411,12 +446,26 @@ abstract class EHealthJob implements ShouldQueue
     protected function setEntityStatus(JobStatus $status): void
     {
         $entity = static::ENTITY;
+        $stopped = $status === JobStatus::PAUSED || $status === JobStatus::FAILED;
+        $owner = $stopped ? $this->syncStatusOwner($this->batch()?->options['sync_entity'] ?? null) : null;
+
+        // A failed finalizer belongs to the import that scheduled it, not necessarily the first login.
+        if ($this instanceof CompleteSync && $stopped) {
+            if ($owner === null && !$this->isFirstLogin) {
+                return;
+            }
+
+            $entity = $owner ?? '';
+        }
 
         $this->legalEntity->setEntityStatus($status, $entity);
 
-        if ($this->isFirstLogin && ($status === JobStatus::PAUSED || $status === JobStatus::FAILED)) {
-            // If first login then legal entity status should be paused/failed if any of the entities failed/paused
-            $this->legalEntity->setEntityStatus(status: $status);
+        // Employee request imports also run employee detail jobs. Release both locks if a detail fails.
+        if ($stopped) {
+            $owner = $this->isFirstLogin ? '' : $owner;
+            if ($owner !== null && $owner !== $entity) {
+                $this->legalEntity->setEntityStatus($status, $owner);
+            }
         }
     }
 
@@ -449,9 +498,10 @@ abstract class EHealthJob implements ShouldQueue
      * @param  User  $user
      * @param  string|null  $revokedToken  The token that eHealth has rejected as invalid
      * @param  array<int, string>  $rejectedTokenHashes  SHA-256 hashes of the tokens rejected earlier in the retry chain
+     * @param  array<int, int>  $rejectedParties
      * @return User|null
      */
-    protected function getUserWithActiveSession(User $user, ?string $revokedToken = null, array $rejectedTokenHashes = []): ?User
+    protected function getUserWithActiveSession(User $user, ?string $revokedToken = null, array $rejectedTokenHashes = [], array $rejectedParties = []): ?User
     {
         $legalEntity = $this->legalEntity;
 
@@ -459,6 +509,7 @@ abstract class EHealthJob implements ShouldQueue
 
         // Execute complex query to find users matching three criteria
         $users = User::with('roles', 'permissions')
+            ->whereNotIn('users.party_id', $rejectedParties)
             // FIRST CRITERIA: Exclude current user's party from search (if it still logined but if here (error occurs), we need to find another user)
             // The exception is a revoked token: the same user is checked below by the token of his current session
             ->when($revokedToken === null, fn ($query) => $query->whereNot('users.party_id', $user->party_id ?? 0))

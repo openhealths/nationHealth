@@ -2,12 +2,18 @@
 
 declare(strict_types=1);
 
-namespace App\Traits;
+namespace App\Core;
 
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Queue\Middleware\RateLimited;
 
-trait PollsEHealthJobs
+/**
+ * RemoteEHealthLinksProcessing and ProcessComposition share a per-user rate limit
+ * and retry schedule. Each worker decides when to call releaseForPolling() because
+ * a completed Composition job can still be waiting for its document.
+ */
+abstract class PollingEHealthJob extends EHealthJob
 {
     protected const int TIME_TO_RETRY = 5;
     protected const int MAX_TIME_TO_RETRY = 300;
@@ -22,6 +28,11 @@ trait PollsEHealthJobs
     public function retryUntil(): DateTimeInterface
     {
         return CarbonImmutable::now()->addHours(self::POLLING_HOURS);
+    }
+
+    protected function getAdditionalMiddleware(): array
+    {
+        return [new RateLimited('ehealth-remote-job-get')];
     }
 
     /**

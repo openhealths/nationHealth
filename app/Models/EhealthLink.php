@@ -46,6 +46,30 @@ class EhealthLink extends Model
     }
 
     /**
+     * Store the final result while the repository holds the pending link lock.
+     * The record and both statuses must commit together.
+     */
+    public function recordSignedResult(array $jobData): ?JobStatus
+    {
+        $status = JobStatus::signedSubmissionResult($jobData['status']);
+        if ($status === null) {
+            return null;
+        }
+
+        $attributes = ['status' => $status->value];
+        if ($status === JobStatus::FAILED) {
+            $error = $jobData['error'] ?? null;
+            $attributes['error'] = is_array($error) ? $error : ['message' => $error ?? __('errors.ehealth.messages.request_error')];
+            $attributes['error_code'] = $jobData['status_code'] ?? null;
+        }
+
+        $this->job()->update(['status' => $status->value]);
+        $this->update($attributes);
+
+        return $status;
+    }
+
+    /**
      * Release a submission that could not be tracked; this does not confirm its remote outcome.
      *
      * @return void

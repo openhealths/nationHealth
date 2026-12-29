@@ -283,20 +283,25 @@ class EpisodeIndex extends BasePatientComponent
      */
     protected function paginateLocalEpisodes(): LengthAwarePaginator
     {
+        $this->authorize('viewAny', Episode::class);
         $paginator = Episode::readableFor($this->patient(), $this->hasPatientAccess)
             ->with(['period', 'managingOrganization.type.coding', 'careManager.type.coding'])
             // An episode waiting for eHealth to process its submission cannot be edited, closed or cancelled
-            ->withExists([
-                'ehealthLinks as has_pending_submission' => static fn(Builder $query): Builder => $query->whereStatus(JobStatus::PENDING->value),
-            ])
+            ->withMax([
+                'ehealthLinks as pending_submission_id' => static fn(Builder $query): Builder => $query->whereStatus(JobStatus::PENDING->value),
+            ], 'id')
             ->recentlyUpdatedFirst()
             ->paginate(config('pagination.per_page'));
 
         $paginator->setCollection(
-            $paginator->getCollection()->map(static fn(Episode $episode): array => [
-                ...Arr::toCamelCase($episode->makeVisible('id')->toArray()),
-                'canDelete' => Auth::user()->can('delete', $episode),
-            ]),
+            $paginator->getCollection()->map(static function (Episode $episode): array {
+                $episode->hasPendingSubmission = $episode->pendingSubmissionId !== null;
+
+                return [
+                    ...Arr::toCamelCase($episode->makeVisible('id')->toArray()),
+                    'canDelete' => Auth::user()->can('delete', $episode),
+                ];
+            }),
         );
 
         return $paginator;

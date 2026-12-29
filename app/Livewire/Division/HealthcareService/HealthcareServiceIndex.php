@@ -23,6 +23,7 @@ use App\Repositories\Repository;
 use App\Rules\InDictionary;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\LogsExceptions;
+use App\Traits\WatchesEntitySync;
 use Illuminate\Bus\Batch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -46,9 +47,12 @@ class HealthcareServiceIndex extends Component
     use BatchLegalEntityQueries;
     use ChangesStatus;
     use LogsExceptions;
+    use WatchesEntitySync;
     use WithPagination;
 
     protected const string BATCH_NAME = 'HealthcareServiceSync';
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_HEALTHCARE_SERVICE;
+    protected const string SYNC_MODEL = HealthcareService::class;
 
     #[Locked]
     public ?string $divisionUuid = null;
@@ -211,17 +215,6 @@ class HealthcareServiceIndex extends Component
     }
 
     /**
-     * Whether the last synchronization stopped and can be resumed.
-     *
-     * @return bool
-     */
-    #[Computed]
-    public function isSyncResumable(): bool
-    {
-        return in_array($this->syncStatus, [JobStatus::PAUSED->value, JobStatus::FAILED->value], true);
-    }
-
-    /**
      * Search eHealth by the chosen filters from the first page.
      *
      * @return void
@@ -380,7 +373,7 @@ class HealthcareServiceIndex extends Component
         $user = Auth::user();
 
         // Try to resume previous sync if it was paused or failed
-        if ($this->isSyncResumable) {
+        if ($this->isSyncResumable()) {
             if ($this->resumeSynchronization($user, $token)) {
                 Session::flash('success', __('forms.success.sync_resumed'));
 
@@ -593,23 +586,14 @@ class HealthcareServiceIndex extends Component
      */
     protected function isSyncProcessing(): bool
     {
-        // Get the sync status only for Healthcare Service
         $this->syncStatus = $this->getSyncStatus();
 
-        // Get the sync status only for Division
-        $divisionSyncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DIVISION);
+        return legalEntity()->isSyncBlocked(self::SYNC_ENTITY, $this->syncDependencies());
+    }
 
-        // Require the overall synchronization to be completed
-        $legalEntitySync = legalEntity()->isSyncBlocked(LegalEntity::ENTITY_HEALTHCARE_SERVICE);
-
-        // Determine if either the Division's sync is in progress
-        $divisionSync = $divisionSyncStatus !== JobStatus::COMPLETED->value;
-
-        // Determine if either the Healthcare Service's sync is in progress
-        $hcsSync = $this->isEntitySyncIsInProgress($this->syncStatus);
-
-        // Return true if either sync is in progress
-        return $legalEntitySync || $divisionSync || $hcsSync;
+    protected function syncDependencies(): array
+    {
+        return [LegalEntity::ENTITY_DIVISION];
     }
 
     /**
@@ -662,7 +646,7 @@ class HealthcareServiceIndex extends Component
         // Laravel restores the callback on every batch read. Resolve its recipient only if a job fails.
         $userId = $user->getKey();
 
-        Bus::batch([new HealthcareServiceSync(legalEntity(), page: 2)])
+        $batch = Bus::batch([new HealthcareServiceSync(legalEntity(), page: 2)])
             ->withOption('legal_entity_id', legalEntity()->id)
             ->withOption('token', Crypt::encryptString($token))
             ->withOption('user', $user->withoutRelations())
@@ -677,10 +661,9 @@ class HealthcareServiceIndex extends Component
                 User::find($userId)?->notify(new SyncNotification('hcs', 'failed'));
             })
             ->onQueue('sync')
-            ->name(self::BATCH_NAME)
-            ->dispatch();
+            ->name(self::BATCH_NAME);
 
-        legalEntity()->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_HEALTHCARE_SERVICE);
+        $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
     }
 
     public function render(): View

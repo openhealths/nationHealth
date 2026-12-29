@@ -1,5 +1,8 @@
 @use('App\Enums\Composition\CompositionJobStatus')
 @if ($compositionLinkId)
+    @if ($asyncJobStatus === CompositionJobStatus::PENDING->value)
+        <x-submission-updates :ids="[$compositionLinkId]" action="refreshSubmissionStatus" />
+    @endif
     <livewire:components.submission-status
         :record-type="\App\Models\MedicalEvents\Sql\Composition::class"
         :record-id="$compositionId"

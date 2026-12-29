@@ -331,7 +331,8 @@ trait ReviewsComposition
         $this->compositionLinkId = $operation->id;
         $this->asyncJobId = $operation->remoteJobId;
         $this->asyncJobStatus = $operation->resultStatus;
-        $this->asyncJobErrors = $operation->errorMessage ? [$operation->errorMessage] : [];
+        // SubmissionStatus loads rejection details on demand. Keep recovery messages visible without a receipt.
+        $this->asyncJobErrors = !$operation->hasRejectionDetails && $operation->errorMessage ? [$operation->errorMessage] : [];
         $this->compositionUuid = $operation->resultCompositionUuid;
         unset($this->isReviewable, $this->submittedRecord, $this->canRecover);
     }

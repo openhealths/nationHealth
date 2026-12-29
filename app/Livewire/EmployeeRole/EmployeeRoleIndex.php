@@ -23,6 +23,7 @@ use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\FormTrait;
+use App\Traits\WatchesEntitySync;
 use Illuminate\Bus\Batch;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -44,9 +45,12 @@ class EmployeeRoleIndex extends EmployeeRoleComponent
 {
     use BatchLegalEntityQueries;
     use FormTrait;
+    use WatchesEntitySync;
     use WithPagination;
 
     protected const string BATCH_NAME = 'EmployeeRoleSync';
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_EMPLOYEE_ROLE;
+    protected const string SYNC_MODEL = EmployeeRole::class;
 
     /**
      * Whether the list shows the roles found in eHealth by the filters instead of the stored ones.
@@ -565,7 +569,7 @@ class EmployeeRoleIndex extends EmployeeRoleComponent
      */
     protected function dispatchNextSyncJobs(User $user, string $token): void
     {
-        Bus::batch([new EmployeeRoleSync(legalEntity(), page: 2)])
+        $batch = Bus::batch([new EmployeeRoleSync(legalEntity(), page: 2)])
             ->withOption('legal_entity_id', legalEntity()->id)
             ->withOption('token', Crypt::encryptString($token))
             ->withOption('user', $user)
@@ -579,10 +583,9 @@ class EmployeeRoleIndex extends EmployeeRoleComponent
                 $user->notify(new SyncNotification('employee_role', 'failed'));
             })
             ->onQueue('sync')
-            ->name(self::BATCH_NAME)
-            ->dispatch();
+            ->name(self::BATCH_NAME);
 
-        legalEntity()->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE_ROLE);
+        $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
     }
 
     public function render(): View

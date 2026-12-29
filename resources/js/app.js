@@ -497,11 +497,13 @@ function isBackgroundLivewireRequest(payload) {
         try {
             const componentId = JSON.parse(snapshot).memo.id;
             const root = document.querySelector(`[wire\\:id="${CSS.escape(componentId)}"]`);
-            const declaration = root?.hasAttribute('data-livewire-background-actions')
-                ? root
-                : root?.querySelector('[data-livewire-background-actions]');
-            const actions = (declaration?.getAttribute('data-livewire-background-actions') ?? '')
-                .split(/\s+/).filter(Boolean);
+            if (!root) return false;
+
+            // A registry can watch sync batches and submissions alongside nested Livewire components.
+            const declarations = [root, ...root.querySelectorAll('[data-livewire-background-actions]')];
+            const actions = declarations
+                .filter(element => element.closest('[wire\\:id]') === root)
+                .flatMap(element => (element.dataset.livewireBackgroundActions ?? '').split(/\s+/));
 
             const background = calls.every(({ method, params }) => actions.includes(
                 method === '__dispatch' ? `event:${params?.[0]}` : method

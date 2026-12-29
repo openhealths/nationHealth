@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\Composition\CompositionAction;
 use App\Enums\Composition\CompositionStatus;
 use App\Enums\Composition\CompositionType;
 use App\Models\LegalEntity;
@@ -53,7 +54,7 @@ class CompositionPolicy
             return ($user->can('composition:create') || $user->can('composition:read')) && $this->ownsDraft($user, $composition)
                 ? Response::allow() : Response::denyAsNotFound();
         }
-        if ($composition->subjectUuid && session()->has(self::deniedContextsKey($user, $composition->subjectUuid) . '.' . $composition->uuid)) {
+        if ($this->hasDeniedContext($user, $composition->subjectUuid, $composition)) {
             return Response::denyAsNotFound();
         }
 
@@ -128,6 +129,25 @@ class CompositionPolicy
     {
         return (!$link->hasSubmitter || $link->submittedBy($user->id, legalEntity()->id))
             && $link->compositionType && $user->conclusionAuthorUuids($link->compositionType)->containsStrict($link->authorUuid);
+    }
+
+    public function viewRejection(User $user, Composition $composition, Person|Preperson $card): Response
+    {
+        // A newborn's conclusion can be opened from the mother's card.
+        if ($this->hasDeniedContext($user, $card->uuid, $composition)) {
+            return Response::denyAsNotFound();
+        }
+
+        $link = $composition->latestSubmission;
+        if (!$link?->hasRejectionDetails || !$this->view($user, $composition, $card)->allowed()) {
+            return Response::deny();
+        }
+
+        $allowed = $link->action === CompositionAction::ERLN_RETRY
+            ? $this->resumeSubmission($user, $link)
+            : $this->viewSubmission($user, $link);
+
+        return $allowed ? Response::allow() : Response::deny();
     }
 
     /**
@@ -328,6 +348,11 @@ class CompositionPolicy
             [LegalEntity::TYPE_PRIMARY_CARE, LegalEntity::TYPE_OUTPATIENT],
             true,
         );
+    }
+
+    private function hasDeniedContext(User $user, ?string $patientUuid, Composition $composition): bool
+    {
+        return $patientUuid && session()->has(self::deniedContextsKey($user, $patientUuid) . '.' . $composition->uuid);
     }
 
     private function ownsDraft(User $user, Composition $composition): bool

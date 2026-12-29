@@ -16,6 +16,7 @@ return [
 
     'edrpou' => 'Edrpou',
     'step' => 'Step :currentSteep with :totalSteps',
+    'check_status' => 'Check status',
     'status' => [
         'label' => 'Status',
         'autodeactivated' => 'Automatically deactivated',

@@ -7,7 +7,7 @@ namespace App\Jobs;
 use App\Classes\eHealth\Api\Patient\Composition as CompositionApi;
 use App\Classes\eHealth\EHealth;
 use App\Classes\eHealth\EHealthResponse;
-use App\Core\EHealthJob;
+use App\Core\PollingEHealthJob;
 use App\Dto\Composition\Integration\Model as IntegrationData;
 use App\Dto\Composition\Model as CompositionData;
 use App\Dto\Composition\SubmissionSnapshot;
@@ -21,10 +21,8 @@ use App\Models\MedicalEvents\Sql\CompositionLink;
 use App\Models\Person\Person;
 use App\Models\Preperson;
 use App\Repositories\MedicalEvents\Repository;
-use App\Traits\PollsEHealthJobs;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Promise\PromiseInterface;
-use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
@@ -36,10 +34,8 @@ use Throwable;
  * Follow one Composition submission until its outcome can be verified and stored locally.
  * A retry reads the result of the original request. It must never repeat the clinical write.
  */
-class ProcessComposition extends EHealthJob
+class ProcessComposition extends PollingEHealthJob
 {
-    use PollsEHealthJobs;
-
     public const string BATCH_NAME = 'ProcessComposition';
 
     public const string SCOPE_REQUIRED = 'composition:read';
@@ -175,7 +171,7 @@ class ProcessComposition extends EHealthJob
     protected function getAdditionalMiddleware(): array
     {
         return [
-            new RateLimited('ehealth-remote-job-get'),
+            ...parent::getAdditionalMiddleware(),
             (new WithoutOverlapping('composition-job:' . $this->operation->ehealthJobId))
                 ->releaseAfter(5)
                 ->expireAfter(120),

@@ -28,7 +28,7 @@ class ClinicalErrorTranslationsTest extends TestCase
                 'entry' => '$.author', 'rules' => [['description' => $message]],
             ]]],
         ] as $error) {
-            $translator = str_starts_with($key, 'errors.ehealth.rules.')
+            $translator = str_starts_with($key, 'errors.ehealth.rules.') || str_starts_with($key, 'composition-errors.')
                 ? new CompositionErrorTranslator()
                 : new BaseErrorTranslator();
             $exception = new EHealthValidationException(['error' => $error], $translator);
@@ -37,6 +37,14 @@ class ClinicalErrorTranslationsTest extends TestCase
                 $this->assertStringNotContainsString($message, $result);
             }
         }
+    }
+
+    public function test_composition_rule_codes_are_scoped_to_composition_errors(): void
+    {
+        $message = '1198: Invalid subject tax_id';
+
+        $this->assertNull((new ServiceRequestErrorTranslator())->translate($message));
+        $this->assertSame('1198: ' . __('composition-errors.1198'), (new CompositionErrorTranslator())->translate($message));
     }
 
     public function test_successful_http_receipt_keeps_the_api_error_translator(): void
@@ -67,6 +75,8 @@ class ClinicalErrorTranslationsTest extends TestCase
     {
         return [
             ['Invalid author employee type', 'errors.ehealth.messages.invalid_author_employee_type'],
+            ['1198: Invalid subject tax_id', 'composition-errors.1198'],
+            ['Invalid subject tax_id', 'composition-errors.1197'],
             ['Same end date for new and existing composition', 'errors.ehealth.rules.1103'],
             ['1103: Same end date for new and existing composition', 'errors.ehealth.rules.1103'],
             ['Encounter type is not allowed for composition type', 'errors.ehealth.rules.1038'],

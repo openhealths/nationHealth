@@ -19,9 +19,12 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Crypt;
 use App\Enums\Employee\RequestStatus;
+use App\Jobs\CompleteSync;
+use App\Jobs\EmployeeDetailsUpsert;
 use App\Jobs\EmployeeRequestsSyncAll;
 use Illuminate\Support\Facades\Session;
 use App\Traits\BatchLegalEntityQueries;
+use App\Traits\WatchesEntitySync;
 use App\Models\Employee\EmployeeRequest;
 use App\Livewire\Employee\EmployeeComponent;
 use App\Livewire\Employee\Concerns\DeletesEmployeeRequestDraft;
@@ -36,9 +39,11 @@ class EmployeeRequestIndex extends EmployeeComponent
     use WithPagination;
     use BatchLegalEntityQueries;
     use DeletesEmployeeRequestDraft;
+    use WatchesEntitySync;
 
     protected const string BATCH_NAME = 'EmployeeRequestsSyncAll';
     protected const string DEPENDENT_BATCH_NAME = 'EmployeeRequestDetailsSync';
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_EMPLOYEE_REQUEST;
 
     public string $search = '';
     public string $requestId = '';
@@ -107,6 +112,11 @@ class EmployeeRequestIndex extends EmployeeComponent
         $this->syncStatus = $this->getSyncStatus();
 
         return legalEntity()?->isSyncBlocked(LegalEntity::ENTITY_EMPLOYEE_REQUEST) ?? false;
+    }
+
+    protected function syncPermission(): array
+    {
+        return ['viewAny', EmployeeRequest::class];
     }
 
     public function boot(): void
@@ -230,7 +240,8 @@ class EmployeeRequestIndex extends EmployeeComponent
             }
 
             // The failed batch could have been restarted by a concurrent request, so don't start a full sync over it
-            if ($this->hasRunningBatch([self::BATCH_NAME, self::DEPENDENT_BATCH_NAME, 'Full Employee Requests Sync for LE: ' . legalEntity()->id])) {
+            if ($this->hasRunningBatch([self::BATCH_NAME, self::DEPENDENT_BATCH_NAME, 'Full Employee Requests Sync for LE: ' . legalEntity()->id])
+                || legalEntity()->refresh()->getEntityStatus(self::SYNC_ENTITY) === JobStatus::PROCESSING->value) {
                 Session::flash('error', __('forms.errors.sync_already_running'));
 
                 return;
@@ -268,55 +279,38 @@ class EmployeeRequestIndex extends EmployeeComponent
         // 2. Process Page 1 immediately
         $validatedData = $response->validate();
         $processor->processBatch($validatedData, legalEntity());
-        // Store result for dispatched jobs
-        $batch = null;
 
-        // 3. Check if there are more pages
         if ($response->isNotLast()) {
-            $batch = Bus::batch([
-                new EmployeeRequestsSyncAll(
-                    legalEntity: $this->legalEntity,
-                    page: 2,
-                    nextEntity: null
-                ),
-            ])
+            $job = new EmployeeRequestsSyncAll(legalEntity: $this->legalEntity, page: 2);
+            $name = self::BATCH_NAME;
+        } else {
+            $employeeDetails = $this->getEmployeeDetailsStartJob($this->legalEntity, null);
+            $job = $this->getEmployeeRequestDetailsStartJob($this->legalEntity, $employeeDetails);
+            $name = self::DEPENDENT_BATCH_NAME;
+        }
+
+        if ($job !== null) {
+            $batch = Bus::batch([$job])
                 ->withOption('legal_entity_id', $this->legalEntity->id)
                 ->withOption('token', Crypt::encryptString($token))
                 ->withOption('user', $user)
                 ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE_REQUEST)
-                ->catch(callback: function (Batch $batch, Throwable $e) use ($user) {
+                ->catch(static function (Batch $batch, Throwable $e) use ($user): void {
                     $message = __('employees.sync.failed');
                     Log::error('EmployeeRequest sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
                     $user->notify(new EmployeeRequestSyncCompleted($message, 'error'));
                 })
                 ->onQueue('sync')
-                ->name(self::BATCH_NAME)
-                ->dispatch();
-        } else {
-            $employeeDetails = $this->getEmployeeDetailsStartJob($this->legalEntity, null);
-            $batch = Bus::batch($this->getEmployeeRequestDetailsStartJob($this->legalEntity, $employeeDetails) ?? $employeeDetails)
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE_REQUEST)
-                ->catch(callback: function (Batch $batch, Throwable $e) use ($user) {
-                    $message = __('employees.sync.failed');
-                    Log::error('Employee sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
-                    $user->notify(new EmployeeRequestSyncCompleted($message, 'error'));
-                })
-                ->onQueue('sync')
-                ->name(self::DEPENDENT_BATCH_NAME)
-                ->dispatch();
-        }
+                ->name($name);
 
-        if ($batch?->totalJobs > 0) {
-            legalEntity()?->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
+            $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
 
             $message = __('Сторінка 1 оброблена. Решта завантажується фоново.');
 
             // Force refresh of the table
             $this->resetPage();
         } else {
+            $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, self::SYNC_ENTITY);
             $message = __('Немає нових заявок для синхронізації');
         }
 
@@ -347,7 +341,10 @@ class EmployeeRequestIndex extends EmployeeComponent
         $failedBatches = $this->findFailedBatchesByLegalEntity(legalEntity()->id, 'ASC');
 
         foreach ($failedBatches as $batch) {
-            if (\in_array($this->baseBatchName($batch->name), [self::BATCH_NAME, self::DEPENDENT_BATCH_NAME, $dailySyncName], true)) {
+            $name = $this->baseBatchName($batch->name);
+            $ownsContinuation = in_array($name, [EmployeeDetailsUpsert::BATCH_NAME, CompleteSync::BATCH_NAME], true)
+                && $this->syncStatusOwner(Bus::findBatch($batch->id)?->options['sync_entity'] ?? null) === self::SYNC_ENTITY;
+            if ($ownsContinuation || \in_array($name, [self::BATCH_NAME, self::DEPENDENT_BATCH_NAME, $dailySyncName], true)) {
                 Log::info('Resuming EmployeeRequest sync batch: ' . $batch->name . ' id: ' . $batch->id);
 
                 if ($this->restartBatch(

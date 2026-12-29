@@ -1,6 +1,5 @@
 @use('App\Enums\Status')
 @use('App\Enums\User\Role')
-@use('App\Enums\JobStatus')
 @use('App\Enums\Party\VerificationStatus')
 @use('App\Models\Employee\Employee')
 @use('App\Models\Employee\EmployeeRequest')
@@ -50,7 +49,8 @@
                 <x-buttons.sync
                     wire:click="sync"
                     :disabled="$this->isSync"
-                    :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                    :retry="$this->isSyncResumable"
+                    :entities="$this->pendingSyncEntities"
                 />
             @endcan
         </div>

@@ -30,8 +30,9 @@
             @can('viewAny', DetectedIssue::class)
                 <x-buttons.sync
                     wire:click.prevent="sync"
-                    :disabled="$this->isSyncProcessing('detected_issue', fresh: true)"
+                    :batch-ids="$this->patientSyncBatchIds('detected_issue')"
                     :retry="$this->isSyncRetryable('detected_issue')"
+                    :remote="$isEHealthSearch"
                 />
             @endcan
         </div>

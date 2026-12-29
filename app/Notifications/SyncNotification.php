@@ -9,6 +9,7 @@ use Illuminate\Notifications\Notification;
 
 class SyncNotification extends Notification
 {
+    use DeliversInAppNotification;
     use Queueable;
 
     /** @var array Entity types mapping for sync operations with Ukrainian descriptions */
@@ -67,21 +68,16 @@ class SyncNotification extends Notification
      * @param  string|null  $type
      * @param  string  $action
      * @param  string|null  $reason  Translated explanation for the user.
+     * @param  string|null  $syncEntity  Actual sync owner when the message uses a generic label.
      */
-    public function __construct(?string $type, string $action, protected ?string $reason = null)
-    {
+    public function __construct(
+        ?string $type,
+        string $action,
+        protected ?string $reason = null,
+        private ?string $syncEntity = null,
+    ) {
         $this->type = $type ?? '';
         $this->action = $action;
-    }
-
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database', 'broadcast'];
     }
 
     /**
@@ -97,6 +93,15 @@ class SyncNotification extends Notification
             'message' => $this->formatMessage(),
             'time' => now()->toDateTimeString(),
         ];
+    }
+
+    protected function supportsBroadcasting(): bool
+    {
+        if ($this->syncEntity === '') {
+            return false;
+        }
+
+        return !in_array(rtrim($this->syncEntity ?? $this->type, '_'), ['care_plan', 'approval'], true);
     }
 
     /**

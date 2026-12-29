@@ -6,6 +6,11 @@ namespace App\Repositories\MedicalEvents;
 
 final class Repository
 {
+    public static function signedRecord(): SignedRecordRepository
+    {
+        return app(SignedRecordRepository::class);
+    }
+
     public static function identifier(): IdentifierRepository
     {
         return app(IdentifierRepository::class);

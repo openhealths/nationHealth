@@ -217,6 +217,22 @@ if (!function_exists('signatureService')) {
     }
 }
 
+if (!function_exists('realtimeUpdatesEnabled')) {
+    function realtimeUpdatesEnabled(): bool
+    {
+        if (config('broadcasting.default') !== 'reverb') {
+            return false;
+        }
+
+        $connection = config('broadcasting.connections.reverb');
+
+        return filled($connection['app_id'] ?? null)
+            && filled($connection['key'] ?? null)
+            && filled($connection['secret'] ?? null)
+            && filled($connection['options']['host'] ?? null);
+    }
+}
+
 if (!function_exists('activeGuards')) {
     /**
      * Guards whose roles and permissions are managed by the application:

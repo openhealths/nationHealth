@@ -63,11 +63,14 @@ class PatientCompositions extends BasePatientComponent
 
     public bool $showSignatureModal = false;
     public bool $showDetailModal = false;
+    public bool $showRejectionModal = false;
     public bool $showPrintModal = false;
     public bool $showErlnResendModal = false;
     public ?string $printFormHtml = null;
     #[Locked]
     public ?string $viewingCompositionUuid = null;
+    #[Locked]
+    public array $rejectionDetails = [];
     #[Locked]
     public ?string $resendingErlnCompositionUuid = null;
 
@@ -135,17 +138,24 @@ class PatientCompositions extends BasePatientComponent
     }
 
     #[Computed]
+    public function unresolvedSubmissions(): Collection
+    {
+        return CompositionLink::visibleOnCard($this->patient(), Auth::user())->pending()
+            ->with('job:id,status')->orderBy('id')->get(['id', 'href', 'ehealth_job_id']);
+    }
+
+    #[Computed]
     public function hasPendingAsyncJobs(): bool
     {
-        return CompositionLink::visibleOnCard($this->patient(), Auth::user())->whereNotNull('href')
-            ->whereRelation('job', 'status', JobStatus::PENDING->value)->exists();
+        return $this->unresolvedSubmissions->contains(
+            static fn(CompositionLink $link): bool => $link->href !== null && $link->job->status === JobStatus::PENDING->value,
+        );
     }
 
     #[Computed]
     public function submissionWarnings(): Collection
     {
-        return CompositionLink::visibleOnCard($this->patient(), Auth::user())->whereRelation('job', 'status', JobStatus::SUSPENDED->value)
-            ->with('job:id,status')->get(['href', 'ehealth_job_id'])->pluck('errorMessage')->unique();
+        return $this->unresolvedSubmissions->where('isSuspended', true)->pluck('errorMessage')->unique();
     }
 
     #[Computed]
@@ -162,7 +172,7 @@ class PatientCompositions extends BasePatientComponent
     #[Computed]
     public function viewingComposition(): ?Composition
     {
-        return $this->viewingCompositionUuid ? $this->record($this->viewingCompositionUuid) : null;
+        return $this->viewingCompositionUuid ? $this->readableRecord($this->viewingCompositionUuid) : null;
     }
 
     #[Computed]
@@ -219,8 +229,11 @@ class PatientCompositions extends BasePatientComponent
 
     public function search(): void
     {
-        $this->authorize('viewAny', Composition::class);
         $this->reset('focusSummaries');
+        if (!$this->canViewRegistry()) {
+            return;
+        }
+
         $this->validate([
             'filterType' => ['nullable', Rule::enum(CompositionType::class)],
             'filterStatus' => ['nullable', Rule::enum(CompositionStatus::class)],
@@ -236,7 +249,8 @@ class PatientCompositions extends BasePatientComponent
 
     public function sync(): void
     {
-        if (!$this->refreshRecords([])) {
+        $this->reset('focusSummaries');
+        if (!$this->canViewRegistry() || !$this->refreshRecords([])) {
             return;
         }
 
@@ -250,7 +264,14 @@ class PatientCompositions extends BasePatientComponent
 
     public function viewComposition(string $uuid): void
     {
-        $this->viewingCompositionUuid = $this->record($uuid)->uuid;
+        $record = $this->readableRecord($uuid);
+        if (!$record) {
+            $this->closeDetailModal();
+
+            return;
+        }
+
+        $this->viewingCompositionUuid = $record->uuid;
         $this->showDetailModal = true;
     }
 
@@ -259,9 +280,41 @@ class PatientCompositions extends BasePatientComponent
         $this->reset('showDetailModal', 'viewingCompositionUuid');
     }
 
+    public function openRejectionDetails(int $recordId, int $linkId): void
+    {
+        $this->reset('showRejectionModal', 'rejectionDetails');
+        $user = Auth::user();
+        if ($user->cannot('viewAny', Composition::class)) {
+            Session::flash('error', __('compositions.errors.access_denied'));
+
+            return;
+        }
+
+        $card = $this->patient();
+        $record = Repository::composition()->findForRejectionDetailsOrFail($card, $user, $recordId, $linkId);
+        if ($user->cannot('viewRejection', [$record, $card])) {
+            Session::flash('error', __('compositions.errors.access_denied'));
+
+            return;
+        }
+
+        $link = $record->latestSubmission;
+        $this->rejectionDetails = [
+            'id' => $link->remoteJobId,
+            'error' => $link->translatedErrorMessage(),
+        ];
+        $this->showRejectionModal = true;
+    }
+
     public function loadPrintForm(string $uuid): void
     {
-        $record = $this->record($uuid);
+        $record = $this->readableRecord($uuid);
+        if (!$record) {
+            $this->closePrintModal();
+
+            return;
+        }
+
         if (!$record->isPrintable) {
             $this->closePrintModal();
             Session::flash('error', $record->hasReadContext ? __('compositions.errors.print_unavailable') : __('compositions.errors.missing_read_context'));
@@ -286,7 +339,13 @@ class PatientCompositions extends BasePatientComponent
 
     public function refreshIntegration(string $uuid): void
     {
-        $record = $this->record($uuid);
+        $record = $this->readableRecord($uuid);
+        if (!$record) {
+            $this->closeDetailModal();
+
+            return;
+        }
+
         if (!$record->hasReadContext) {
             Session::flash('error', __('compositions.errors.missing_read_context'));
 
@@ -311,7 +370,7 @@ class PatientCompositions extends BasePatientComponent
     public function openCancellationModal(string $uuid): void
     {
         $this->closeCancellationModal();
-        $record = $this->cancellationRecord($uuid);
+        $record = $this->writableRecord($uuid, 'cancel');
         if (!$record || !$this->canSubmitCancellation($record)) {
             return;
         }
@@ -329,45 +388,64 @@ class PatientCompositions extends BasePatientComponent
 
     public function cancelComposition(string $keyContainer = '', string $password = ''): void
     {
-        $record = $this->cancellationRecord($this->form->compositionUuid);
+        $record = $this->writableRecord($this->form->compositionUuid, 'cancel');
         if (!$record) {
             $this->closeCancellationModal();
 
             return;
         }
-        $this->form->useSigningSecrets($keyContainer, $password);
-        $signing = $this->form->validate($this->form->cancellationRules($this->cancellationReasons) + $this->form->signingRules());
-        if (!$this->canSubmitCancellation($record)) {
-            $this->closeCancellationModal();
 
-            return;
-        }
+        $this->form->useSigningSecrets($keyContainer, $password);
+        $signing = $this->form->validate(
+            $this->form->cancellationRules($this->cancellationReasons) + $this->form->signingRules(),
+        );
+
         try {
             $user = $this->submissionUser();
+            if (!$this->canSubmitCancellation($record)) {
+                $this->closeCancellationModal();
+
+                return;
+            }
+
             $payload = objectMapper()->map($this->form, EhealthCancel::class)->toArray();
-            $signed = signatureService()->signData($payload, $signing['knedp'], $signing['keyContainer'], $signing['password'], $user->party->taxId);
-            $this->authorize('cancel', $record);
+            $signed = signatureService()->signData(
+                $payload,
+                $signing['knedp'],
+                $signing['keyContainer'],
+                $signing['password'],
+                $user->party->taxId,
+            );
+
+            if ($user->cannot('cancel', $record)) {
+                $this->closeCancellationModal();
+
+                return;
+            }
+
             $operation = Repository::composition()->beginCancellation($record, $this->patient(), $user, legalEntity()->id);
             $this->sendComposition($operation, fn() => EHealth::composition()->cancel($record->uuid, ['data' => $signed]));
+
             $this->closeCancellationModal();
             Session::flash('success', __('compositions.messages.cancellation_submitted'));
         } catch (SignatureException|EHealthConnectionException|EHealthException $exception) {
             $exception->handle('Unable to cancel a medical conclusion');
-        } catch (CompositionGuardException|ClinicalStorageException|CompositionSubmissionException $exception) {
+        } catch (CompositionSubmissionException $exception) {
+            $this->closeCancellationModal();
+            Session::flash('error', $exception->getMessage());
+        } catch (CompositionGuardException|ClinicalStorageException $exception) {
             Session::flash('error', $exception->getMessage());
         }
     }
 
     public function openErlnResendModal(string $uuid): void
     {
-        $record = $this->patientRecord($uuid, writing: true);
-        $decision = Gate::inspect('resendErln', $record);
-        if ($decision->code() === 'unavailable') {
-            Session::flash('info', $decision->message());
-
+        $this->closeErlnResendModal();
+        $record = $this->writableRecord($uuid, 'resendErln');
+        if (!$record) {
             return;
         }
-        $decision->authorize();
+
         $this->resendingErlnCompositionUuid = $record->uuid;
         $this->showErlnResendModal = true;
     }
@@ -382,9 +460,13 @@ class PatientCompositions extends BasePatientComponent
         if (!$this->resendingErlnCompositionUuid) {
             return;
         }
-        $record = $this->record((string) $this->resendingErlnCompositionUuid, 'resendErln');
+        $record = $this->writableRecord($this->resendingErlnCompositionUuid, 'resendErln');
         $this->closeErlnResendModal();
-        if (!$record->hasReadContext || !$record->authorUuid) {
+        if (!$record) {
+            return;
+        }
+
+        if (!$record->authorUuid) {
             Session::flash('error', __('compositions.errors.missing_read_context'));
 
             return;
@@ -394,12 +476,10 @@ class PatientCompositions extends BasePatientComponent
             if (!$this->refreshIntegrationSnapshot($record)) {
                 return;
             }
-            $decision = Gate::inspect('resendErln', $record);
-            if ($decision->denied()) {
-                Session::flash('info', $decision->message());
-
+            if ($user->cannot('resendErln', $record)) {
                 return;
             }
+
             $operation = Repository::composition()->beginErlnRetry($record, $this->patient(), $user, legalEntity()->id);
             $this->sendComposition($operation, fn() => EHealth::composition()->resendErln($record->uuid));
             Session::flash('success', __('compositions.messages.erln_resent_successfully'));
@@ -433,6 +513,17 @@ class PatientCompositions extends BasePatientComponent
         return true;
     }
 
+    protected function validationAttributes(): array
+    {
+        return [
+            'filterType' => __('compositions.filter.type'),
+            'filterStatus' => __('compositions.filter.status'),
+            'filterEncounterId' => __('compositions.detail.encounter'),
+            'filterEpisodeOfCareId' => __('compositions.detail.episodeOfCare'),
+            'filterSectionFocusUuid' => __('compositions.detail.focus'),
+        ];
+    }
+
     protected function eHealthFilters(): array
     {
         return array_filter([
@@ -444,11 +535,75 @@ class PatientCompositions extends BasePatientComponent
         ]);
     }
 
+    protected function canViewRegistry(): bool
+    {
+        if (Auth::user()->cannot('viewAny', Composition::class)) {
+            Session::flash('error', __('compositions.errors.view_not_allowed'));
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Use readableRecord() or writableRecord() in actions. Finding a composition on
+     * the current patient's card does not grant permission to read or change it.
+     *
+     *     patientRecord()
+     *     ├── readableRecord()
+     *     │   ├── viewingComposition()
+     *     │   ├── viewComposition()
+     *     │   ├── loadPrintForm()
+     *     │   └── refreshIntegration()
+     *     └── writableRecord()
+     *         ├── openCancellationModal()
+     *         ├── cancelComposition()
+     *         ├── openErlnResendModal()
+     *         └── resendErln()
+     *
+     * Return 404 for missing records, records on another card and records blocked
+     * by eHealth so the response does not reveal which ones exist. Both helpers
+     * return null if the user lacks permission, so they can stay on the page.
+     *
+     * Check again on confirmation. While the modal is open, the patient may become
+     * inactive or another tab may start a submission. The write helper shows the
+     * policy message for pending submissions and expired cancellation windows.
+     */
+    protected function patientRecord(string $uuid): Composition
+    {
+        abort_unless(Str::isUuid($uuid), 404);
+        abort_if(isset($this->deniedContexts[$uuid]), 404);
+
+        return Repository::composition()->findForPatientByUuidOrFail($this->patient(), $uuid);
+    }
+
+    protected function readableRecord(string $uuid): ?Composition
+    {
+        $record = $this->patientRecord($uuid);
+
+        return Auth::user()->cannot('view', $record) ? null : $record;
+    }
+
+    protected function writableRecord(string $uuid, string $ability): ?Composition
+    {
+        $record = $this->patientRecord($uuid);
+        $patient = $this->patient();
+        if ($patient instanceof Preperson && Auth::user()->cannot('writeForPreperson', [Composition::class, $patient])) {
+            return null;
+        }
+
+        $decision = Gate::inspect($ability, $record);
+        if ($decision->code() === 'unavailable') {
+            Session::flash($record->hasReadContext ? 'info' : 'error', $decision->message());
+        }
+
+        return $decision->allowed() ? $record : null;
+    }
+
     private function refreshRecords(array $filters): bool
     {
-        $this->authorize('viewAny', Composition::class);
         $this->resetPage();
-        $this->reset('focusSummaries');
         $patient = $this->patient();
         $denials = CompositionPolicy::deniedContextsKey(Auth::user(), $patient->uuid);
         if (!isset($filters['focus'])) {
@@ -527,41 +682,6 @@ class PatientCompositions extends BasePatientComponent
         }
 
         return false;
-    }
-
-    private function record(string $uuid, string $ability = 'view'): Composition
-    {
-        $record = $this->patientRecord($uuid, $ability !== 'view');
-        $this->authorize($ability, $record);
-
-        return $record;
-    }
-
-    private function patientRecord(string $uuid, bool $writing): Composition
-    {
-        abort_unless(Str::isUuid($uuid) && !isset($this->deniedContexts[$uuid]), 404);
-        $patient = $this->patient();
-        if ($patient instanceof Preperson && $writing) {
-            $this->authorize('writeForPreperson', [Composition::class, $patient]);
-        }
-        $record = Repository::composition()->findForPatientByUuid($patient, $uuid);
-        abort_unless($record, 404);
-
-        return $record;
-    }
-
-    private function cancellationRecord(string $uuid): ?Composition
-    {
-        $record = $this->patientRecord($uuid, writing: true);
-        $decision = Gate::inspect('cancel', $record);
-        if ($decision->code() === 'unavailable') {
-            Session::flash($record->hasReadContext ? 'info' : 'error', $decision->message());
-
-            return null;
-        }
-        $decision->authorize();
-
-        return $record;
     }
 
     private function canSubmitCancellation(Composition $record): bool

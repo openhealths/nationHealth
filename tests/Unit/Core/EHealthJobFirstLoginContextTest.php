@@ -167,6 +167,20 @@ class EHealthJobFirstLoginContextTest extends TestCase
         $this->assertSame(JobStatus::FAILED->value, $this->legalEntity->getEntityStatus(LegalEntity::ENTITY_EMPLOYEE));
     }
 
+    public function test_employee_detail_failure_stops_the_employee_request_import_that_scheduled_it(): void
+    {
+        $this->legalEntity->setEntityStatus(JobStatus::COMPLETED);
+        $this->legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
+        $job = new EmployeeDetailsUpsert(new Employee(), $this->legalEntity);
+        $job->withFakeBatch(options: ['user' => $this->user, 'sync_entity' => LegalEntity::ENTITY_EMPLOYEE_REQUEST]);
+
+        $job->failed(new MaxAttemptsExceededException('Attempted too many times'));
+
+        $this->assertSame(JobStatus::COMPLETED->value, $this->legalEntity->getEntityStatus());
+        $this->assertSame(JobStatus::FAILED->value, $this->legalEntity->getEntityStatus(LegalEntity::ENTITY_EMPLOYEE));
+        $this->assertSame(JobStatus::FAILED->value, $this->legalEntity->getEntityStatus(LegalEntity::ENTITY_EMPLOYEE_REQUEST));
+    }
+
     public static function manualBatchOptions(): array
     {
         return [
@@ -237,6 +251,17 @@ class EHealthJobFirstLoginContextTest extends TestCase
         } finally {
             $_SERVER['argv'] = $argv;
         }
+    }
+
+    public function test_replacement_budget_also_bounds_repeated_new_logins(): void
+    {
+        $job = Mockery::mock(EmployeeDetailsUpsert::class . '[getUserWithActiveSession]', [new Employee(), $this->legalEntity])
+            ->shouldAllowMockingProtectedMethods();
+        $job->shouldNotReceive('getUserWithActiveSession');
+        $job->withFakeBatch(options: ['user' => $this->user, 'sync_entity' => '', 'replacement_count' => 3]);
+        $job->failed(new RuntimeException('Session expired', 401));
+        Bus::assertNothingBatched();
+        $this->assertSame(JobStatus::PAUSED->value, $this->legalEntity->getEntityStatus());
     }
 
     public function test_automatic_retry_preserves_first_login_context_and_remaining_chain(): void

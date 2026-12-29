@@ -66,6 +66,9 @@ class SubmissionStatus extends Component
     #[Locked]
     public ?int $submissionId = null;
 
+    #[Locked]
+    public bool $awaitingResult = false;
+
     /**
      * Edit page of the record while it can still be changed, which the update button leads to.
      *
@@ -125,10 +128,11 @@ class SubmissionStatus extends Component
         $this->statusLabel = $submission !== null ? (JobStatus::tryFrom($submission->status ?? '')?->label() ?? $recordStatusLabel) : $recordStatusLabel;
         $this->editUrl = $editUrl;
 
+        $this->submissionId = $submission?->id;
+        $this->awaitingResult = $submission?->status === JobStatus::PENDING->value;
         // A submission eHealth gave no job for has no details to fetch
         if ($submission?->href !== null) {
             $this->jobId = basename($submission->href);
-            $this->submissionId = $submission->id;
         }
     }
 
@@ -147,17 +151,24 @@ class SubmissionStatus extends Component
         }
         if ($this->compositionId !== null) {
             $operation = $this->refreshCompositionSubmission();
+
             $this->job = [
                 'id' => $operation->remoteJobId,
                 'status' => $this->statusLabel,
                 'created' => $operation->resultCompositionUuid ? [['entity' => __('compositions.medical_conclusion'), 'id' => $operation->resultCompositionUuid]] : [],
-                'error' => $operation->errorMessage ?: null,
+                'error' => $operation->translatedErrorMessage() ?: null,
             ];
             $this->showDetails = true;
             $this->dispatch('composition-submission-updated');
 
             return;
         }
+
+        $submission = $this->carePlanId === null ? $this->currentSubmission() : null;
+        if ($this->carePlanId === null && $submission === null) {
+            return;
+        }
+
         try {
             $job = EHealth::job()->getDetails($this->jobId)->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
@@ -170,39 +181,42 @@ class SubmissionStatus extends Component
             return;
         }
 
+        if ($submission !== null) {
+            $job = $this->resolveSignedDetails($submission, $job);
+            if ($job === null) {
+                return;
+            }
+        }
+
         $this->job = [
             'id' => $this->jobId,
             'status' => JobStatus::tryFrom(strtoupper($job['status']))?->label() ?? $job['status'],
-            'created' => array_map(static fn (array $link): array => [
+            'created' => array_map(static fn(array $link): array => [
                 'entity' => Lang::has("encounters.submission.entities.{$link['entity']}")
                     ? __("encounters.submission.entities.{$link['entity']}")
                     : $link['entity'],
-                'id' => basename($link['href'])
+                'id' => basename($link['href']),
             ], $job['links'] ?? []),
-            'error' => isset($job['error']) ? EHealth::job()->jobError($job)->getFormattedMessage() : null
+            'error' => isset($job['error']) ? EHealth::job()->jobError($job)->getFormattedMessage() : null,
         ];
 
-        $this->statusLabel = $this->job['status'];
         $this->showDetails = true;
-
         if (in_array(strtolower($job['status']), ['pending', 'processing', 'accepted', 'queued'], true)) {
+            $this->statusLabel = $this->job['status'];
+
             return;
         }
 
+        if ($this->carePlanId === null) {
+            return;
+        }
+
+        $result = JobStatus::signedSubmissionResult($job['status']);
+        $this->statusLabel = $this->job['status'];
         RemoteEHealthLinksProcessing::finishSubmission(EhealthLink::findOrFail($this->submissionId), $job, Auth::user(), legalEntity(), session()->get(config('ehealth.api.oauth.bearer_token')));
+        $this->awaitingResult = false;
 
-        $this->dispatch(
-            JobStatus::tryFrom(strtoupper($job['status'])) === JobStatus::PROCESSED
-                ? 'submission-processed'
-                : 'submission-rejected'
-        );
-    }
-
-    public function render(): View
-    {
-        return view('livewire.components.submission-status', [
-            'recordEditUrl' => $this->carePlanId !== null ? $this->carePlanEditUrl : $this->editUrl,
-        ]);
+        $this->dispatch($result === JobStatus::PROCESSED ? 'submission-processed' : 'submission-rejected');
     }
 
     public function checkStatus(): void
@@ -212,7 +226,74 @@ class SubmissionStatus extends Component
             $this->dispatch('composition-submission-updated');
         } elseif ($this->carePlanId !== null) {
             $this->refreshCarePlanSubmission();
+        } elseif ($this->awaitingResult) {
+            $this->refreshStoredResult();
         }
+    }
+
+    protected function resolveSignedDetails(EhealthLink $submission, array $job): ?array
+    {
+        $result = JobStatus::signedSubmissionResult($job['status']);
+        if ($result !== null) {
+            RemoteEHealthLinksProcessing::finishSubmission($submission, $job, Auth::user(), legalEntity());
+        }
+
+        // A worker, sync or correction may have won while the remote request was in flight.
+        $stored = $this->refreshStoredResult();
+        if ($stored === null) {
+            return null;
+        }
+
+        if ($this->awaitingResult) {
+            return $job;
+        }
+
+        $matchingDetails = $stored->status === $result?->value ? $job : [];
+        if ($stored->status === JobStatus::FAILED->value) {
+            return ['status' => $stored->status, 'error' => $stored->error ?? $matchingDetails['error'] ?? null];
+        }
+
+        return ['status' => $stored->status, 'links' => $matchingDetails['links'] ?? []];
+    }
+
+    protected function refreshStoredResult(): ?EhealthLink
+    {
+        $link = $this->currentSubmission();
+        if ($link === null) {
+            return null;
+        }
+
+        $status = JobStatus::tryFrom($link->status);
+        if (in_array($status, [JobStatus::PROCESSED, JobStatus::FAILED], true)) {
+            $this->statusLabel = $status->label();
+            if ($this->awaitingResult) {
+                $this->awaitingResult = false;
+                $this->dispatch($status === JobStatus::PROCESSED ? 'submission-processed' : 'submission-rejected');
+            }
+        }
+
+        return $link;
+    }
+
+    protected function currentSubmission(): ?EhealthLink
+    {
+        $link = EhealthLink::findOrFail($this->submissionId);
+        $record = $link->linkable;
+        $patient = $record->person ?? $record->preperson;
+        abort_unless($patient, 404);
+        $this->authorize('view', [$record, $patient]);
+
+        // A correction submitted in another tab supersedes this result.
+        if ($record->ehealthLinks()->where('id', '>', $link->id)->exists()) {
+            $this->awaitingResult = false;
+            $this->jobId = null;
+            $this->job = [];
+            $this->showDetails = false;
+
+            return null;
+        }
+
+        return $link;
     }
 
     protected function refreshCarePlanSubmission(bool $notifyParent = true): void
@@ -243,5 +324,12 @@ class SubmissionStatus extends Component
         $this->statusLabel = CompositionJobStatus::from($operation->resultStatus)->label();
 
         return $operation;
+    }
+
+    public function render(): View
+    {
+        return view('livewire.components.submission-status', [
+            'recordEditUrl' => $this->carePlanId !== null ? $this->carePlanEditUrl : $this->editUrl,
+        ]);
     }
 }

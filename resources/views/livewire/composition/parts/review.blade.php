@@ -1,19 +1,17 @@
 @use('App\Enums\Composition\CompositionJobStatus')
 @include('livewire.composition.parts.submission')
-@if ($asyncJobErrors)
-    @if (!$compositionUuid && $asyncJobStatus === CompositionJobStatus::FAILED->value)
-        <div class="flex flex-wrap gap-4">
-            @if ($this->canEdit)
-                <a
-                    class="button-outline-primary"
-                    href="{{ route("$family.compositions.edit", [...$card, $compositionId]) }}"
-                >{{ __('compositions.actions.edit_draft') }}</a>
-            @endif
-            @if ($this->canIssue)
-                <a href="{{ $this->createUrl }}" class="button-primary">{{ __($labels . '.restart') }}</a>
-            @endif
-        </div>
-    @endif
+@if (!$compositionUuid && $asyncJobStatus === CompositionJobStatus::FAILED->value)
+    <div class="flex flex-wrap gap-4">
+        @if ($this->canEdit)
+            <a
+                class="button-outline-primary"
+                href="{{ route("$family.compositions.edit", [...$card, $compositionId]) }}"
+            >{{ __('compositions.actions.edit_draft') }}</a>
+        @endif
+        @if ($this->canIssue)
+            <a href="{{ $this->createUrl }}" class="button-primary">{{ __($labels . '.restart') }}</a>
+        @endif
+    </div>
 @endif
 @if ($this->isReviewable)
     <div class="space-y-5">

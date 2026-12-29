@@ -17,7 +17,12 @@ class NotificationsDropdown extends Component
 
     public function mount(): void
     {
-        $this->notifications = Auth::user()->unreadNotifications->take(4);
+        $this->refreshNotifications();
+    }
+
+    public function refreshNotifications(): void
+    {
+        $this->notifications = Auth::user()->unreadNotifications()->take(4)->get();
     }
 
     /**
@@ -31,7 +36,7 @@ class NotificationsDropdown extends Component
         $notification = Auth::user()?->unreadNotifications()->findOrFail($id);
         if ($notification) {
             $notification->markAsRead();
-            $this->notifications = Auth::user()->unreadNotifications()->take(4)->get();
+            $this->refreshNotifications();
         }
     }
 

@@ -83,8 +83,14 @@ class DeclarationSyncTokenScopesTest extends TestCase
         // The synchronization does not need person:read, only the patient data part of it is skipped without the scope.
         $this->assertTrue($user->can('sync', Declaration::class));
 
-        Livewire::test(DeclarationIndex::class, ['legalEntity' => $legalEntity])
-            ->assertSee('wire:click="sync"', false);
+        $legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE);
+        $legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_DECLARATION);
+        $page = Livewire::test(DeclarationIndex::class, ['legalEntity' => $legalEntity])
+            ->assertSee('wire:click="sync"', false)->assertDontSeeHtml('wire:poll')->assertSeeHtml('wire:click="checkSyncStatus"');
+        $this->assertTrue($page->instance()->isSync());
+        $legalEntity->fresh()->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_EMPLOYEE);
+        $page->call('checkSyncStatus')->assertSee(__('forms.sync_retry'))->assertDontSeeHtml('checkSyncStatus');
+        $this->assertFalse($page->instance()->isSync());
         Http::assertNothingSent();
 
         // A new login grants the scopes of both roles; adding a local role alone cannot do this.

@@ -13,9 +13,12 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use App\Jobs\EmployeeRequestsSyncAll;
 use App\Notifications\SyncNotification;
+use App\Traits\BatchLegalEntityQueries;
 
 class EmployeeRequestActualize
 {
+    use BatchLegalEntityQueries;
+
     private const string LOG_PREFIX = '[EmployeeGlobalSync]';
 
     public function handle(EHealthUserLogin $event): void
@@ -36,20 +39,22 @@ class EmployeeRequestActualize
 
         $cacheKey = 'employee_request_sync_ran_for_' . $legalEntity->id . '_' . now()->toDateString();
 
-        if (Cache::has($cacheKey)) {
+        if ($this->isEntitySyncIsInProgress($legalEntity->getEntityStatus(LegalEntity::ENTITY_EMPLOYEE_REQUEST))) {
+            return;
+        }
+
+        if (!Cache::add($cacheKey, true, now()->endOfDay())) {
             Log::info(self::LOG_PREFIX . " Sync already ran today. Skipping.");
 
             return;
         }
-
-        Cache::put($cacheKey, true, now()->endOfDay());
 
         try {
             Log::info(self::LOG_PREFIX . " Dispatching global sync batch.");
 
             $encryptedToken = $event->token;
 
-            Bus::batch(
+            $batch = Bus::batch(
                 [
                     new EmployeeRequestsSyncAll($legalEntity),
                 ]
@@ -63,8 +68,9 @@ class EmployeeRequestActualize
                     Log::error(self::LOG_PREFIX . " Batch failed: " . $e->getMessage());
                     $user->notify(new SyncNotification('employee_request_full', 'failed'));
                 })
-                ->onQueue('sync')
-                ->dispatch();
+                ->onQueue('sync');
+
+            $this->dispatchSyncBatch($batch, LegalEntity::ENTITY_EMPLOYEE_REQUEST, $legalEntity);
 
             $user->notify(new SyncNotification('employee_request_full', 'started'));
 

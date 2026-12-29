@@ -1,5 +1,4 @@
 @use('App\Enums\Status')
-@use('App\Enums\JobStatus')
 @use('App\Enums\Division\Status as DivisionStatus')
 @use('App\Models\{HealthcareService, Division}')
 
@@ -47,7 +46,8 @@
                 <x-buttons.sync
                     wire:click="sync"
                     :disabled="$this->isSync"
-                    :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                    :retry="$this->isSyncResumable"
+                    :entities="$this->pendingSyncEntities"
                 />
             @endcan
         </div>

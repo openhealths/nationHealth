@@ -35,8 +35,9 @@ class ContractRequestSync extends EHealthJob
         ?User $user = null,
         string $contractType = 'REIMBURSEMENT',
         int $page = 1,
+        bool $standalone = false,
     ) {
-        parent::__construct($legalEntity, $nextEntity, $isFirstLogin, $page);
+        parent::__construct($legalEntity, $nextEntity, $isFirstLogin, $page, $standalone);
 
         // 2.Initialize our specific properties
         $this->contractType = $contractType;
@@ -84,18 +85,22 @@ class ContractRequestSync extends EHealthJob
         ];
     }
 
-    /**
-     * Chain logic:
-     * 1. If current is CAPITATION -> Next is REIMBURSEMENT.
-     * 2. If current is REIMBURSEMENT -> Finish (or go to nextEntity).
-     */
-    /**
-     * Inside ContractRequestSync.php -> getNextEntityJob()
-     */
+    protected function nextPageJob(): static
+    {
+        $job = parent::nextPageJob();
+        $job->contractType = $this->contractType;
+
+        return $job;
+    }
+
     protected function getNextEntityJob(): ?EHealthJob
     {
-        // 1. If we still have types to process (e.g., CAPITATION -> REIMBURSEMENT)
-        if ($this->contractType === 'CAPITATION') {
+        // The index has already fetched page one of both types. Only continue the unfinished lists.
+        if ($this->nextEntity instanceof self) {
+            return $this->nextEntity;
+        }
+
+        if (!$this->standalone && $this->contractType === 'CAPITATION') {
             return new self(
                 $this->legalEntity,
                 $this->nextEntity,
@@ -105,9 +110,7 @@ class ContractRequestSync extends EHealthJob
             );
         }
 
-        $nextJob = $this->standalone
-            ? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin)
-            : $this->nextEntity;
+        $nextJob = $this->nextEntity ?? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin);
 
         return $this->getContractRequestDetailsStartJob($this->legalEntity, $nextJob);
     }

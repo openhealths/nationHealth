@@ -157,6 +157,52 @@ redirect_stderr=true
 stdout_logfile=/Users/myuser/mis/storage/logs/worker.log
 stopwaitsecs=3600
 ```
+
+## Real-time updates
+
+**Broadcasting is optional and disabled by default.** Keep `BROADCAST_CONNECTION=log` from `.env.example` to skip Reverb setup. Notifications are stored in the database and refresh when you open the bell. Without broadcasting, use **Перевірити статус** (Check status) on supported registries. [Queue workers](#queues) still process background synchronization and check asynchronous eHealth submissions.
+
+Composition screens keep their manual refresh controls and never poll from the browser. With Reverb enabled, review and document screens automatically refresh after creation and signing. The patient registry also tracks cancellations and ERLN retries.
+
+For production setup, verification and troubleshooting, see the [Reverb guide](docs/reverb.md).
+
+### Local development
+
+After installing dependencies and creating `.env`, run `php artisan reverb:install` once and accept the prompt to enable Reverb. It generates `REVERB_APP_ID`, `REVERB_APP_KEY` and `REVERB_APP_SECRET` for missing entries. Remove any empty entries for these keys before running the installer.
+
+Keep the generated credentials and check these settings in `.env`:
+
+```dotenv
+BROADCAST_CONNECTION=reverb
+QUEUE_CONNECTION=database
+REVERB_SERVER_HOST=127.0.0.1
+REVERB_SERVER_PORT=8080
+REVERB_HOST=localhost
+REVERB_PORT=8080
+REVERB_SCHEME=http
+REVERB_ALLOWED_ORIGINS=localhost,127.0.0.1
+VITE_REVERB_HOST="${REVERB_HOST}"
+VITE_REVERB_PORT="${REVERB_PORT}"
+VITE_REVERB_SCHEME="${REVERB_SCHEME}"
+```
+
+`BROADCAST_CONNECTION` takes precedence over the legacy `BROADCAST_DRIVER`. After changing `.env`, run `php artisan config:clear` and `php artisan route:clear`. Rebuild with `npm run build` or restart the Vite development server after changing `VITE_REVERB_*`.
+
+Start Reverb and a queue worker in separate terminals alongside the application server:
+
+```bash
+php artisan reverb:start --host=127.0.0.1 --port=8080
+php artisan queue:work --queue=default,sync
+```
+
+If existing workers already listen to `default` and `sync`, restart them to load the new configuration instead of starting another worker. Use `php artisan queue:restart` for Supervisor-managed workers. Restart manually launched workers in their terminals.
+
+For local debugging, add `--debug` to `reverb:start`. To start Reverb automatically, adapt the [Supervisor example](docs/reverb.md#supervise-reverb) to your local PHP binary, project directory and user. Stop the manual process first to free port `8080`.
+
+### Disable broadcasting
+
+Set `BROADCAST_CONNECTION=log`, clear or rebuild Laravel's configuration and route caches, restart the queue workers and reload open tabs. You can then stop the Reverb service.
+
 ## Login Methods
 After the initial setup and legal entity registration, you can access the application using one of the following methods:
 

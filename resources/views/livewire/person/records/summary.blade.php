@@ -1,5 +1,4 @@
 @php
-    use App\Enums\JobStatus;
     use App\Livewire\Person\Records\PatientSummary;
     use App\Models\MedicalEvents\Sql\Encounter;
     use App\View\PatientSummaryCards;
@@ -13,6 +12,9 @@
 >
     <livewire:components.x-message :consume-messages="true" :key="(string) str()->uuid()" />
     <x-slot name="headerActions">
+        @if ($syncBatches)
+            <x-sync-status :batch-ids="array_merge(...array_values($syncBatches))" />
+        @endif
         @if ($this->canCreateMedicalEvent(Encounter::class))
             <x-buttons.create
                 :href="
@@ -128,8 +130,7 @@
                                 @php
                                     $entity = $item['entity'] ?? null;
                                     $syncing = $entity && $this->isEntitySyncing($entity);
-                                    $status = $syncStatuses[$entity] ?? null;
-                                    $retry = in_array($status instanceof JobStatus ? $status->value : $status, [JobStatus::PAUSED->value, JobStatus::FAILED->value], true);
+                                    $retry = $entity && !$syncing && $this->isSyncRetryable($entity);
                                     $syncLabel = __($retry ? 'forms.sync_retry' : 'forms.synchronise_with_eHealth');
                                 @endphp
                                 <button

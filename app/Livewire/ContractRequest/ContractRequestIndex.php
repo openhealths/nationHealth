@@ -13,6 +13,7 @@ use App\Models\LegalEntity;
 use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
+use App\Traits\WatchesEntitySync;
 use Auth;
 use Illuminate\Bus\Batch;
 use Illuminate\Support\Facades\Bus;
@@ -25,7 +26,11 @@ use Session;
 class ContractRequestIndex extends Component
 {
     use BatchLegalEntityQueries;
+    use WatchesEntitySync;
     use WithPagination;
+
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_CONTRACT_REQUEST;
+    protected const string SYNC_MODEL = ContractRequest::class;
 
     public string $search = '';
     public array $statusFilter = [];
@@ -76,9 +81,10 @@ class ContractRequestIndex extends Component
      */
     public function sync(): void
     {
+        $this->authorize('sync', ContractRequest::class);
         $currentLegalEntity = legalEntity();
 
-        if ($currentLegalEntity->getEntityStatus(LegalEntity::ENTITY_CONTRACT_REQUEST) === JobStatus::PROCESSING) {
+        if ($this->isSync()) {
             Session::flash('error', __('forms.errors.sync_already_running'));
 
             return;
@@ -94,7 +100,7 @@ class ContractRequestIndex extends Component
         // Read-only sync for 3.1.5: fetch existing requests of both API types.
         // Creating capitation is disabled; we still list/sync capitation records already in ESOZ.
         $types = ['capitation', 'reimbursement'];
-        $batchJobs = [];
+        $remainingTypes = [];
         $syncedCount = 0;
         $syncErrors = [];
 
@@ -117,14 +123,7 @@ class ContractRequestIndex extends Component
                 }
 
                 if ($response->isNotLast()) {
-                    $batchJobs[] = new ContractRequestSync(
-                        legalEntity: $currentLegalEntity,
-                        nextEntity: null,
-                        isFirstLogin: false,
-                        user: $user,
-                        contractType: strtoupper($type),
-                        page: 2,
-                    );
+                    $remainingTypes[] = strtoupper($type);
                 }
             } catch (\Exception $e) {
                 Log::error("ContractRequest sync ($type) error.", ['error' => $e->getMessage()]);
@@ -132,10 +131,23 @@ class ContractRequestIndex extends Component
             }
         }
 
-        if ($batchJobs !== []) {
+        // Both lists share one detail pass and one completion status.
+        $job = null;
+        foreach (array_reverse($remainingTypes) as $type) {
+            $job = new ContractRequestSync(
+                legalEntity: $currentLegalEntity,
+                nextEntity: $job,
+                contractType: $type,
+                page: 2,
+                standalone: true,
+            );
+        }
+        $job ??= $this->getContractRequestDetailsStartJob($currentLegalEntity);
+
+        if ($job !== null) {
             $user?->notify(new SyncNotification('contract_request', 'started'));
 
-            Bus::batch($batchJobs)
+            $batch = Bus::batch([$job])
                 ->withOption('legal_entity_id', $currentLegalEntity->id)
                 ->withOption('token', $encryptedToken)
                 ->withOption('user', $user)
@@ -145,35 +157,15 @@ class ContractRequestIndex extends Component
                     $user->notify(new SyncNotification('contract_request', 'failed'));
                 })
                 ->onQueue('sync')
-                ->name('Contract Request Hybrid Sync')
-                ->dispatch();
+                ->name($remainingTypes ? 'Contract Request Hybrid Sync' : 'Contract Request Details Sync');
 
-            $currentLegalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_CONTRACT_REQUEST);
-            $msg = "First pages synced ($syncedCount items). Processing the rest in background.";
+            $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
+            $msg = $remainingTypes
+                ? "First pages synced ($syncedCount items). Processing the rest in background."
+                : __('contracts.sync_details_started', ['count' => $syncedCount]);
         } else {
-            $detailsJob = $this->getContractRequestDetailsStartJob($currentLegalEntity, null);
-
-            if ($detailsJob !== null) {
-                $user?->notify(new SyncNotification('contract_request', 'started'));
-
-                Bus::batch([$detailsJob])
-                    ->withOption('legal_entity_id', $currentLegalEntity->id)
-                    ->withOption('token', $encryptedToken)
-                    ->withOption('user', $user)
-                    ->withOption('sync_entity', LegalEntity::ENTITY_CONTRACT_REQUEST)
-                    ->catch(function (Batch $batch, \Throwable $e) use ($user) {
-                        Log::error('ContractRequest details batch failed.', ['err' => $e->getMessage()]);
-                        $user->notify(new SyncNotification('contract_request', 'failed'));
-                    })
-                    ->onQueue('sync')
-                    ->name('Contract Request Details Sync')
-                    ->dispatch();
-                $currentLegalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_CONTRACT_REQUEST);
-                $msg = __('contracts.sync_details_started', ['count' => $syncedCount]);
-            } else {
-                $currentLegalEntity->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_CONTRACT_REQUEST);
-                $msg = __('contracts.sync_completed', ['count' => $syncedCount]);
-            }
+            $currentLegalEntity->setEntityStatus(JobStatus::COMPLETED, self::SYNC_ENTITY);
+            $msg = __('contracts.sync_completed', ['count' => $syncedCount]);
         }
 
         if (!empty($syncErrors)) {

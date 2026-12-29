@@ -45,6 +45,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 use Throwable;
 
 class PatientSummary extends BasePatientComponent
@@ -63,6 +64,17 @@ class PatientSummary extends BasePatientComponent
     public const string ENTITY_TYPE_DEVICE = 'device';
 
     public const int SUMMARY_PAGE_SIZE = 5;
+
+    private const array SYNC_SECTIONS = [
+        self::ENTITY_TYPE_EPISODE => 'episodes',
+        self::ENTITY_TYPE_ENCOUNTER => 'encounters',
+        self::ENTITY_TYPE_CLINICAL_IMPRESSION => 'clinicalImpressions',
+        self::ENTITY_TYPE_IMMUNIZATION => 'immunizations',
+        self::ENTITY_TYPE_OBSERVATION => 'observations',
+        self::ENTITY_TYPE_CONDITION => 'conditions',
+        self::ENTITY_TYPE_DIAGNOSTIC_REPORT => 'diagnosticReports',
+        self::ENTITY_TYPE_DEVICE => 'devices',
+    ];
 
     public array $summaryLimits = [
         'episodes' => self::SUMMARY_PAGE_SIZE,
@@ -110,12 +122,8 @@ class PatientSummary extends BasePatientComponent
 
     public array $devices = [];
 
-    /**
-     * Stores synchronization statuses for all entity types.
-     *
-     * @var array
-     */
-    public array $syncStatuses = [];
+    #[Locked]
+    public array $syncBatches = [];
 
     protected array $dictionaryNames = [
         'eHealth/encounter_classes',
@@ -148,7 +156,7 @@ class PatientSummary extends BasePatientComponent
 
     protected function getSyncStatus(string $entityType): ?string
     {
-        return $this->syncStatuses[$entityType] ?? null;
+        return legalEntity()->getEntityStatus($this->getEntityConstant($entityType));
     }
 
     /**
@@ -159,7 +167,7 @@ class PatientSummary extends BasePatientComponent
      */
     public function isEntitySyncing(string $entityConstant): bool
     {
-        return $this->isSyncProcessing($entityConstant);
+        return isset($this->syncBatches[$entityConstant]);
     }
 
     public function loadMore(string $section): void
@@ -217,25 +225,14 @@ class PatientSummary extends BasePatientComponent
 
     protected function initializeComponent(): void
     {
+        // The summary only displays local sections, even when opened from a search URL.
+        $this->isEHealthSearch = false;
         $this->getDictionary();
 
         $this->dictionaries['eHealth/ICF/classifiers'] = dictionary()->basics()
             ->byName('eHealth/ICF/classifiers')
             ->flattenedChildValues()
             ->toArray();
-
-        // Initialize sync statuses for all entities
-        $this->syncStatuses = [
-            self::ENTITY_TYPE_EPISODE => legalEntity()->getEntityStatus(LegalEntity::ENTITY_EPISODE),
-            self::ENTITY_TYPE_ENCOUNTER => legalEntity()->getEntityStatus(LegalEntity::ENTITY_ENCOUNTER),
-            self::ENTITY_TYPE_CLINICAL_IMPRESSION => legalEntity()
-                ->getEntityStatus(LegalEntity::ENTITY_CLINICAL_IMPRESSION),
-            self::ENTITY_TYPE_IMMUNIZATION => legalEntity()->getEntityStatus(LegalEntity::ENTITY_IMMUNIZATION),
-            self::ENTITY_TYPE_OBSERVATION => legalEntity()->getEntityStatus(LegalEntity::ENTITY_OBSERVATION),
-            self::ENTITY_TYPE_CONDITION => legalEntity()->getEntityStatus(LegalEntity::ENTITY_CONDITION),
-            self::ENTITY_TYPE_DIAGNOSTIC_REPORT => legalEntity()
-                ->getEntityStatus(LegalEntity::ENTITY_DIAGNOSTIC_REPORT),
-        ];
 
         $this->loadMergedPersons();
     }
@@ -874,6 +871,17 @@ class PatientSummary extends BasePatientComponent
 
     public function render(): View
     {
+        // A batch can finish during any request, including one that opens another section.
+        foreach (self::SYNC_SECTIONS as $entity => $section) {
+            $ids = $this->patientSyncBatchIds($entity);
+            if ($ids !== []) {
+                $this->syncBatches[$entity] = $ids;
+            } elseif (isset($this->syncBatches[$entity])) {
+                unset($this->syncBatches[$entity]);
+                $this->loadSummarySection($section);
+            }
+        }
+
         return view('livewire.person.records.summary');
     }
 }

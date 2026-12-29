@@ -200,6 +200,11 @@ class Composition extends PatientApiBase
         );
     }
 
+    public function translateError(string $message): string
+    {
+        return $this->errorTranslator()->translate($message) ?? EHealthException::translate($message);
+    }
+
     protected function errorTranslator(): ApiErrorTranslator
     {
         return new CompositionErrorTranslator();
@@ -389,9 +394,7 @@ class Composition extends PatientApiBase
         }
         $errors = array_merge(Arr::wrap($errors), collect($data['links'] ?? [])->pluck('error')->filter()->all());
 
-        $translator = $this->errorTranslator();
-
-        return collect($errors)->map(static function (mixed $error) use ($translator): string {
+        return collect($errors)->map(function (mixed $error): string {
             if (is_array($error)) {
                 $message = data_get($error, 'message') ?? data_get($error, 'rules.0.description') ?? '';
                 $code = data_get($error, 'code') ?? data_get($error, 'rules.0.code');
@@ -402,7 +405,7 @@ class Composition extends PatientApiBase
                 $message = is_scalar($error) ? (string) $error : '';
             }
 
-            return $translator->translate((string) $message) ?? EHealthException::translate((string) $message);
+            return $this->translateError((string) $message);
         })->filter()->unique()->values()->all();
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\MedicalEvents\Sql;
 
+use App\Classes\eHealth\EHealth;
 use App\Enums\Composition\CompositionAction;
 use App\Enums\Composition\CompositionJobStatus;
 use App\Enums\Composition\CompositionType;
@@ -118,6 +119,11 @@ final class CompositionLink extends EhealthLink
         return Attribute::get(fn(): bool => $this->job->status === JobStatus::SUSPENDED->value);
     }
 
+    protected function hasRejectionDetails(): Attribute
+    {
+        return Attribute::get(fn(): bool => $this->resultStatus === CompositionJobStatus::FAILED->value && $this->remoteJobId !== null);
+    }
+
     protected function errorMessage(): Attribute
     {
         return Attribute::get(function (): string {
@@ -204,6 +210,17 @@ final class CompositionLink extends EhealthLink
     public static function jobHref(string $id): string
     {
         return '/composition/job/' . rawurlencode($id);
+    }
+
+    public function translatedErrorMessage(): string
+    {
+        $errors = $this->job->response_data['errors'] ?? [];
+        if ($this->isSuspended || !$errors) {
+            return $this->errorMessage;
+        }
+
+        // Older jobs can contain several untranslated errors. Translate each before joining them.
+        return implode(' ', array_map(EHealth::composition()->translateError(...), $errors));
     }
 
     public function submittedBy(int $userId, int $legalEntityId): bool

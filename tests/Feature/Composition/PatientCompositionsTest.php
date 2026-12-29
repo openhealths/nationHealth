@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Composition;
 
+use App\Contracts\SignatureProvider;
 use App\Enums\Composition\CompositionAction;
 use App\Enums\Composition\CompositionCategory;
 use App\Enums\Composition\CompositionStatus;
@@ -35,28 +36,9 @@ class PatientCompositionsTest extends TestCase
      */
     public function test_cancelling_records_the_job_and_does_not_change_the_status_yet(): void
     {
-        ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person] = $this->compositionFixture(
-            scopes: ['composition:read', 'composition:search', 'composition:cancel'],
-        );
-
-        $this->fakeSignatureService('signed-cancellation');
-        $composition = $this->storedComposition($person, $employee->uuid);
-        $this->fakeEHealth([
-            '*/encounters/*' => Http::response($this->eHealthBody($this->compositionEncounter($composition->encounterUuid, $employee->uuid, $composition->episodeOfCareUuid))),
-            '*/integrationData' => Http::response([['component' => 'ERLN', 'type' => 'CREATE_ERLN_RECORD', 'integrationStatus' => 'DONE']]),
-            '*/composition/*' => Http::response(['data' => ['id' => 'job-cancel', 'status' => 'PENDING']], 200),
-            '*' => Http::response($this->eHealthBody([]), 200),
-        ]);
-
-        $component = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
-            ->call('openCancellationModal', $composition->uuid)
-            ->assertSet('showSignatureModal', true)
-            ->set('form.reason', $this->firstCancellationReason())
-            ->set('form.reasonText', 'Помилково створений висновок')
-            ->set('form.knedp', 'ca-1')
-            ->call('cancelComposition', base64_encode('key-container'), 'secret');
-
-        $component->assertSet('showSignatureModal', false);
+        [$component, $composition] = $this->prepareCancellation();
+        $component->call('cancelComposition', base64_encode('key-container'), 'secret')
+            ->assertSet('showSignatureModal', false);
 
         Http::assertSent(static fn($request): bool => $request->data() === ['data' => 'signed-cancellation']);
 
@@ -69,6 +51,68 @@ class PatientCompositionsTest extends TestCase
             $composition->status,
             'The conclusion stays final until eHealth reports the cancellation done.',
         );
+    }
+
+    public function test_cancellation_stops_before_remote_checks_and_signing_when_the_session_token_is_lost(): void
+    {
+        [$component, $composition] = $this->prepareCancellation();
+        $requests = Http::recorded()->count();
+        session()->forget(config('ehealth.api.oauth.bearer_token'));
+
+        $component->call('cancelComposition', base64_encode('key-container'), 'secret')
+            ->assertSee(__('compositions.errors.submission_unavailable'));
+
+        Http::assertSentCount($requests);
+        app(SignatureProvider::class)->shouldNotHaveReceived('signData');
+        $this->assertFalse($composition->ehealthLinks()->exists());
+    }
+
+    public function test_cancellation_permission_revoked_during_signing_closes_the_modal_without_submitting(): void
+    {
+        [$component, $composition] = $this->prepareCancellation();
+        $signer = $this->mock(SignatureProvider::class);
+        $signer->shouldReceive('getCertificateAuthorities')->andReturn([]);
+        $signer->shouldReceive('signData')->once()->andReturnUsing(static function (): string {
+            auth()->user()->revokePermissionTo('composition:cancel');
+
+            return 'signed-cancellation';
+        });
+
+        $component->call('cancelComposition', base64_encode('key-container'), 'secret')->assertOk()
+            ->assertSet('showSignatureModal', false)->assertDontSee(__('compositions.errors.cancel_not_allowed'));
+
+        Http::assertNotSent(fn($request) => $request->method() === 'PATCH');
+        $this->assertFalse($composition->ehealthLinks()->exists());
+    }
+
+    public function test_cancellation_expiring_while_the_modal_is_open_explains_why_signing_stopped(): void
+    {
+        [$component, $composition] = $this->prepareCancellation();
+        $days = config('composition.cancel_days.TEMP_DISABILITY');
+        $composition->update(['date' => now()->subDays($days + 1)]);
+
+        $component->call('cancelComposition', base64_encode('key-container'), 'secret')->assertOk()
+            ->assertSet('showSignatureModal', false)->assertSee(__('compositions.errors.cancel_expired', compact('days')));
+
+        Http::assertSentCount(2);
+        app(SignatureProvider::class)->shouldNotHaveReceived('signData');
+        $this->assertFalse($composition->ehealthLinks()->exists());
+    }
+
+    public function test_a_lost_cancellation_receipt_closes_the_modal_and_keeps_the_attempt_for_recovery(): void
+    {
+        [$component, $composition] = $this->prepareCancellation(loseReceipt: true);
+
+        $component->call('cancelComposition', base64_encode('key-container'), 'secret')
+            ->assertSet('showSignatureModal', false)->assertSet('form.compositionUuid', '')
+            ->assertSee(__('compositions.errors.submission_unconfirmed'))
+            ->assertDontSee(__('compositions.messages.cancellation_submitted'));
+
+        $operation = $composition->refresh()->latestSubmission;
+        $this->assertSame(CompositionAction::CANCEL, $operation->action);
+        $this->assertTrue($operation->isSuspended);
+        $this->assertNull($operation->remoteJobId);
+        $this->assertSame(CompositionStatus::FINAL, $composition->status);
     }
 
     public function test_cancellation_rechecks_the_performer_running_task_and_every_signed_successor_link(): void
@@ -176,6 +220,8 @@ class PatientCompositionsTest extends TestCase
 
         $this->compositionJob('job-cancel')->handle();
         Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
+            ->assertSee(__('compositions.async.status.failed'))->assertDontSee('Термін скасування минув')
+            ->call('openRejectionDetails', $composition->id, $composition->latestSubmission->id)
             ->assertSee('Термін скасування минув');
 
         $composition->refresh();
@@ -188,12 +234,61 @@ class PatientCompositionsTest extends TestCase
     public function test_a_rejection_without_error_details_is_still_visible_in_the_list(): void
     {
         ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person] = $this->compositionFixture();
-        $this->storedComposition($person, $employee->uuid, ['job_id' => 'job-cancel', 'operation' => CompositionAction::CANCEL->value]);
+        $composition = $this->storedComposition($person, $employee->uuid, ['job_id' => 'job-cancel', 'operation' => CompositionAction::CANCEL->value]);
         $this->fakeEHealth(['*/composition/job/job-cancel' => Http::response(['status' => 'FAILED'])]);
         $this->compositionJob('job-cancel')->handle();
 
         Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
-            ->assertSee(__('compositions.errors.async_job_failed'))->assertSet('hasPendingAsyncJobs', false);
+            ->assertSee(__('compositions.async.status.failed'))->assertSet('hasPendingAsyncJobs', false)
+            ->call('openRejectionDetails', $composition->id, $composition->latestSubmission->id)
+            ->assertSee(__('compositions.errors.async_job_failed'));
+    }
+
+    public function test_revoking_registry_access_keeps_rejection_details_closed_and_shows_an_error(): void
+    {
+        ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person, 'user' => $user] = $this->compositionFixture();
+        $record = $this->storedComposition($person, $employee->uuid, [
+            'job_id' => 'job-cancel',
+            'operation' => CompositionAction::CANCEL->value,
+        ]);
+        $this->fakeEHealth(['*/composition/job/job-cancel' => Http::response(['status' => 'FAILED'])]);
+        $this->compositionJob('job-cancel')->handle();
+        $linkId = $record->latestSubmission->id;
+        $list = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
+            ->assertSeeHtml("openRejectionDetails({$record->id}, {$linkId})");
+
+        $user->revokePermissionTo('composition:search');
+
+        $list->call('openRejectionDetails', $record->id, $linkId)->assertOk()
+            ->assertSee(__('compositions.errors.access_denied'))
+            ->assertSet('showRejectionModal', false)->assertSet('rejectionDetails', []);
+    }
+
+    public function test_the_registry_rejects_a_stale_details_button_after_a_retry(): void
+    {
+        ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person] = $this->compositionFixture();
+        $record = $this->storedComposition($person, $employee->uuid, [
+            'job_id' => 'first-cancel',
+            'operation' => CompositionAction::CANCEL->value,
+        ]);
+        $this->fakeEHealth(['*/composition/job/*' => Http::response(['status' => 'FAILED'])]);
+        $this->compositionJob('first-cancel')->handle();
+        $linkId = $record->latestSubmission->id;
+        $list = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
+            ->assertSeeHtml("openRejectionDetails({$record->id}, {$linkId})");
+
+        $this->pendingOperation(
+            'retry-cancel',
+            CompositionAction::CANCEL,
+            $person,
+            $employee->uuid,
+            $record->encounterUuid,
+            $record->episodeOfCareUuid,
+            $record,
+        );
+        $this->compositionJob('retry-cancel')->handle();
+
+        $list->call('openRejectionDetails', $record->id, $linkId)->assertNotFound();
     }
 
     /**
@@ -224,6 +319,22 @@ class PatientCompositionsTest extends TestCase
         $this->assertSame(CompositionAction::ERLN_RETRY, $composition->latestSubmission->action);
     }
 
+    public function test_revoking_erln_retry_permission_closes_the_modal_without_contacting_ehealth(): void
+    {
+        ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person, 'user' => $user] = $this->compositionFixture();
+        $record = $this->storedComposition($person, $employee->uuid, ['erln_status' => 'ERROR']);
+        $this->fakeEHealth([]);
+        $list = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
+            ->call('openErlnResendModal', $record->uuid)->assertSet('showErlnResendModal', true);
+
+        $user->revokePermissionTo('composition:create');
+
+        $list->call('resendErln')->assertOk()->assertSet('showErlnResendModal', false)
+            ->assertSet('resendingErlnCompositionUuid', null)->assertDontSee(__('compositions.errors.erln_resend_not_allowed'));
+        Http::assertNothingSent();
+        $this->assertFalse($record->ehealthLinks()->exists());
+    }
+
     public function test_an_older_registry_response_cannot_authorize_a_retry(): void
     {
         ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person] = $this->compositionFixture();
@@ -250,7 +361,8 @@ class PatientCompositionsTest extends TestCase
             'details' => ['SL_NUM' => '00123', 'IC_NUM' => 123],
         ]])]);
         Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))->call('openErlnResendModal', $record->uuid)
-            ->call('resendErln')->assertSee('00123')->assertDontSeeHtml('wire:click="openErlnResendModal(');
+            ->call('resendErln')->assertSee('00123')->assertDontSeeHtml('wire:click="openErlnResendModal(')
+            ->assertDontSee(__('compositions.errors.erln_resend_not_error'));
         Http::assertSentCount(1);
         $this->assertFalse($record->ehealthLinks()->exists());
         $this->assertSame('1101', $record->refresh()->erln->statusCode);
@@ -294,7 +406,7 @@ class PatientCompositionsTest extends TestCase
     /**
      * A user without the search scope cannot pull conclusions in through the list either.
      */
-    public function test_searching_without_the_scope_is_refused(): void
+    public function test_search_and_sync_without_the_scope_show_an_error_without_contacting_ehealth(): void
     {
         ['legalEntity' => $legalEntity, 'person' => $person] = $this->compositionFixture(
             scopes: ['composition:read'],
@@ -302,9 +414,14 @@ class PatientCompositionsTest extends TestCase
 
         $this->fakeEHealth(['*' => Http::response($this->eHealthBody([]), 200)]);
 
-        Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
-            ->call('search')
-            ->assertNotFound();
+        foreach (['search', 'sync'] as $action) {
+            Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
+                ->call($action)->assertOk()
+                ->assertSee(__('compositions.errors.view_not_allowed'))
+                ->assertDontSee(__('compositions.messages.sync_success'));
+        }
+
+        Http::assertNothingSent();
     }
 
     public function test_detail_view_reads_the_local_record_without_remote_context(): void
@@ -322,6 +439,26 @@ class PatientCompositionsTest extends TestCase
             ->assertSet('viewingComposition.title', 'Local conclusion');
 
         Http::assertNothingSent();
+    }
+
+    public function test_revoking_read_access_clears_the_preview_and_stops_detail_and_integration_requests(): void
+    {
+        ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person, 'user' => $user] = $this->compositionFixture();
+        $record = $this->storedComposition($person, $employee->uuid);
+        $this->fakeEHealth(['*/printForm*' => Http::response('<p>Preview</p>', 200, ['Content-Type' => 'text/html'])]);
+        $list = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
+            ->call('loadPrintForm', $record->uuid)->assertSet('printFormHtml', '<p>Preview</p>')
+            ->call('viewComposition', $record->uuid)->assertSet('showDetailModal', true);
+
+        $user->revokePermissionTo('composition:read');
+
+        $list->call('loadPrintForm', $record->uuid)->assertOk()->assertSet('viewingComposition', null)
+            ->assertSet('showPrintModal', false)->assertSet('printFormHtml', null)
+            ->call('viewComposition', $record->uuid)->assertOk()->assertSet('showDetailModal', false)
+            ->assertSet('viewingCompositionUuid', null)
+            ->call('refreshIntegration', $record->uuid)->assertOk()->assertSet('showDetailModal', false)
+            ->assertDontSee(__('compositions.messages.integration_refreshed'));
+        Http::assertSentCount(1);
     }
 
     public function test_a_patient_card_cannot_open_another_patients_conclusion(): void
@@ -493,6 +630,30 @@ class PatientCompositionsTest extends TestCase
         $this->assertSame($episodeUuid, $composition->episodeOfCareUuid);
         $this->assertSame('DONE', $operation->fresh()->resultStatus);
         $this->assertSame($composition->id, $operation->fresh()->linkableId);
+    }
+
+    private function prepareCancellation(bool $loseReceipt = false): array
+    {
+        ['employee' => $employee, 'legalEntity' => $legalEntity, 'person' => $person] = $this->compositionFixture(
+            scopes: ['composition:read', 'composition:search', 'composition:cancel'],
+        );
+        $this->fakeSignatureService('signed-cancellation');
+        $composition = $this->storedComposition($person, $employee->uuid);
+        $encounter = $this->compositionEncounter($composition->encounterUuid, $employee->uuid, $composition->episodeOfCareUuid);
+        $this->fakeEHealth([
+            '*/encounters/*' => Http::response($this->eHealthBody($encounter)),
+            '*/integrationData' => Http::response([['component' => 'ERLN', 'type' => 'CREATE_ERLN_RECORD', 'integrationStatus' => 'DONE']]),
+            '*/composition/*/cancel' => $loseReceipt ? Http::failedConnection() : Http::response(['data' => ['id' => 'job-cancel', 'status' => 'PENDING']]),
+        ]);
+
+        $component = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
+            ->call('openCancellationModal', $composition->uuid)
+            ->assertSet('showSignatureModal', true)
+            ->set('form.reason', $this->firstCancellationReason())
+            ->set('form.reasonText', 'Помилково створений висновок')
+            ->set('form.knedp', 'ca-1');
+
+        return [$component, $composition];
     }
 
     private function storedComposition(Person $person, string $authorUuid, array $overrides = []): Composition
