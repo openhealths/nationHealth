@@ -1,0 +1,3 @@
+[submodule "resources/ui-scheduling"]
+	path = resources/ui-scheduling
+	url = https://github.com/openhealths/ui-scheduling.git
