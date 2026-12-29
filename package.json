@@ -2,6 +2,9 @@
     "name": "mis",
     "private": true,
     "type": "module",
+    "workspaces": [
+        "modules/ui-library"
+    ],
     "scripts": {
         "dev": "vite",
         "test:print": "node --test tests/JavaScript/print-sandboxed.test.cjs tests/JavaScript/referral-date-range.test.cjs tests/JavaScript/referral-index-filters.test.cjs tests/JavaScript/referral-prototype-state.test.cjs",
@@ -12,6 +15,7 @@
         "build": "vite build"
     },
     "devDependencies": {
+        "@vitejs/plugin-react": "^6.4.0",
         "autoprefixer": "^10.7.1",
         "esbuild": "^0.28.2",
         "laravel-vite-plugin": "^3.2.2",
