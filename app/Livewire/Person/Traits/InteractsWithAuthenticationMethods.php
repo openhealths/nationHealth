@@ -22,10 +22,14 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Throwable;
 
 trait InteractsWithAuthenticationMethods
 {
+    #[Locked]
+    public ?string $verifiedPhoneNumber = null;
+
     /**
      * Whether another authentication method can be added at all: a method that authenticates the patient
      * themselves rules out every further one.
@@ -210,6 +214,9 @@ trait InteractsWithAuthenticationMethods
             return;
         }
 
+        // Clear the previous verification when starting a new verification attempt.
+        $this->verifiedPhoneNumber = null;
+
         try {
             $validated = $this->validate(['form.phoneNumber' => ['required', new PhoneNumber()]]);
         } catch (ValidationException $exception) {
@@ -264,7 +271,20 @@ trait InteractsWithAuthenticationMethods
         }
 
         try {
-            EHealth::verification()->complete($this->form->phoneNumber, ['code' => (int) $validated['code']]);
+            $this->verifiedPhoneNumber = null;
+            $response = EHealth::verification()->complete(
+                $this->form->phoneNumber,
+                ['code' => (int) $validated['code']],
+            );
+
+            // eHealth returns HTTP 200 for a correct code entered after it expires.
+            if (($response->getData()['status'] ?? null) !== 'VERIFIED') {
+                Session::flash('error', __('patients.api_errors.phone_number_not_verified'));
+
+                return;
+            }
+
+            $this->verifiedPhoneNumber = $this->form->phoneNumber;
             $this->authStep = AuthStep::COMPLETE_VERIFICATION;
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when complete OTP verification request');
@@ -280,7 +300,17 @@ trait InteractsWithAuthenticationMethods
      */
     public function updatePhoneNumber(): void
     {
-        $this->changePhoneNumber($this->form->phoneNumber);
+        // The number in the form can change between SMS verification and confirmation.
+        if ($this->verifiedPhoneNumber !== $this->form->phoneNumber) {
+            $this->verifyOwnership();
+
+            return;
+        }
+
+        $this->changePhoneNumber($this->verifiedPhoneNumber);
+
+        // A later request must verify the number again.
+        $this->verifiedPhoneNumber = null;
     }
 
     /**
@@ -790,8 +820,7 @@ trait InteractsWithAuthenticationMethods
     }
 
     /**
-     * Remember the request just created and the documents it has to be approved with. They are asked for only when
-     * the current method of the patient is by documents, any other request is approved by a code from an SMS.
+     * Keep the upload links when the patient currently uses documents for approval.
      *
      * @param  EHealthResponse  $response
      * @return void
@@ -891,10 +920,59 @@ trait InteractsWithAuthenticationMethods
             );
             $this->rememberAuthMethodRequest($response);
 
+            // Only an explicit null means there is no current method to receive an approval SMS.
+            $urgent = $response->getUrgent();
+            if ($this->selectedAuthMethodType === ''
+                && $this->authenticationMethods === []
+                && array_key_exists('authentication_method_current', $urgent)
+                && $urgent['authentication_method_current'] === null
+                && empty($urgent['documents'])) {
+                $this->approveFirstOtpAuthMethod($validated['newPhoneNumber']);
+
+                return;
+            }
+
             $this->authStep = $this->uploadedDocuments ? AuthStep::CHANGE_FROM_OFFLINE : AuthStep::CHANGE_PHONE;
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when creating auth method request');
         }
+    }
+
+    /**
+     * The patient has already verified the new number and has no current method to receive a second code.
+     *
+     * @param  string  $phoneNumber  Full number to store locally because eHealth returns it masked.
+     * @return void
+     */
+    protected function approveFirstOtpAuthMethod(string $phoneNumber): void
+    {
+        // Return to the list so a failed refresh doesn't invite a second INSERT.
+        $this->authStep = AuthStep::INITIAL;
+
+        try {
+            $approved = EHealth::person()->approveAuthMethod($this->uuid, $this->requestId)->validate();
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $exception->handle('Error when approving the first OTP authentication method');
+
+            return;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.auth_method_not_completed'));
+
+            return;
+        }
+
+        if ($approved['id'] !== $this->requestId || $approved['status'] !== 'COMPLETED') {
+            Session::flash('error', __('patients.errors.auth_method_not_completed'));
+
+            return;
+        }
+
+        if (!$this->refreshAuthenticationMethods($phoneNumber)) {
+            return;
+        }
+
+        $this->showAuthMethodModal = false;
+        Session::flash('success', __('patients.messages.new_auth_method_added'));
     }
 
     /**
@@ -969,6 +1047,16 @@ trait InteractsWithAuthenticationMethods
             $authenticationMethods = EHealth::person()->getAuthMethods($this->uuid)->validate();
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle('Error when getting auth methods');
+
+            return false;
+        } catch (ValidationException) {
+            Session::flash('error', __('patients.errors.person_auth_methods_sync_error'));
+
+            return false;
+        }
+
+        if ($otpPhoneNumber !== null && !Person::hasActiveOtpAuthenticationMethod($authenticationMethods)) {
+            Session::flash('error', __('patients.errors.auth_method_not_completed'));
 
             return false;
         }
