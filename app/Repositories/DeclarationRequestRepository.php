@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Arr;
+use App\Dto\DeclarationRequest\Model as DeclarationRequestData;
 use App\Enums\Declaration\RequestStatus;
 use App\Enums\JobStatus;
 use App\Enums\Status;
@@ -22,41 +23,128 @@ use App\Models\Relations\Phone;
 use BackedEnum;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\ItemNotFoundException;
 use Throwable;
+use UnexpectedValueException;
 
 class DeclarationRequestRepository
 {
     /**
-     * Store data during first request or local saving.
+     * Store declaration request data during creation or local saving.
      *
-     * @param  array  $validatedData
-     * @return DeclarationRequest
+     * @throws Throwable
      */
-    public function store(array $validatedData): DeclarationRequest
+    public function store(DeclarationRequestData $data): DeclarationRequest
     {
-        $validatedData['legal_entity_id'] = legalEntity()->id;
-        $validatedData = $this->mapUuidsToIds($validatedData);
+        $declarationRequest = objectMapper()->map($data, DeclarationRequest::class);
 
-        return DeclarationRequest::create($validatedData);
+        $declarationRequest->saveOrFail();
+
+        return $declarationRequest;
     }
 
     /**
-     * Prepare a request from the list of the legal entity requests for storing, so its details are synced next.
-     * A patient who is not in the MIS yet is created and linked by the details sync.
+     * Sync full declaration request data and its related person.
      *
-     * @param  array  $request
-     * @return array
-     * @throws ItemNotFoundException When the employee is not in the MIS
+     * @throws Throwable
      */
-    public function prepareFromList(array $request): array
-    {
-        $request = $this->mapUuidsToIds($request, true);
-        $request['uuid'] = Arr::pull($request, 'id');
-        $request['sync_status'] = JobStatus::PARTIAL->value;
+    public function syncDetails(
+        DeclarationRequestData $data,
+        DeclarationRequest $declarationRequest,
+        ?array $person,
+        array $urgentData,
+    ): void {
+        DB::transaction(function () use ($data, $declarationRequest, $person, $urgentData): void {
+            objectMapper()->map($data, $declarationRequest);
 
-        return $request;
+            if (!empty($person['id'])) {
+                if ($data->personUuid !== null && $data->personUuid !== $person['id']) {
+                    throw new UnexpectedValueException('Declaration request person UUID mismatch');
+                }
+
+                $this->syncRequestPerson($declarationRequest, $person, $urgentData);
+            }
+
+            $declarationRequest->syncStatus = JobStatus::COMPLETED->value;
+
+            $declarationRequest->saveOrFail();
+        });
+    }
+
+    /**
+     * Sync declaration requests returned by the list endpoint.
+     *
+     * @param  Collection<int, DeclarationRequestData>  $requests
+     * @throws Throwable
+     */
+    public function sync(LegalEntity $legalEntity, Collection $requests): void
+    {
+        if ($requests->isEmpty()) {
+            return;
+        }
+
+        DB::transaction(static function () use ($legalEntity, $requests): void {
+            $uuids = $requests->pluck('uuid')->unique();
+
+            if (
+                DeclarationRequest::whereIn('uuid', $uuids)
+                    ->where('legal_entity_id', '!=', $legalEntity->id)
+                    ->exists()
+            ) {
+                throw new UnexpectedValueException(
+                    'Declaration request belongs to another legal entity',
+                );
+            }
+
+            $columns = [
+                'uuid',
+                'start_date',
+                'end_date',
+                'status',
+                'status_reason',
+                'channel',
+                'person_id',
+                'employee_id',
+                'division_id',
+                'legal_entity_id',
+                'authorize_with',
+                'parent_declaration_uuid',
+                'system_declaration_limit',
+                'current_declaration_count',
+                'sync_status',
+            ];
+
+            $defaults = array_fill_keys($columns, null);
+
+            $rows = $requests->map(
+                static fn(DeclarationRequestData $data): array => array_replace(
+                    $defaults,
+                    Arr::only(
+                        objectMapper()
+                            ->map($data, DeclarationRequest::class)
+                            ->getAttributes(),
+                        $columns,
+                    ),
+                ),
+            )->values()->all();
+
+            DeclarationRequest::upsert(
+                $rows,
+                uniqueBy: ['uuid'],
+                update: array_values(array_diff($columns, ['uuid', 'legal_entity_id'])),
+            );
+
+            if (
+                DeclarationRequest::filterByLegalEntityId($legalEntity->id)
+                    ->whereIn('uuid', $uuids)
+                    ->count() !== $uuids->count()
+            ) {
+                throw new UnexpectedValueException(
+                    'Declaration request synchronization legal entity mismatch',
+                );
+            }
+        });
     }
 
     /**
@@ -71,7 +159,7 @@ class DeclarationRequestRepository
         return DB::transaction(function () use ($personData): Person {
             $person = Person::create([
                 ...array_intersect_key($personData, array_flip(new Person()->getFillable())),
-                'uuid' => $personData['id']
+                'uuid' => $personData['id'],
             ]);
 
             $this->syncPersonData([...$personData, 'phones' => $personData['phones'] ?? []]);
@@ -79,7 +167,7 @@ class DeclarationRequestRepository
             if (!empty($personData['confidant_person'])) {
                 Repository::confidantPerson()->addConfidantPerson([
                     ...$personData['confidant_person'],
-                    'person_id' => $person->id
+                    'person_id' => $person->id,
                 ]);
             }
 
@@ -88,41 +176,41 @@ class DeclarationRequestRepository
     }
 
     /**
-     * Update records based on response from EHealth.
+     * Update a declaration request with data returned after creation.
      *
-     * @param  int|string  $id
-     * @param  array  $responseData
-     * @return void
+     * @throws Throwable
      */
-    public function update(int|string $id, array $responseData): void
-    {
-        $responseData['uuid'] = $responseData['id'];
-        unset($responseData['id'], $responseData['declaration_id']);
-        $responseData = $this->mapUuidsToIds($responseData, true);
+    public function update(
+        DeclarationRequest $declarationRequest,
+        DeclarationRequestData $data,
+    ): void {
+        objectMapper()->map($data, $declarationRequest);
 
-        if (\is_int($id)) {
-            DeclarationRequest::where('id', $id)->update($responseData);
-        } else {
-            DeclarationRequest::where('uuid', $id)->update($responseData);
-        }
+        $declarationRequest->syncStatus = JobStatus::PARTIAL->value;
+
+        $declarationRequest->saveOrFail();
     }
 
     /**
-     * Update status by provided UUID.
+     * Update declaration request after approval.
      *
-     * @param  string  $uuid
-     * @param  array  $data
-     * @return void
+     * @throws Throwable
      */
-    public function updateAfterApprove(string $uuid, array $data): void
-    {
-        DeclarationRequest::where('uuid', $uuid)->update(
-            [
-                'status' => $data['status'],
-                'data_to_be_signed' => $data['data_to_be_signed'],
-                'sync_status' => JobStatus::PARTIAL->value
-            ]
-        );
+    public function updateAfterApprove(
+        DeclarationRequest $declarationRequest,
+        DeclarationRequestData $data,
+    ): void {
+        if ($data->uuid !== $declarationRequest->uuid) {
+            throw new UnexpectedValueException('Declaration request UUID mismatch');
+        }
+
+        $declarationRequest->fill([
+            'status' => $data->status,
+            'data_to_be_signed' => $data->dataToBeSigned,
+            'sync_status' => JobStatus::PARTIAL->value,
+        ]);
+
+        $declarationRequest->saveOrFail();
     }
 
     /**
@@ -136,7 +224,7 @@ class DeclarationRequestRepository
     {
         DeclarationRequest::where('id', $id)->update([
             'status' => $status,
-            'sync_status' => JobStatus::PARTIAL->value
+            'sync_status' => JobStatus::PARTIAL->value,
         ]);
     }
 
@@ -154,25 +242,30 @@ class DeclarationRequestRepository
             ->whereIn('status', [RequestStatus::NEW->value, RequestStatus::APPROVED->value])
             ->update([
                 'status' => RequestStatus::CANCELLED->value,
-                'sync_status' => JobStatus::PARTIAL->value
+                'sync_status' => JobStatus::PARTIAL->value,
             ]);
     }
 
     /**
-     * Update status and status reason after reject.
+     * Update declaration request after rejection.
      *
-     * @param  string  $uuid
-     * @param  string  $status
-     * @param  string|null  $statusReason
-     * @return void
+     * @throws Throwable
      */
-    public function updateStatuses(string $uuid, string $status, ?string $statusReason): void
-    {
-        DeclarationRequest::where('uuid', $uuid)->update([
-            'status' => $status,
-            'status_reason' => $statusReason,
-            'sync_status' => JobStatus::PARTIAL
+    public function updateAfterReject(
+        DeclarationRequest $declarationRequest,
+        DeclarationRequestData $data,
+    ): void {
+        if ($data->uuid !== $declarationRequest->uuid) {
+            throw new UnexpectedValueException('Declaration request UUID mismatch');
+        }
+
+        $declarationRequest->fill([
+            'status' => $data->status,
+            'status_reason' => $data->statusReason,
+            'sync_status' => JobStatus::PARTIAL->value,
         ]);
+
+        $declarationRequest->saveOrFail();
     }
 
     /**
@@ -203,12 +296,12 @@ class DeclarationRequestRepository
             $person,
             'authenticationMethods',
             $personData['authentication_methods'],
-            AuthenticationMethod::class
+            AuthenticationMethod::class,
         );
         $isUpdated |= $this->syncRelatedData($person, 'documents', $personData['documents'], Document::class);
         $isUpdated |= $this->syncRelatedData($person, 'phones', $personData['phones'], Phone::class);
 
-        return (bool)$isUpdated;
+        return (bool) $isUpdated;
     }
 
     /**
@@ -227,7 +320,7 @@ class DeclarationRequestRepository
             'language' => 'uk',
             'first_name' => $personData['first_name'] ?? null,
             'last_name' => $personData['last_name'] ?? null,
-            'second_name' => $personData['second_name'] ?? null
+            'second_name' => $personData['second_name'] ?? null,
         ];
 
         $existing = $person->names->firstWhere('language', 'uk');
@@ -282,7 +375,7 @@ class DeclarationRequestRepository
 
         $isUpdated |= $this->syncRelatedData($party, 'phones', $partyData['phones'], Phone::class);
 
-        return (bool)$isUpdated;
+        return (bool) $isUpdated;
     }
 
     /**
@@ -318,7 +411,7 @@ class DeclarationRequestRepository
         $isUpdated |= $this->syncRelatedData($division, 'addresses', $divisionData['addresses'] ?? [], Address::class);
         $isUpdated |= $this->syncRelatedData($division, 'phones', $divisionData['phones'] ?? [], Phone::class);
 
-        return (bool)$isUpdated;
+        return (bool) $isUpdated;
     }
 
     /**
@@ -340,7 +433,7 @@ class DeclarationRequestRepository
             'legal_form' => $legalEntityData['legal_form'],
             'name' => $legalEntityData['name'],
             'public_name' => $legalEntityData['public_name'],
-            'short_name' => $legalEntityData['short_name']
+            'short_name' => $legalEntityData['short_name'],
         ];
         $isUpdated |= $this->syncJsonField($legalEntity, 'edr', $legalEntityData['edr']);
 
@@ -356,7 +449,7 @@ class DeclarationRequestRepository
         $isUpdated |= $this->syncRelatedData($legalEntity, 'addresses', $legalEntityData['addresses'], Address::class);
         $isUpdated |= $this->syncRelatedData($legalEntity, 'phones', $legalEntityData['phones'], Phone::class);
 
-        return (bool)$isUpdated;
+        return (bool) $isUpdated;
     }
 
     /**
@@ -426,7 +519,7 @@ class DeclarationRequestRepository
         Model $model,
         string $relationName,
         array $incomingData,
-        string $modelClass
+        string $modelClass,
     ): bool {
         if (empty($incomingData)) {
             return false;
@@ -457,7 +550,7 @@ class DeclarationRequestRepository
 
             $data = collect($incoming)
                 ->only($fillable)
-                ->map(fn (mixed $value) => $value instanceof BackedEnum ? $value->value : $value)
+                ->map(fn(mixed $value) => $value instanceof BackedEnum ? $value->value : $value)
                 ->toArray();
 
             if ($existing) {
@@ -490,41 +583,67 @@ class DeclarationRequestRepository
         return $changed;
     }
 
-    /**
-     * Map uuids to ids for setting relationship.
-     *
-     * @param  array  $data
-     * @param  bool  $includeLegalEntity
-     * @return array
-     */
-    private function mapUuidsToIds(array $data, bool $includeLegalEntity = false): array
-    {
-        $data['employee_id'] = Employee::where('uuid', $data['employee_id'])
-            ->pluck('id')
-            ->firstOrFail();
-        $data['person_id'] = Person::where('uuid', $data['person_id'])->value('id');
-        $divisionId = !empty($data['division_id'])
-            ? Division::where('uuid', $data['division_id'])->value('id')
-            : null;
+    private function syncRequestPerson(
+        DeclarationRequest $declarationRequest,
+        array $person,
+        array $urgentData,
+    ): void {
+        $personModel = Person::whereUuid($person['id'])->first();
 
-        if ($divisionId !== null) {
-            $data['division_id'] = $divisionId;
-        } else {
-            unset($data['division_id']);
+        if ($declarationRequest->personId !== null && $declarationRequest->personId !== $personModel?->id) {
+            throw new UnexpectedValueException('Declaration request person mismatch');
         }
 
-        if ($includeLegalEntity && isset($data['legal_entity_id'])) {
-            $data['legal_entity_id'] = LegalEntity::where('uuid', $data['legal_entity_id'])
-                ->pluck('id')
-                ->firstOrFail();
+        $needsSync = $personModel === null;
+
+        if ($personModel !== null) {
+            $declarationRequest->person()->associate($personModel);
+
+            foreach ([
+                'no_tax_id',
+                'tax_id',
+                'email',
+                'emergency_contact',
+                'secret',
+                'unzr',
+                'birth_country',
+                'birth_settlement',
+            ] as $field) {
+                if (
+                    array_key_exists($field, $person)
+                    && $personModel->getAttribute($field) !== $person[$field]
+                ) {
+                    $needsSync = true;
+
+                    break;
+                }
+            }
         }
 
-        $parentDeclarationUuid = Arr::pull($data, 'parent_declaration_id');
-
-        if ($parentDeclarationUuid) {
-            $data['parent_declaration_uuid'] = $parentDeclarationUuid;
+        if (!$needsSync) {
+            return;
         }
 
-        return $data;
+        $person['addresses'] ??= [];
+        $person['documents'] ??= [];
+        $person['phones'] ??= [];
+        $person['patient_signed'] ??= false;
+        $person['process_disclosure_data_consent'] ??= true;
+        $person['authentication_methods'] ??= !empty($urgentData['authentication_method_current']) ? [$urgentData['authentication_method_current']] : [];
+
+        if ($personModel === null) {
+            $declarationRequest->person()->associate($this->createPerson($person));
+
+            return;
+        }
+
+        $this->syncPersonData($person);
+
+        if (!empty($person['confidant_person'])) {
+            Repository::confidantPerson()->addConfidantPerson([
+                ...$person['confidant_person'],
+                'person_id' => $personModel->id,
+            ]);
+        }
     }
 }

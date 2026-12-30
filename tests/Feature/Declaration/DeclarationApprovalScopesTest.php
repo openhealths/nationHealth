@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Declaration;
 
 use App\Classes\eHealth\Api\DeclarationRequest as DeclarationRequestApi;
+use App\Classes\eHealth\Api\Responses\Collections\DeclarationRequestDetails;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Declaration\RequestStatus;
 use App\Enums\User\Role;
@@ -90,7 +91,7 @@ class DeclarationApprovalScopesTest extends TestCase
 
     public static function requestStatuses(): array
     {
-        return array_map(fn (RequestStatus $status): array => [$status], RequestStatus::cases());
+        return array_map(fn(RequestStatus $status): array => [$status], RequestStatus::cases());
     }
 
     public function test_simplified_request_requires_its_own_doctor(): void
@@ -155,13 +156,15 @@ class DeclarationApprovalScopesTest extends TestCase
         $request->save();
         $dataToSign = ['seed' => 'approved-seed', 'content' => 'Declaration printout'];
         $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive('validate')->once()->andReturn([
-            'id' => $request->uuid,
-            'status' => RequestStatus::APPROVED->value,
-            'data_to_be_signed' => $dataToSign,
-        ]);
+        $response->shouldReceive('validate')->once()->andReturn(
+            new DeclarationRequestDetails([
+                'id' => $request->uuid,
+                'status' => RequestStatus::APPROVED->value,
+                'data_to_be_signed' => $dataToSign,
+            ]),
+        );
         $api = Mockery::mock(DeclarationRequestApi::class);
-        $api->shouldReceive('approve')->once()->withArgs(fn (...$arguments): bool => $arguments === (
+        $api->shouldReceive('approve')->once()->withArgs(fn(...$arguments): bool => $arguments === (
             $method === 'sms' ? [$request->uuid, ['verification_code' => 1234]] : [$request->uuid]
         ))->andReturn($response);
         $this->instance(DeclarationRequestApi::class, $api);
