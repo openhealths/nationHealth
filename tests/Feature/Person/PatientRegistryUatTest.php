@@ -120,11 +120,14 @@ class PatientRegistryUatTest extends TestCase
     public function test_composition_sync_requires_search_permission_before_any_http(): void
     {
         ['person' => $person, 'legalEntity' => $legalEntity] = $this->compositionFixture(scopes: []);
+        $this->fakeEHealth(['*' => Http::response($this->eHealthBody([]))]);
 
         Livewire::test(PatientCompositions::class, ['legalEntity' => $legalEntity, 'personId' => $person->id])
             ->assertDontSee('wire:click="sync"', false)
             ->call('sync')
-            ->assertStatus(404);
+            ->assertOk()
+            ->assertSee(__('compositions.errors.view_not_allowed'))
+            ->assertDontSee(__('compositions.messages.sync_success'));
 
         Http::assertNothingSent();
     }
