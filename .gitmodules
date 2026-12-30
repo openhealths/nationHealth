@@ -1,0 +1,3 @@
+[submodule "modules/ui-library"]
+	path = modules/ui-library
+	url = https://github.com/openhealths/ui-library.git

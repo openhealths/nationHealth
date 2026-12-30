@@ -36,10 +36,10 @@ use App\Livewire\Employee\EmployeeCreate;
 use App\Livewire\Employee\EmployeeEdit;
 use App\Livewire\Employee\EmployeeIndex;
 use App\Livewire\Employee\EmployeePositionAdd;
-use App\Livewire\EmployeeRequest\EmployeeRequestEdit;
-use App\Livewire\EmployeeRequest\EmployeeRequestShow;
 use App\Livewire\Employee\EmployeeShow;
+use App\Livewire\EmployeeRequest\EmployeeRequestEdit;
 use App\Livewire\EmployeeRequest\EmployeeRequestIndex;
+use App\Livewire\EmployeeRequest\EmployeeRequestShow;
 use App\Livewire\EmployeeRole\EmployeeRoleCreate;
 use App\Livewire\EmployeeRole\EmployeeRoleIndex;
 use App\Livewire\EmployeeRole\EmployeeRoleView;
@@ -353,6 +353,8 @@ Route::middleware(['auth:ehealth', 'verified'])->group(function () {
                 Route::get('/{equipment}/edit', EquipmentEdit::class)->name('edit')->can('edit', 'equipment');
                 Route::get('/{equipment}', EquipmentView::class)->name('view')->can('view', 'equipment');
             });
+
+            require __DIR__ . '/schedule.php';
 
             Route::prefix('data-access')->name('data-access.')->group(static function () {
                 Route::get('/', App\Livewire\Approval\ApprovalIndex::class)->name('index');
