@@ -1,4 +1,5 @@
-import { Fieldset, FormField, Input } from '@ui';
+import { useState } from 'react';
+import { DatePicker, Fieldset, FormField, Input } from '@ui';
 import { t } from '../lib/translations';
 
 // Sample data from the design until the API is ready
@@ -9,6 +10,9 @@ const patient = {
 };
 
 export function SchedulePage() {
+    const [birthDate, setBirthDate] = useState(patient.birthDate);
+    const today = new Date().toLocaleDateString('uk');
+
     return (
         <div className="form shift-content">
             <Fieldset legend={t('schedule.patient')}>
@@ -23,7 +27,7 @@ export function SchedulePage() {
                         <Input value={patient.phoneNumber} readOnly />
                     </FormField>
                     <FormField label={t('schedule.patient_birth_date')}>
-                        <Input value={patient.birthDate} readOnly />
+                        <DatePicker value={birthDate} onChange={setBirthDate} max={today} language="uk" />
                     </FormField>
                 </div>
 
