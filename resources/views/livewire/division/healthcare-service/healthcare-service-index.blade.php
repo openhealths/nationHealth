@@ -17,7 +17,13 @@
         @endcan
 
         @can('sync', HealthcareService::class)
-            <x-buttons.sync wire:click="sync" :disabled="$this->isSync" :retry="$this->isSyncResumable" />
+            <x-buttons.sync
+                wire:click="sync"
+                :disabled="$this->isSync"
+                :retry="$this->isSyncResumable"
+                :entities="$this->pendingSyncEntities"
+                :remote="$isEHealthSearch"
+            />
         @endcan
     </x-header-navigation>
 

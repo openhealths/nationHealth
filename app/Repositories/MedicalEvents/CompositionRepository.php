@@ -21,6 +21,7 @@ use App\Enums\Composition\CompositionJobStatus;
 use App\Enums\Composition\CompositionStatus;
 use App\Enums\Composition\CompositionType;
 use App\Enums\JobStatus;
+use App\Events\EHealthSubmissionUpdated;
 use App\Exceptions\MedicalEvents\ClinicalStorageException;
 use App\Exceptions\MedicalEvents\CompositionGuardException;
 use App\Exceptions\MedicalEvents\CompositionSubmissionException;
@@ -62,12 +63,12 @@ class CompositionRepository extends BaseRepository
      */
     public function findForPatientByUuid(Person|Preperson $patient, string $uuid): ?Composition
     {
-        return $this->model->newQuery()
-            ->forPatient($patient)
-            ->withAllRelations()
-            ->withExists('pendingSubmissions')
-            ->whereUuid($uuid)
-            ->first();
+        return $this->patientRecordQuery($patient, $uuid)->first();
+    }
+
+    public function findForPatientByUuidOrFail(Person|Preperson $patient, string $uuid): Composition
+    {
+        return $this->patientRecordQuery($patient, $uuid)->firstOrFail();
     }
 
     /**
@@ -453,6 +454,21 @@ class CompositionRepository extends BaseRepository
             ->firstOrFail();
     }
 
+    public function findForRejectionDetailsOrFail(Person|Preperson $card, User $user, int $recordId, int $linkId): Composition
+    {
+        $record = $this->model->newQuery()
+            ->visibleOnCard($card, $user)
+            ->with(['latestSubmission.job', 'preperson', 'subject', 'typeConcept.coding', 'sectionFocus'])
+            ->findOrFail($recordId);
+
+        // A retry in another tab may have replaced the attempt shown in the registry.
+        if ($record->latestSubmission?->id !== $linkId) {
+            throw (new ModelNotFoundException())->setModel(CompositionLink::class, [$linkId]);
+        }
+
+        return $record;
+    }
+
     /**
      * Save the draft and reserve the request in one transaction so a second tab cannot submit it again.
      */
@@ -577,6 +593,7 @@ class CompositionRepository extends BaseRepository
             $job->status = JobStatus::SUSPENDED->value;
             $job->save();
             $operation->update(['status' => $job->status]);
+            EHealthSubmissionUpdated::dispatchFor($operation, $job);
         });
     }
 
@@ -633,25 +650,32 @@ class CompositionRepository extends BaseRepository
             ]))
             ->get();
 
-        $resolvedJobIds = [];
+        $resolved = [];
         foreach ($untracked as $operation) {
             if ($this->matchesSubmissionResult($operation, $documents[$operation->linkableId], $patient)) {
-                $resolvedJobIds[] = $operation->ehealthJobId;
+                $resolved[$operation->ehealthJobId] = $operation;
             }
         }
 
-        if (!$resolvedJobIds) {
+        if (!$resolved) {
             return;
         }
 
-        $this->storageTransaction(function () use ($resolvedJobIds): void {
-            EhealthJob::whereKey($resolvedJobIds)
+        $this->storageTransaction(function () use ($resolved): void {
+            // A receipt or manual recovery may have arrived since the document was read.
+            $jobIds = EhealthJob::whereKey(array_keys($resolved))
                 ->whereStatus(JobStatus::SUSPENDED->value)
-                ->update(['status' => JobStatus::COMPLETED->value]);
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            if ($jobIds->isEmpty()) {
+                return;
+            }
 
-            CompositionLink::whereIn('ehealth_job_id', $resolvedJobIds)
-                ->whereRelation('job', 'status', JobStatus::COMPLETED->value)
-                ->update(['status' => JobStatus::COMPLETED->value]);
+            EhealthJob::whereKey($jobIds)->update(['status' => JobStatus::COMPLETED->value]);
+            CompositionLink::whereIn('ehealth_job_id', $jobIds)->update(['status' => JobStatus::COMPLETED->value]);
+            foreach ($jobIds as $jobId) {
+                $operation = $resolved[$jobId];
+                EHealthSubmissionUpdated::dispatchFor($operation, $operation->job);
+            }
         });
     }
 
@@ -701,6 +725,7 @@ class CompositionRepository extends BaseRepository
                 'status' => JobStatus::FAILED->value,
                 'error' => ['message' => implode(' ', $errors)],
             ]);
+            EHealthSubmissionUpdated::dispatchFor($operation, $job);
         });
     }
 
@@ -741,6 +766,7 @@ class CompositionRepository extends BaseRepository
             $this->syncLockedRecord($patient, $data, $record, $operation->composition);
             $operation->update(['status' => JobStatus::COMPLETED->value]);
             $job->update(['status' => JobStatus::COMPLETED->value, 'response_data' => $result]);
+            EHealthSubmissionUpdated::dispatchFor($operation, $job);
 
             return true;
         });
@@ -803,6 +829,15 @@ class CompositionRepository extends BaseRepository
             && $this->periodDate($period['start']) === $expectedStart
             && $this->periodDate($period['end'] ?? null) === $expectedEnd
             && $this->matchesSubmittedFlags($form, $document);
+    }
+
+    protected function patientRecordQuery(Person|Preperson $patient, string $uuid): Builder
+    {
+        return $this->model->newQuery()
+            ->forPatient($patient)
+            ->withAllRelations()
+            ->withExists('pendingSubmissions')
+            ->whereUuid($uuid);
     }
 
     /**

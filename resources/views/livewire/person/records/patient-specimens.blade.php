@@ -29,8 +29,9 @@
             wire:click.prevent="sync"
             wire:loading.attr="disabled"
             wire:target="sync"
-            :disabled="$this->isSyncProcessing('specimen', fresh: true)"
+            :batch-ids="$this->patientSyncBatchIds('specimen')"
             :retry="$this->isSyncRetryable('specimen')"
+            :remote="$isEHealthSearch"
         />
     </x-slot>
 

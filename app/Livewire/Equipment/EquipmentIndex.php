@@ -23,6 +23,7 @@ use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\FormTrait;
+use App\Traits\WatchesEntitySync;
 use Illuminate\Bus\Batch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -46,9 +47,12 @@ class EquipmentIndex extends Component
     use BatchLegalEntityQueries;
     use FormTrait;
     use StatusTrait;
+    use WatchesEntitySync;
     use WithPagination;
 
     protected const string BATCH_NAME = 'EquipmentSync';
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_EQUIPMENT;
+    protected const string SYNC_MODEL = Equipment::class;
 
     /**
      * Whether the list shows equipment found in eHealth.
@@ -210,39 +214,14 @@ class EquipmentIndex extends Component
      */
     protected function isSyncProcessing(): bool
     {
-        // Set the sync status only for Equipment
         $this->syncStatus = $this->getSyncStatus();
 
-        // Require the overall synchronization to be completed
-        $legalEntitySync = legalEntity()->isSyncBlocked(LegalEntity::ENTITY_EQUIPMENT);
+        return legalEntity()->isSyncBlocked(self::SYNC_ENTITY, $this->syncDependencies());
+    }
 
-        // Get the sync status only for Division
-        $divisionSyncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DIVISION);
-
-        // Get the sync status only for HealthCare Service
-        $healthCareServiceSyncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_HEALTHCARE_SERVICE);
-
-        // Get the sync status only for HealthCare Service
-        $employeeSyncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_EMPLOYEE);
-
-        // Determine if either the Equipment's sync is in progress
-        $equipmentSync = $this->isEntitySyncIsInProgress($this->syncStatus);
-
-        // Determine if either the Division's sync is in progress
-        $divisionSync = $divisionSyncStatus !== JobStatus::COMPLETED->value;
-
-        // Determine if either the HealthCare Service's sync is in progress
-        $healthCareServiceSync = $healthCareServiceSyncStatus !== JobStatus::COMPLETED->value;
-
-        // Determine if either the Employee's sync is in progress
-        $employeeSync = $employeeSyncStatus !== JobStatus::COMPLETED->value;
-
-        // Return true if either sync is in progress
-        return $equipmentSync
-            || $legalEntitySync
-            || $divisionSync
-            || $healthCareServiceSync
-            || $employeeSync;
+    protected function syncDependencies(): array
+    {
+        return [LegalEntity::ENTITY_DIVISION, LegalEntity::ENTITY_HEALTHCARE_SERVICE, LegalEntity::ENTITY_EMPLOYEE];
     }
 
     public function boot(): void
@@ -708,7 +687,7 @@ class EquipmentIndex extends Component
      */
     protected function dispatchNextSyncJobs(User $user, string $token): void
     {
-        Bus::batch([new EquipmentSync(legalEntity(), page: 2)])
+        $batch = Bus::batch([new EquipmentSync(legalEntity(), page: 2)])
             ->withOption('legal_entity_id', legalEntity()->id)
             ->withOption('token', Crypt::encryptString($token))
             ->withOption('user', $user)
@@ -722,10 +701,9 @@ class EquipmentIndex extends Component
                 $user->notify(new SyncNotification('equipment', 'failed'));
             })
             ->onQueue('sync')
-            ->name(self::BATCH_NAME)
-            ->dispatch();
+            ->name(self::BATCH_NAME);
 
-        legalEntity()->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EQUIPMENT);
+        $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
     }
 
     public function render(): View

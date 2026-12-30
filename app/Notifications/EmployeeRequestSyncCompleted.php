@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
-use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
-class EmployeeRequestSyncCompleted extends Notification implements ShouldBroadcast
+class EmployeeRequestSyncCompleted extends Notification
 {
+    use DeliversInAppNotification;
     use Queueable;
 
     public function __construct(
@@ -19,26 +18,11 @@ class EmployeeRequestSyncCompleted extends Notification implements ShouldBroadca
     ) {
     }
 
-    public function via(object $notifiable): array
-    {
-        return ['database', 'broadcast'];
-    }
-
     public function toDatabase(object $notifiable): array
     {
         return [
             'message' => $this->message,
             'status' => $this->status,
         ];
-    }
-
-    public function toBroadcast(object $notifiable): BroadcastMessage
-    {
-        return new BroadcastMessage(
-            [
-                'message' => $this->message,
-                'status' => $this->status,
-            ]
-        );
     }
 }

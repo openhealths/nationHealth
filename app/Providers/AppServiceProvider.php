@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Classes\Cipher\CipherSignatureProvider;
 use App\Contracts\SignatureProvider;
+use App\Core\PollingEHealthJob;
 use App\Jobs\ApprovalSync;
 use App\Jobs\CarePlanFullSync;
 use App\Jobs\ClinicalImpressionFullSync;
@@ -27,8 +28,6 @@ use App\Jobs\LegalEntityDetailsSync;
 use App\Jobs\LegalEntitySync;
 use App\Jobs\ObservationSync;
 use App\Jobs\PersonAuthMethodSync;
-use App\Jobs\ProcessComposition;
-use App\Jobs\RemoteEHealthLinksProcessing;
 use App\Jobs\SpecimenSync;
 use App\Livewire\Hooks\IgnoreSpuriousToJsonCalls;
 use App\Repositories\EHealthDatabaseBatchRepository;
@@ -240,7 +239,7 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for(
             'ehealth-remote-job-get',
-            static fn (RemoteEHealthLinksProcessing|ProcessComposition $job) => Limit::perMinute(config('ehealth.rate_limit.remote_job'))
+            static fn (PollingEHealthJob $job) => Limit::perMinute(config('ehealth.rate_limit.remote_job'))
                 ->by($job->user->id)
         );
     }

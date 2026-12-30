@@ -20,7 +20,7 @@ abstract class EHealthException extends Exception
     /**
      * Map known eHealth English rule messages (and numeric codes) to Ukrainian copy.
      */
-    public static function translate(string $message): string
+    public static function translate(string $message, ?string $ruleGroup = null): string
     {
         $message = trim($message);
 
@@ -30,7 +30,16 @@ abstract class EHealthException extends Exception
 
         $body = $message;
 
-        if (preg_match('/^(\d{3,5}):\s*(.+)$/u', $message, $matches) === 1) {
+        if (preg_match('/^(\d{3,5}):\s*(.*)$/us', $message, $matches) === 1) {
+            if ($ruleGroup !== null) {
+                $key = $ruleGroup . '.' . $matches[1];
+                $translation = __($key);
+
+                if ($translation !== $key) {
+                    return $matches[1] . ': ' . $translation;
+                }
+            }
+
             $ruleKey = 'errors.ehealth.rules.'.$matches[1];
             $byCode = __($ruleKey);
 

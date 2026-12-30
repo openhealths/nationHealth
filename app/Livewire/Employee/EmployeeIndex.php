@@ -10,6 +10,7 @@ use App\Enums\JobStatus;
 use App\Enums\Status;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthResponseException;
+use App\Jobs\CompleteSync;
 use App\Jobs\EmployeeSync;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
@@ -19,6 +20,7 @@ use App\Notifications\SyncNotification;
 use App\Repositories\Repository;
 use App\Models\Relations\Party;
 use App\Traits\BatchLegalEntityQueries;
+use App\Traits\WatchesEntitySync;
 use App\Livewire\Employee\Concerns\DeletesEmployeeRequestDraft;
 use Illuminate\Bus\Batch;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,9 +45,12 @@ class EmployeeIndex extends EmployeeComponent
     use WithPagination;
     use BatchLegalEntityQueries;
     use DeletesEmployeeRequestDraft;
+    use WatchesEntitySync;
 
     protected const string BATCH_NAME = 'EmployeeFullSync';
     protected const string DEPENDENT_BATCH_NAME = 'EmployeeDetailsSync';
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_EMPLOYEE;
+    protected const string SYNC_MODEL = Employee::class;
 
     /** Statuses of the eHealth EMPLOYEE_STATUS dictionary, in filter order. */
     protected const array EMPLOYEE_STATUS = [
@@ -92,6 +97,11 @@ class EmployeeIndex extends EmployeeComponent
         return $this->isSyncProcessing();
     }
 
+    protected function syncDependencies(): array
+    {
+        return [LegalEntity::ENTITY_DIVISION];
+    }
+
     /**
      * Get the synchronization status of the employee request.
      *
@@ -109,13 +119,7 @@ class EmployeeIndex extends EmployeeComponent
      */
     protected function isSyncProcessing(): bool
     {
-        // Set the sync status only for Employee
-        $this->syncStatus = $this->getSyncStatus();
-
-        return legalEntity()?->isSyncBlocked(
-            LegalEntity::ENTITY_EMPLOYEE,
-            [LegalEntity::ENTITY_DIVISION]
-        ) ?? false;
+        return legalEntity()?->isSyncBlocked(self::SYNC_ENTITY, $this->syncDependencies()) ?? false;
     }
 
     public function boot(): void
@@ -135,9 +139,6 @@ class EmployeeIndex extends EmployeeComponent
         $this->loadDivisions($legalEntity);
 
         $this->loadDictionaries();
-
-        // Set the sync status for Employee
-        $this->syncStatus = $this->getSyncStatus();
     }
 
     public function applyFilters(): void
@@ -358,6 +359,7 @@ class EmployeeIndex extends EmployeeComponent
      */
     public function sync(): void
     {
+        $this->syncStatus = $this->getSyncStatus();
         if ($this->isSyncProcessing()) {
             Session::flash('error', __('forms.errors.sync_already_running'));
 
@@ -424,44 +426,28 @@ class EmployeeIndex extends EmployeeComponent
 
         Repository::employee()->upsertFromList($response->validate(), $this->legalEntity);
 
+        // Even an empty employee list needs a final job to release the sync lock.
+        $finish = new CompleteSync($this->legalEntity);
         if ($response->isNotLast()) {
-            Bus::batch([
-                new EmployeeSync(
-                    legalEntity: $this->legalEntity,
-                    page: 2,
-                    nextEntity: null
-                ),
-            ])
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE)
-                ->then(fn () => app(PermissionRegistrar::class)->forgetCachedPermissions())
-                ->catch(callback: function (Batch $batch, \Throwable $e) use ($user) {
-                    $message = __('employees.sync.failed');
-                    Log::error('Employee sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
-                    $user->notify(new EmployeeSyncCompleted($message, 'error'));
-                })
-                ->onQueue('sync')
+            $batch = Bus::batch([new EmployeeSync(legalEntity: $this->legalEntity, page: 2, nextEntity: $finish)])
                 ->name(self::BATCH_NAME)
-                ->dispatch();
+                ->then(static fn() => app(PermissionRegistrar::class)->forgetCachedPermissions());
         } else {
-            Bus::batch($this->getEmployeeDetailsStartJob($this->legalEntity, null))
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE)
-                ->catch(callback: function (Batch $batch, \Throwable $e) use ($user) {
-                    $message = __('employees.sync.failed');
-                    Log::error('Employee sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
-                    $user->notify(new EmployeeSyncCompleted($message, 'error'));
-                })
-                ->onQueue('sync')
-                ->name(self::DEPENDENT_BATCH_NAME)
-                ->dispatch();
+            $batch = Bus::batch([$this->getEmployeeDetailsStartJob($this->legalEntity, $finish)])
+                ->name(self::DEPENDENT_BATCH_NAME);
         }
 
-        legalEntity()?->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE);
+        $batch->withOption('legal_entity_id', $this->legalEntity->id)
+            ->withOption('token', Crypt::encryptString($token))
+            ->withOption('user', $user)
+            ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE)
+            ->catch(static function (Batch $batch, Throwable $e) use ($user): void {
+                Log::error('Employee sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
+                $user->notify(new EmployeeSyncCompleted(__('employees.sync.failed'), 'error'));
+            })
+            ->onQueue('sync');
+
+        $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
 
         $this->dispatch('flashMessage', [
             'message' => "Сторінка 1 оброблена. Решта завантажується фоново.",
@@ -539,6 +525,7 @@ class EmployeeIndex extends EmployeeComponent
      */
     public function render(): object
     {
+        $this->syncStatus = $this->getSyncStatus();
         $filterKey = md5(
             $this->search .
             implode(',', $this->status) .

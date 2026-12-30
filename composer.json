@@ -11,6 +11,7 @@
         "kirkbushell/eloquence": "^13.0.0",
         "laravel/framework": "^13.49.0",
         "laravel/passport": "^13.14",
+        "laravel/reverb": "^1.15",
         "laravel/tinker": "^3.2.0",
         "livewire/livewire": "^4.4.13",
         "picqer/php-barcode-generator": "^3.4.1",

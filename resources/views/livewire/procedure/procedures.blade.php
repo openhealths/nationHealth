@@ -22,8 +22,9 @@
 
         <x-buttons.sync
             wire:click="sync"
-            :disabled="$this->isSyncProcessing('procedure', fresh: true)"
+            :batch-ids="$this->patientSyncBatchIds('procedure')"
             :retry="$this->isSyncRetryable('procedure')"
+            :remote="$isEHealthSearch"
         />
     </x-slot>
 

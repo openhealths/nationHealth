@@ -33,7 +33,7 @@
             @endcan
 
             @can('sync', ContractRequest::class)
-                <x-buttons.sync wire:click="sync" />
+                <x-buttons.sync wire:click="sync" :disabled="$this->isSync" :retry="$this->isSyncResumable" :entities="$this->pendingSyncEntities" />
             @endcan
         </div>
 

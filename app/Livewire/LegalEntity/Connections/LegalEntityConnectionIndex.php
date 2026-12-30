@@ -12,6 +12,7 @@ use App\Enums\JobStatus;
 use Illuminate\Bus\Batch;
 use App\Models\Connection;
 use App\Models\LegalEntity;
+use App\Jobs\CompleteSync;
 use App\Jobs\ConnectionSync;
 use Livewire\WithPagination;
 use Livewire\Attributes\Title;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Session;
 use App\Notifications\SyncNotification;
 use App\Traits\BatchLegalEntityQueries;
+use App\Traits\WatchesEntitySync;
 use App\Enums\LegalEntity\ConnectionStatus;
 use Illuminate\Pagination\LengthAwarePaginator;
 use App\Exceptions\EHealth\EHealthResponseException;
@@ -38,6 +40,7 @@ use App\Livewire\LegalEntity\Connections\Form\ConnectionForm;
 class LegalEntityConnectionIndex extends LegalEntityConnectionComponent
 {
     use BatchLegalEntityQueries;
+    use WatchesEntitySync;
     use WithPagination;
 
     /**
@@ -55,6 +58,9 @@ class LegalEntityConnectionIndex extends LegalEntityConnectionComponent
     public const string BATCH_NAME = 'ConnectionSync';
 
     public const string BATCH_SUBNAME = 'ConnectionClientSync';
+
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_CONNECTION;
+    protected const string SYNC_MODEL = Connection::class;
 
     public bool $showSignatureModal = false;
 
@@ -119,6 +125,11 @@ class LegalEntityConnectionIndex extends LegalEntityConnectionComponent
         $this->syncStatus = $this->getSyncStatus();
 
         return $this->legalEntity?->isSyncBlocked(LegalEntity::ENTITY_CONNECTION) ?? false;
+    }
+
+    protected function syncOrganization(): LegalEntity
+    {
+        return $this->legalEntity;
     }
 
     public function mount(LegalEntity $legalEntity, ?Connection $connection = null): void
@@ -320,7 +331,7 @@ class LegalEntityConnectionIndex extends LegalEntityConnectionComponent
             $this->legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_CONNECTION);
 
             try {
-                Bus::batch([new ConnectionSync($this->legalEntity, page: 2)])
+                Bus::batch([new ConnectionSync($this->legalEntity, nextEntity: new CompleteSync($this->legalEntity), page: 2)])
                     ->withOption('legal_entity_id', $this->legalEntityId)
                     ->withOption('token', Crypt::encryptString($token))
                     ->withOption('user', $user)
@@ -400,7 +411,7 @@ class LegalEntityConnectionIndex extends LegalEntityConnectionComponent
     {
         $legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_CONNECTION);
 
-        Bus::batch($this->getConnectionClientsDataJob($legalEntity, null))
+        Bus::batch([$this->getConnectionClientsDataJob($legalEntity, new CompleteSync($legalEntity))])
             ->withOption('legal_entity_id', $legalEntity->id)
             ->withOption('token', Crypt::encryptString($token))
             ->withOption('user', $user)

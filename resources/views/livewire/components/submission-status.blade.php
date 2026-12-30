@@ -1,4 +1,7 @@
 <div @if ($carePlanId !== null) data-livewire-background-actions="checkStatus" @endif>
+    @if ($awaitingResult)
+        <x-submission-updates :ids="[$submissionId]" action="checkStatus" />
+    @endif
     <fieldset @class(['fieldset-card p-4 sm:p-8', 'min-w-0 rounded-[20px]! border-gray-300! dark:border-gray-600!' => $compositionId !== null])>
         <legend class="legend">{{ __('encounters.submission.label') }}</legend>
 

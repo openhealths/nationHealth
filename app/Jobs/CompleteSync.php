@@ -28,7 +28,7 @@ class CompleteSync extends EHealthJob
         $syncEntity = $this->batch()->options['sync_entity'] ?? null;
 
         if ($syncEntity !== null) {
-            $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, $syncEntity);
+            $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, $this->syncStatusOwner($syncEntity));
 
             $this->sendEntityNotification($syncEntity, 'completed');
         }

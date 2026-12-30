@@ -1,11 +1,16 @@
 import { referralIndex, referralDropdown } from './referral-index';
 import { compositionPreview } from './composition-preview';
+import { notificationsDropdown, remoteSyncButton, submissionUpdates, syncStatus } from './realtime';
 import ui from '@alpinejs/ui';
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('referralIndex', referralIndex);
     window.Alpine.data('referralDropdown', referralDropdown);
     window.Alpine.data('compositionPreview', compositionPreview);
+    window.Alpine.data('notificationsDropdown', notificationsDropdown);
+    window.Alpine.data('remoteSyncButton', remoteSyncButton);
+    window.Alpine.data('submissionUpdates', submissionUpdates);
+    window.Alpine.data('syncStatus', syncStatus);
     window.Alpine.plugin(ui);
 
     /**

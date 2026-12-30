@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Enums\Status;
 use App\Enums\JobStatus;
 use App\Traits\FormTrait;
+use App\Traits\WatchesEntitySync;
 use App\Models\LegalEntity;
 use App\Repositories\Repository;
 use App\Classes\eHealth\EHealth;
@@ -38,8 +39,10 @@ class LegalEntityDetails extends LegalEntityComponent
 {
     use BatchLegalEntityQueries;
     use FormTrait;
+    use WatchesEntitySync;
 
     protected const string BATCH_NAME = 'FirstLoginSync';
+    protected const string SYNC_ENTITY = '';
 
     public array $edrStatuses = [];
 
@@ -122,6 +125,11 @@ class LegalEntityDetails extends LegalEntityComponent
     protected function getLegalEntity(): ?LegalEntity
     {
         return legalEntity()?->loadMissing(['licenses', 'addresses', 'phones', 'revisions']) ?? null;
+    }
+
+    protected function syncPermission(): array
+    {
+        return ['sync', $this->legalEntity];
     }
 
     protected function setLegalEntity(): bool

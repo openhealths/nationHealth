@@ -27,4 +27,14 @@ class EhealthJob extends Model
     {
         return $this->hasMany(EhealthLink::class, 'ehealth_job_id');
     }
+
+    public function submitter(?User $fallback): ?User
+    {
+        $id = $this->request_data['userId'] ?? null;
+        if ($id === null || $id === $fallback?->id) {
+            return $fallback;
+        }
+
+        return is_int($id) ? User::find($id) : null;
+    }
 }

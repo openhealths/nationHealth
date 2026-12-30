@@ -1,4 +1,3 @@
-@use('App\Enums\JobStatus')
 @use(App\Models\Connection)
 @use(App\Enums\LegalEntity\ConnectionStatus)
 
@@ -21,7 +20,8 @@
                     wire:loading.attr="disabled"
                     wire:target="sync"
                     :disabled="$this->isSync"
-                    :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                    :retry="$this->isSyncResumable"
+                    :entities="$this->pendingSyncEntities"
                 />
             @endcan
         </div>

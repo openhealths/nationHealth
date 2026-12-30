@@ -14,6 +14,7 @@ use App\Dto\Composition\SubmissionSnapshot;
 use App\Enums\Composition\CompositionAction;
 use App\Enums\Composition\CompositionType;
 use App\Enums\Preperson\Status as PrepersonStatus;
+use App\Events\EHealthSubmissionUpdated;
 use App\Exceptions\MedicalEvents\CompositionGuardException;
 use App\Jobs\ProcessComposition;
 use App\Livewire\Components\SubmissionStatus;
@@ -34,12 +35,14 @@ use App\Services\Dictionary\Dictionaries\BasicDictionary;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -578,13 +581,17 @@ class CompositionWorkflowTest extends TestCase
         ]);
         $list = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
             ->call('openErlnResendModal', $record->uuid)->call('resendErln');
+        Event::fake([EHealthSubmissionUpdated::class]);
         $this->runWorker('retry')->assertReleased();
         $list->call('openErlnResendModal', $record->uuid)->call('resendErln');
         $this->assertCount(1, Http::recorded(fn($request) => $request->method() === 'PATCH'));
         $this->runWorker('retry')->assertReleased();
         $this->assertSame('PENDING', $record->fresh()->latestSubmission->resultStatus);
+        Event::assertNotDispatched(EHealthSubmissionUpdated::class);
         $this->runWorker('retry')->assertNotReleased();
         $this->assertSame('DONE', $record->fresh()->latestSubmission->resultStatus);
+        Event::assertDispatched(EHealthSubmissionUpdated::class, fn($event) => $event->submissionId === $record->fresh()->latestSubmission->id
+            && $event->broadcastOn()->name === 'private-App.Models.User.' . auth()->id());
     }
 
     public function test_confirmed_rejection_allows_a_corrected_creation(): void
@@ -964,8 +971,11 @@ class CompositionWorkflowTest extends TestCase
             ->call('recoverSubmission')->assertSee(__('compositions.async.result_unavailable'))->assertSet('asyncJobStatus', 'PENDING');
         app(SignatureProvider::class)->shouldHaveReceived('signData')->once();
         $list = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'));
+        Event::fake([EHealthSubmissionUpdated::class]);
         $list->call('sync')->assertSee(__('compositions.errors.submission_unconfirmed'));
+        Event::assertNotDispatched(EHealthSubmissionUpdated::class);
         $list->call('sync')->assertDontSee(__('compositions.errors.submission_unconfirmed'));
+        Event::assertDispatched(EHealthSubmissionUpdated::class, fn($event) => $event->submissionId === $view->get('compositionLinkId'));
         $view->call('recoverSubmission')->assertSet('asyncJobStatus', 'DONE')->assertSeeHtml('wire:click="loadPrintForm"');
         $this->assertSame('DONE', CompositionLink::forPatient($person)->whereRelation('job', 'request_data->action', CompositionAction::SIGN->value)->sole()->resultStatus);
     }
@@ -988,10 +998,11 @@ class CompositionWorkflowTest extends TestCase
         $draft = Composition::forPatient($person)->sole();
         $edit = route('persons.compositions.edit', [$legalEntity, $person, $draft]);
         Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
-            ->set('filterStatus', 'DRAFT')->call('search')->assertSee('Invalid period')->assertSee('?job=failed-job')->assertSee($edit)
+            ->set('filterStatus', 'DRAFT')->call('search')->assertDontSee(__('composition-errors.1039'))->assertSee(__('compositions.async.status.failed'))
+            ->assertSee('?job=failed-job')->assertSee($edit)
             ->assertDontSeeHtml('wire:click="loadPrintForm(')->assertDontSee('?draft=');
         Http::assertNotSent(fn($request) => str_contains($request->url(), 'searchComposition'));
-        $wizard->dispatch('composition-submission-updated')->assertSet('asyncJobStatus', 'FAILED')->assertSee('Invalid period')->assertSee($edit)
+        $wizard->dispatch('composition-submission-updated')->assertSet('asyncJobStatus', 'FAILED')->assertDontSee(__('composition-errors.1039'))->assertSee($edit)
             ->assertSeeHtml('href="' . route('persons.compositions.temp-disability.create', [$legalEntity, $person]) . '"');
         $this->assertCount(1, Http::recorded(fn($request) => $request->method() === 'POST'));
     }
@@ -1020,7 +1031,7 @@ class CompositionWorkflowTest extends TestCase
             ->assertDontSeeHtml('wire:click="delete"')
             ->assertSet('form.eventPeriodEnd', '03.09.2026')->set('form.category', 'QUARANTINE')->set('form.eventPeriodEnd', '05.09.2026');
         $this->followCompositionRedirect($editor->call('save')->assertHasNoErrors())
-            ->assertSee('05.09.2026')->assertDontSee('03.09.2026')->assertSee('Invalid period');
+            ->assertSee('05.09.2026')->assertDontSee('03.09.2026')->assertDontSee(__('composition-errors.1039'));
         $this->fakeEncounters([$encounter]);
         $editor = Livewire::test(CompositionCreateTempDisability::class, $params + ['composition' => $draft->refresh()]);
         $document = $this->previous($person->uuid, $employee->uuid);
@@ -1042,13 +1053,15 @@ class CompositionWorkflowTest extends TestCase
         $this->assertSame(2, $draft->ehealthLinks()->count());
         Livewire::withQueryParams(['job' => 'rejected'])->test(CompositionCreateTempDisability::class, $params)
             ->assertSet('form.category', 'SICKNESS')
-            ->assertSet('form.eventPeriodEnd', '03.09.2026')->assertSee('03.09.2026')->assertSee('Invalid period')
+            ->assertSet('form.eventPeriodEnd', '03.09.2026')->assertSee('03.09.2026')->assertDontSee(__('composition-errors.1039'))
+            ->assertSeeHtml('wire:click="openDetails"')
             ->assertDontSeeHtml('wire:click="create"')->assertDontSeeHtml('wire:model="form.eventPeriodEnd"')
             ->assertDontSee($uuid)->assertDontSee(__('compositions.actions.edit_draft'));
         Livewire::test(SubmissionStatus::class, [
             'recordType' => Composition::class, 'recordId' => $draft->id, 'submissionId' => $failed->id, 'recordStatusLabel' => 'FAILED',
         ])->call('checkStatus')->assertSet('jobId', 'rejected')->assertSet('statusLabel', __('compositions.async.status.failed'))
-            ->call('openDetails')->assertSet('job.created', [])->assertSee('Invalid period');
+            ->assertDontSee(__('composition-errors.1039'))->call('openDetails')->assertSet('showDetails', true)
+            ->assertSet('job.created', [])->assertSee(__('composition-errors.1039'));
     }
 
     public function test_disability_requires_acknowledgment_and_blocks_another_request_while_pending(): void
@@ -1170,10 +1183,13 @@ class CompositionWorkflowTest extends TestCase
             ->call('selectEncounter', $encounter)->assertSet('form.encounterUuid', $encounter)
             ->call('skipAuthMethod')->call('create')->assertHasNoErrors();
         $wizard = $this->followCompositionRedirect($wizard)->assertSet('asyncJobId', 'draft-job')->assertSet('compositionUuid', null);
+        Event::fake([EHealthSubmissionUpdated::class]);
         $wizard->dispatch('composition-submission-updated')->assertSet('asyncJobStatus', 'PENDING');
         Http::assertNotSent(fn($request) => str_contains($request->url(), '/composition/job/'));
         $this->runWorker('draft-job')->assertReleased();
+        Event::assertNotDispatched(EHealthSubmissionUpdated::class);
         $this->runWorker('draft-job')->assertNotReleased();
+        Event::assertDispatched(EHealthSubmissionUpdated::class, fn($event) => $event->submissionId === $wizard->get('compositionLinkId'));
         $wizard->dispatch('composition-submission-updated')->assertSee(__('compositions.status.preliminary'))
             ->call('openSigningModal')->call('sign')->assertSet('showSignatureModal', true)
             ->assertHasErrors(['form.knedp', 'form.password', 'form.keyContainer'])
@@ -1196,6 +1212,8 @@ class CompositionWorkflowTest extends TestCase
         app(SignatureProvider::class)->shouldHaveReceived('signData')->once()->withArgs(static fn($document) => $document === $fresh);
         Http::assertSent(static fn($request) => str_ends_with($request->url(), '/sign') && $request->data() === ['data' => 'signed-document']);
         $this->runWorker('sign-job')->assertNotReleased();
+        Event::assertDispatchedTimes(EHealthSubmissionUpdated::class, 2);
+        Event::assertDispatched(EHealthSubmissionUpdated::class, fn($event) => $event->submissionId === $wizard->get('compositionLinkId'));
         $wizard->assertSeeHtml('wire:click="checkStatus"')->assertDontSeeHtml('wire:poll')
             ->dispatch('composition-submission-updated')->assertSee(__('compositions.status.final'))->assertSee('Signed')
             ->assertSeeHtml('wire:click="loadPrintForm"');
@@ -1513,6 +1531,58 @@ class CompositionWorkflowTest extends TestCase
         $this->assertCount(2, Composition::forPatient($person)->get());
     }
 
+    #[TestWith([CompositionAction::SIGN])]
+    #[TestWith([CompositionAction::CANCEL])]
+    #[TestWith([CompositionAction::ERLN_RETRY])]
+    public function test_rejected_document_operations_show_errors_only_to_the_submitter_on_request(CompositionAction $action): void
+    {
+        ['legalEntity' => $legalEntity, 'employee' => $employee, 'person' => $person, 'user' => $user] = $this->compositionFixture();
+        $author = $action === CompositionAction::ERLN_RETRY ? (string) Str::uuid() : $employee->uuid;
+        $document = $this->previous($person->uuid, $author);
+        if ($action === CompositionAction::SIGN) {
+            $document['status'] = 'PRELIMINARY';
+        }
+        $episode = (string) Str::uuid();
+        $record = $this->storeDocument($document, $person, $episode);
+        $operation = $this->pendingOperation(
+            'rejected',
+            $action,
+            $person,
+            $author,
+            $record->encounterUuid,
+            $episode,
+            $record,
+            request: ['userId' => $user->id, 'legalEntityId' => $legalEntity->id],
+        );
+        Repository::composition()->failSubmission($operation, ['Invalid period', 'ILLEGAL_AUTHOR_POSITION', 'Unknown rejection']);
+
+        $params = compact('legalEntity', 'person');
+        $button = "openRejectionDetails({$record->id}, {$operation->id})";
+        $list = Livewire::test(PatientCompositions::class, $params)
+            ->assertSee(__('compositions.async.status.failed'))->assertSeeHtml($button)
+            ->assertDontSee('Invalid period')->assertDontSee('Unknown rejection')->assertDontSee(__('composition-errors.1039'))
+            ->call('openRejectionDetails', $record->id, $operation->id)->assertSet('showRejectionModal', true)
+            ->assertSee(__('composition-errors.1039'))->assertSee(__('errors.ehealth.messages.illegal_author_position'))
+            ->assertDontSee('ILLEGAL_AUTHOR_POSITION')->assertSee('Unknown rejection');
+
+        $denials = CompositionPolicy::deniedContextsKey($user, $person->uuid);
+        session()->put("$denials.$record->uuid", [$episode, $record->encounterUuid]);
+        $list->call('openRejectionDetails', $record->id, $operation->id)->assertOk()
+            ->assertSee(__('compositions.errors.access_denied'))->assertDontSeeHtml($button)
+            ->assertSet('showRejectionModal', false)->assertSet('rejectionDetails', [])->assertDontSee('Unknown rejection');
+        session()->forget("$denials.$record->uuid");
+
+        $other = Person::create(['uuid' => (string) Str::uuid(), 'gender' => 'MALE']);
+        Livewire::test(PatientCompositions::class, ['legalEntity' => $legalEntity, 'person' => $other])
+            ->call('openRejectionDetails', $record->id, $operation->id)->assertNotFound();
+
+        $operation->job->update(['request_data' => ['userId' => $user->id + 1] + $operation->job->request_data]);
+        Livewire::test(PatientCompositions::class, $params)->assertDontSeeHtml($button)
+            ->call('openRejectionDetails', $record->id, $operation->id)->assertOk()
+            ->assertSee(__('compositions.errors.access_denied'))->assertSet('showRejectionModal', false)
+            ->assertSet('rejectionDetails', [])->assertDontSee('Unknown rejection');
+    }
+
     public function test_list_uses_creation_links_and_signs_a_cancellation_identifier(): void
     {
         ['legalEntity' => $legalEntity, 'employee' => $employee, 'person' => $person] = $this->compositionFixture(
@@ -1545,6 +1615,14 @@ class CompositionWorkflowTest extends TestCase
                 && data_get($document, 'reason.text') === 'Помилка',
         );
         $this->assertSame('cancel-job', $composition->ehealthLinks()->pending()->sole()->remoteJobId);
+        Event::fake([EHealthSubmissionUpdated::class]);
+        $this->fakeEHealth([
+            '*/composition/job/cancel-job' => Http::response(['status' => 'DONE']),
+            '*' => Http::response(['data' => array_replace($composition->toDetail(), ['status' => 'ENTERED_IN_ERROR'])]),
+        ]);
+        $this->runWorker('cancel-job')->assertNotReleased();
+        Event::assertDispatched(EHealthSubmissionUpdated::class, fn($event) => $event->submissionId === $composition->fresh()->latestSubmission->id);
+        $list->call('$refresh')->assertDontSee(__('compositions.async.pending'))->assertSee(__('compositions.messages.cancelled'));
     }
 
     public function test_cancellation_and_erln_retry_recheck_the_preperson_after_the_modal_opens(): void
@@ -1572,8 +1650,12 @@ class CompositionWorkflowTest extends TestCase
             ->assertSet('showErlnResendModal', true);
         $preperson->update(['status' => PrepersonStatus::INACTIVE]);
 
-        $cancellation->call('cancelComposition')->assertNotFound();
-        $retry->call('resendErln')->assertNotFound();
+        $cancellation->call('cancelComposition')->assertOk()->assertHasNoErrors()
+            ->assertSet('showSignatureModal', false)->assertSet('form.compositionUuid', '')
+            ->assertDontSee(__('preperson.policy.create_medical_events'));
+        $retry->call('resendErln')->assertOk()
+            ->assertSet('showErlnResendModal', false)->assertSet('resendingErlnCompositionUuid', null)
+            ->assertDontSee(__('preperson.policy.create_medical_events'));
         Http::assertSentCount(2);
         $this->assertFalse($record->ehealthLinks()->exists());
     }
@@ -1589,10 +1671,14 @@ class CompositionWorkflowTest extends TestCase
         $this->storeIntegrations($record, $errors);
         $this->fakeEHealth(['*/integrationData' => Http::response($errors), '*/erln' => Http::response(['id' => 'retry-job', 'status' => 'PENDING'])]);
 
+        $otherTab = Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
+            ->call('openErlnResendModal', $record->uuid)->assertSet('showErlnResendModal', true);
         Livewire::test(PatientCompositions::class, compact('legalEntity', 'person'))
             ->call('openErlnResendModal', $record->uuid)->call('resendErln')
             ->call('openCancellationModal', $record->uuid)->assertSet('showSignatureModal', false)
             ->call('openErlnResendModal', $record->uuid)->call('resendErln');
+        $otherTab->call('resendErln')->assertOk()->assertSet('showErlnResendModal', false)
+            ->assertSet('resendingErlnCompositionUuid', null)->assertSee(__('compositions.async.pending'));
         $this->assertSame(CompositionAction::ERLN_RETRY, $record->ehealthLinks()->pending()->sole()->action);
         Http::assertSentCount(2);
         Bus::assertBatchCount(1);

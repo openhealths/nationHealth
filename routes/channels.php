@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Models\LegalEntity;
+use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -15,6 +17,10 @@ use Illuminate\Support\Facades\Broadcast;
 |
 */
 
-Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return (int) $user->id === (int) $id;
+Broadcast::channel('App.Models.User.{id}', static function (User $user, string $id): bool {
+    return (string) $user->getKey() === $id;
 });
+
+Broadcast::channel('sync.{entity}', static function (User $user, LegalEntity $entity): bool {
+    return $user->can('access', $entity);
+}, ['guards' => ['ehealth']]);

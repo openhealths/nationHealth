@@ -1,4 +1,3 @@
-@use('App\Enums\JobStatus')
 @use('App\Models\Employee\Employee')
 
 <div>
@@ -28,8 +27,10 @@
         <x-buttons.sync
             wire:click="sync"
             wire:loading.attr="disabled"
+            wire:target="sync"
             :disabled="$this->isSync"
-            :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+            :retry="$this->isSyncResumable"
+            :entities="$this->pendingSyncEntities"
         />
 
         <x-slot name="navigation">

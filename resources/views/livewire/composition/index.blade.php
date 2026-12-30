@@ -113,6 +113,7 @@
                 {{ __('compositions.errors.access_required', compact('uuid', 'episode', 'encounter')) }}
             </p>
         @endforeach
+        <x-submission-updates :ids="$this->unresolvedSubmissions->modelKeys()" action="$refresh" />
         @if ($this->hasPendingAsyncJobs)
             <div class="mb-4 flex flex-wrap items-center gap-3">
                 <p role="status" class="status-info-cyan">{{ __('compositions.async.pending') }}</p>
@@ -250,7 +251,9 @@
                         </div>
                     </dl>
                 </div>
-                @if ($record->latestSubmission?->errorMessage)
+                @if ($record->latestSubmission?->hasRejectionDetails)
+                    <p role="alert" class="status-alert-red mx-4 mb-4">{{ __('compositions.async.status.failed') }}</p>
+                @elseif ($record->latestSubmission?->errorMessage)
                     <p
                         role="alert"
                         @class([
@@ -277,6 +280,18 @@
         <div class="mt-6">{{ $records->links() }}</div>
     </div>
 
+    <x-dialog-modal id="conclusion-rejection" wire:model.live="showRejectionModal">
+        <x-slot name="title">{{ __('encounters.submission.details') }}</x-slot>
+        <x-slot name="content">
+            @if ($showRejectionModal && $rejectionDetails)
+                <p>{{ __('encounters.submission.job_id') }}: {{ $rejectionDetails['id'] }}</p>
+                <p class="text-error wrap-anywhere">{{ $rejectionDetails['error'] }}</p>
+            @endif
+        </x-slot>
+        <x-slot name="footer">
+            <button class="button-outline-primary" wire:click="$set('showRejectionModal', false)">{{ __('forms.close') }}</button>
+        </x-slot>
+    </x-dialog-modal>
     <x-dialog-modal id="conclusion-details" maxWidth="3xl" wire:model.live="showDetailModal">
         <x-slot name="title">{{ __('compositions.detail.title') }}</x-slot>
         <x-slot name="content">

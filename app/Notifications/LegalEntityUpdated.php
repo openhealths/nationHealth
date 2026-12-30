@@ -9,17 +9,8 @@ use Illuminate\Notifications\Notification;
 
 class LegalEntityUpdated extends Notification
 {
+    use DeliversInAppNotification;
     use Queueable;
-
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database', 'broadcast'];
-    }
 
     /**
      * Get the array representation of the notification.

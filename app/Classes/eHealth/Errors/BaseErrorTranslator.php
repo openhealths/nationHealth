@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Classes\eHealth\Errors;
 
 use App\Contracts\ApiErrorTranslator;
+use App\Exceptions\EHealth\EHealthException;
 
 /**
  * Translates the errors every API resource can return. A resource with its own errors extends this class and lists
@@ -12,6 +13,8 @@ use App\Contracts\ApiErrorTranslator;
  */
 class BaseErrorTranslator implements ApiErrorTranslator
 {
+    protected const ?string RULE_GROUP = null;
+
     /**
      * Get the Ukrainian text of an error message the API returned, or null when the message is unknown.
      * A typographic apostrophe is read as a plain one, as the API uses both, e.g. "Encounter’s date…".
@@ -22,6 +25,12 @@ class BaseErrorTranslator implements ApiErrorTranslator
     public function translate(string $message): ?string
     {
         $message = str_replace('’', "'", trim($message));
+
+        if (static::RULE_GROUP !== null && is_numeric($message[0] ?? '')) {
+            $translation = EHealthException::translate($message, static::RULE_GROUP);
+
+            return $translation === $message ? null : $translation;
+        }
 
         foreach ($this->messages() + $this->baseMessages() as $original => $translation) {
             if (preg_match($this->pattern($original), $message, $matches) === 1) {

@@ -5,23 +5,18 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
-use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
-class RemoteEHealthLinksNotification extends Notification implements ShouldBroadcast
+class RemoteEHealthLinksNotification extends Notification
 {
+    use DeliversInAppNotification;
     use Queueable;
 
     public function __construct(
         public string $message,
-        public string $status
+        public string $status,
+        private bool $broadcast = false,
     ) {
-    }
-
-    public function via(object $notifiable): array
-    {
-        return ['database', 'broadcast'];
     }
 
     /**
@@ -40,13 +35,8 @@ class RemoteEHealthLinksNotification extends Notification implements ShouldBroad
         ];
     }
 
-    public function toBroadcast(object $notifiable): BroadcastMessage
+    protected function supportsBroadcasting(): bool
     {
-        return new BroadcastMessage(
-            [
-                'message' => $this->message,
-                'status' => $this->status,
-            ]
-        );
+        return $this->broadcast;
     }
 }

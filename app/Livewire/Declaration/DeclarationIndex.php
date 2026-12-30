@@ -14,6 +14,7 @@ use App\Enums\JobStatus;
 use Illuminate\View\View;
 use Illuminate\Bus\Batch;
 use App\Traits\FormTrait;
+use App\Traits\WatchesEntitySync;
 use App\Models\Declaration;
 use App\Models\LegalEntity;
 use Illuminate\Support\Str;
@@ -53,10 +54,13 @@ class DeclarationIndex extends Component
     use BatchLegalEntityQueries;
     use WithPagination;
     use FormTrait;
+    use WatchesEntitySync;
 
     protected const string BATCH_NAME = 'DeclarationsSync';
     protected const string SUB_BATCH_NAME = 'DeclarationDetailsSync';
     protected const string DEPENDENT_BATCH_NAME = 'DeclarationRequestDetailsSync';
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_DECLARATION;
+    protected const string SYNC_MODEL = Declaration::class;
 
     /**
      * Search by patient first and last names.
@@ -164,39 +168,14 @@ class DeclarationIndex extends Component
      */
     protected function isSyncProcessing(): bool
     {
-        // Get the sync status only for Division
-        $divisionSyncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_DIVISION);
-
-        // Get the sync status only for HealthCare Service
-        $healthCareServiceSyncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_HEALTHCARE_SERVICE);
-
-        // Get the sync status only for HealthCare Service
-        $employeeSyncStatus = legalEntity()->getEntityStatus(LegalEntity::ENTITY_EMPLOYEE);
-
-        // Set the sync status only for Declaration
         $this->syncStatus = $this->getSyncStatus();
 
-        // Require the overall synchronization to be completed
-        $legalEntitySync = legalEntity()->isSyncBlocked(LegalEntity::ENTITY_DECLARATION);
+        return legalEntity()->isSyncBlocked(self::SYNC_ENTITY, $this->syncDependencies());
+    }
 
-        // Determine if either the Division's sync is in progress
-        $divisionSync = $divisionSyncStatus !== JobStatus::COMPLETED->value;
-
-        // Determine if either the HealthCare Service's sync is in progress
-        $healthCareServiceSync = $healthCareServiceSyncStatus !== JobStatus::COMPLETED->value;
-
-        // Determine if either the Employee's sync is in progress
-        $employeeSync = $employeeSyncStatus !== JobStatus::COMPLETED->value;
-
-        // Determine if either the Declaration's sync is in progress
-        $declarationSync = $this->isEntitySyncIsInProgress($this->syncStatus);
-
-        // Return true if either sync is in progress
-        return $legalEntitySync ||
-            $declarationSync ||
-            $divisionSync ||
-            $healthCareServiceSync ||
-            $employeeSync;
+    protected function syncDependencies(): array
+    {
+        return [LegalEntity::ENTITY_DIVISION, LegalEntity::ENTITY_HEALTHCARE_SERVICE, LegalEntity::ENTITY_EMPLOYEE];
     }
 
     public function boot(): void
@@ -584,7 +563,7 @@ class DeclarationIndex extends Component
 
         // Check if there are more pages to process
         if ($response->isNotLast()) {
-            Bus::batch([
+            $batch = Bus::batch([
                 new DeclarationsSync(
                     legalEntity: $legalEntity,
                     nextEntity: null,
@@ -606,15 +585,10 @@ class DeclarationIndex extends Component
                     $user->notify(new DeclarationSyncCompleted($message, 'error'));
                 })
                 ->onQueue('sync')
-                ->name(self::BATCH_NAME)
-                ->dispatch();
-
-            legalEntity()->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_DECLARATION);
-
-            Session::flash('success', __('declarations.sync.started'));
+                ->name(self::BATCH_NAME);
         } else {
             // Approved requests wait for the doctor signature, so they are synced even without declarations
-            Bus::batch([new DeclarationRequestsSync(legalEntity: $legalEntity)])
+            $batch = Bus::batch([new DeclarationRequestsSync(legalEntity: $legalEntity)])
                 ->withOption('legal_entity_id', $legalEntity->id)
                 ->withOption('token', Crypt::encryptString($token))
                 ->withOption('user', $user)
@@ -630,13 +604,11 @@ class DeclarationIndex extends Component
                     $user->notify(new DeclarationSyncCompleted($message, 'error'));
                 })
                 ->onQueue('sync')
-                ->name(DeclarationRequestsSync::BATCH_NAME)
-                ->dispatch();
-
-            legalEntity()->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_DECLARATION);
-
-            Session::flash('success', __('declarations.sync.started'));
+                ->name(DeclarationRequestsSync::BATCH_NAME);
         }
+
+        $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
+        Session::flash('success', __('declarations.sync.started'));
     }
 
     /**

@@ -19,6 +19,16 @@ enum JobStatus: string
     case COMPLETED = 'COMPLETED';
     case FAILED = 'FAILED';
 
+    // An unfamiliar status does not prove rejection and must not unlock a second signature.
+    public static function signedSubmissionResult(string $status): ?self
+    {
+        return match (strtolower($status)) {
+            'processed' => self::PROCESSED,
+            'failed', 'rejected', 'error' => self::FAILED,
+            default => null,
+        };
+    }
+
     public function label(): string
     {
         return match($this) {

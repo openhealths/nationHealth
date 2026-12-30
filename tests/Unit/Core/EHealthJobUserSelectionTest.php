@@ -5,17 +5,31 @@ declare(strict_types=1);
 namespace Tests\Unit\Core;
 
 use App\Enums\Status;
+use App\Enums\JobStatus;
 use App\Enums\User\Role;
 use App\Jobs\DivisionSync;
+use App\Jobs\EpisodeFullSync;
+use App\Jobs\RemoteEHealthLinksProcessing;
+use App\Models\EhealthLink;
 use App\Models\Employee\Employee;
 use App\Models\LegalEntity;
+use App\Models\MedicalEvents\Sql\DiagnosticReport;
 use App\Models\Permission;
 use App\Models\Relations\Party;
 use App\Models\User;
+use Illuminate\Bus\BatchRepository;
+use Illuminate\Contracts\Queue\Job;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -141,6 +155,122 @@ class EHealthJobUserSelectionTest extends TestCase
         // The chain A -> B -> A: B has just been rejected and A was rejected before
         $this->assertNull($this->job()->pick($colleague, 'token-b', [hash('sha256', 'token-a')]));
         $this->assertTrue($this->initiator->is($this->job()->pick($colleague, 'token-b')));
+    }
+
+    #[TestWith([403])]
+    #[TestWith([429])]
+    public function test_replacements_cannot_cycle_back_to_a_denied_party(int $code): void
+    {
+        Bus::fake();
+        Notification::fake();
+        $colleague = $this->createUser($this->legalEntity);
+        $this->openSession($this->initiator, $this->legalEntity->uuid, 'token-a');
+        $this->openSession($colleague, $this->legalEntity->uuid, 'token-b');
+        $job = new DivisionSync($this->legalEntity);
+        $deadline = now()->addMinutes(4)->timestamp;
+        $queueJob = $this->mock(Job::class);
+        $queueJob->shouldReceive('attempts')->andReturn(3);
+        $queueJob->shouldReceive('retryUntil')->andReturn($deadline);
+        $job->setJob($queueJob);
+        [, $batch] = $job->withFakeBatch(options: ['user' => $this->initiator, 'token' => Crypt::encryptString('token-a')]);
+        $this->mock(BatchRepository::class)->shouldReceive('delete')->once()->with($batch->id);
+        $job->failed(new RuntimeException('Unavailable', $code));
+        $replacement = Bus::batched(static fn ($batch) => true)->sole();
+        $this->assertTrue($replacement->options['user']->is($colleague));
+        $this->assertSame([hash('sha256', 'token-a')], $replacement->options['rejected_tokens']);
+        $retry = $replacement->jobs->sole();
+        $this->assertSame($deadline, $retry->retryUntil);
+
+        $this->openSession($this->initiator, $this->legalEntity->uuid, 'different-token');
+        $retry->withFakeBatch(options: $replacement->options);
+        $retry->failed(new RuntimeException('Unavailable', $code));
+        Bus::assertBatchCount(1);
+        $this->assertSame(JobStatus::PAUSED->value, $this->legalEntity->getEntityStatus(DivisionSync::ENTITY));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_diagnostic_report_polling_accepts_a_job_reader_without_approval_permissions(bool $legacy): void
+    {
+        Bus::fake();
+        Notification::fake();
+        $colleague = $this->colleagueWithScope('job:read');
+        $link = new EhealthLink(['linkable_type' => DiagnosticReport::class]);
+        $job = $legacy
+            ? new RemoteEHealthLinksProcessing($link, $this->legalEntity, standalone: true)
+            : RemoteEHealthLinksProcessing::forLink($link, $this->legalEntity, standalone: true);
+        [, $batch] = $job->withFakeBatch(options: ['user' => $this->initiator, 'token' => Crypt::encryptString('token-a')]);
+        $this->mock(BatchRepository::class)->shouldReceive('delete')->once()->with($batch->id);
+
+        $job->failed(new RuntimeException('Unavailable', 401));
+
+        Bus::assertBatched(static fn($batch) => $batch->options['user']->is($colleague));
+        Notification::assertNothingSent();
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_a_patient_sync_replacement_only_notifies_the_initiator_of_the_final_outcome(bool $success): void
+    {
+        Queue::fake();
+        $colleague = $this->colleagueWithScope('episode:read');
+        $job = new EpisodeFullSync($this->legalEntity, page: 2);
+        $batch = Bus::batch([$job])->name(EpisodeFullSync::BATCH_NAME)
+            ->withOption('legal_entity_id', $this->legalEntity->id)
+            ->withOption('user', $this->initiator)
+            ->withOption('token', Crypt::encryptString('token-a'))
+            ->withOption('patient_notification', ['user_id' => $this->initiator->id, 'type' => 'episode'])
+            ->dispatch();
+        $exception = new RuntimeException('Unavailable', 401);
+        $batch->recordFailedJob('page-2', $exception);
+        $job->failed($exception);
+        Queue::assertPushedTimes(EpisodeFullSync::class, 2);
+        $retry = Queue::pushed(EpisodeFullSync::class)->last();
+        $this->assertTrue($retry->batch()->options['user']->is($colleague));
+        $this->assertNull(Bus::findBatch($batch->id));
+        $this->assertFalse($this->initiator->notifications()->exists());
+
+        if ($success) {
+            $retry->batch()->recordSuccessfulJob('retry-page-2');
+        } else {
+            $retry->batch()->recordFailedJob('retry-page-2', $exception);
+            $retry->failed($exception);
+        }
+
+        $data = $this->initiator->notifications()->sole()->data;
+        $this->assertSame('episode', $data['type']);
+        $this->assertSame($success ? 'completed' : 'paused', $data['action']);
+        $this->assertFalse($colleague->notifications()->exists());
+    }
+
+    public function test_failed_replacement_dispatch_pauses_the_original_sync(): void
+    {
+        Notification::fake();
+        Exceptions::fake();
+        $colleague = $this->createUser($this->legalEntity);
+        $this->openSession($colleague, $this->legalEntity->uuid, 'token-b');
+        $job = new DivisionSync($this->legalEntity);
+        $job->withFakeBatch(options: ['user' => $this->initiator, 'token' => Crypt::encryptString('token-a')]);
+        $failure = new RuntimeException('Queue unavailable');
+        Bus::shouldReceive('batch')->once()->andThrow($failure);
+        $this->mock(BatchRepository::class)->shouldNotReceive('delete');
+
+        $job->failed(new RuntimeException('Unavailable', 403));
+
+        Exceptions::assertReported(static fn (RuntimeException $exception): bool => $exception === $failure);
+        $this->assertSame(JobStatus::PAUSED->value, $this->legalEntity->getEntityStatus(DivisionSync::ENTITY));
+        Notification::assertNothingSentTo($colleague);
+    }
+
+    private function colleagueWithScope(string $scope): User
+    {
+        $colleague = $this->createUser($this->legalEntity, false);
+        $permission = Permission::findOrCreate($scope, 'web');
+        $permission->legalEntityTypes()->syncWithoutDetaching([$this->legalEntity->legal_entity_type_id]);
+        $colleague->givePermissionToParent($permission, Permission::findOrCreate($scope, 'ehealth'));
+        $this->openSession($colleague, $this->legalEntity->uuid, 'token-b', [$scope]);
+
+        return $colleague;
     }
 
     private function job(): DivisionSync

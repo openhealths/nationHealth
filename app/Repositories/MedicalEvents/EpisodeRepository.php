@@ -11,6 +11,7 @@ use App\Dto\Episode\ModelClose as EpisodeCloseData;
 use App\Dto\Episode\ModelUpdate as EpisodeUpdateData;
 use App\Enums\Episode\Status;
 use App\Enums\JobStatus;
+use App\Events\EHealthSubmissionUpdated;
 use App\Models\EhealthJob;
 use App\Models\EhealthLink;
 use App\Models\MedicalEvents\Sql\Episode;
@@ -20,6 +21,7 @@ use App\Models\MedicalEvents\Sql\EpisodeDiagnosesHistoryItem;
 use App\Models\Person\Person;
 use App\Models\Preperson;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -142,49 +144,29 @@ class EpisodeRepository extends BaseRepository
     }
 
     /**
-     * Mark the episode as entered in error, keeping the reason and the explanation eHealth processed the cancellation with.
+     * Only the first of polling, a manual check or synchronization can finish the submission.
      *
-     * @param  Episode  $episode
-     * @param  EpisodeCancelData  $data
-     * @return void
-     * @throws Throwable
+     * @param  array{status: string, error?: array|string|null, status_code?: int|null}  $jobData
+     * @return bool Whether this call finished the submission.
      */
-    public function markAsEnteredInError(Episode $episode, EpisodeCancelData $data): void
+    public function finishSubmission(EhealthLink $link, array $jobData): bool
     {
-        DB::transaction(function () use ($episode, $data): void {
-            $episode->update([
-                'status' => Status::ENTERED_IN_ERROR->value,
-                'status_reason_id' => $this->syncCodeableConcept($episode, $data->statusReason, 'statusReason')->id,
-                'explanatory_letter' => $data->explanatoryLetter,
-            ]);
-        });
-    }
-
-    /**
-     * Close the episode, keeping the reason, the summary and the moment eHealth processed the closing with.
-     * An episode already stored as entered in error is left as it is, since its cancellation is newer than the closing.
-     *
-     * @param  Episode  $episode
-     * @param  EpisodeCloseData  $data
-     * @return void
-     * @throws Throwable
-     */
-    public function markAsClosed(Episode $episode, EpisodeCloseData $data): void
-    {
-        DB::transaction(function () use ($episode, $data): void {
-            $episode = $episode->newQuery()->whereKey($episode->id)->lockForUpdate()->firstOrFail();
-
-            if ($episode->status === Status::ENTERED_IN_ERROR) {
-                return;
+        return $this->storageTransaction(function () use ($link, $jobData): bool {
+            // Sync also locks the episode before changing its reason, period or submission.
+            $episode = $this->model->whereKey($link->linkableId)->lockForUpdate()->firstOrFail();
+            $pending = $episode->ehealthLinks()->whereKey($link->id)
+                ->whereStatus(JobStatus::PENDING->value)
+                ->lockForUpdate()->first();
+            if ($pending === null) {
+                return false;
             }
 
-            $episode->update([
-                'status' => Status::CLOSED->value,
-                'status_reason_id' => $this->syncCodeableConcept($episode, $data->statusReason, 'statusReason')->id,
-                'closing_summary' => $data->closingSummary,
-            ]);
+            $result = $pending->recordSignedResult($jobData);
+            if ($result === JobStatus::PROCESSED) {
+                $this->applySubmissionResult($episode, $pending->job);
+            }
 
-            $episode->period()->update(['end' => $data->periodEnd]);
+            return $result !== null;
         });
     }
 
@@ -275,6 +257,7 @@ class EpisodeRepository extends BaseRepository
 
             $existingEpisodes = $this->model->whereIn('uuid', $apiUuids)
                 ->with('period')
+                ->orderBy('id')->lockForUpdate()
                 ->get()
                 ->keyBy('uuid');
 
@@ -318,6 +301,7 @@ class EpisodeRepository extends BaseRepository
 
             $existingEpisodes = $this->model->whereIn('uuid', $apiUuids)
                 ->withRelationships()
+                ->orderBy('id')->lockForUpdate()
                 ->get()
                 ->keyBy('uuid');
 
@@ -364,6 +348,56 @@ class EpisodeRepository extends BaseRepository
         });
     }
 
+    protected function applySubmissionResult(Episode $episode, EhealthJob $job): void
+    {
+        $signedStatus = Status::from($job->request_data['status']);
+
+        switch ($signedStatus) {
+            case Status::ACTIVE:
+                // A late creation result must not reopen a closed or cancelled episode.
+                if ($episode->status === Status::DRAFT) {
+                    $episode->update(['status' => Status::ACTIVE]);
+                }
+
+                break;
+            case Status::CLOSED:
+                $this->markAsClosed($episode, objectMapper()->map($job, EpisodeCloseData::class));
+
+                break;
+            case Status::ENTERED_IN_ERROR:
+                $this->markAsEnteredInError($episode, objectMapper()->map($job, EpisodeCancelData::class));
+
+                break;
+            case Status::DRAFT:
+                throw new InvalidArgumentException('A draft is not a submitted episode status.');
+        }
+    }
+
+    protected function markAsClosed(Episode $episode, EpisodeCloseData $data): void
+    {
+        // A cancellation takes precedence even if the closing result arrives later.
+        if ($episode->status === Status::ENTERED_IN_ERROR) {
+            return;
+        }
+
+        $episode->update([
+            'status' => Status::CLOSED->value,
+            'status_reason_id' => $this->syncCodeableConcept($episode, $data->statusReason, 'statusReason')->id,
+            'closing_summary' => $data->closingSummary,
+        ]);
+
+        $episode->period()->update(['end' => $data->periodEnd]);
+    }
+
+    protected function markAsEnteredInError(Episode $episode, EpisodeCancelData $data): void
+    {
+        $episode->update([
+            'status' => Status::ENTERED_IN_ERROR->value,
+            'status_reason_id' => $this->syncCodeableConcept($episode, $data->statusReason, 'statusReason')->id,
+            'explanatory_letter' => $data->explanatoryLetter,
+        ]);
+    }
+
     /**
      * Finish the pending submissions of the synced episodes whose result the sync shows, so the episodes are no longer locked.
      * Only submissions still pending are updated, so a result the job has stored since they were read is kept.
@@ -381,9 +415,10 @@ class EpisodeRepository extends BaseRepository
             ->whereLinkableType(Episode::class)
             ->whereIn('linkable_id', $episodeIds)
             ->whereStatus(JobStatus::PENDING->value)
+            ->orderBy('id')->lockForUpdate()
             ->get()
             ->groupBy(fn(EhealthLink $link): string => $this->syncedSubmissionStatus($link)?->value ?? '')
-            ->except('');
+            ->forget('');
 
         foreach ($submissionsByStatus as $status => $submissions) {
             EhealthJob::whereIn('id', $submissions->pluck('ehealth_job_id'))
@@ -393,6 +428,10 @@ class EpisodeRepository extends BaseRepository
             EhealthLink::whereIn('id', $submissions->modelKeys())
                 ->whereStatus(JobStatus::PENDING->value)
                 ->update(['status' => $status]);
+
+            foreach ($submissions as $submission) {
+                EHealthSubmissionUpdated::dispatchFor($submission, $submission->job);
+            }
         }
     }
 

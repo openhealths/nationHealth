@@ -9,13 +9,13 @@ use App\Models\Declaration;
 use App\Models\MedicalEvents\Sql\Approval;
 use App\Models\User;
 use App\Notifications\SyncNotification;
-use Illuminate\Bus\Batch;
 use Illuminate\Bus\BatchRepository;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use stdClass;
@@ -60,6 +60,26 @@ trait HandlesSyncBatch
      * @return string
      */
     abstract protected function getEntityConstant(string $entityType): string;
+
+    public function checkSyncStatus(): void
+    {
+        // Livewire's normal render refreshes local lists and the patient summary.
+        if (!$this->isEHealthSearch) {
+            return;
+        }
+
+        // Rendering remote results would repeat the eHealth search. Update only the sync button.
+        $batchIds = $this->patientSyncBatchIds();
+        $isSyncing = $batchIds !== [];
+
+        $this->dispatch(
+            'sync-button-updated',
+            disabled: $isSyncing,
+            retry: !$isSyncing && $this->isSyncRetryable(),
+            batchIds: $batchIds,
+        )->self();
+        $this->skipRender();
+    }
 
     /**
      * Hook called when the sync status transitions; override to update local component state.
@@ -118,12 +138,21 @@ trait HandlesSyncBatch
      */
     protected function isSyncProcessing(string $entityType, bool $fresh = false): bool
     {
-        $batchName = $this->getBatchName($entityType);
         $runningBatches = $fresh
             ? $this->findRunningBatchesByLegalEntity(legalEntity()->id)
             : once(fn() => $this->findRunningBatchesByLegalEntity(legalEntity()->id));
 
-        return $runningBatches->contains(fn(stdClass $batch): bool => $this->isPatientBatch($batch, $batchName));
+        return $this->patientSyncBatchIds($entityType, $runningBatches) !== [];
+    }
+
+    protected function patientSyncBatchIds(string $entityType = '', ?Collection $batches = null): array
+    {
+        // The pre-dispatch check can be stale. Share a fresh read across all summary buttons.
+        $batches ??= once(fn() => $this->findRunningBatchesByLegalEntity(legalEntity()->id));
+        $name = $this->getBatchName($entityType);
+
+        return $batches->filter(fn(stdClass $batch): bool => $this->isPatientBatch($batch, $name))
+            ->pluck('id')->all();
     }
 
     /**
@@ -144,22 +173,14 @@ trait HandlesSyncBatch
         return false;
     }
 
-    /**
-     * Returns true if the entity sync of this patient paused or failed and has a failed batch to resume, so the sync
-     * button offers to retry it.
-     *
-     * The status is stored per legal entity and may be left by the sync of another patient, so the failed batch of this
-     * patient is checked as well.
-     *
-     * @param  string  $entityType
-     * @return bool
-     */
-    protected function isSyncRetryable(string $entityType): bool
+    protected function isSyncRetryable(string $entityType = ''): bool
     {
-        $status = $this->getSyncStatus($entityType);
+        // Another patient can change the organization's status. Only this patient's failed pages matter.
+        $batches = once(fn() => $this->findFailedBatchesByLegalEntity(legalEntity()->id, 'ASC'));
+        $ids = $this->findFailedBatchesForPatient($entityType, $batches)
+            ->flatMap(static fn(stdClass $batch): array => json_decode($batch->failed_job_ids, true) ?? []);
 
-        return ($status === JobStatus::PAUSED->value || $status === JobStatus::FAILED->value)
-            && $this->findFailedBatchForPatient($entityType) !== null;
+        return $ids->isNotEmpty() && DB::table('failed_jobs')->whereIn('uuid', $ids)->exists();
     }
 
     /**
@@ -176,28 +197,17 @@ trait HandlesSyncBatch
     }
 
     /**
-     * Finds the oldest failed batch of the entity type that belongs to the current patient.
-     *
-     * @param  string  $entityType
-     * @return stdClass|null
-     */
-    private function findFailedBatchForPatient(string $entityType): ?stdClass
-    {
-        return $this->findFailedBatchesForPatient($entityType)->first();
-    }
-
-    /**
      * Finds all failed batches of the entity type that belong to the current patient, the oldest first.
      *
      * @param  string  $entityType
      * @return Collection<int, stdClass>
      */
-    private function findFailedBatchesForPatient(string $entityType): Collection
+    private function findFailedBatchesForPatient(string $entityType, ?Collection $batches = null): Collection
     {
         $batchName = $this->getBatchName($entityType);
+        $batches ??= $this->findFailedBatchesByLegalEntity(legalEntity()->id, 'ASC');
 
-        return $this->findFailedBatchesByLegalEntity(legalEntity()->id, 'ASC')
-            ->filter(fn(stdClass $batch): bool => $this->isPatientBatch($batch, $batchName))
+        return $batches->filter(fn(stdClass $batch): bool => $this->isPatientBatch($batch, $batchName))
             ->values();
     }
 
@@ -336,32 +346,20 @@ trait HandlesSyncBatch
         // Decided once for the whole batch, so every page is fetched with the same filter
         $hasPatientAccess = $this->hasPatientAccessForSync($user);
 
-        // The callbacks are stored with the batch and restored on every read of it, so they keep only plain values
-        $userId = $user->id;
-        $patientUuid = $this->uuid;
-
-        Bus::batch([new $jobClass(legalEntity(), page: 2)])
+        $batch = Bus::batch([new $jobClass(legalEntity(), page: 2)])
             ->withOption('legal_entity_id', legalEntity()->id)
+            ->withOption('sync_channel', legalEntity()->id)
             ->withOption('token', Crypt::encryptString($token))
             ->withOption('user', $user)
             ->withOption('patient_uuid', $this->uuid)
             ->withOption('person_id', $this->personId)
             ->withOption('preperson_id', $this->prepersonId)
             ->withOption('has_patient_access', $hasPatientAccess)
-            ->then(static fn() => User::find($userId)?->notify(new SyncNotification($entityType, 'completed')))
-            ->catch(static function (Batch $batch, Throwable $exception) use ($userId, $entityType, $patientUuid): void {
-                Log::error(ucfirst($entityType) . ' sync batch failed.', [
-                    'batch_id' => $batch->id,
-                    'patient_uuid' => $patientUuid,
-                    'exception' => $exception,
-                ]);
-                User::find($userId)?->notify(new SyncNotification($entityType, 'failed'));
-            })
             ->onQueue('sync')
-            ->name($batchName . '_' . $this->uuid)
-            ->dispatch();
+            ->name($batchName . '_' . $this->uuid);
 
-        legalEntity()->setEntityStatus(JobStatus::PROCESSING, $entityConstant);
+        $this->configurePatientSyncNotifications($batch, ['user_id' => $user->id, 'type' => $entityType]);
+        $this->dispatchSyncBatch($batch, $entityConstant);
         $this->onSyncStatusChanged($entityType, JobStatus::PROCESSING);
     }
 }

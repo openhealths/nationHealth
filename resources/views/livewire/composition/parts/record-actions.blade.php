@@ -25,15 +25,19 @@
                     {{ __('compositions.actions.edit_draft') }}
                 </x-patient.record-action>
             @endcan
-            @can('reopenSubmission', [$record, $this->patient()])
-                @php($birth = $record->latestSubmission->compositionType === CompositionType::NEWBORN)
-                <x-patient.record-action
-                    icon="info-circle"
-                    href="{{ $birth ? $this->createNewbornUrl : $this->createTempDisabilityUrl }}?job={{ rawurlencode($record->latestSubmission->remoteJobId) }}"
-                >
-                    {{ __('encounters.submission.details') }}
-                </x-patient.record-action>
-            @endcan
+        @endif
+        @if ($this->canCreateMedicalEvents && auth()->user()->can('reopenSubmission', [$record, $this->patient()]))
+            @php($birth = $record->latestSubmission->compositionType === CompositionType::NEWBORN)
+            <x-patient.record-action
+                icon="info-circle"
+                href="{{ $birth ? $this->createNewbornUrl : $this->createTempDisabilityUrl }}?job={{ rawurlencode($record->latestSubmission->remoteJobId) }}"
+            >
+                {{ __('encounters.submission.details') }}
+            </x-patient.record-action>
+        @elseif (auth()->user()->can('viewRejection', [$record, $this->patient()]))
+            <x-patient.record-action icon="info-circle" wire:click="openRejectionDetails({{ $record->id }}, {{ $record->latestSubmission->id }})">
+                {{ __('encounters.submission.details') }}
+            </x-patient.record-action>
         @endif
         @if ($canView && $record->hasReadContext)
             @if ($record->isPrintable)

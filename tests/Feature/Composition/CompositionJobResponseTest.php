@@ -95,14 +95,24 @@ class CompositionJobResponseTest extends TestCase
         $this->fakeApi([
             'data' => [
                 'status' => 'FAILED',
-                'error' => [['message' => 'Invalid period']],
+                'error' => [
+                    ['message' => 'Invalid period'],
+                    ['code' => 1198, 'message' => 'Invalid subject tax_id'],
+                    ['message' => '1197: Invalid subject tax_id'],
+                    ['message' => '9999: Unknown rejection'],
+                ],
             ],
         ]);
 
         $status = EHealth::composition()->getAsyncJobStatus('job-1')->validate();
 
         $this->assertSame('FAILED', $status['status']);
-        $this->assertSame(['Invalid period'], $status['errors']);
+        $this->assertSame([
+            'Некоректний період дії документа.',
+            '1198: Відсутній РНОКПП у пацієнта за відсутності позначки відмови від нього.',
+            '1197: Відсутній РНОКПП у пацієнта за відсутності позначки відмови від нього.',
+            '9999: Unknown rejection',
+        ], $status['errors']);
     }
 
     public function test_job_status_translates_treatment_violation_date_rule_1172(): void

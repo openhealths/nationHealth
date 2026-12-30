@@ -8,9 +8,7 @@ use App\Classes\eHealth\EHealth;
 use App\Classes\eHealth\EHealthResponse;
 use App\Contracts\SubmittedToEHealth;
 use App\Core\EHealthJob;
-use App\Dto\Episode\ModelCancel as EpisodeCancelData;
-use App\Dto\Episode\ModelClose as EpisodeCloseData;
-use App\Enums\Episode\Status as EpisodeStatus;
+use App\Core\PollingEHealthJob;
 use App\Enums\JobStatus;
 use App\Enums\ResponseStatus;
 use App\Exceptions\EHealth\EHealthResponseException;
@@ -29,9 +27,7 @@ use App\Models\MedicalEvents\Sql\ServiceRequestRequest;
 use App\Models\User;
 use App\Notifications\RemoteEHealthLinksNotification;
 use App\Repositories\MedicalEvents\Repository;
-use App\Traits\PollsEHealthJobs;
 use GuzzleHttp\Promise\PromiseInterface;
-use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
@@ -41,13 +37,30 @@ use Illuminate\Support\Facades\Session;
 use InvalidArgumentException;
 use Throwable;
 
-class RemoteEHealthLinksProcessing extends EHealthJob
+/**
+ * Polls an eHealth job until the application can apply its result.
+ *
+ * Use forLink() when queueing a stored link. ProcessEpisode handles episode creation,
+ * closing and cancellation. ProcessSignedRecord promotes drafts for encounters,
+ * procedures and diagnostic reports. This class handles care plans, activities,
+ * referrals and approvals directly.
+ *
+ * Compositions share the reservation created by startSubmission(), but ProcessComposition
+ * polls a different endpoint and verifies the resulting document.
+ */
+class RemoteEHealthLinksProcessing extends PollingEHealthJob
 {
-    use PollsEHealthJobs;
-
     public const string BATCH_NAME = 'RemoteEHealthLinksProcessing';
 
     public const string SCOPE_REQUIRED = 'approval:create';
+
+    /** @var array<class-string, class-string<AbstractSignedSubmission>> */
+    private const array SIGNED_PROCESSORS = [
+        Episode::class => ProcessEpisode::class,
+        Encounter::class => ProcessSignedRecord::class,
+        Procedure::class => ProcessSignedRecord::class,
+        DiagnosticReport::class => ProcessSignedRecord::class,
+    ];
 
     protected bool $stillPending = false;
 
@@ -61,6 +74,19 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     }
 
     /**
+     * Choose the worker from the stored record type so a resumed sync uses the same
+     * completion rules as the original submission.
+     *
+     * @param  EHealthJob|null  $nextEntity  Next job in the sync chain.
+     * @param  bool  $standalone  Follow only this link without advancing the sync chain.
+     */
+    public static function forLink(EhealthLink $eHealthLink, ?LegalEntity $legalEntity, ?EHealthJob $nextEntity = null, bool $standalone = false): self
+    {
+        return self::signedProcessorFor($eHealthLink, $legalEntity, $nextEntity, $standalone)
+            ?? new self($eHealthLink, $legalEntity, $nextEntity, $standalone);
+    }
+
+    /**
      * Reserve a submission before sending it so an uncertain response cannot cause a duplicate.
      *
      * @param  SubmittedToEHealth  $record
@@ -70,6 +96,11 @@ class RemoteEHealthLinksProcessing extends EHealthJob
      */
     public static function startSubmission(SubmittedToEHealth $record, array $requestData, JobStatus $initialStatus = JobStatus::PENDING): EhealthLink
     {
+        // A manual check or a worker retry may finish the signed record under a different user.
+        if (isset(self::SIGNED_PROCESSORS[$record::class])) {
+            $requestData['userId'] = Auth::id();
+        }
+
         return $record->ehealthLinks()->create([
             'ehealth_job_id' => EhealthJobModel::create([
                 'processing_method' => ResponseStatus::ASYNC->name,
@@ -82,10 +113,11 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     }
 
     /**
-     * Track the job the signed record was submitted to eHealth with, so the record gets its signed status once eHealth processes it.
+     * Save the receipt before queueing the first poll so a manual check can find the job
+     * even if dispatch fails.
      *
      * @param  EhealthLink  $link
-     * @param  array  $responseData
+     * @param  array  $responseData  Receipt with the job URL first in links, before any resource URLs.
      * @return void
      * @throws Throwable
      */
@@ -94,7 +126,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
         $link->job->update(['response_data' => $responseData]);
         $link->update(['href' => $responseData['links'][0]['href']]);
 
-        Bus::batch([new self(eHealthLink: $link, legalEntity: legalEntity(), standalone: true)])
+        Bus::batch([self::forLink($link, legalEntity(), standalone: true)])
             ->withOption('legal_entity_id', legalEntity()->id)
             ->withOption('token', config('ehealth.api.oauth.bearer_token') |> Session::get(...) |> Crypt::encryptString(...))
             ->withOption('user', Auth::user())
@@ -104,12 +136,15 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     }
 
     /**
-     * Finish the submission of a signed record once eHealth processed its job. An accepted one gets the status it was signed with,
-     * so it leaves the draft status. A rejected one stays a draft the user can fix and sign again.
+     * Apply a result obtained by a manual check or a care plan or referral workflow.
+     * A worker may finish the same submission while the check is in progress. Only
+     * the caller that completes the pending submission sends a notification.
      *
      * @param  EhealthLink  $link
      * @param  array  $jobData  Processing details of the job
-     * @param  User  $user  User notified about the result
+     * @param  User  $user  User checking the result
+     * @param  LegalEntity|null  $legalEntity  Organization for automatic inpatient approval.
+     * @param  string|null  $bearerToken  Session token for queueing that approval.
      * @return void
      * @throws Throwable
      */
@@ -120,12 +155,15 @@ class RemoteEHealthLinksProcessing extends EHealthJob
             return;
         }
 
+        $processor = self::signedProcessorFor($link, $legalEntity);
+        if ($processor !== null) {
+            $processor->completeSignedSubmission($jobData, $user);
+
+            return;
+        }
+
         $record = $link->linkable;
         $status = strtolower((string) $jobData['status']);
-        $statusCode = $jobData['status_code'] ?? null;
-
-        [$signedStatus, $processedMessage, $rejectedMessage] = self::submissionDetails($link, $record);
-
         if ($record instanceof CarePlan || $record instanceof CarePlanActivity || $record instanceof ServiceRequestRequest) {
             $repository = $record instanceof ServiceRequestRequest ? Repository::serviceRequest() : \App\Repositories\Repository::carePlan();
             $queueInpatientApproval = $status === 'processed' && $record instanceof CarePlan && $legalEntity !== null && filled($bearerToken)
@@ -136,7 +174,8 @@ class RemoteEHealthLinksProcessing extends EHealthJob
                 ? $repository->finishSubmission($link, $jobData, $queueInpatientApproval)
                 : $repository->finishSubmission($link, $jobData);
             if ($finished) {
-                $user->notify(new RemoteEHealthLinksNotification(__($status === 'processed' ? $processedMessage : $rejectedMessage), $status === 'processed' ? 'success' : 'error'));
+                $message = $status === 'processed' ? 'care-plan.submission_processed' : 'care-plan.submission_rejected';
+                $user->notify(new RemoteEHealthLinksNotification(__($message), $status === 'processed' ? 'success' : 'error'));
                 if ($queueInpatientApproval) {
                     try {
                         $repository->queueInpatientApproval($link, $legalEntity, $user, $bearerToken);
@@ -150,53 +189,11 @@ class RemoteEHealthLinksProcessing extends EHealthJob
             return;
         }
 
-        // Any final status but processed rejects the record, so one the job statuses don't know is stored as failed
-        $link->job()->update([
-            'status' => JobStatus::tryFrom(strtoupper($status))?->value ?? JobStatus::FAILED->value,
-        ]);
-
-        if ($status === 'processed') {
-            // A closing or a cancellation changes an episode that is no draft, so it is stored as eHealth processed it.
-            // A closing finished after a sync already stored the episode as cancelled leaves it cancelled
-            if ($record instanceof Episode && $signedStatus === EpisodeStatus::CLOSED->value) {
-                Repository::episode()->markAsClosed($record, objectMapper()->map($link->job, EpisodeCloseData::class));
-            } elseif ($record instanceof Episode && $signedStatus === EpisodeStatus::ENTERED_IN_ERROR->value) {
-                Repository::episode()->markAsEnteredInError($record, objectMapper()->map($link->job, EpisodeCancelData::class));
-            } else {
-                // A sync can store a newer status before the job is finished, so the signed one is set only while the stored
-                // record is still a draft, checked by the same query that writes it
-                $record->newQuery()->whereKey($record->getKey())->whereStatus('draft')->update(['status' => $signedStatus]);
-            }
-
-            // Marked only once the status is set, so a record eHealth accepted is never signed again as a draft
-            $link->update(['status' => JobStatus::PROCESSED->value]);
-
-            $user->notify(new RemoteEHealthLinksNotification(__($processedMessage), 'success'));
-
-            return;
-        }
-
-        $error = $jobData['error'] ?? null;
-        $errorDetails = is_array($error) ? $error : ['message' => $error ?? __('errors.ehealth.messages.request_error')];
-
-        $link->update([
-            'status' => JobStatus::FAILED->value,
-            'error' => $errorDetails,
-            'error_code' => $statusCode,
-        ]);
-
-        Log::error('EHealthLink: eHealth rejected a signed record', [
-            'eHealthLinkId' => $link->id,
-            'linkableType' => $record::class,
-            'statusCode' => $statusCode,
-            'error' => $error,
-        ]);
-
-        $user->notify(new RemoteEHealthLinksNotification(__($rejectedMessage), 'error'));
+        throw new InvalidArgumentException('Unsupported submission type: ' . $link->linkableType);
     }
 
     /**
-     * Get data from EHealth API.
+     * Look up the job by ID. If that endpoint returns 404, try the URL from the receipt.
      *
      * @param  string  $token
      * @return PromiseInterface|EHealthResponse|null
@@ -258,7 +255,8 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     }
 
     /**
-     * Store or update data in the database.
+     * Schedule another poll for pending jobs. For signed records, an unknown status
+     * also stays pending because it does not prove acceptance or rejection.
      *
      * @param  EHealthResponse|null  $response
      * @return void
@@ -274,9 +272,21 @@ class RemoteEHealthLinksProcessing extends EHealthJob
         $statusCode = $responseData['status_code'] ?? $response->getStatusCode() ?? null;
         $status = strtolower((string) ($responseData['status'] ?? ''));
 
-        if (in_array($status, ['pending', 'processing', 'accepted', 'queued'], true)) {
+        // Older batches serialized signed submissions as the parent job.
+        $processor = $this instanceof AbstractSignedSubmission ? $this : self::signedProcessorFor($this->eHealthLink, $this->legalEntity);
+        $pending = $processor !== null
+            ? JobStatus::signedSubmissionResult($status) === null
+            : in_array($status, ['pending', 'processing', 'accepted', 'queued'], true);
+        if ($pending) {
             $this->stillPending = true;
             $this->releaseForPolling();
+
+            return;
+        }
+
+        if ($processor !== null) {
+            $this->eHealthLink->refresh();
+            $processor->completeSignedSubmission($responseData, $this->user);
 
             return;
         }
@@ -408,15 +418,9 @@ class RemoteEHealthLinksProcessing extends EHealthJob
         parent::failed($exception);
     }
 
-    protected function getAdditionalMiddleware(): array
-    {
-        return [
-            new RateLimited('ehealth-remote-job-get'),
-        ];
-    }
-
     /**
-     * Get next entity job if needed.
+     * Releasing a job does not stop the parent handler from asking for the next job.
+     * Keep the sync chain on this link until polling finishes.
      *
      * @return EHealthJob|null
      */
@@ -430,8 +434,7 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     }
 
     /**
-     * A standalone job follows a single submitted request, which is no synchronization of the legal entity,
-     * so the legal entity sync status is left as it is.
+     * A standalone submission must not change the organization's sync status.
      *
      * @param  JobStatus  $status
      * @return void
@@ -446,66 +449,18 @@ class RemoteEHealthLinksProcessing extends EHealthJob
     }
 
     /**
-     * Get the status the record was signed with and the lang keys of the messages about eHealth accepting and rejecting it.
-     *
-     * @param  EhealthLink  $link
-     * @param  SubmittedToEHealth  $record
-     * @return array
+     * Select the permission a replacement session needs to resume polling.
+     * Older batches may still store a signed submission as the parent job.
      */
-    private static function submissionDetails(EhealthLink $link, SubmittedToEHealth $record): array
-    {
-        $signedData = $link->job->request_data;
-
-        return match ($record::class) {
-            CarePlan::class, CarePlanActivity::class, ServiceRequestRequest::class => [
-                $signedData['changes']['status'],
-                'care-plan.submission_processed',
-                'care-plan.submission_rejected',
-            ],
-            Encounter::class => [
-                $signedData['encounter']['status'],
-                'encounters.messages.package_processed',
-                'encounters.messages.package_rejected',
-            ],
-            Procedure::class => [
-                $signedData['status'],
-                'procedures.messages.create_processed',
-                'procedures.messages.create_rejected',
-            ],
-            DiagnosticReport::class => [
-                $signedData['diagnostic_report']['status'],
-                'diagnostic-reports.messages.create_processed',
-                'diagnostic-reports.messages.create_rejected',
-            ],
-            Episode::class => match ($signedData['status']) {
-                EpisodeStatus::CLOSED->value => [
-                    $signedData['status'],
-                    'episodes.messages.close_processed',
-                    'episodes.messages.close_rejected',
-                ],
-                EpisodeStatus::ENTERED_IN_ERROR->value => [
-                    $signedData['status'],
-                    'episodes.messages.cancel_processed',
-                    'episodes.messages.cancel_rejected',
-                ],
-                default => [
-                    $signedData['status'],
-                    'episodes.messages.create_processed',
-                    'episodes.messages.create_rejected',
-                ],
-            },
-        };
-    }
-
     protected function requiredScope(): string
     {
-        if ($this->eHealthLink->linkable instanceof ServiceRequestRequest) {
-            return $this->eHealthLink->job->request_data['requiredScope'] ?? 'service_request:write';
+        $processor = self::SIGNED_PROCESSORS[$this->eHealthLink->linkableType] ?? null;
+        if ($processor !== null) {
+            return $processor::SCOPE_REQUIRED;
         }
 
-        // The job of a submitted episode is only read, so any session allowed to read jobs can follow it
-        if ($this->eHealthLink->linkable instanceof Episode) {
-            return 'job:read';
+        if ($this->eHealthLink->linkable instanceof ServiceRequestRequest) {
+            return $this->eHealthLink->job->request_data['requiredScope'] ?? 'service_request:write';
         }
 
         return $this->eHealthLink->linkable instanceof CarePlan
@@ -514,6 +469,14 @@ class RemoteEHealthLinksProcessing extends EHealthJob
             : parent::requiredScope();
     }
 
+    /**
+     * Reserve a care plan, activity or referral operation before sending it to eHealth.
+     * If acceptance is uncertain, keep the reservation to prevent a duplicate write.
+     *
+     * @param  callable(): EHealthResponse  $send  Sends the operation once.
+     * @return array|null Immediate result, or null when polling or reconciliation is needed.
+     * @throws Throwable
+     */
     public static function submitOperation(CarePlan|CarePlanActivity|ServiceRequestRequest $record, array $changes, callable $send, ?string $requiredScope = null, array $operationContext = []): ?array
     {
         $link = $record instanceof ServiceRequestRequest
@@ -564,5 +527,20 @@ class RemoteEHealthLinksProcessing extends EHealthJob
         self::finishSubmission($link, ['status' => 'processed', 'result' => $data], Auth::user(), legalEntity(), Session::get(config('ehealth.api.oauth.bearer_token')));
 
         return $data;
+    }
+
+    /**
+     * Resolve the signed record processor for queued jobs and manual checks alike.
+     * Return null for workflows outside AbstractSignedSubmission.
+     */
+    private static function signedProcessorFor(
+        EhealthLink $link,
+        ?LegalEntity $legalEntity,
+        ?EHealthJob $nextEntity = null,
+        bool $standalone = true,
+    ): ?AbstractSignedSubmission {
+        $processor = self::SIGNED_PROCESSORS[$link->linkableType] ?? null;
+
+        return $processor === null ? null : new $processor($link, $legalEntity, $nextEntity, $standalone);
     }
 }

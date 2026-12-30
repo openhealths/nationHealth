@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Session;
 use App\Notifications\SyncNotification;
 use App\Traits\BatchLegalEntityQueries;
+use App\Traits\WatchesEntitySync;
 use App\Livewire\Division\Trait\HasAction;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
@@ -36,8 +37,11 @@ class DivisionIndex extends DivisionComponent
     use BatchLegalEntityQueries;
     use WithPagination;
     use HasAction;
+    use WatchesEntitySync;
 
     protected const string BATCH_NAME = 'DivisionSync';
+    protected const string SYNC_ENTITY = LegalEntity::ENTITY_DIVISION;
+    protected const string SYNC_MODEL = Division::class;
 
     /**
      * Represents the current synchronization status for the component.
@@ -285,7 +289,7 @@ class DivisionIndex extends DivisionComponent
 
         // If there are more pages, dispatch a job to handle the rest
         if ($response->isNotLast()) {
-            Bus::batch([
+            $batch = Bus::batch([
                 new DivisionSync(
                     legalEntity: legalEntity(),
                     page: 2,
@@ -306,10 +310,9 @@ class DivisionIndex extends DivisionComponent
                     $user->notify(new SyncNotification('division', 'failed'));
                 })
                 ->onQueue('sync')
-                ->name(self::BATCH_NAME)
-                ->dispatch();
+                ->name(self::BATCH_NAME);
 
-            legalEntity()?->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_DIVISION);
+            $this->dispatchSyncBatch($batch, self::SYNC_ENTITY);
             $user->notify(new SyncNotification('division', 'started'));
             session()->flash('success', __('Синхронізація запущена у фоновому режимі'));
         } else {

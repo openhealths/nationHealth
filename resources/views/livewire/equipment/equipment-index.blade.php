@@ -1,7 +1,6 @@
 @use('App\Enums\Equipment\Status')
 @use('App\Enums\Equipment\AvailabilityStatus')
 @use('App\Models\Equipment')
-@use('App\Enums\JobStatus')
 @use('Carbon\CarbonImmutable')
 
 <div x-data="{ deletingId: 0 }">
@@ -21,7 +20,9 @@
                 <x-buttons.sync
                     wire:click="sync"
                     :disabled="$this->isSync"
-                    :retry="$syncStatus === JobStatus::PAUSED->value || $syncStatus === JobStatus::FAILED->value"
+                    :retry="$this->isSyncResumable"
+                    :entities="$this->pendingSyncEntities"
+                    :remote="$isEHealthSearch"
                 />
             @endcan
         </div>

@@ -27,9 +27,11 @@ use App\Models\LegalEntity;
 use App\Models\Relations\AuthenticationMethod;
 use App\Models\Relations\ConfidantPerson;
 use App\Models\User;
+use App\Notifications\SyncNotification;
 use Closure;
 use Exception;
 use Illuminate\Bus\BatchRepository;
+use Illuminate\Bus\PendingBatch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
@@ -41,6 +43,44 @@ use stdClass;
  */
 trait BatchLegalEntityQueries
 {
+    protected function dispatchSyncBatch(PendingBatch $batch, string $entity, ?LegalEntity $organization = null): void
+    {
+        // A fast worker must not finish before the request marks the sync as running.
+        $organization ??= legalEntity();
+        try {
+            DB::transaction(static function () use ($organization, $batch, $entity): void {
+                $organization->setEntityStatus(JobStatus::PROCESSING, $entity);
+                $batch->dispatch();
+            });
+        } catch (\Throwable $exception) {
+            $organization->refresh();
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * A replacement may use another user's session. Keep the original recipient on every retry.
+     * Laravel runs catch before the job can schedule a replacement, so only terminal failures notify.
+     *
+     * @param  array{user_id: int, type: string}|null  $notification
+     */
+    protected function configurePatientSyncNotifications(PendingBatch $batch, ?array $notification): void
+    {
+        if ($notification === null) {
+            return;
+        }
+
+        $batch->withOption('patient_notification', $notification)
+            ->then(static fn() => User::find($notification['user_id'])?->notify(new SyncNotification($notification['type'], 'completed')));
+    }
+
+    protected function syncStatusOwner(?string $entity): ?string
+    {
+        // The daily import has its own notification label but shares the employee request lock.
+        return $entity === LegalEntity::ENTITY_EMPLOYEE_REQUEST_FULL ? LegalEntity::ENTITY_EMPLOYEE_REQUEST : $entity;
+    }
+
     /**
      * Check if the entity in the synchronization process right now.
      * This determines if the entity synchronization status is valid for start/continue synchronization
@@ -226,8 +266,15 @@ trait BatchLegalEntityQueries
 
         $oldOptions = app(BatchRepository::class)->find($batch->id)?->options ?? [];
 
+        // An employee detail can be resumed from either list. Its finalizer releases the request lock.
+        if ($this->syncStatusOwner($oldOptions['sync_entity'] ?? null) === LegalEntity::ENTITY_EMPLOYEE_REQUEST
+            && $this->baseBatchName($batch->name) === EmployeeDetailsUpsert::BATCH_NAME) {
+            $legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
+            $legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE);
+        }
+
         // The jobs read the list filter and the patient context from the batch options, so they must survive the restart
-        foreach (['sync_entity', 'query', 'patient_uuid', 'person_id', 'preperson_id', 'has_patient_access'] as $option) {
+        foreach (['sync_entity', 'sync_channel', 'query', 'patient_uuid', 'person_id', 'preperson_id', 'has_patient_access'] as $option) {
             if (($oldOptions[$option] ?? null) !== null) {
                 $batchOptions->withOption($option, $oldOptions[$option]);
             }
@@ -242,6 +289,7 @@ trait BatchLegalEntityQueries
             $legalEntity->setEntityStatus(JobStatus::PROCESSING);
         }
 
+        $this->configurePatientSyncNotifications($batchOptions, $oldOptions['patient_notification'] ?? null);
         $newBatch = $batchOptions->dispatch();
 
         $this->reportBatchProgress('Dispatched new batch', $newBatch);
@@ -586,7 +634,7 @@ trait BatchLegalEntityQueries
             ->get();
 
         foreach ($models->reverse() as $index => $model) {
-            $job = new RemoteEHealthLinksProcessing(
+            $job = RemoteEHealthLinksProcessing::forLink(
                 eHealthLink: $model,
                 legalEntity: $legalEntity,
                 nextEntity: $previousJob
