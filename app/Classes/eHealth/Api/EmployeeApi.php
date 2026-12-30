@@ -16,7 +16,8 @@ class EmployeeApi
     public const URL = '/api/employees';
 
     /**
-     * Authenticate user with eHealth
+     * Authenticate user with eHealth using the authorization code and selected legal entity.
+     * Exchange the authorization code using the selected role or combined login scopes.
      *
      * @param  string  $code
      * @param  string  $legalEntityUUID

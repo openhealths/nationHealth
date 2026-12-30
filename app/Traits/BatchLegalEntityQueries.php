@@ -6,6 +6,7 @@ namespace App\Traits;
 
 use App\Core\EHealthJob;
 use App\Enums\JobStatus;
+use App\Jobs\CompleteSync;
 use App\Jobs\ConfidantPersonSync;
 use App\Jobs\ConnectionClientSync;
 use App\Jobs\ContractRequestDetailsUpsert;
@@ -13,6 +14,7 @@ use App\Jobs\DeclarationDetailsSync;
 use App\Jobs\DeclarationRequestDetailsSync;
 use App\Jobs\EmployeeDetailsUpsert;
 use App\Jobs\EmployeeRequestDetailsUpsert;
+use App\Jobs\EmployeeRequestsSyncAll;
 use App\Jobs\PersonAuthMethodSync;
 use App\Jobs\RemoteEHealthLinksProcessing;
 use App\Models\Connection as ConnectionModel;
@@ -27,12 +29,14 @@ use App\Models\LegalEntity;
 use App\Models\Relations\AuthenticationMethod;
 use App\Models\Relations\ConfidantPerson;
 use App\Models\User;
+use App\Repositories\Repository;
 use Closure;
 use Exception;
-use Illuminate\Bus\BatchRepository;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -41,6 +45,65 @@ use stdClass;
  */
 trait BatchLegalEntityQueries
 {
+    /**
+     * Prevent concurrent starts until the first employee request batch is visible to other requests.
+     * The manual sync also fetches its first page while holding this lock.
+     *
+     * @param  int  $legalEntityId
+     * @return Lock
+     */
+    protected function employeeRequestSyncLock(int $legalEntityId): Lock
+    {
+        return Cache::lock('employee-request-sync-start:' . $legalEntityId, 120);
+    }
+
+    /**
+     * Batch names shared by daily sync, manual sync and recovery for one legal entity.
+     *
+     * @param  int  $legalEntityId
+     * @return array{daily: string, list: string, details: string}
+     */
+    protected function employeeRequestBatchNames(int $legalEntityId): array
+    {
+        return [
+            'daily' => 'Full Employee Requests Sync for LE: ' . $legalEntityId,
+            'list' => EmployeeRequestsSyncAll::BATCH_NAME,
+            'details' => EmployeeRequestDetailsUpsert::BATCH_NAME,
+        ];
+    }
+
+    /**
+     * Check queued and running request batches, including the stages shared with other syncs.
+     * The request list can already be marked completed while employee details are still queued.
+     *
+     * @param  int  $legalEntityId
+     * @return bool
+     */
+    protected function isEmployeeRequestSyncRunning(int $legalEntityId): bool
+    {
+        $names = $this->employeeRequestBatchNames($legalEntityId);
+
+        foreach ($this->findRunningBatchesByLegalEntity($legalEntityId) as $batch) {
+            $name = $this->baseBatchName($batch->name);
+
+            if (\in_array($name, $names, true)) {
+                return true;
+            }
+
+            if (!\in_array($name, [EmployeeDetailsUpsert::BATCH_NAME, CompleteSync::BATCH_NAME], true)) {
+                continue;
+            }
+
+            $syncEntity = Repository::laravelBatch()->getSyncEntity($batch->options);
+
+            if (\in_array($syncEntity, [LegalEntity::ENTITY_EMPLOYEE_REQUEST, LegalEntity::ENTITY_EMPLOYEE_REQUEST_FULL], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Check if the entity in the synchronization process right now.
      * This determines if the entity synchronization status is valid for start/continue synchronization
@@ -224,7 +287,7 @@ trait BatchLegalEntityQueries
             ->withOption('user', $user)
             ->onQueue('sync');
 
-        $oldOptions = app(BatchRepository::class)->find($batch->id)?->options ?? [];
+        $oldOptions = Repository::laravelBatch()->find($batch->id)?->options ?? [];
 
         // The jobs read the list filter and the patient context from the batch options, so they must survive the restart
         foreach (['sync_entity', 'query', 'patient_uuid', 'person_id', 'preperson_id', 'has_patient_access'] as $option) {
@@ -247,7 +310,7 @@ trait BatchLegalEntityQueries
         $this->reportBatchProgress('Dispatched new batch', $newBatch);
 
         // Delete the old failed batch to prevent clutter
-        app(BatchRepository::class)->delete($batch->id);
+        Repository::laravelBatch()->delete($batch->id);
 
         $this->reportBatchProgress('Deleted old failed batch', $batch);
     }
@@ -315,12 +378,13 @@ trait BatchLegalEntityQueries
      * A position created from an applied employee request has no sync status until Get Employee details is stored.
      *
      * Jobs are created in reverse order, each next job receives the previous one as nextEntity.
-     * Returns the first job in the chain (or null if there are no employees).
+     * Returns the first job in the chain, or the supplied nextEntity when no matching employees exist.
+     * Returns null only when no matching employees exist and nextEntity is null.
      * So the jobs will be executed in the original order one by one.
      *
      * @param  LegalEntity  $legalEntity
      * @param  EHealthJob|null  $nextEntity  The job to be executed after the chain completes (or null)
-     * @return EHealthJob|null The first job in the EmployeeDetailsUpsert chain, or null if there are no employees
+     * @return EHealthJob|null The first detail job, or the supplied $nextEntity when no matching employees exist.
      */
     protected function getEmployeeDetailsStartJob(LegalEntity $legalEntity, ?EHealthJob $nextEntity): ?EHealthJob
     {
@@ -349,15 +413,35 @@ trait BatchLegalEntityQueries
     }
 
     /**
+     * After the final request list page, load pending employees before requests that may reference them.
+     * The last detail job reconciles account links and roles. Without details the caller owns that step.
+     *
+     * @param  LegalEntity  $legalEntity
+     * @param  EHealthJob|null  $nextEntity
+     * @param  bool  $canReadEmployeeDetails
+     * @return EHealthJob|null
+     */
+    protected function getEmployeeRequestSyncDetailsJob(
+        LegalEntity $legalEntity,
+        ?EHealthJob $nextEntity,
+        bool $canReadEmployeeDetails
+    ): ?EHealthJob {
+        $nextJob = $this->getEmployeeRequestDetailsStartJob($legalEntity, $nextEntity);
+
+        return $canReadEmployeeDetails ? $this->getEmployeeDetailsStartJob($legalEntity, $nextJob) : $nextJob;
+    }
+
+    /**
      * Creates a chain of EmployeeRequestDetailsUpsert jobs for all employee_requests with PARTIAL sync status.
      *
      * Jobs are created in reverse order, each next job receives the previous one as nextEntity.
-     * Returns the first job in the chain (or null if there are no employee_requests).
+     * Returns the first job in the chain, or the supplied nextEntity when no matching employee requests exist.
+     * Returns null only when no matching employee requests exist and nextEntity is null.
      * So the jobs will be executed in the original order one by one.
      *
      * @param  LegalEntity  $legalEntity
      * @param  EHealthJob|null  $nextEntity  The job to be executed after the chain completes (or null)
-     * @return EHealthJob|null The first job in the EmployeeRequestDetailsUpsert chain, or null if there are no employee_requests
+     * @return EHealthJob|null The first detail job, or the supplied $nextEntity when no matching employee requests exist.
      */
     protected function getEmployeeRequestDetailsStartJob(LegalEntity $legalEntity, ?EHealthJob $nextEntity): ?EHealthJob
     {

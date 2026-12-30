@@ -34,6 +34,22 @@ class EmployeeSyncContractTest extends TestCase
 {
     use DatabaseTransactions;
 
+    /**
+     * Preserve explicit activity for approved positions when matching a request against the list.
+     *
+     * @return void
+     */
+    public function test_list_preserves_both_activity_values_for_approved_positions(): void
+    {
+        $rows = $this->validateList([
+            $this->listItem(['is_active' => true, 'start_date' => '2023-12-30']),
+            $this->listItem(['is_active' => false, 'start_date' => '2023-12-16']),
+        ]);
+
+        $this->assertSame([true, false], array_column($rows, 'is_active'));
+        $this->assertSame(['2023-12-30', '2023-12-16'], array_column($rows, 'start_date'));
+    }
+
     public function test_list_accepts_documented_timestamps_and_statuses_without_is_active(): void
     {
         $divisionUuid = (string) Str::uuid();

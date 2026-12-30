@@ -8,6 +8,7 @@ use App\Classes\eHealth\EHealth;
 use App\Models\Employee\EmployeeRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Shared matching rules for linking local employee requests to eHealth employees.
@@ -93,14 +94,18 @@ class EmployeeRequestMatcher
             }
         }
 
-        return count($matches) === 1 ? $matches[0] : null;
+        return \count($matches) === 1 ? $matches[0] : null;
     }
 
     /**
      * Search eHealth APPROVED employees by tax_id and pick a match for the request.
      *
+     * @param  EmployeeRequest  $request
+     * @param  string  $taxId
+     * @param  string  $legalEntityUuid
      * @param  string|null  $token  Access token; null uses the session token.
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>|null Null when the search found no unique match.
+     * @throws Throwable
      */
     public function findApprovedForRequest(
         EmployeeRequest $request,
@@ -108,50 +113,32 @@ class EmployeeRequestMatcher
         string $legalEntityUuid,
         ?string $token = null
     ): ?array {
-        Log::info("[EmployeeRequestMatcher] Searching eHealth for Employee by TaxID: {$taxId}");
+        $divisionUuid = $request->division?->uuid ?? $request->divisionUuid;
+        $employeeType = $request->employeeType;
 
-        try {
-            $divisionUuid = $request->division?->uuid ?? $request->divisionUuid;
-            $employeeType = $request->employeeType;
+        $params = [
+            'tax_id' => $taxId,
+            'status' => 'APPROVED',
+            'legal_entity_id' => $legalEntityUuid,
+            'page_size' => 50,
+        ];
 
-            $params = [
-                'tax_id' => $taxId,
-                'status' => 'APPROVED',
-                'legal_entity_id' => $legalEntityUuid,
-                'page_size' => 50,
-            ];
-
-            if ($divisionUuid) {
-                $params['division_id'] = $divisionUuid;
-            }
-
-            if ($employeeType) {
-                $params['employee_type'] = $employeeType;
-            }
-
-            $client = EHealth::employee();
-            if ($token !== null) {
-                $client->withToken($token);
-            }
-
-            $employeesList = $client->getMany($params, withIdentity: true)->validate();
-
-            if (empty($employeesList)) {
-                Log::warning(
-                    "[EmployeeRequestMatcher] No APPROVED employees found in eHealth for Tax ID: {$taxId}."
-                );
-
-                return null;
-            }
-
-            return $this->pickFromApprovedList($request, $employeesList);
-        } catch (\Throwable $e) {
-            Log::error(
-                '[EmployeeRequestMatcher] Search failed: ' . $e->getMessage(),
-                ['exception' => $e, 'tax_id' => $taxId]
-            );
-
-            return null;
+        if ($divisionUuid) {
+            $params['division_id'] = $divisionUuid;
         }
+
+        if ($employeeType) {
+            $params['employee_type'] = $employeeType;
+        }
+
+        $client = EHealth::employee();
+
+        if ($token !== null) {
+            $client->withToken($token);
+        }
+
+        $employeesList = $client->getMany($params, withIdentity: true)->validate();
+
+        return $this->pickFromApprovedList($request, $employeesList);
     }
 }

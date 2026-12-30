@@ -6,8 +6,6 @@ namespace App\Jobs;
 
 use Throwable;
 use App\Core\Arr;
-use Carbon\Carbon;
-use App\Models\User;
 use App\Models\Division;
 use App\Core\EHealthJob;
 use App\Enums\JobStatus;
@@ -36,13 +34,19 @@ class EmployeeDetailsUpsert extends EHealthJob
 
     public const string ENTITY = LegalEntity::ENTITY_EMPLOYEE;
 
+    /** @var array<int, int> */
+    protected array $pendingEmployeeIds = [];
+
     public function __construct(
         public Employee $employee,
         public ?LegalEntity $legalEntity,
         protected ?EHealthJob $nextEntity = null,
         public bool $standalone = false,
+        array $pendingEmployeeIds = [],
     ) {
         parent::__construct(legalEntity: $legalEntity, nextEntity: $nextEntity, standalone: $standalone);
+
+        $this->pendingEmployeeIds = $pendingEmployeeIds;
     }
 
     // Get data from EHealth API
@@ -60,7 +64,11 @@ class EmployeeDetailsUpsert extends EHealthJob
     /**
      * Stores Get Employee details and links the employee request found by requestForEmployeeDetails().
      * An empty party_id of the request is filled from the employee.
+     * First login and request sync defer linking and roles until both detail stages finish.
+     * Save PROCESSED with the details so a new chain can recover the deferred work.
      *
+     * @param  EHealthResponse|null  $response
+     * @return void
      * @throws Throwable
      */
     protected function processResponse(?EHealthResponse $response): void
@@ -76,7 +84,9 @@ class EmployeeDetailsUpsert extends EHealthJob
 
         $this->employee->save();
 
-        DB::transaction(function () use ($validatedData): void {
+        $deferAccountSync = $this->isAccountSyncDeferred();
+
+        DB::transaction(function () use ($validatedData, $divisionUuid, $divisionId, $deferAccountSync): void {
             Repository::employee()->updateEmployeeData(
                 $this->employee,
                 objectMapper()->map($validatedData['employee'], EmployeeData::class)
@@ -92,34 +102,22 @@ class EmployeeDetailsUpsert extends EHealthJob
                 $validatedData['qualifications'] ?? null,
                 $validatedData['scienceDegree'] ?? null
             );
+
+            $this->employee->fill([
+                'division_uuid' => $divisionUuid,
+                'division_id' => $divisionId,
+            ]);
+
+            $this->employee->setSyncStatus($deferAccountSync ? JobStatus::PROCESSED : JobStatus::COMPLETED);
         });
 
-        $this->employee->setSyncStatus(JobStatus::COMPLETED);
         $this->employee->refresh();
+        setPermissionsTeamId($this->employee->legalEntityId);
 
-        $legalEntityId = $this->employee->legalEntityId;
-
-        setPermissionsTeamId($legalEntityId);
-
-        $startDate = $validatedData['employee']['start_date'] ?? null;
-
-        $employeeRequest = Repository::employee()->requestForEmployeeDetails($this->employee, $divisionUuid, $startDate);
-
-        $userId = $employeeRequest?->email ? User::whereEmail($employeeRequest->email)->toBase()->value('id') : null;
-
-        $employeeRequest?->update([
-            'employee_id' => $this->employee->id,
-            'party_id' => $employeeRequest->partyId ?? $this->employee->partyId,
-        ]);
-
-        $this->employee->update([
-            'division_uuid' => $divisionUuid,
-            'inserted_at' => $employeeRequest?->appliedAt ?? $this->employee->insertedAt ?? Carbon::now(),
-            'division_id' => $divisionId,
-            'user_id' => $this->employee->userId ?? $userId
-        ]);
-
-        Repository::party()->syncUserEmployeesAndRoles($this->employee->party, $this->legalEntity);
+        if (!$deferAccountSync) {
+            Repository::employee()->linkEmployeeRequest($this->employee);
+            Repository::party()->syncUserEmployeesAndRoles($this->employee->party, $this->legalEntity);
+        }
     }
 
     /**
@@ -134,11 +132,43 @@ class EmployeeDetailsUpsert extends EHealthJob
         ];
     }
 
-    // Get next entity job if needed
+    /**
+     * Get next entity job if needed
+     * PROCESSED positions are recoverable from the database. Forward only IDs from older queue payloads.
+     * Reindex both payloads by employee ID because list offsets can overlap.
+     *
+     * @return EHealthJob|null
+     * @throws Throwable
+     */
     protected function getNextEntityJob(): ?EHealthJob
     {
-        return $this->standalone || !$this->nextEntity
-            ? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin)
-            : $this->nextEntity;
+        $nextEntity = $this->standalone ? null : $this->nextEntity;
+
+        if ($this->isAccountSyncDeferred()) {
+            if ($nextEntity instanceof self) {
+                $ids = array_merge($nextEntity->pendingEmployeeIds, $this->pendingEmployeeIds);
+
+                $nextEntity->pendingEmployeeIds = array_combine($ids, $ids);
+            } elseif ($nextEntity instanceof EmployeeRequestDetailsUpsert) {
+                $nextEntity->addPendingEmployeeIds($this->pendingEmployeeIds);
+            } else {
+                Repository::employee()->syncEmployeeAccounts($this->pendingEmployeeIds, $this->legalEntity);
+            }
+        }
+
+        return $nextEntity ?? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin);
+    }
+
+    /**
+     * Check whether the full chain owns account and role synchronization.
+     *
+     * @return bool
+     */
+    protected function isAccountSyncDeferred(): bool
+    {
+        return $this->isFirstLogin || (!$this->standalone && \in_array($this->batch()?->options['sync_entity'] ?? null, [
+            LegalEntity::ENTITY_EMPLOYEE_REQUEST,
+            LegalEntity::ENTITY_EMPLOYEE_REQUEST_FULL,
+        ], true));
     }
 }

@@ -13,6 +13,7 @@ use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
 use App\Enums\Status;
 use App\Listeners\eHealth\EmployeeCreate;
+use App\Livewire\Employee\EmployeeCreate as EmployeeCreateForm;
 use App\Livewire\EmployeeRequest\EmployeeRequestEdit;
 use App\Models\Division;
 use App\Models\Employee\Employee;
@@ -26,6 +27,7 @@ use App\Repositories\EmployeeRepository;
 use App\Services\Employee\EmployeeRequestMatcher;
 use App\Services\Employee\EmployeeRequestProcessor;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -102,6 +104,217 @@ class EmployeeRequestRootCauseRegressionTest extends TestCase
         $this->assertSame($oldParty->id, $otherRequest->fresh()->partyId);
         $this->assertSame($oldParty->id, $unlinkedRequest->fresh()->partyId);
         $this->assertSame($revisionBefore, $request->fresh()->revision->data);
+    }
+
+    /**
+     * @return array<string, array{bool, bool, 2?: bool}>
+     */
+    public static function creationDraftEmailChanges(): array
+    {
+        return [
+            'create form' => [false, false],
+            'reopened draft' => [true, false],
+            'create form with an account without a party' => [false, true],
+            'reopened draft with an account without a party' => [true, true],
+            'signed in another tab, new account has a different party' => [true, false, true],
+            'signed in another tab, new account has no party' => [true, true, true],
+        ];
+    }
+
+    /**
+     * A new employee's draft must follow the saved email even when correcting a signed request.
+     *
+     * @param  bool  $reopen
+     * @param  bool  $accountWithoutParty
+     * @param  bool  $signedInAnotherTab
+     * @return void
+     */
+    #[DataProvider('creationDraftEmailChanges')]
+    public function test_creation_draft_saves_both_links_for_the_new_email(
+        bool $reopen,
+        bool $accountWithoutParty,
+        bool $signedInAnotherTab = false
+    ): void {
+        $this->fakeEmployeeDictionaries();
+        Cache::put('knedp_certificate_authority', [], 60);
+        [$legalEntity, $party, $user] = $this->fixture();
+        $this->actingAs(User::factory()->create());
+        Gate::define('employee_request:write', fn (): bool => true);
+
+        $component = Livewire::test(EmployeeCreateForm::class, ['legalEntity' => $legalEntity])
+            ->set('form.employeeType', 'HR')
+            ->set('form.position', config('ehealth.employee_type.HR.position')[0])
+            ->set('form.startDate', '01.01.2024')
+            ->set('form.party', [
+                'firstName' => $party->firstName, 'lastName' => $party->lastName, 'secondName' => null,
+                'birthDate' => '01.01.1990', 'gender' => 'MALE', 'taxId' => $party->taxId, 'noTaxId' => false,
+                'email' => $user->email, 'workingExperience' => null, 'aboutMyself' => null,
+                'phones' => [['type' => 'MOBILE', 'number' => '+380501234567']],
+            ])
+            ->set('form.documents', [[
+                'type' => 'NATIONAL_ID', 'number' => '123456789', 'issuedBy' => 'ДМС', 'issuedAt' => '01.01.2020',
+            ]])
+            ->call('save')
+            ->assertHasNoErrors();
+        $draft = EmployeeRequest::findOrFail($component->get('employeeRequestId'));
+        $this->assertSame($party->id, $draft->partyId);
+        $this->assertSame($user->id, $draft->userId);
+
+        if ($reopen) {
+            $component = Livewire::test(EmployeeRequestEdit::class, ['legalEntity' => $legalEntity, 'employee_request' => $draft]);
+        }
+
+        $otherParty = $accountWithoutParty ? null : Party::factory()->create(['tax_id' => '0987654321']);
+        $otherUser = User::factory()->create(['party_id' => $otherParty?->id]);
+        $component->set('form.party.email', $otherUser->email)
+            ->set('form.party.taxId', '0987654321');
+
+        if ($signedInAnotherTab) {
+            $draft->update(['uuid' => (string) Str::uuid(), 'status' => RequestStatus::NEW, 'sync_status' => 'PARTIAL']);
+            $draft->revision->update(['status' => RevisionStatus::SENT]);
+        }
+
+        $component->call('save')->assertHasNoErrors();
+        $draft->refresh();
+        if ($signedInAnotherTab) {
+            $this->assertSame($user->id, $draft->userId);
+            $this->assertSame($party->id, $draft->partyId);
+            $this->assertSame($user->email, $draft->email);
+            $draft = EmployeeRequest::whereLegalEntityId($legalEntity->id)
+                ->whereKeyNot($draft->id)->whereEmail($otherUser->email)->sole();
+            $this->assertTrue($draft->isLocalDraft());
+        }
+        $this->assertSame($otherUser->id, $draft->userId);
+        $this->assertSame($otherParty?->id, $draft->partyId);
+        $this->assertSame($otherUser->email, $draft->email);
+        $this->assertSame($otherUser->email, $draft->revision->data['party']['email']);
+
+        if ($signedInAnotherTab) {
+            return;
+        }
+
+        $component->set('form.party.email', 'unknown@example.test')
+            ->call('prepareForSigning')->assertHasNoErrors()->assertDispatched('open-request-preview-modal');
+        $draft->refresh();
+        $this->assertNull($draft->userId);
+        $this->assertNull($draft->partyId);
+        $this->assertSame('unknown@example.test', $draft->revision->data['party']['email']);
+        $this->assertDatabaseMissing('users', ['email' => 'unknown@example.test']);
+
+        $component->set('form.party.email', $user->email)->set('form.party.taxId', $party->taxId)
+            ->call('save')->assertHasNoErrors();
+        $draft->refresh();
+        $this->assertSame($user->id, $draft->userId);
+        $this->assertSame($party->id, $draft->partyId);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function creationRequestLinks(): array
+    {
+        return [
+            'different party on an existing account' => ['existing'],
+            'email matches a different account' => ['other account'],
+            'old party conflicts with the signed tax ID' => ['stale party'],
+            'two possible parties for an unlinked account' => ['ambiguous'],
+            'one matching party for an unlinked account' => ['matching'],
+        ];
+    }
+
+    /**
+     * Only a consistent pending request can supply a missing party during login.
+     *
+     * @param  string  $scenario
+     * @return void
+     */
+    #[DataProvider('creationRequestLinks')]
+    public function test_login_checks_creation_request_links_before_assigning_a_party(string $scenario): void
+    {
+        [$legalEntity, $party, $user] = $this->fixture();
+        if ($scenario !== 'existing') {
+            $user->update(['party_id' => null]);
+        }
+
+        $otherParty = Party::factory()->create(['tax_id' => '0987654321']);
+        $requestParty = in_array($scenario, ['existing', 'stale party'], true) ? $otherParty : $party;
+        $request = EmployeeRequest::create([
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $legalEntity->id,
+            'party_id' => $requestParty->id, 'email' => $user->email,
+            'user_id' => $scenario === 'other account' ? User::factory()->create()->id : $user->id,
+            'employee_type' => 'HR', 'position' => 'P1', 'start_date' => '2024-01-01', 'status' => RequestStatus::NEW,
+        ]);
+        $request->revision()->create([
+            'status' => RevisionStatus::SENT, 'data' => ['party' => $this->partyData() + ['email' => $user->email]],
+        ]);
+        if ($scenario === 'ambiguous') {
+            $other = $request->replicate();
+            $other->uuid = (string) Str::uuid();
+            $other->partyId = $otherParty->id;
+            $other->save();
+            $other->revision()->create([
+                'status' => RevisionStatus::SENT, 'data' => ['party' => ['tax_id' => $otherParty->taxId, 'email' => $user->email]],
+            ]);
+        }
+
+        session()->put(config('ehealth.api.oauth.bearer_token'), 'isolated-token');
+        $api = $this->mock(EmployeeApi::class);
+        if ($scenario === 'matching') {
+            $api->shouldReceive('getMany')->once()->andReturn($this->listResponse([]));
+        } else {
+            $api->shouldReceive('getMany')->never();
+        }
+
+        (new EmployeeCreate())->handle(new EHealthUserLogin($user, $legalEntity, $user->uuid, []));
+
+        $expected = in_array($scenario, ['existing', 'matching'], true) ? $party->id : null;
+        $this->assertSame($expected, $user->fresh()->partyId);
+        $this->assertNull($request->fresh()->employeeId);
+    }
+
+    /**
+     * Another login can assign a different party while the employee list is being fetched.
+     *
+     * @return void
+     * @throws \Throwable
+     */
+    public function test_login_rolls_back_employee_linking_when_another_login_assigns_a_different_party(): void
+    {
+        [$legalEntity, $party, $user] = $this->fixture();
+        $user->update(['party_id' => null]);
+        $otherParty = Party::factory()->create(['tax_id' => '0987654321']);
+        $division = Division::create([
+            'uuid' => (string) Str::uuid(), 'legal_entity_id' => $legalEntity->id,
+            'name' => 'THERAPIST', 'email' => 'division@example.test',
+        ]);
+        $request = $this->signedPositionRequest($legalEntity, $party, $user, $division, 'THERAPIST', 0);
+        $request->update(['party_id' => null]);
+        $remote = $this->remoteEmployee((string) Str::uuid(), $division->uuid, $party->toArray());
+
+        session()->put(config('ehealth.api.oauth.bearer_token'), 'isolated-token');
+        $this->mock(EmployeeApi::class)->shouldReceive('getMany')->once()
+            ->andReturnUsing(function () use ($user, $otherParty, $remote): EHealthResponse {
+                User::whereKey($user->id)->update(['party_id' => $otherParty->id]);
+
+                return $this->listResponse([$remote]);
+            });
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage(__('auth.login.error.user_identity'));
+
+        try {
+            (new EmployeeCreate())->handle(new EHealthUserLogin($user, $legalEntity, $user->uuid, []));
+        } finally {
+            $this->assertSame($otherParty->id, $user->fresh()->partyId);
+            $this->assertDatabaseMissing('employees', ['uuid' => $remote['id']]);
+            $this->assertDatabaseMissing('employee_users', ['user_id' => $user->id]);
+            $request->refresh();
+            $this->assertNull($request->employeeId);
+            $this->assertNull($request->partyId);
+            $this->assertNull($request->userId);
+            $this->assertSame(RequestStatus::NEW, $request->status);
+            $this->assertSame(RevisionStatus::SENT, $request->revision->status);
+        }
     }
 
     public function test_a_draft_requires_an_issuer_for_each_document_before_saving_or_signing(): void

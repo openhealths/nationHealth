@@ -57,7 +57,7 @@ return new class extends ExtendedMigration
     {
         $rolesData = [];
 
-        $guards = collect(array_keys((array) config('auth.guards')))->values();
+        $guards = activeGuards();
         $permissionsForRole = config('ehealth.roles')[self::NEW_ROLE->value] ?? [];
 
         foreach ($guards as $guard) {

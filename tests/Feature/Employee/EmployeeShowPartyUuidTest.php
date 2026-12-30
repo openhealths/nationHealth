@@ -60,6 +60,17 @@ class EmployeeShowPartyUuidTest extends TestCase
     }
 
     #[Test]
+    public function employee_show_displays_the_position_creation_date(): void
+    {
+        [$legalEntity, $employee] = $this->createEmployeeWithPartyUuid();
+        $employee->update(['inserted_at' => '2024-01-02 12:34:00']);
+
+        Livewire::test(EmployeeShow::class, ['legalEntity' => $legalEntity, 'employee' => $employee])
+            ->assertOk()
+            ->assertSee('02.01.2024 12:34');
+    }
+
+    #[Test]
     public function employee_show_displays_empty_party_uuid_when_it_is_missing(): void
     {
         [$legalEntity, $employee] = $this->createEmployeeWithPartyUuid(withPartyUuid: false);
@@ -88,6 +99,10 @@ class EmployeeShowPartyUuidTest extends TestCase
     }
 
     /**
+     * Create a position with synthetic party and account data for display checks.
+     *
+     * @param  bool  $withPartyUuid
+     * @param  bool  $withRequest
      * @return array{0: LegalEntity, 1: Employee, 2: string, 3?: EmployeeRequest}
      */
     private function createEmployeeWithPartyUuid(bool $withPartyUuid = true, bool $withRequest = false): array
@@ -108,8 +123,8 @@ class EmployeeShowPartyUuidTest extends TestCase
 
         $party = Party::create([
             'uuid' => $withPartyUuid ? $partyUuid : null,
-            'first_name' => 'Тарас',
-            'last_name' => 'Шевченко',
+            'first_name' => 'Тест',
+            'last_name' => 'Працівник',
             'tax_id' => '1234567890',
             'birth_date' => '1990-01-01',
             'gender' => 'MALE',
@@ -124,7 +139,7 @@ class EmployeeShowPartyUuidTest extends TestCase
 
         $employee = Employee::create([
             'uuid' => (string) Str::uuid(),
-            'full_name' => 'Шевченко Тарас',
+            'full_name' => 'Працівник Тест',
             'employee_type' => Role::HR->value,
             'status' => Status::APPROVED->value,
             'legal_entity_id' => $legalEntity->id,

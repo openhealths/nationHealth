@@ -53,7 +53,7 @@ class HomeController extends Controller
     }
 
     /**
-     * Dispatch the user to the appropriate page based on their scopes (permissions).
+     * Dispatch the user based on their scopes and pass owner notices and warnings to the destination page.
      *
      * @return RedirectResponse
      */
@@ -76,6 +76,16 @@ class HomeController extends Controller
         // We strictly check scopes. The first match determines the destination.
         foreach (self::SCOPE_REDIRECT_MAP as $scope => $route) {
             if ($user->can($scope)) {
+                // The dashboard redirects again before the layout can display the login notice.
+                if (session()->has('owner_login_notice')) {
+                    session()->flash('info', session()->pull('owner_login_notice'));
+                }
+
+                // Pass any owner login notices to the next request so they can be displayed on the redirected page.
+                if (session()->has('owner_login_warning')) {
+                    session()->flash('warning', session()->pull('owner_login_warning'));
+                }
+
                 return redirect()->route($route, ['legalEntity' => $le->id]);
             }
         }

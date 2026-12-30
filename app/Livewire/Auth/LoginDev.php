@@ -12,6 +12,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Layout;
 use App\Classes\eHealth\EHealth;
+use App\Exceptions\EHealth\EHealthResponseException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Session;
@@ -43,6 +44,7 @@ class LoginDev extends Login
 
     /**
      * Handle an incoming authentication request.
+     * Authorize a development login and show eHealth role denials on the development form.
      *
      * @return RedirectResponse|Redirector
      */
@@ -101,6 +103,12 @@ class LoginDev extends Login
         } catch (Exception $exception) {
             Log::channel('e_health_errors')->error('Authorization error: ' . (data_get($exception, 'details.error.message') ?? $exception->getMessage()), ['exception' => $exception]);
 
+            if ($exception instanceof EHealthResponseException && $exception->isAuthorizationDenied()) {
+                Session::forget('single_role_login');
+
+                return Redirect::route('dev.login')->with('error', __('auth.login.error.access_denied'));
+            }
+
             Session::flash('error', $exception->getMessage());
 
             return Redirect::back();
@@ -113,6 +121,7 @@ class LoginDev extends Login
         Session::put('selected_legal_entity_uuid_for_ehealth', $legalEntityUuid);
         Session::put('selected_email', $this->email);
         Session::put('logined_guard', 'ehealth');
+        Session::flash('dev_login_callback', true);
 
         return Redirect::route(
             'ehealth.oauth.callback',

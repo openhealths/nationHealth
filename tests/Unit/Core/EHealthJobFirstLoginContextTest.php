@@ -10,11 +10,13 @@ use App\Exceptions\EHealth\EHealthResponseException;
 use App\Jobs\CompleteSync;
 use App\Jobs\DivisionSync;
 use App\Jobs\EmployeeDetailsUpsert;
+use App\Jobs\EmployeeRequestDetailsUpsert;
 use App\Jobs\EmployeeRoleSync;
 use App\Livewire\Employee\EmployeeIndex;
 use App\Livewire\EmployeeRole\EmployeeRoleIndex;
 use App\Livewire\LegalEntity\LegalEntityDetails;
 use App\Models\Employee\Employee;
+use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\User;
 use App\Notifications\SyncNotification;
@@ -29,6 +31,9 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Notification;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use ReflectionMethod;
+use ReflectionProperty;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -62,6 +67,40 @@ class EHealthJobFirstLoginContextTest extends TestCase
         $this->app->instance('legalEntity', $this->legalEntity);
         $this->user = new User();
         $this->user->id = 1;
+    }
+
+    /**
+     * Forward each pending employee once across employee and request details jobs.
+     *
+     * @param  array<int, int>  $firstIds
+     * @param  array<int, int>  $secondIds
+     * @param  array<int, int>  $requestIds
+     * @param  list<int>  $expected
+     * @return void
+     * @throws \ReflectionException
+     */
+    #[TestWith([[12], [34], [], [12, 34]], 'overlapping list offsets')]
+    #[TestWith([[12 => 12, 34 => 34], [34 => 34], [56 => 56], [12, 34, 56]], 'legacy IDs and duplicates')]
+    #[TestWith([[1 => 1], [12, 34], [56, 78], [1, 12, 34, 56, 78]], 'employee ID matches a list offset')]
+    #[TestWith([[], [], [], []], 'no queued IDs')]
+    public function test_chained_details_forward_all_pending_employee_ids(
+        array $firstIds,
+        array $secondIds,
+        array $requestIds,
+        array $expected
+    ): void {
+        $request = new EmployeeRequestDetailsUpsert(new EmployeeRequest(), $this->legalEntity, pendingEmployeeIds: $requestIds);
+        $second = new EmployeeDetailsUpsert(new Employee(), $this->legalEntity, $request, pendingEmployeeIds: $secondIds);
+        $first = new EmployeeDetailsUpsert(new Employee(), $this->legalEntity, $second, pendingEmployeeIds: $firstIds);
+        $options = ['sync_entity' => LegalEntity::ENTITY_EMPLOYEE_REQUEST];
+        $first->withFakeBatch(options: $options);
+        $second->withFakeBatch(options: $options);
+
+        $next = new ReflectionMethod(EmployeeDetailsUpsert::class, 'getNextEntityJob');
+        $this->assertSame($second, $next->invoke($first));
+        $this->assertSame($request, $next->invoke($second));
+        $ids = new ReflectionProperty($request, 'pendingEmployeeIds')->getValue($request);
+        $this->assertEqualsCanonicalizing($expected, array_values($ids));
     }
 
     public function test_exhausted_detail_job_can_be_resumed_from_employees_without_relogin(): void

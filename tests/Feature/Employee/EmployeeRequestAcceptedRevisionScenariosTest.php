@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Employee;
 
+use App\Classes\eHealth\Api\Employee as EmployeeApi;
 use App\Classes\eHealth\Api\EmployeeRequest as EmployeeRequestApi;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Employee\RequestStatus;
@@ -12,14 +13,17 @@ use App\Enums\JobStatus;
 use App\Enums\Status;
 use App\Enums\User\Role;
 use App\Events\EHealthUserLogin;
+use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Listeners\eHealth\EmployeePendingEditApply;
 use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
+use App\Models\Permission;
 use App\Models\Relations\Party;
 use App\Models\Revision;
 use App\Models\Role as ModelsRole;
 use App\Models\User;
+use App\Repositories\Repository;
 use App\Services\Employee\EmployeeRequestMatcher;
 use App\Services\Employee\EmployeeRequestProcessor;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -29,6 +33,8 @@ use Illuminate\Support\Str;
 use Mockery;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -104,9 +110,14 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
     }
 
     /**
+     * Create a revision with synthetic party, document, and phone data.
+     *
+     * @param  LegalEntity  $legalEntity
      * @param  array<string, mixed>  $partyOverrides
      * @param  array<string, mixed>  $employeeOverrides
      * @param  array<string, mixed>  $requestOverrides
+     * @param  string|null  $createdAt
+     * @return EmployeeRequest
      */
     private function makeRequestWithRevision(
         LegalEntity $legalEntity,
@@ -140,7 +151,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
                     'last_name' => 'Тестовий',
                     'second_name' => null,
                     'phones' => [
-                        ['type' => 'MOBILE', 'number' => '+380501111111'],
+                        ['type' => 'MOBILE', 'number' => '+380000000001'],
                     ],
                     'documents' => [
                         ['type' => 'PASSPORT', 'number' => 'AA111111'],
@@ -155,7 +166,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
                     ['type' => 'PASSPORT', 'number' => 'AA111111'],
                 ],
                 'phones' => $partyOverrides['phones'] ?? [
-                    ['type' => 'MOBILE', 'number' => '+380501111111'],
+                    ['type' => 'MOBILE', 'number' => '+380000000001'],
                 ],
             ],
         ]);
@@ -198,7 +209,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         $processor->processBatch($remoteBatch, $legalEntity);
     }
 
-    /** @return array{LegalEntity, Employee, EmployeeRequest, EmployeeRequest} */
+    /**
+     * Create older and newer revisions with distinct synthetic contact details.
+     *
+     * @return array{LegalEntity, Employee, EmployeeRequest, EmployeeRequest}
+     */
     private function makeBatchEditPair(): array
     {
         $legalEntity = $this->makeLegalEntity();
@@ -218,7 +233,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
             $legalEntity,
             partyOverrides: [
                 'first_name' => 'Новий',
-                'phones' => [['type' => 'MOBILE', 'number' => '+380509999999']],
+                'phones' => [['type' => 'MOBILE', 'number' => '+380000000002']],
                 'documents' => [['type' => 'PASSPORT', 'number' => 'BB222222']],
             ],
             requestOverrides: ['employee_id' => $employee->id],
@@ -228,6 +243,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         return [$legalEntity, $employee, $older, $newer];
     }
 
+    /**
+     * Apply the latest revision's contact details and defer decision dates missing from the list response.
+     *
+     * @return void
+     */
     #[Test]
     public function batchAppliesLatestContentAndClosesOlderEdits(): void
     {
@@ -244,24 +264,98 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         ], $legalEntity);
 
         $this->assertSame('Новий', $employee->party->fresh()->firstName);
-        $this->assertSame(['+380509999999'], $employee->party->phones()->pluck('number')->all());
+        $this->assertSame(['+380000000002'], $employee->party->phones()->pluck('number')->all());
         $this->assertSame(['BB222222'], $employee->party->documents()->pluck('number')->all());
         $this->assertSame(RequestStatus::APPROVED, $newer->fresh()->status);
+        $this->assertNull($newer->fresh()->appliedAt);
+        $this->assertSame(JobStatus::PARTIAL->value, $newer->fresh()->syncStatus);
+        $this->assertNull($employee->fresh()->insertedAt);
         $this->assertSame(RevisionStatus::APPLIED, $newer->revision->fresh()->status);
         $this->assertSame(RequestStatus::APPROVED, $older->fresh()->status);
+        $this->assertNull($older->fresh()->appliedAt);
+        $this->assertSame(JobStatus::PARTIAL->value, $older->fresh()->syncStatus);
         $this->assertSame(RevisionStatus::OUTDATED, $older->revision->fresh()->status);
         $this->assertSame(RequestStatus::SIGNED, $unlisted->fresh()->status);
+        $this->assertNull($unlisted->fresh()->appliedAt);
         $this->assertSame(RevisionStatus::OUTDATED, $unlisted->revision->fresh()->status);
 
         app(EmployeeRequestProcessor::class)->processBatch([
             ['uuid' => $unlisted->uuid, 'status' => 'APPROVED', 'employee_id' => $employee->uuid],
         ], $legalEntity);
 
-        $this->assertSame(RequestStatus::APPROVED, $unlisted->fresh()->status);
-        $this->assertSame(RevisionStatus::OUTDATED, $unlisted->revision->fresh()->status);
+        $unlisted->refresh();
+        $this->assertSame(RequestStatus::APPROVED, $unlisted->status);
+        $this->assertSame(JobStatus::PARTIAL->value, $unlisted->syncStatus);
+        $this->assertNull($unlisted->appliedAt);
+        $this->assertSame(RevisionStatus::OUTDATED, $unlisted->revision->status);
         $this->assertSame('Новий', $employee->party->fresh()->firstName);
     }
 
+    /**
+     * Retry both edits together after a unique employee becomes available.
+     *
+     * @return void
+     */
+    #[Test]
+    public function unresolvedEmployeeDefersBothEditsUntilTheNextListSync(): void
+    {
+        [$legalEntity, $employee, $older, $newer] = $this->makeBatchEditPair();
+        $batch = [];
+        foreach ([$older, $newer] as $request) {
+            $request->update(['sync_status' => JobStatus::PARTIAL->value]);
+            $batch[] = ['uuid' => $request->uuid, 'status' => 'APPROVED', 'updated_at' => '2024-01-12T12:00:00Z'];
+        }
+
+        $matcher = Mockery::mock(EmployeeRequestMatcher::class);
+        $matcher->shouldReceive('findApprovedForRequest')->twice()->andReturn(null, ['uuid' => $employee->uuid]);
+        $processor = new EmployeeRequestProcessor($matcher);
+        $processor->processBatch($batch, $legalEntity);
+
+        foreach ([$older, $newer] as $request) {
+            $this->assertSame(RequestStatus::NEW, $request->refresh()->status);
+            $this->assertSame(JobStatus::FAILED->value, $request->syncStatus);
+            $this->assertNull($request->appliedAt);
+            $this->assertSame(RevisionStatus::PENDING, $request->revision->status);
+        }
+
+        $processor->processBatch($batch, $legalEntity);
+        $this->assertSame('Новий', $employee->party->fresh()->firstName);
+        $this->assertSame(JobStatus::COMPLETED->value, $newer->refresh()->syncStatus);
+        $this->assertSame(RevisionStatus::APPLIED, $newer->revision->status);
+        $this->assertSame(JobStatus::COMPLETED->value, $older->refresh()->syncStatus);
+        $this->assertSame(RevisionStatus::OUTDATED, $older->revision->status);
+    }
+
+    /**
+     * A failed employee search must still fail the page and preserve the original exception.
+     *
+     * @return void
+     */
+    #[Test]
+    public function employeeSearchConnectionFailureStillFailsTheBatch(): void
+    {
+        $legalEntity = $this->makeLegalEntity();
+        $request = $this->makeRequestWithRevision($legalEntity);
+        $api = Mockery::mock(EmployeeApi::class);
+        $api->shouldReceive('getMany')->once()->andThrow(new EHealthConnectionException('Search unavailable'));
+        $this->instance(EmployeeApi::class, $api);
+
+        $this->assertThrows(
+            fn() => app(EmployeeRequestProcessor::class)->processBatch([
+                ['uuid' => $request->uuid, 'status' => 'APPROVED'],
+            ], $legalEntity),
+            EHealthConnectionException::class,
+            'Search unavailable',
+        );
+        $this->assertSame(RequestStatus::NEW, $request->refresh()->status);
+        $this->assertNull($request->syncStatus);
+    }
+
+    /**
+     * Report the failed edit after saving unrelated requests and keep both edits eligible for retry.
+     *
+     * @return void
+     */
     #[Test]
     public function failedLatestApplyLeavesBothEditsPendingForRetry(): void
     {
@@ -278,14 +372,20 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
             partyOverrides: ['first_name' => 'Інший', 'tax_id' => '0987654321'],
             requestOverrides: ['employee_id' => $otherEmployee->id],
         );
+        $newRequestUuid = (string) Str::uuid();
         $batch = [
             ['uuid' => $older->uuid, 'status' => 'APPROVED', 'employee_id' => $employee->uuid],
             ['uuid' => $newer->uuid, 'status' => 'APPROVED', 'employee_id' => $employee->uuid],
             ['uuid' => $otherRequest->uuid, 'status' => 'APPROVED', 'employee_id' => $otherEmployee->uuid],
+            ['uuid' => $newRequestUuid, 'status' => 'NEW'],
         ];
         $processor = app(EmployeeRequestProcessor::class);
 
-        $processor->processBatch($batch, $legalEntity);
+        $this->assertThrows(
+            fn() => $processor->processBatch($batch, $legalEntity),
+            RuntimeException::class,
+            'Cannot apply approved request: Tax ID is missing.',
+        );
 
         foreach ([$older, $newer] as $request) {
             $this->assertSame(RequestStatus::NEW, $request->fresh()->status);
@@ -296,6 +396,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         $this->assertSame('Інший', $otherParty->fresh()->firstName);
         $this->assertSame(RequestStatus::APPROVED, $otherRequest->fresh()->status);
         $this->assertSame(RevisionStatus::APPLIED, $otherRequest->revision->fresh()->status);
+        $this->assertDatabaseHas('employee_requests', [
+            'uuid' => $newRequestUuid,
+            'legal_entity_id' => $legalEntity->id,
+            'sync_status' => JobStatus::PARTIAL->value,
+        ]);
 
         $newer->revision->update(['data' => $validRevision]);
         $processor->processBatch($batch, $legalEntity);
@@ -307,6 +412,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         $this->assertSame(RevisionStatus::OUTDATED, $older->revision->fresh()->status);
     }
 
+    /**
+     * Report a failed superseded edit after rolling back the latest edit and both requests.
+     *
+     * @return void
+     */
     #[Test]
     public function supersededCloseFailureRollsBackAppliedContentAndBothRequests(): void
     {
@@ -320,14 +430,18 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
                 if ($request->id === $older->id && $request->status === RequestStatus::APPROVED) {
                     $closeAttemptedAfterApply = $newer->fresh()->status === RequestStatus::APPROVED;
 
-                    throw new \RuntimeException('Simulated superseded request write failure.');
+                    throw new RuntimeException('Simulated superseded request write failure.');
                 }
             });
 
-            app(EmployeeRequestProcessor::class)->processBatch([
-                ['uuid' => $older->uuid, 'status' => 'APPROVED', 'employee_id' => $employee->uuid],
-                ['uuid' => $newer->uuid, 'status' => 'APPROVED', 'employee_id' => $employee->uuid],
-            ], $legalEntity);
+            $this->assertThrows(
+                fn() => app(EmployeeRequestProcessor::class)->processBatch([
+                    ['uuid' => $older->uuid, 'status' => 'APPROVED', 'employee_id' => $employee->uuid],
+                    ['uuid' => $newer->uuid, 'status' => 'APPROVED', 'employee_id' => $employee->uuid],
+                ], $legalEntity),
+                RuntimeException::class,
+                'Simulated superseded request write failure.',
+            );
         } finally {
             EmployeeRequest::setEventDispatcher($dispatcher);
         }
@@ -340,6 +454,169 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
             $this->assertSame(RequestStatus::NEW, $request->fresh()->status);
             $this->assertNull($request->fresh()->appliedAt);
             $this->assertSame(RevisionStatus::PENDING, $request->revision->fresh()->status);
+        }
+    }
+
+    /**
+     * A single approval must enforce the same account and date checks as a later bulk sync.
+     *
+     * @param  string  $type
+     * @param  bool  $transfer
+     * @return void
+     */
+    #[Test]
+    #[TestWith(['OWNER', false])]
+    #[TestWith(['OWNER', true])]
+    #[TestWith(['ASSISTANT', false])]
+    public function singleApprovalLimitsLinksAndRolesToEligibleAccounts(string $type, bool $transfer): void
+    {
+        $entity = $this->makeLegalEntity();
+        setPermissionsTeamId($entity->id);
+        $party = $this->makeParty();
+        $direct = User::factory()->create(['party_id' => $party->id, 'inserted_at' => '2025-01-01 00:00:00']);
+        $earlier = User::factory()->create(['party_id' => $party->id, 'inserted_at' => '2022-01-01 00:00:00']);
+        $later = User::factory()->create(['party_id' => $party->id, 'inserted_at' => '2024-01-01 00:00:00']);
+        $unrelated = User::factory()->create(['party_id' => $party->id, 'inserted_at' => '2021-01-01 00:00:00']);
+        foreach (activeGuards() as $guard) {
+            foreach ([$type, 'HR', 'REORGANIZATION_OWNER'] as $role) {
+                ModelsRole::findOrCreate($role, $guard);
+            }
+        }
+        foreach ([$earlier, $later] as $account) {
+            $this->makeEmployee($entity, $party, $account, ['employee_type' => 'HR', 'position' => 'P2']);
+        }
+        $employee = $this->makeEmployee($entity, $party, $transfer ? $earlier : $direct, [
+            'employee_type' => $type, 'inserted_at' => '2023-01-01 00:00:00',
+        ]);
+        if ($transfer) {
+            Repository::party()->syncUserEmployeesAndRoles($party, $entity);
+            $this->assertTrue($earlier->fresh()->hasRole('OWNER', 'ehealth'));
+        }
+        $request = $this->makeRequestWithRevision($entity, employeeOverrides: ['employee_type' => $type], requestOverrides: [
+            'employee_id' => $employee->id, 'user_id' => $direct->id, 'party_id' => $party->id,
+            'email' => $direct->email, 'start_date' => null,
+        ]);
+        session()->put(config('ehealth.api.oauth.bearer_token'), 'test-token');
+        $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn([
+            'uuid' => $request->uuid, 'status' => 'APPROVED', 'updated_at' => '2026-01-01T00:00:00Z',
+        ]);
+        $api = Mockery::mock(EmployeeRequestApi::class)->makePartial();
+        $api->shouldReceive('getDetails')->once()->with($request->uuid)->andReturn($response);
+        $this->instance(EmployeeRequestApi::class, $api);
+
+        $result = app(EmployeeRequestProcessor::class)->syncSinglePendingRequest($request, $entity);
+        $this->assertSame(EmployeeRequestProcessor::OUTCOME_APPROVED, $result['outcome']);
+
+        $eligible = $type === 'OWNER' ? [$direct->id] : [$direct->id, $earlier->id];
+        foreach (['approval', 'bulk'] as $stage) {
+            if ($stage === 'bulk') {
+                Repository::employee()->syncEmployeeAccounts([], $entity);
+            }
+            $this->assertSame($direct->id, $employee->fresh()->userId);
+            $this->assertEqualsCanonicalizing($eligible, $employee->users()->get()->modelKeys(), $stage);
+            foreach (activeGuards() as $guard) {
+                foreach ([$direct, $earlier, $later, $unrelated] as $account) {
+                    $expected = in_array($account->id, $eligible, true);
+                    $this->assertSame($expected, $account->fresh()->hasRole($type, $guard), $stage);
+                    $this->assertSame($expected && $type === 'OWNER', $account->fresh()->hasRole('REORGANIZATION_OWNER', $guard));
+                }
+                $this->assertTrue($later->fresh()->hasRole('HR', $guard));
+                $this->assertTrue($earlier->fresh()->hasRole('HR', $guard));
+            }
+        }
+    }
+
+    /**
+     * A new position can be inherited only after its original approval date is known.
+     *
+     * @param  string|null  $decisionDate
+     * @return void
+     */
+    #[Test]
+    #[TestWith(['2024-06-15T12:00:00Z'])]
+    #[TestWith([null])]
+    public function creationApprovalUsesTheDecisionDateBeforeAssigningInheritedAccess(?string $decisionDate): void
+    {
+        $entity = $this->makeLegalEntity();
+        setPermissionsTeamId($entity->id);
+        $party = $this->makeParty();
+        $direct = User::factory()->create(['party_id' => null, 'inserted_at' => '2025-01-01 00:00:00']);
+        $earlier = User::factory()->create(['party_id' => $party->id, 'inserted_at' => '2024-03-01 00:00:00']);
+        $this->makeEmployee($entity, $party, $earlier, ['employee_type' => 'HR', 'position' => 'P2']);
+        foreach (activeGuards() as $guard) {
+            ModelsRole::findOrCreate('ASSISTANT', $guard);
+            ModelsRole::findOrCreate('HR', $guard);
+        }
+        $request = $this->makeRequestWithRevision($entity, employeeOverrides: ['employee_type' => 'ASSISTANT'], requestOverrides: [
+            'user_id' => $direct->id, 'party_id' => $party->id, 'email' => $direct->email,
+        ]);
+
+        app(EmployeeRequestProcessor::class)->applyApprovedRequest($request, [
+            'employee_id' => (string) Str::uuid(), 'status' => 'APPROVED', 'is_active' => true, 'updated_at' => $decisionDate,
+            'employee_type' => 'ASSISTANT', 'position' => 'P1', 'start_date' => '2024-01-10',
+        ]);
+
+        $employee = $request->fresh()->employee;
+        $this->assertSame($party->id, $direct->fresh()->partyId);
+        $this->assertSame($direct->id, $employee->userId);
+        $this->assertEqualsCanonicalizing(
+            $decisionDate ? [$direct->id, $earlier->id] : [$direct->id],
+            $employee->users()->get()->modelKeys(),
+        );
+        foreach (activeGuards() as $guard) {
+            $this->assertTrue($direct->fresh()->hasRole('ASSISTANT', $guard));
+            $this->assertSame($decisionDate !== null, $earlier->fresh()->hasRole('ASSISTANT', $guard));
+        }
+    }
+
+    /**
+     * Clean up a previously granted role even after its invalid pivot was already removed.
+     *
+     * @param  bool  $hasPivot
+     * @param  bool  $hasOtherPosition
+     * @return void
+     */
+    #[Test]
+    #[TestWith([true, false])]
+    #[TestWith([false, false])]
+    #[TestWith([true, true])]
+    public function staleInheritanceIsRemovedUnlessAnotherPositionGrantsTheRole(bool $hasPivot, bool $hasOtherPosition): void
+    {
+        $entity = $this->makeLegalEntity();
+        setPermissionsTeamId($entity->id);
+        $party = $this->makeParty();
+        $direct = User::factory()->create(['party_id' => $party->id, 'inserted_at' => '2022-01-01 00:00:00']);
+        $later = User::factory()->create(['party_id' => $party->id, 'inserted_at' => '2024-01-01 00:00:00']);
+        $old = $this->makeEmployee($entity, $party, $direct, [
+            'employee_type' => 'ASSISTANT', 'inserted_at' => '2023-01-01 00:00:00',
+        ]);
+        if ($hasPivot) {
+            $old->users()->attach($later->id);
+        }
+        if ($hasOtherPosition) {
+            $other = $this->makeEmployee($entity, $party, $later, ['employee_type' => 'ASSISTANT', 'position' => 'P2']);
+        }
+        foreach (activeGuards() as $guard) {
+            $this->actingAs($later, $guard);
+            $permission = Permission::findOrCreate('assistant:write', $guard);
+            $permission->legalEntityTypes()->syncWithoutDetaching([$entity->legalEntityTypeId]);
+            $role = ModelsRole::findOrCreate('ASSISTANT', $guard);
+            $role->givePermissionTo($permission);
+            $later->assignRole($role);
+            $later->unsetRelation('roles')->givePermissionTo($permission);
+        }
+        session()->put('single_role_login', 'ASSISTANT');
+
+        Repository::party()->syncUserEmployeesAndRoles($party, $entity);
+
+        $this->assertDatabaseMissing('employee_users', ['employee_id' => $old->id, 'user_id' => $later->id]);
+        if ($hasOtherPosition) {
+            $this->assertDatabaseHas('employee_users', ['employee_id' => $other->id, 'user_id' => $later->id]);
+        }
+        foreach (activeGuards() as $guard) {
+            $this->assertSame($hasOtherPosition, $later->fresh()->hasRole('ASSISTANT', $guard));
+            $this->assertSame($hasOtherPosition, $later->fresh()->hasDirectPermission(Permission::findByName('assistant:write', $guard)));
         }
     }
 
@@ -428,6 +705,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         $this->assertSame(EmployeeRequestProcessor::OUTCOME_APPROVED, $result['outcome']);
     }
 
+    /**
+     * Select only the latest approved party edit when synthetic contact details differ.
+     *
+     * @return void
+     */
     #[Test]
     public function consecutive_party_edits_apply_only_latest_approved_in_batch(): void
     {
@@ -440,7 +722,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
             $legalEntity,
             partyOverrides: [
                 'first_name' => 'Старий',
-                'phones' => [['type' => 'MOBILE', 'number' => '+380501111111']],
+                'phones' => [['type' => 'MOBILE', 'number' => '+380000000001']],
                 'documents' => [['type' => 'PASSPORT', 'number' => 'AA111111']],
             ],
             requestOverrides: ['employee_id' => $employee->id, 'email' => $user->email],
@@ -450,7 +732,7 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
             $legalEntity,
             partyOverrides: [
                 'first_name' => 'Новий',
-                'phones' => [['type' => 'MOBILE', 'number' => '+380509999999']],
+                'phones' => [['type' => 'MOBILE', 'number' => '+380000000002']],
                 'documents' => [['type' => 'PASSPORT', 'number' => 'BB222222']],
             ],
             requestOverrides: ['employee_id' => $employee->id, 'email' => $user->email],
@@ -469,7 +751,8 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
 
         $olderFresh = $older->fresh(['revision']);
         $this->assertSame(RequestStatus::APPROVED, $olderFresh->status);
-        $this->assertNotNull($olderFresh->appliedAt);
+        $this->assertNull($olderFresh->appliedAt);
+        $this->assertSame(JobStatus::PARTIAL->value, $olderFresh->syncStatus);
         $this->assertSame(RevisionStatus::OUTDATED, $olderFresh->revision->status);
         $this->assertSame(RequestStatus::NEW, $newer->fresh()->status);
     }
@@ -562,6 +845,11 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
         );
     }
 
+    /**
+     * Keep a rejected revision outdated while its decision date is fetched.
+     *
+     * @return void
+     */
     #[Test]
     public function reject_then_accept_newer_edit_never_applies_rejected_revision(): void
     {
@@ -594,10 +882,16 @@ class EmployeeRequestAcceptedRevisionScenariosTest extends TestCase
 
         $rejectedFresh = $rejected->fresh(['revision']);
         $this->assertSame(RequestStatus::REJECTED, $rejectedFresh->status);
-        $this->assertNotNull($rejectedFresh->appliedAt);
+        $this->assertNull($rejectedFresh->appliedAt);
+        $this->assertSame(JobStatus::PARTIAL->value, $rejectedFresh->syncStatus);
         $this->assertSame(RevisionStatus::OUTDATED, $rejectedFresh->revision->status);
     }
 
+    /**
+     * Mark only older revisions outdated and keep their requests pending until eHealth reports a decision.
+     *
+     * @return void
+     */
     #[Test]
     public function mark_older_pending_edits_superseded_after_newer_apply(): void
     {

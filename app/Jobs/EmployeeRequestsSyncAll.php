@@ -8,11 +8,13 @@ use App\Classes\eHealth\EHealth;
 use App\Classes\eHealth\EHealthResponse;
 use App\Core\EHealthJob;
 use App\Models\LegalEntity;
+use App\Repositories\Repository;
 use App\Services\Employee\EmployeeRequestProcessor;
 use App\Traits\BatchLegalEntityQueries;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class EmployeeRequestsSyncAll extends EHealthJob
 {
@@ -60,15 +62,34 @@ class EmployeeRequestsSyncAll extends EHealthJob
      * Get the next entity job to be scheduled after EmployeeRequestSync completes.
      *
      * If the job is standalone, returns a CompleteSync job for the current legal entity.
-     * Otherwise, returns a chain of EmployeeRequestDetailsUpsert jobs for employee requests with PARTIAL sync status,
-     * followed by EmployeeDetailsUpsert jobs that store is_active of the positions created from applied requests.
+     * On first login, EmployeeSync runs request details after employee details have been stored.
+     * Regular sync loads pending employee details when permitted, then processes partial requests.
+     * When no details are pending, recover account links from stored completed approvals.
      *
      * @return EHealthJob|null
+     * @throws Throwable
      */
     protected function getNextEntityJob(): ?EHealthJob
     {
-        $employeeDetails = $this->getEmployeeDetailsStartJob($this->legalEntity, $this->nextEntity) ?? $this->nextEntity;
-        $nextEntity = $this->getEmployeeRequestDetailsStartJob($this->legalEntity, $employeeDetails) ?? $employeeDetails;
+        if ($this->isFirstLogin && !$this->standalone && $this->nextEntity instanceof EmployeeSync) {
+            return $this->nextEntity;
+        }
+
+        // A restarted batch can use a different token. Check its own session when the original scope flag is absent.
+        $canReadEmployeeDetails = $this->batch()?->options['can_read_employee_details']
+            ?? ($this->user && $this->token !== ''
+                && $this->getSessionToken($this->user, EmployeeDetailsUpsert::SCOPE_REQUIRED) === $this->token);
+
+        $nextEntity = $this->getEmployeeRequestSyncDetailsJob(
+            $this->legalEntity,
+            $this->nextEntity,
+            !$this->standalone && $canReadEmployeeDetails
+        );
+
+        // This list already runs on the worker. Recover interrupted approvals before continuing the chain.
+        if (!$nextEntity instanceof EmployeeDetailsUpsert && !$nextEntity instanceof EmployeeRequestDetailsUpsert) {
+            Repository::employee()->syncEmployeeAccounts([], $this->legalEntity);
+        }
 
         return $this->standalone || !$nextEntity
             ? new CompleteSync($this->legalEntity, isFirstLogin: $this->isFirstLogin)

@@ -258,6 +258,7 @@ class Login extends Component
             ->where('model_type', $user->getMorphClass())
             ->where('model_id', $user->id)
             ->where('legal_entity_id', $legalEntityId)
+            ->whereIn('role_id', DB::table('roles')->select('id')->whereIn('guard_name', activeGuards()))
             ->exists();
     }
 
@@ -276,7 +277,7 @@ class Login extends Component
     }
 
     /**
-     * Prepare login URL for eHealth depending on the user credentials and redirect URI
+     * Prepare the eHealth URL with combined login scopes for the selected legal entity.
      *
      * @param  User  $user
      * @return string

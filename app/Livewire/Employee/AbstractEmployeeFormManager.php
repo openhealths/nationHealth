@@ -43,6 +43,11 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 {
     #[Locked]
     public ?int $employeeRequestId = null;
+
+    /** Keep the email selected in a draft or sent request when the position still has its previous account. */
+    #[Locked]
+    public bool $isRequestEmailLocked = false;
+
     protected ?BaseEmployee $employeeRequest = null;
     protected ?BaseEmployee $employee = null;
 
@@ -84,6 +89,11 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
     // === PUBLIC ACTIONS ===
     // These methods define the shared algorithm. They call the abstract method.
+    /**
+     * Validate the form before saving the draft and its revision.
+     *
+     * @return void
+     */
     public function save(): void
     {
         try {
@@ -92,7 +102,6 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->applyEmployeeTypeBusinessRules();
             // The validation call is now dynamic
             $this->form->validate($this->form->rulesForSave($this));
-            $this->validatePartyDataConsistency();
 
             $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
@@ -110,6 +119,8 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
      *
      * Implements TV 3.23.1.4: the user reviews the submitted request data before signing it with KEP.
      *
+     * Each form resolves its account links when saving the draft.
+     *
      * @return void
      *
      * @see resources/views/livewire/employee/employee.blade.php
@@ -122,7 +133,6 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->restoreLockedPersonalData();
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
-            $this->validatePartyDataConsistency();
             $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
 
@@ -158,6 +168,13 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
         return $status->label();
     }
 
+    /**
+     * Save the validated draft and submit its signed revision to eHealth.
+     *
+     * @param  string  $keyContainer
+     * @param  string  $password
+     * @return void
+     */
     public function sign(string $keyContainer = '', string $password = '')
     {
         $this->form->useSigningSecrets($keyContainer, $password);
@@ -169,7 +186,6 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             // 1. Validate the form
             $this->applyEmployeeTypeBusinessRules();
             $this->form->validate($this->form->rulesForSave($this));
-            $this->validatePartyDataConsistency();
             // 2. Save the draft using the component's specific logic
             $this->employeeRequest = $this->saveDraft();
             $this->employeeRequestId = $this->employeeRequest->id;
@@ -593,8 +609,10 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * Applies locks to fields that cannot be changed in eHealth for an existing employee.
-     * Call this in the mount() method of child components.
+     * Authorize the form action using the employee or party loaded by the component.
+     *
+     * @return void
+     * @throws AuthorizationException
      */
     protected function authorizeEmployeeFormAction(): void
     {
@@ -604,11 +622,15 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             return;
         }
 
-        $party = $this->party ?? $this->matchedParty ?? null;
+        $party = $this->party ?? null;
 
         $this->authorize('create', $party ? [EmployeeRequest::class, $party] : EmployeeRequest::class);
     }
 
+    /**
+     * Applies locks to fields that cannot be changed in eHealth for an existing employee.
+     * Call this in the mount() method of child components.
+     */
     protected function applyImmutableFieldLocks(): void
     {
         // Check if we are editing a draft linked to an existing employee OR editing the employee directly
@@ -661,51 +683,9 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
     }
 
     /**
-     * party-user data consistency check
-     * Finds an existing Party associated with the user's email, if one exists.
-     * This method sets the $this->matchedParty property if found.
-     */
-    protected function validatePartyDataConsistency(): void
-    {
-        $this->matchedParty = null;
-        $partyData = $this->form->party;
-
-        // 1. Get the email from the form
-        $email = $this->formEmail ?? $partyData['email'] ?? null;
-
-        if (!$email) {
-            // If there is no email, there's nothing to search for
-            return;
-        }
-
-        // 2. FIND THE USER BY EMAIL
-        //    This is where we "find users by email"
-        //    ->with('party') tells Eloquent: "when you find the User,
-        //    please also eager-load their related Party model,
-        //    using the 'party()' relationship from the User model"
-        $userByEmail = User::where('email', $email)->with('party')->first();
-
-        // 3. CHECK IF THE USER EXISTS AND HAS AN ASSOCIATED PARTY
-        //    This is your condition: "if a user already exists and has a party associated with them"
-        //
-        //    - `$userByEmail`            -> checks that the user was found (is not null)
-        //    - `$userByEmail->party`     -> checks that this user has
-        //                                 an associated 'party' (i.e., party_id
-        //                                 in the users table is not null and the
-        //                                 Party model was loaded)
-        //
-        if ($userByEmail && $userByEmail->party) {
-
-            // 4. If both conditions are met – we found the Party
-            //    through the relationship with User.
-            //    We take this 'party' from the 'user' and
-            //    assign it to $this->matchedParty.
-            $this->matchedParty = $userByEmail->party;
-        }
-    }
-
-    /**
      * Helper to retrieve the current Party ID regardless of the child component context.
+     *
+     * @return int|null
      */
     protected function getRelevantPartyId(): ?int
     {
@@ -713,8 +693,23 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
             $this->employee?->party_id
             ?? $this->employeeRequest?->party_id
             ?? data_get($this, 'partyId')
-            ?? data_get($this, 'matchedParty.id')
             ?? $this->form->existingPartyId;
+    }
+
+    /**
+     * Find the position behind the form when its current account supplies a locked email.
+     *
+     * @return Employee|null
+     */
+    protected function positionForLockedEmail(): ?Employee
+    {
+        if ($this->employee instanceof Employee) {
+            return $this->employee;
+        }
+
+        return $this->employeeRequest instanceof EmployeeRequest
+            ? Repository::employee()->employeeForRequest($this->employeeRequest)
+            : null;
     }
 
     /**
@@ -722,11 +717,16 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
      * The e-mail may be entered when the shown data has none. A document without an issuer blocks the save and cannot be
      * corrected here, so the form warns about it when it opens.
      *
+     * @param  string|null  $requestEmail  Email selected in an open draft or a request awaiting a decision.
      * @return void
      */
-    protected function lockPersonalData(): void
+    protected function lockPersonalData(?string $requestEmail = null): void
     {
         $this->isPersonalDataLocked = true;
+        $this->isRequestEmailLocked = filled($requestEmail);
+        $this->form->party['email'] = $this->isRequestEmailLocked
+            ? $requestEmail
+            : ($this->positionForLockedEmail()?->user?->email ?? ($this->form->party['email'] ?? null));
         $this->lockedPersonalData = ['party' => $this->form->party, 'documents' => $this->form->documents];
         $this->canEnterEmail = blank($this->form->party['email'] ?? null);
         $this->lockedEmail = $this->canEnterEmail ? null : $this->form->party['email'];
@@ -738,7 +738,7 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
     /**
      * Replaces the submitted personal data with the stored data of a party that is a current owner, otherwise
-     * with the locked data. The e-mail is the locked one or, when it may be entered, the submitted one.
+     * with the locked data. A current owner's position account takes precedence over the saved request email.
      *
      * @return void
      */
@@ -749,13 +749,16 @@ abstract class AbstractEmployeeFormManager extends EmployeeComponent
 
         if ($party?->employees()->currentOwners(legalEntity()->id)->exists()) {
             $this->form->restorePersonalData($party);
-            $this->form->party['email'] = $this->lockedEmail ?? $this->form->party['email'];
+            $this->form->party['email'] = $this->positionForLockedEmail()?->user?->email
+                ?? $this->lockedEmail ?? $this->form->party['email'];
 
             return;
         }
 
         if ($this->lockedPersonalData !== []) {
-            $email = $this->lockedEmail ?? ($this->form->party['email'] ?? null);
+            $email = $this->isRequestEmailLocked
+                ? $this->lockedEmail
+                : ($this->positionForLockedEmail()?->user?->email ?? $this->lockedEmail ?? ($this->form->party['email'] ?? null));
             $this->form->fill($this->lockedPersonalData);
             $this->form->party['email'] = $email;
         }

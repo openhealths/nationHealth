@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\EmployeeRequest;
 
+use App\Auth\EHealth\Services\TokenStorage;
+use App\Jobs\EmployeeAccountsSync;
+use App\Jobs\EmployeeDetailsUpsert;
+use App\Repositories\Repository;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use Auth;
 use Exception;
@@ -28,7 +32,7 @@ use App\Livewire\Employee\Concerns\DeletesEmployeeRequestDraft;
 use Illuminate\Pagination\LengthAwarePaginator;
 use App\Notifications\EmployeeRequestSyncCompleted;
 use App\Services\Employee\EmployeeRequestProcessor;
-use App\Exceptions\EHealth\EHealthResponseException;
+use App\Exceptions\EHealth\EHealthException;
 use App\Notifications\SyncNotification;
 
 class EmployeeRequestIndex extends EmployeeComponent
@@ -36,9 +40,6 @@ class EmployeeRequestIndex extends EmployeeComponent
     use WithPagination;
     use BatchLegalEntityQueries;
     use DeletesEmployeeRequestDraft;
-
-    protected const string BATCH_NAME = 'EmployeeRequestsSyncAll';
-    protected const string DEPENDENT_BATCH_NAME = 'EmployeeRequestDetailsSync';
 
     public string $search = '';
     public string $requestId = '';
@@ -97,7 +98,7 @@ class EmployeeRequestIndex extends EmployeeComponent
     }
 
     /**
-     * Determine if a synchronization process is currently running.
+     * A queued batch blocks the sync button even before its worker updates the status.
      *
      * @return bool True if a sync process is actively processing, false otherwise.
      */
@@ -106,7 +107,8 @@ class EmployeeRequestIndex extends EmployeeComponent
         // Set the sync status only for EmployeeRequest
         $this->syncStatus = $this->getSyncStatus();
 
-        return legalEntity()?->isSyncBlocked(LegalEntity::ENTITY_EMPLOYEE_REQUEST) ?? false;
+        return $this->legalEntity->isSyncBlocked(LegalEntity::ENTITY_EMPLOYEE_REQUEST)
+            || $this->isEmployeeRequestSyncRunning($this->legalEntity->id);
     }
 
     public function boot(): void
@@ -133,6 +135,13 @@ class EmployeeRequestIndex extends EmployeeComponent
         $this->resetPage();
     }
 
+    /**
+     * Synchronize a pending request and report eHealth errors to the current user.
+     *
+     * @param  int  $requestId
+     * @param  EmployeeRequestProcessor  $processor
+     * @return void
+     */
     public function syncOne(int $requestId, EmployeeRequestProcessor $processor): void
     {
         Log::info("[SyncOne] Started for Request ID: {$requestId}");
@@ -190,6 +199,8 @@ class EmployeeRequestIndex extends EmployeeComponent
             }
 
             unset($this->requests);
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $this->reportSyncError($exception, "Error while syncing employee request {$requestId}");
         } catch (Exception $e) {
             Log::error('[SyncOne] ERROR: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
             $this->dispatch('flashMessage', [
@@ -200,8 +211,11 @@ class EmployeeRequestIndex extends EmployeeComponent
     }
 
     /**
-     * Mass synchronization.
-     * Process 1st page synchronously, dispatch Job for the rest.
+     * Start or resume manual synchronization without overlapping another manual or daily start.
+     *
+     * @param  EmployeeRequestProcessor  $processor
+     * @return void
+     * @throws Throwable
      */
     public function sync(EmployeeRequestProcessor $processor): void
     {
@@ -211,13 +225,43 @@ class EmployeeRequestIndex extends EmployeeComponent
             return;
         }
 
+        // Acquire a lock to prevent overlapping manual syncs for the same legal entity
+        $lock = $this->employeeRequestSyncLock($this->legalEntity->id);
+
+        if (!$lock->get()) {
+            Session::flash('error', __('forms.errors.sync_already_running'));
+
+            return;
+        }
+
+        try {
+            $this->startManualSync($processor);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Check for active batches before resuming a failed sync or fetching the first page.
+     * Process the first page synchronously and queue the rest only after a successful response.
+     * Queue local account recovery even when the last page has no pending details.
+     *
+     * @param  EmployeeRequestProcessor  $processor
+     * @return void
+     * @throws Throwable
+     */
+    protected function startManualSync(EmployeeRequestProcessor $processor): void
+    {
         if ($this->isSyncProcessing()) {
             Session::flash('error', __('forms.errors.sync_already_running'));
 
             return;
         }
 
+        $names = $this->employeeRequestBatchNames($this->legalEntity->id);
+
         $user = Auth::user();
+
         $token = session()->get(config('ehealth.api.oauth.bearer_token'));
 
         // Try to resume previous sync if it was paused or failed
@@ -230,7 +274,7 @@ class EmployeeRequestIndex extends EmployeeComponent
             }
 
             // The failed batch could have been restarted by a concurrent request, so don't start a full sync over it
-            if ($this->hasRunningBatch([self::BATCH_NAME, self::DEPENDENT_BATCH_NAME, 'Full Employee Requests Sync for LE: ' . legalEntity()->id])) {
+            if ($this->isEmployeeRequestSyncRunning($this->legalEntity->id)) {
                 Session::flash('error', __('forms.errors.sync_already_running'));
 
                 return;
@@ -240,83 +284,68 @@ class EmployeeRequestIndex extends EmployeeComponent
         // Notify start
         $user->notify(new SyncNotification('employee_request', 'started'));
 
-        $this->dispatch('flashMessage', [
-            'message' => __('employees.sync.started'),
-            'type' => 'success'
-        ]);
-
         try {
             // 1. Synchronous request for Page 1
             $response = EHealth::employeeRequest()->getMany(['edrpou' => legalEntity()->edrpou]); // Page 1 is default
-        } catch (EHealthConnectionException $e) {
-            Log::error('Employee Request sync failed: No connection.', ['error' => $e->getMessage()]);
-            $this->dispatch('flashMessage', ['message' => 'Немає зв\'язку з ЕСОЗ', 'type' => 'error']);
+            $processor->processBatch($response->validate(), $this->legalEntity);
+
+            $hasMorePages = $response->isNotLast();
+            $canReadEmployeeDetails = \in_array(EmployeeDetailsUpsert::SCOPE_REQUIRED, app(TokenStorage::class)->getTokenScopes(), true);
+
+            $nextJob = $hasMorePages
+                ? new EmployeeRequestsSyncAll(legalEntity: $this->legalEntity, page: 2, nextEntity: null)
+                : $this->getEmployeeRequestSyncDetailsJob($this->legalEntity, null, $canReadEmployeeDetails);
+
+            if ($nextJob === null && Repository::employee()->isAccountSyncNeeded($this->legalEntity)) {
+                $nextJob = new EmployeeAccountsSync($this->legalEntity);
+            }
+
+            if ($nextJob !== null) {
+                // A fast worker may complete the batch before dispatch returns.
+                $this->legalEntity->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
+
+                Bus::batch([$nextJob])
+                    ->withOption('legal_entity_id', $this->legalEntity->id)
+                    ->withOption('token', Crypt::encryptString($token))
+                    ->withOption('user', $user)
+                    ->withOption('can_read_employee_details', $canReadEmployeeDetails)
+                    ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE_REQUEST)
+                    ->catch(callback: function (Batch $batch, Throwable $e) use ($user) {
+                        $message = __('employees.sync.failed');
+                        Log::error('EmployeeRequest sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
+                        $user->notify(new EmployeeRequestSyncCompleted($message, 'error'));
+                    })
+                    ->onQueue('sync')
+                    ->name($hasMorePages ? $names['list'] : $names['details'])
+                    ->dispatch();
+            }
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
+
+            $this->reportSyncError($exception, 'Error while syncing the first page of employee requests');
 
             return;
-        } catch (EHealthResponseException $e) {
-            Log::error('Employee Request sync failed: API error.', ['error' => $e->getMessage()]);
-            $this->dispatch('flashMessage', ['message' => 'Помилка API ЕСОЗ: ' . $e->getMessage(), 'type' => 'error']);
+        } catch (Throwable $e) {
+            Log::error('Employee request sync failed while processing the first page.', [
+                'legal_entity_id' => $this->legalEntity->id,
+                'exception_type' => $e::class,
+                'error_code' => $e->getCode(),
+            ]);
+            $this->legalEntity->setEntityStatus(JobStatus::FAILED, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
 
-            return;
-        } catch (Exception $e) {
-            Log::error('Employee Request sync failed: Unexpected error.', ['error' => $e->getMessage()]);
-            $this->dispatch('flashMessage', ['message' => 'Виникла помилка при ініціалізації синхронізації', 'type' => 'error']);
+            $this->dispatch('flashMessage', ['message' => __('employees.sync.failed'), 'type' => 'error']);
 
             return;
         }
 
-        // 2. Process Page 1 immediately
-        $validatedData = $response->validate();
-        $processor->processBatch($validatedData, legalEntity());
-        // Store result for dispatched jobs
-        $batch = null;
-
-        // 3. Check if there are more pages
-        if ($response->isNotLast()) {
-            $batch = Bus::batch([
-                new EmployeeRequestsSyncAll(
-                    legalEntity: $this->legalEntity,
-                    page: 2,
-                    nextEntity: null
-                ),
-            ])
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE_REQUEST)
-                ->catch(callback: function (Batch $batch, Throwable $e) use ($user) {
-                    $message = __('employees.sync.failed');
-                    Log::error('EmployeeRequest sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
-                    $user->notify(new EmployeeRequestSyncCompleted($message, 'error'));
-                })
-                ->onQueue('sync')
-                ->name(self::BATCH_NAME)
-                ->dispatch();
-        } else {
-            $employeeDetails = $this->getEmployeeDetailsStartJob($this->legalEntity, null);
-            $batch = Bus::batch($this->getEmployeeRequestDetailsStartJob($this->legalEntity, $employeeDetails) ?? $employeeDetails)
-                ->withOption('legal_entity_id', $this->legalEntity->id)
-                ->withOption('token', Crypt::encryptString($token))
-                ->withOption('user', $user)
-                ->withOption('sync_entity', LegalEntity::ENTITY_EMPLOYEE_REQUEST)
-                ->catch(callback: function (Batch $batch, Throwable $e) use ($user) {
-                    $message = __('employees.sync.failed');
-                    Log::error('Employee sync batch failed.', ['batch_id' => $batch->id, 'exception' => $e]);
-                    $user->notify(new EmployeeRequestSyncCompleted($message, 'error'));
-                })
-                ->onQueue('sync')
-                ->name(self::DEPENDENT_BATCH_NAME)
-                ->dispatch();
-        }
-
-        if ($batch?->totalJobs > 0) {
-            legalEntity()?->setEntityStatus(JobStatus::PROCESSING, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
-
+        if ($nextJob !== null) {
             $message = __('Сторінка 1 оброблена. Решта завантажується фоново.');
 
             // Force refresh of the table
             $this->resetPage();
         } else {
+            $this->legalEntity->setEntityStatus(JobStatus::COMPLETED, LegalEntity::ENTITY_EMPLOYEE_REQUEST);
+
             $message = __('Немає нових заявок для синхронізації');
         }
 
@@ -327,7 +356,24 @@ class EmployeeRequestIndex extends EmployeeComponent
     }
 
     /**
-     * Resume the synchronization process for a user with the provided token.
+     * Deliver the eHealth handler's message through the layout listener exactly once.
+     *
+     * @param  EHealthException|EHealthConnectionException  $exception
+     * @param  string  $logMessage
+     * @return void
+     */
+    protected function reportSyncError(EHealthException|EHealthConnectionException $exception, string $logMessage): void
+    {
+        $exception->handle($logMessage);
+
+        $this->dispatch('flashMessage', [
+            'message' => Session::pull('error', __('employees.sync.failed')),
+            'type' => 'error',
+        ]);
+    }
+
+    /**
+     * Resume a failed daily or manual synchronization for a user with the provided token.
      *
      * This method handles the continuation of a previously initiated synchronization
      * operation for a specific user using an authentication or session token.
@@ -340,14 +386,14 @@ class EmployeeRequestIndex extends EmployeeComponent
     {
         $encryptedToken = Crypt::encryptString($token);
 
-        // Define the daily sync batch name (created by EmployeeRequestsSyncAll listener)
-        $dailySyncName = 'Full Employee Requests Sync for LE: ' . legalEntity()->id;
+        // Include the daily sync batch created by the login listener.
+        $names = $this->employeeRequestBatchNames($this->legalEntity->id);
 
         // Find all the EmployeeRequests failed batches for this legal entity and retry them
         $failedBatches = $this->findFailedBatchesByLegalEntity(legalEntity()->id, 'ASC');
 
         foreach ($failedBatches as $batch) {
-            if (\in_array($this->baseBatchName($batch->name), [self::BATCH_NAME, self::DEPENDENT_BATCH_NAME, $dailySyncName], true)) {
+            if (\in_array($this->baseBatchName($batch->name), $names, true)) {
                 Log::info('Resuming EmployeeRequest sync batch: ' . $batch->name . ' id: ' . $batch->id);
 
                 if ($this->restartBatch(

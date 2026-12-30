@@ -9,6 +9,7 @@ use App\Classes\eHealth\EHealthResponse;
 use App\Classes\eHealth\EHealth;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
+use App\Enums\JobStatus;
 use App\Enums\Status;
 use App\Jobs\EmployeeDetailsUpsert;
 use App\Listeners\eHealth\EmployeeCreate as EmployeeCreateListener;
@@ -34,6 +35,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionMethod;
 use Tests\Concerns\FakesEmployeeDictionaries;
 use Tests\TestCase;
@@ -96,6 +98,196 @@ class EmployeeSpecialityOwnershipTest extends TestCase
         $this->request($this->employee('SPECIALIST', ['THERAPIST']), ['NURSING']);
         Livewire::test(EmployeePositionAdd::class, ['legalEntity' => $this->legalEntity, 'party' => $this->party])
             ->assertOk()->assertSet('form.doctor.specialities', []);
+    }
+
+    /**
+     * Editing a position held by the new owner keeps its own account through approval and synchronization.
+     *
+     * @return void
+     */
+    public function test_edit_preserves_the_linked_positions_account_after_owner_replacement(): void
+    {
+        $formerOwner = User::factory()->create([
+            'party_id' => $this->party->id, 'inserted_at' => '2023-01-01 00:00:00',
+        ]);
+        $currentOwner = User::factory()->create([
+            'party_id' => $this->party->id, 'inserted_at' => '2023-06-01 00:00:00',
+        ]);
+        $this->employee('OWNER', [])->update(['user_id' => $formerOwner->id, 'status' => Status::STOPPED]);
+        $this->employee('OWNER', [])->update(['user_id' => $currentOwner->id]);
+        $employee = $this->employee('HR', []);
+        $employee->update(['user_id' => $currentOwner->id]);
+
+        $editor = Livewire::test(EmployeeEdit::class, ['legalEntity' => $this->legalEntity, 'employee' => $employee])
+            ->assertSet('form.party.email', $currentOwner->email)
+            ->instance();
+        $draft = new ReflectionMethod(EmployeeEdit::class, 'saveDraft')->invoke($editor);
+        $this->assertSame($currentOwner->email, $draft->email);
+        $this->assertSame($currentOwner->id, $draft->userId);
+
+        // Reopen a draft saved before the fix with the former owner's account.
+        $data = $draft->revision->data;
+        $data['party']['email'] = $formerOwner->email;
+        $draft->revision->update(['data' => $data]);
+        $draft->update(['user_id' => $formerOwner->id, 'email' => $formerOwner->email]);
+        Livewire::test(EmployeeEdit::class, ['legalEntity' => $this->legalEntity, 'employee' => $employee])
+            ->assertSet('form.party.email', $currentOwner->email);
+
+        $editor = Livewire::test(EmployeeRequestEdit::class, [
+            'legalEntity' => $this->legalEntity, 'employee_request' => $draft,
+        ])->assertSet('form.party.email', $currentOwner->email)->instance();
+        $editor->form->party['email'] = $formerOwner->email;
+        $saved = new ReflectionMethod(EmployeeRequestEdit::class, 'saveDraft')->invoke($editor);
+        $this->assertSame($currentOwner->email, $saved->email);
+        $this->assertSame($currentOwner->id, $saved->userId);
+        $this->assertSame($currentOwner->email, data_get($saved->revision->data, 'party.email'));
+
+        $saved->update(['uuid' => (string) Str::uuid()]);
+        app(EmployeeRequestProcessor::class)->applyApprovedRequest($saved, [
+            'employee_id' => $employee->uuid, 'status' => 'APPROVED',
+        ]);
+        Repository::employee()->syncEmployeeAccounts([], $this->legalEntity);
+
+        $this->assertSame($currentOwner->id, $employee->fresh()->userId);
+        $this->assertDatabaseHas('employee_users', ['employee_id' => $employee->id, 'user_id' => $currentOwner->id]);
+    }
+
+    /**
+     * An editable request associates its draft with the account matching the submitted email.
+     *
+     * @return void
+     */
+    public function test_an_unlocked_request_edit_can_select_a_different_account(): void
+    {
+        $previous = User::factory()->create(['party_id' => $this->party->id]);
+        $selected = User::factory()->create(['party_id' => $this->party->id]);
+        $employee = $this->employee('HR', []);
+        $employee->update(['user_id' => $previous->id]);
+        $draft = $this->request($employee, []);
+        $draft->update(['user_id' => $previous->id, 'email' => $previous->email]);
+
+        $editor = Livewire::test(EmployeeRequestEdit::class, [
+            'legalEntity' => $this->legalEntity, 'employee_request' => $draft,
+        ])->assertSet('form.party.email', $previous->email)
+            ->set('form.party.email', $selected->email)->instance();
+        $saved = new ReflectionMethod(EmployeeRequestEdit::class, 'saveDraft')->invoke($editor);
+
+        $this->assertSame($selected->email, $saved->email);
+        $this->assertSame($selected->id, $saved->userId);
+        $this->assertSame($selected->email, data_get($saved->revision->data, 'party.email'));
+        $this->assertSame($previous->id, $employee->fresh()->userId);
+    }
+
+    /**
+     * Reopening a position must carry the requested email through validation and the signing preview.
+     *
+     * @param  bool  $isSent
+     * @param  bool  $hasAccount
+     * @return void
+     */
+    #[TestWith([false, true], 'draft with another account of the same party')]
+    #[TestWith([true, true], 'sent request with another account of the same party')]
+    #[TestWith([false, false], 'draft with a new email')]
+    #[TestWith([true, false], 'sent request with a new email')]
+    public function test_position_edit_keeps_the_email_selected_in_the_request(bool $isSent, bool $hasAccount): void
+    {
+        [$employee, $previous] = $this->positionForEmailEdit();
+        $selected = $hasAccount ? User::factory()->create(['party_id' => $this->party->id]) : null;
+        $email = $selected?->email ?? 'new-login@example.test';
+        $edit = fn () => Livewire::test(EmployeeEdit::class, [
+            'legalEntity' => $this->legalEntity, 'employee' => $employee->fresh(),
+        ]);
+
+        $edit()->assertSet('form.party.email', $previous->email)->call('save')->assertHasNoErrors();
+        $request = EmployeeRequest::whereEmployeeId($employee->id)->sole();
+        Livewire::test(EmployeeRequestEdit::class, [
+            'legalEntity' => $this->legalEntity, 'employee_request' => $request,
+        ])->set('form.party.email', $email)->call('save')->assertHasNoErrors();
+        $this->assertSame($email, $request->refresh()->email);
+        $this->assertSame($selected?->id, $request->userId);
+
+        if ($isSent) {
+            $request->update(['uuid' => (string) Str::uuid(), 'status' => RequestStatus::NEW]);
+            $request->revision->update(['status' => RevisionStatus::SENT]);
+        }
+
+        $editor = $edit()->assertSet('employeeRequestId', $isSent ? null : $request->id)
+            ->assertSet('form.party.email', $email)
+            ->assertSet('canEnterEmail', false)
+            ->set('form.party.email', 'forged@example.test')
+            ->call('prepareForSigning')->assertHasNoErrors()->assertDispatched('open-request-preview-modal');
+        $draft = EmployeeRequest::findOrFail($editor->get('employeeRequestId'));
+        $this->assertTrue($draft->isLocalDraft());
+        $this->assertSame($isSent, $draft->id !== $request->id);
+        $this->assertSame($email, $draft->email);
+        $this->assertSame($email, $draft->revision->data['party']['email']);
+        $this->assertSame($selected?->id, $draft->userId);
+        $this->assertSame($this->party->id, $draft->partyId);
+        $this->assertSame($previous->id, $employee->fresh()->userId);
+        if ($isSent) {
+            $this->assertSame(RevisionStatus::SENT, $request->fresh()->revision->status);
+        }
+    }
+
+    /**
+     * Recheck ownership on save even when the draft was opened before the owner changed.
+     *
+     * @return void
+     */
+    public function test_position_edit_uses_the_current_account_if_the_party_becomes_owner_before_save(): void
+    {
+        [$employee, $current] = $this->positionForEmailEdit();
+        $other = User::factory()->create(['party_id' => $this->party->id]);
+        $draft = $this->request($employee, []);
+        $draft->update(['email' => $other->email, 'user_id' => $other->id]);
+        $editor = Livewire::test(EmployeeEdit::class, ['legalEntity' => $this->legalEntity, 'employee' => $employee])
+            ->assertSet('form.party.email', $other->email);
+
+        $this->employee('OWNER', [])->update(['user_id' => $current->id]);
+        $editor->call('save')->assertHasNoErrors();
+
+        $this->assertSame($current->id, $draft->refresh()->userId);
+        $this->assertSame($current->email, $draft->email);
+        $this->assertSame($current->email, $draft->revision->data['party']['email']);
+    }
+
+    /**
+     * The requested email must still pass the tax ID check when a position is reopened.
+     *
+     * @return void
+     */
+    public function test_position_edit_rejects_a_request_email_with_a_different_tax_id(): void
+    {
+        [$employee, $current] = $this->positionForEmailEdit();
+        $otherParty = Party::factory()->create(['tax_id' => '0987654321']);
+        $other = User::factory()->create(['party_id' => $otherParty->id]);
+        $draft = $this->request($employee, []);
+        $draft->update(['email' => $other->email, 'user_id' => $other->id]);
+
+        Livewire::test(EmployeeEdit::class, ['legalEntity' => $this->legalEntity, 'employee' => $employee])
+            ->call('prepareForSigning')->assertHasErrors(['form.party.taxId'])
+            ->assertNotDispatched('open-request-preview-modal');
+
+        $this->assertSame($current->id, $employee->fresh()->userId);
+        $this->assertSame($other->email, $draft->fresh()->email);
+    }
+
+    /**
+     * Create an HR position with all personal data required by the public save action.
+     *
+     * @return array{Employee, User}
+     */
+    protected function positionForEmailEdit(): array
+    {
+        $this->party->phones()->create(['type' => 'MOBILE', 'number' => '+380501112233']);
+        $this->party->documents()->create([
+            'type' => 'PASSPORT', 'number' => 'СН123456', 'issued_by' => 'РВ ГУ МВС', 'issued_at' => '2010-01-01',
+        ]);
+        $user = User::factory()->create(['party_id' => $this->party->id]);
+        $employee = $this->employee('HR', []);
+        $employee->update(['user_id' => $user->id, 'position' => config('ehealth.employee_type.HR.position')[0]]);
+
+        return [$employee, $user];
     }
 
     public function test_aggregated_person_qualifications_remain_accessible_and_survive_edit_draft_roundtrip(): void
@@ -206,6 +398,12 @@ class EmployeeSpecialityOwnershipTest extends TestCase
             $existingUser = User::create(['email' => Str::uuid().'@example.test', 'party_id' => $this->party->id, 'password' => bcrypt('test')]);
             $employee->update(['user_id' => $existingUser->id]);
             $expectedUserId = $existingUser->id;
+        } else {
+            $request->update([
+                'status' => RequestStatus::APPROVED,
+                'sync_status' => JobStatus::COMPLETED->value,
+                'applied_at' => '2024-01-02 12:00:00',
+            ]);
         }
 
         $wasStrict = Model::preventsAccessingMissingAttributes();
@@ -297,7 +495,9 @@ class EmployeeSpecialityOwnershipTest extends TestCase
         $request = $this->request($assistant, ['NURSING']);
         $request->update(['uuid' => (string) Str::uuid()]);
         $newUuid = (string) Str::uuid();
-        app(EmployeeRequestProcessor::class)->applyApprovedRequest($request, ['employee_id' => $newUuid, 'status' => 'APPROVED']);
+        app(EmployeeRequestProcessor::class)->applyApprovedRequest($request, [
+            'employee_id' => $newUuid, 'status' => 'APPROVED', 'is_active' => true,
+        ]);
         $assistant = Employee::whereUuid($newUuid)->sole();
         $this->assertNotSame($existing->id, $assistant->id);
         $this->assertSame($assistant->id, $request->fresh()->employeeId);

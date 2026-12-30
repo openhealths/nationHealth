@@ -8,6 +8,7 @@ use App\Classes\eHealth\Api\EmployeeRequest as EmployeeRequestApi;
 use App\Classes\eHealth\EHealthResponse;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
+use App\Enums\JobStatus;
 use App\Models\Employee\EmployeeRequest;
 use App\Models\LegalEntity;
 use App\Models\Revision;
@@ -17,6 +18,8 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Mockery;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\TestCase;
 
 class EmployeeRequestSyncOneTest extends TestCase
@@ -108,18 +111,44 @@ class EmployeeRequestSyncOneTest extends TestCase
         $this->assertSame(EmployeeRequestProcessor::OUTCOME_FAILED, $result['outcome']);
     }
 
+    /**
+     * A decision without a date needs a details sync even for a previously completed request.
+     * A dated decision completes a previously partial request.
+     *
+     * @param  RequestStatus  $status
+     * @param  string  $outcome
+     * @param  string|null  $updatedAt
+     * @param  JobStatus  $initialSyncStatus
+     * @return void
+     */
     #[Test]
-    public function sync_marks_rejected_remote_request(): void
-    {
+    #[TestWith([RequestStatus::REJECTED, EmployeeRequestProcessor::OUTCOME_REJECTED, null])]
+    #[TestWith([RequestStatus::EXPIRED, EmployeeRequestProcessor::OUTCOME_EXPIRED, null])]
+    #[TestWith([RequestStatus::REJECTED, EmployeeRequestProcessor::OUTCOME_REJECTED, '2024-06-15T12:00:00Z'])]
+    #[TestWith([RequestStatus::EXPIRED, EmployeeRequestProcessor::OUTCOME_EXPIRED, '2024-06-15T12:00:00Z'])]
+    #[TestWith([RequestStatus::REJECTED, EmployeeRequestProcessor::OUTCOME_REJECTED, '2024-06-15T12:00:00Z', JobStatus::PARTIAL])]
+    #[TestWith([RequestStatus::EXPIRED, EmployeeRequestProcessor::OUTCOME_EXPIRED, '2024-06-15T12:00:00Z', JobStatus::PARTIAL])]
+    public function sync_saves_rejected_or_expired_decision(
+        RequestStatus $status,
+        string $outcome,
+        ?string $updatedAt,
+        JobStatus $initialSyncStatus = JobStatus::COMPLETED,
+    ): void {
         $legalEntity = $this->makeLegalEntity();
-        $request = $this->makePendingRequest($legalEntity);
+        $request = $this->makePendingRequest($legalEntity, ['sync_status' => $initialSyncStatus->value]);
         session()->put(config('ehealth.api.oauth.bearer_token'), 'test-token');
 
-        $response = Mockery::mock(EHealthResponse::class);
-        $response->shouldReceive('validate')->once()->andReturn([
+        $remoteData = [
             'uuid' => $request->uuid,
-            'status' => 'REJECTED',
-        ]);
+            'status' => $status->value,
+            'inserted_at' => '2024-01-10T10:00:00Z',
+        ];
+        if ($updatedAt !== null) {
+            $remoteData['updated_at'] = $updatedAt;
+        }
+
+        $response = Mockery::mock(EHealthResponse::class);
+        $response->shouldReceive('validate')->once()->andReturn($remoteData);
 
         $api = Mockery::mock(EmployeeRequestApi::class);
         $api->shouldReceive('getDetails')->once()->with($request->uuid)->andReturn($response);
@@ -127,12 +156,28 @@ class EmployeeRequestSyncOneTest extends TestCase
 
         $result = app(EmployeeRequestProcessor::class)->syncSinglePendingRequest($request, $legalEntity);
 
-        $this->assertSame(EmployeeRequestProcessor::OUTCOME_REJECTED, $result['outcome']);
-        $this->assertSame(RequestStatus::REJECTED, $request->fresh()->status);
+        $request->refresh();
+        $this->assertSame($outcome, $result['outcome']);
+        $this->assertSame($status, $request->status);
+        $this->assertSame(RevisionStatus::OUTDATED, $request->revision->status);
+        $this->assertSame(
+            $updatedAt === null ? JobStatus::PARTIAL->value : JobStatus::COMPLETED->value,
+            $request->syncStatus,
+        );
+        $this->assertSame($updatedAt === null ? null : strtotime($updatedAt), $request->appliedAt?->getTimestamp());
+        $this->assertSame(strtotime($remoteData['inserted_at']), $request->insertedAt?->getTimestamp());
     }
 
+    /**
+     * Roll back the request decision when updating its revision fails.
+     *
+     * @param  string  $remoteStatus
+     * @return void
+     */
     #[Test]
-    public function sync_marks_expired_remote_request(): void
+    #[TestWith(['REJECTED'])]
+    #[TestWith(['EXPIRED'])]
+    public function sync_rolls_back_decision_when_revision_update_fails(string $remoteStatus): void
     {
         $legalEntity = $this->makeLegalEntity();
         $request = $this->makePendingRequest($legalEntity);
@@ -141,17 +186,37 @@ class EmployeeRequestSyncOneTest extends TestCase
         $response = Mockery::mock(EHealthResponse::class);
         $response->shouldReceive('validate')->once()->andReturn([
             'uuid' => $request->uuid,
-            'status' => 'EXPIRED',
+            'status' => $remoteStatus,
+            'updated_at' => '2024-06-15T12:00:00Z',
         ]);
 
         $api = Mockery::mock(EmployeeRequestApi::class);
         $api->shouldReceive('getDetails')->once()->with($request->uuid)->andReturn($response);
         $this->instance(EmployeeRequestApi::class, $api);
 
-        $result = app(EmployeeRequestProcessor::class)->syncSinglePendingRequest($request, $legalEntity);
+        $dispatcher = Revision::getEventDispatcher();
+        Revision::setEventDispatcher(clone $dispatcher);
 
-        $this->assertSame(EmployeeRequestProcessor::OUTCOME_EXPIRED, $result['outcome']);
-        $this->assertSame(RequestStatus::EXPIRED, $request->fresh()->status);
+        try {
+            Revision::updating(function (Revision $revision) use ($request): void {
+                if ($revision->is($request->revision)) {
+                    throw new RuntimeException('Simulated revision write failure.');
+                }
+            });
+
+            $this->assertThrows(
+                fn() => app(EmployeeRequestProcessor::class)->syncSinglePendingRequest($request, $legalEntity),
+                RuntimeException::class,
+                'Simulated revision write failure.',
+            );
+        } finally {
+            Revision::setEventDispatcher($dispatcher);
+        }
+
+        $request->refresh();
+        $this->assertSame(RequestStatus::NEW, $request->status);
+        $this->assertNull($request->appliedAt);
+        $this->assertSame(RevisionStatus::PENDING, $request->revision->status);
     }
 
     #[Test]

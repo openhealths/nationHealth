@@ -4,79 +4,96 @@ declare(strict_types=1);
 
 namespace App\Listeners\eHealth;
 
-use Log;
-use Throwable;
-use App\Core\Arr;
-use Carbon\Carbon;
-use App\Models\User;
-use App\Enums\Status;
-use DateTimeInterface;
-use RuntimeException;
-use App\Enums\JobStatus;
-use App\Enums\User\Role;
-use Illuminate\Bus\Batch;
-use App\Models\Relations\Party;
 use App\Classes\eHealth\EHealth;
-use App\Events\EHealthUserLogin;
-use App\Repositories\Repository;
-use App\Models\Employee\Employee;
-use App\Models\LegalEntity;
-use App\Jobs\EmployeeDetailsUpsert;
-use App\Traits\BatchLegalEntityQueries;
-use Illuminate\Support\Facades\Bus;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use App\Core\Arr;
 use App\Enums\Employee\RequestStatus;
 use App\Enums\Employee\RevisionStatus;
-use App\Notifications\EmployeeSyncCompleted;
+use App\Enums\JobStatus;
+use App\Enums\Status;
+use App\Enums\User\Role;
+use App\Events\EHealthUserLogin;
+use App\Jobs\EmployeeDetailsUpsert;
+use App\Models\Employee\Employee;
 use App\Models\Employee\EmployeeRequest;
+use App\Models\LegalEntity;
+use App\Models\Relations\Party;
+use App\Models\User;
+use App\Notifications\EmployeeSyncCompleted;
+use App\Repositories\Repository;
 use App\Services\Employee\EmployeeRequestMatcher;
+use App\Traits\BatchLegalEntityQueries;
+use DateTimeInterface;
+use Illuminate\Bus\Batch;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Log;
+use RuntimeException;
+use Throwable;
 
 class EmployeeCreate
 {
     use BatchLegalEntityQueries;
 
     /**
+     * Apply requests consistent with the login account and mark positions awaiting details as PARTIAL.
+     * Confirm active, APPROVED OWNER positions before applying their requests.
+     * Exclude superseded requests before linking a party and recheck them after the remote lookup.
+     * Roll back employee changes if another login assigns a different party.
+     *
+     * @param  EHealthUserLogin  $event
+     * @return void
      * @throws Throwable
      */
     public function handle(EHealthUserLogin $event): void
     {
         $user = $event->user;
 
-        $employeeRequests = EmployeeRequest::with(['revision', 'employee', 'division'])
+        // Attempt to recover the account and party from approved edits, including those that retain the start date.
+        Repository::employee()->linkAccountFromApprovedEdit($user, $event->legalEntity);
+
+        $loginRequests = EmployeeRequest::with(['revision', 'employee', 'division'])
+            ->whereDoesntHave('revision', fn (EloquentBuilder $query) => $query->whereStatus(RevisionStatus::OUTDATED))
             ->where('email', $user->email)
             // Same email can exist across legal entities — never mix foreign LE revisions into this login.
             ->where('legal_entity_id', $event->legalEntity->id)
+            ->where(fn (EloquentBuilder $query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
+            ->when($user->partyId !== null, fn (EloquentBuilder $query) => $query->where(
+                fn (EloquentBuilder $request) => $request->whereNull('party_id')->orWhere('party_id', $user->partyId)
+            ))
             ->where(
-                fn (EloquentBuilder $q) => $q
+                fn(EloquentBuilder $q) => $q
                     // Pending eHealth decision: NEW + uuid (current keep-NEW) or legacy SIGNED.
                     // Do not gate on applied_at: LE create stamps applied_at while status stays NEW
                     // (see LegalEntity::createEmployeeRequest) — first OWNER login must still match.
-                    ->where(fn (EloquentBuilder $query) => $query->pendingEhealth())
+                    ->where(fn(EloquentBuilder $query) => $query->pendingEhealth())
                     // Sync for requests approved through our system and synced before user's first login
                     ->orWhere(
-                        fn (EloquentBuilder $query) =>
-                        $query->where('status', RequestStatus::APPROVED)
+                        fn(EloquentBuilder $query)
+                        => $query->where('status', RequestStatus::APPROVED)
                             ->whereNotNull(['start_date', 'employee_id', 'user_id'])
                             ->where('user_id', $user->id)
                             ->whereHas(
                                 'employee',
-                                fn (EloquentBuilder $query) =>
-                                $query->whereNull('user_id')
-                            )
+                                fn(EloquentBuilder $query)
+                                => $query->where(fn(EloquentBuilder $employee) => $employee
+                                    ->whereNull('user_id')
+                                    // Synchronization may link the position before the user's first login links their party.
+                                    ->when(!$user->partyId, fn(EloquentBuilder $unlinked) => $unlinked->orWhere('user_id', $user->id))),
+                            ),
                     )
                     // Sync for requests that weren't approved through our system, were imported from EHealth
                     ->orWhere(
-                        fn (EloquentBuilder $query) =>
-                        $query->where('status', RequestStatus::APPROVED)
+                        fn(EloquentBuilder $query)
+                        => $query->where('status', RequestStatus::APPROVED)
                             ->whereNull('user_id')
-                            ->whereNotNull(['start_date', 'employee_id'])
-                            ->latest('applied_at')
-                    )
+                            ->whereNotNull(['start_date', 'employee_id']),
+                    ),
             )
-            ->orderByDesc('created_at')
-            ->get();
+            ->orderByDesc('created_at');
+
+        $employeeRequests = $this->currentLoginRequests($loginRequests->get(), $event);
 
         if ($employeeRequests->isEmpty()) {
             Log::info('[EmployeeCreate] No pending/approved employee requests for user email.', [
@@ -90,18 +107,39 @@ class EmployeeCreate
         Log::info('[EmployeeCreate] Found employee requests to process.', [
             'user_id' => $user->id,
             'request_ids' => $employeeRequests->pluck('id')->all(),
-            'statuses' => $employeeRequests->map(fn (EmployeeRequest $r) => $r->status?->value)->all(),
+            'statuses' => $employeeRequests->map(fn(EmployeeRequest $r) => $r->status?->value)->all(),
         ]);
 
-        $requestWithParty = $employeeRequests->whereNotNull('party_id')->first();
+        if ($user->partyId === null) {
+            $linkedRequests = $employeeRequests->whereNotNull('party_id');
 
-        if ($requestWithParty) {
-            $user->party()->associate($requestWithParty->partyId);
-            $user->save();
-            $user->refresh();
-            Log::info('[EmployeeCreate] Associated new User with existing Party.', ['user_id' => $user->id, 'party_id' => $requestWithParty->partyId]);
-        } else {
-            Log::info('[EmployeeCreate] No party_id found on any EmployeeRequest. Will try eHealth employee sync.', ['user_id' => $user->id]);
+            $partyIds = $linkedRequests->pluck('party_id')->unique();
+
+            if ($partyIds->count() > 1) {
+                Log::warning('[EmployeeCreate] Conflicting parties on login requests.', ['user_id' => $user->id]);
+
+                return;
+            }
+
+            if ($partyIds->isNotEmpty()) {
+                // Older creation drafts could retain the previous party after the personal data changed.
+                $partyId = $partyIds->first();
+
+                $creationTaxIds = $this->collectTaxIds($linkedRequests->whereNull('employee_id'));
+                $taxId = $creationTaxIds->isEmpty() ? null : Party::whereKey($partyId)->value('tax_id');
+
+                if (filled($taxId) && $creationTaxIds->contains(fn (string $id): bool => $id !== $taxId)) {
+                    Log::warning('[EmployeeCreate] Creation request and party identities conflict.', ['user_id' => $user->id]);
+
+                    return;
+                }
+
+                $this->linkUnassignedAccount($user, $partyId);
+
+                if ($user->partyId !== $partyId) {
+                    return;
+                }
+            }
         }
 
         $taxIds = $this->collectTaxIds($employeeRequests);
@@ -132,11 +170,11 @@ class EmployeeCreate
             ->whereIn('status', [Status::APPROVED, Status::REORGANIZED])
             ->where('legal_entity_id', $event->legalEntity->id)
             ->whereNotIn('id', $employeeRequests->pluck('employee_id')->filter()->all())
-            ->whereHas('users', fn (EloquentBuilder $query) => $query->where('id', $user->id))
+            ->whereHas('users', fn(EloquentBuilder $query) => $query->where('id', $user->id))
             ->pluck('uuid')
             ->all();
 
-        $employees = array_filter($employees, fn (array $employee) => !in_array($employee['uuid'], $existingUuids, true));
+        $employees = array_filter($employees, fn(array $employee) => !in_array($employee['uuid'], $existingUuids, true));
 
         if (empty($employees)) {
             Log::info('[EmployeeCreate] All remote employees already linked to this user.', [
@@ -151,20 +189,41 @@ class EmployeeCreate
         // Do not call EmployeeRequest APIs here — some roles lack employee_request:read (403).
         // Apply after confirmation via EmployeeRequestActualize / manual sync under a scoped role.
 
+        // Resolve missing activity before locking positions. Recheck the request inside the transaction.
+        $employees = $this->filterOwnerPositions($employees, $event->legalEntity->uuid, $employeeRequests);
+
+        if (empty($employees)) {
+            return;
+        }
+
         $matched = 0;
 
         DB::transaction(function () use (
             $user,
             $employees,
             $employeeRequests,
+            $loginRequests,
             $event,
             &$matched
         ) {
+            // A new approvance may have transferred the same UUID during getMany().
+            $positions = Employee::whereLegalEntityId($event->legalEntity->id)
+                ->whereIn('uuid', array_column($employees, 'uuid'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('uuid');
+
+            $employeeRequests = $this->currentLoginRequests(
+                $loginRequests->whereKey($employeeRequests->pluck('id')->all())->get(),
+                $event,
+            );
+
             // Exclude pending edits before matching: their revision often has new party names /
             // null start_date, and the fragile matcher fallback must not run (or crash) for
             // requests we are going to skip anyway on login.
             $requestsForMatch = $employeeRequests
-                ->reject(fn (EmployeeRequest $request): bool => $this->shouldSkipPendingEditOnLogin($request))
+                ->reject(fn(EmployeeRequest $request): bool => $this->shouldSkipPendingEditOnLogin($request))
                 ->values();
 
             foreach ($employees as $eHealthEmployee) {
@@ -204,6 +263,13 @@ class EmployeeCreate
                     continue;
                 }
 
+                $position = $positions->get($eHealthEmployee['uuid']);
+
+                if ($position?->userId && $position->userId !== $user->id && $employeeRequest->isPendingEhealth()) {
+                    // Matching a pending creation cannot prove a transfer of an existing position.
+                    continue;
+                }
+
                 // If the employee type is OWNER, we need to check if the current owner is different from the one in EHealth.
                 if ($eHealthEmployee['employee_type'] === Role::OWNER->value) {
                     $currOwner = $event->legalEntity->getOwner();
@@ -217,9 +283,9 @@ class EmployeeCreate
                             Repository::legalEntity()->disableOldOwner($currOwner, $user->id, $event->legalEntity);
                         } else {
                             Log::error('[EmployeeCreate] User not found for current owner.', [
-                               'user_id' => $currOwner->userId,
-                               'legal_entity_uuid' => $event->legalEntity->uuid,
-                               'employee_uuid' => $eHealthEmployee['uuid'] ?? null,
+                                'user_id' => $currOwner->userId,
+                                'legal_entity_uuid' => $event->legalEntity->uuid,
+                                'employee_uuid' => $eHealthEmployee['uuid'] ?? null,
                             ]);
 
                             throw new RuntimeException(__('auth.login.error.owner_replacement.current_owner_user_not_found'));
@@ -233,7 +299,7 @@ class EmployeeCreate
                 $dataFromRevision = EHealth::employeeRequest()->mapCreate($employeeRequest->revision->data);
                 $dataFromEHealth = Arr::only(
                     $eHealthEmployee,
-                    ['uuid', 'status', 'position', 'employee_type', 'start_date', 'end_date']
+                    ['uuid', 'status', 'position', 'employee_type', 'start_date', 'end_date', 'is_active'],
                 );
 
                 $newEmployee = Employee::updateOrCreate(
@@ -242,10 +308,17 @@ class EmployeeCreate
                         'legal_entity_id' => $event->legalEntity->id,
                         'legal_entity_uuid' => $event->legalEntity->uuid,
                         'user_id' => $user->id,
-                    ])
+                    ]),
                 );
 
-                $newEmployee->insertedAt ??= ($employeeRequest->appliedAt ?? Carbon::now());
+                if ($position?->employeeType === Role::OWNER->value && $position->userId && $position->userId !== $user->id) {
+                    Repository::employee()->revokePreviousOwnerAccessIfNeeded($newEmployee, $position->userId);
+                }
+
+                if ($employeeRequest->status === RequestStatus::APPROVED && $employeeRequest->isCreationRequest()) {
+                    $newEmployee->insertedAt ??= $employeeRequest->getRawOriginal('applied_at');
+                }
+
                 $newEmployee->syncStatus ??= JobStatus::PARTIAL;
                 $newEmployee->divisionUuid ??= ($employeeRequest->divisionUuid ?? null);
 
@@ -263,14 +336,15 @@ class EmployeeCreate
                     $dataFromRevision['educations'] ?? null,
                     $dataFromRevision['specialities'] ?? null,
                     $dataFromRevision['qualifications'] ?? null,
-                    $dataFromRevision['science_degree'] ?? null
+                    $dataFromRevision['science_degree'] ?? null,
                 );
 
                 if (!$user->partyId && $newEmployee->partyId) {
-                    $user->partyId = $newEmployee->partyId;
-                    $user->save();
+                    $this->linkUnassignedAccount($user, $newEmployee->partyId);
 
-                    Log::info('[EmployeeCreate] Associated User with Party from new Employee record.', ['user_id' => $user->id, 'party_id' => $newEmployee->partyId]);
+                    if ($user->partyId !== $newEmployee->partyId) {
+                        throw new RuntimeException(__('auth.login.error.user_identity'));
+                    }
                 }
 
                 $employeeRequest->update(
@@ -279,7 +353,7 @@ class EmployeeCreate
                         'status' => RequestStatus::APPROVED,
                         'user_id' => $user->id,
                         'party_id' => $newEmployee->partyId,
-                    ]
+                    ],
                 );
 
                 $employeeRequest->revision->update(['status' => RevisionStatus::APPLIED]);
@@ -334,14 +408,61 @@ class EmployeeCreate
     }
 
     /**
+     * Keep pending requests and only the current approved request for each position across all emails.
+     *
+     * @param  Collection<int, EmployeeRequest>  $requests
+     * @param  EHealthUserLogin  $event
+     * @return Collection<int, EmployeeRequest>
+     */
+    protected function currentLoginRequests(Collection $requests, EHealthUserLogin $event): Collection
+    {
+        $ids = $requests
+            ->where('status', RequestStatus::APPROVED)
+            ->pluck('employee_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        $repository = Repository::employee();
+
+        $latestApprovedRequests = $repository->latestApprovedRequestsForLogin($event->legalEntity, $ids);
+
+        return $requests->filter(function (EmployeeRequest $request) use ($latestApprovedRequests, $repository, $event): bool {
+            if ($request->isPendingEhealth()) {
+                return true;
+            }
+
+            return $latestApprovedRequests->get($request->employeeId)?->id === $request->id
+                && $request->revision !== null
+                && $request->syncStatus !== JobStatus::PARTIAL->value
+                && ($request->employee?->employeeType !== Role::OWNER->value
+                    || $repository->isOwnerLoginAllowed($request->employee, $event->user, $request));
+        });
+    }
+
+    /**
+     * Never replace a party assigned by another login while this request was being processed.
+     *
+     * @param  User  $user
+     * @param  int  $partyId
+     * @return void
+     */
+    protected function linkUnassignedAccount(User $user, int $partyId): void
+    {
+        User::whereKey($user->id)->whereNull('party_id')->update(['party_id' => $partyId]);
+
+        $user->refresh();
+    }
+
+    /**
      * @param  Collection<int, EmployeeRequest>  $employeeRequests
      * @return Collection<int, string>
      */
     private function collectTaxIds(Collection $employeeRequests): Collection
     {
         return $employeeRequests
-            ->map(fn (EmployeeRequest $request) => data_get($request->revision?->data, 'party.tax_id'))
-            ->filter(fn ($taxId) => is_string($taxId) && $taxId !== '')
+            ->map(fn(EmployeeRequest $request) => data_get($request->revision?->data, 'party.tax_id'))
+            ->filter(fn($taxId) => is_string($taxId) && $taxId !== '')
             ->unique()
             ->values();
     }
@@ -383,7 +504,7 @@ class EmployeeCreate
 
                 return $other->created_at > $request->created_at
                     || ((string) $other->created_at === (string) $request->created_at && $other->id > $request->id);
-            }
+            },
         );
     }
 
@@ -397,12 +518,13 @@ class EmployeeCreate
 
         foreach ($taxIds as $taxId) {
             try {
-                $page = EHealth::employee()->getMany(
+                $employeeList = EHealth::employee()->getMany(
                     [
                         'legal_entity_id' => $legalEntityUuid,
                         'tax_id' => $taxId,
+                        'page_size' => config('ehealth.api.page_size'),
                     ],
-                    withIdentity: true
+                    withIdentity: true,
                 )->validate();
             } catch (Throwable $e) {
                 Log::error('[EmployeeCreate] Failed to fetch employees from eHealth.', [
@@ -414,8 +536,8 @@ class EmployeeCreate
                 continue;
             }
 
-            foreach ($page as $employee) {
-                if (!in_array($employee['status'] ?? null, [Status::APPROVED->value, Status::REORGANIZED->value], true)) {
+            foreach ($employeeList as $employee) {
+                if (!\in_array($employee['status'] ?? null, [Status::APPROVED->value, Status::REORGANIZED->value], true)) {
                     continue;
                 }
 
@@ -429,6 +551,84 @@ class EmployeeCreate
         }
 
         return array_values($employees);
+    }
+
+    /**
+     * Keep other positions unchanged. Only a single eligible OWNER can replace the current owner.
+     * Fetch details at most once, when the list omits activity for that OWNER and a request matches.
+     *
+     * @param  array<int, array<string, mixed>>  $employees
+     * @param  string  $legalEntityUuid
+     * @param  Collection<int, EmployeeRequest>  $requests
+     * @return array<int, array<string, mixed>>
+     */
+    protected function filterOwnerPositions(array $employees, string $legalEntityUuid, Collection $requests): array
+    {
+        $owners = [];
+        foreach ($employees as $key => $employee) {
+            if ($employee['employee_type'] !== Role::OWNER->value) {
+                continue;
+            }
+
+            if ($employee['status'] !== Status::APPROVED->value
+                || (array_key_exists('is_active', $employee) && empty($employee['is_active']))
+            ) {
+                unset($employees[$key]);
+                continue;
+            }
+
+            $owners[$key] = $employee;
+        }
+
+        if (!$owners) {
+            return $employees;
+        }
+
+        $otherPositions = array_diff_key($employees, $owners);
+
+        if (\count($owners) !== 1) {
+            return $otherPositions;
+        }
+
+        $key = array_key_first($owners);
+        $owner = $owners[$key];
+
+        if (\array_key_exists('is_active', $owner)) {
+            return $employees;
+        }
+
+        $candidates = $requests->reject(fn (EmployeeRequest $request): bool => $this->shouldSkipPendingEditOnLogin($request));
+
+        if (!$this->findMatchingLocalRequest($candidates, $owner)) {
+            return $otherPositions;
+        }
+
+        try {
+            $details = EHealth::employee()->getDetails($owner['uuid'])->validate();
+        } catch (Throwable $exception) {
+            Log::warning('[EmployeeCreate] Unable to confirm OWNER activity.', [
+                'employee_uuid' => $owner['uuid'],
+                'legal_entity_uuid' => $legalEntityUuid,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return $otherPositions;
+        }
+
+        if (($details['uuid'] ?? null) !== $owner['uuid']
+            || ($details['employee_type'] ?? null) !== Role::OWNER->value
+            || ($details['status'] ?? null) !== Status::APPROVED->value
+            || empty($details['is_active'])
+            || empty($details['party']['uuid'])
+            || $details['party']['uuid'] !== ($owner['party']['uuid'] ?? null)
+            || ($details['legal_entity_uuid'] ?? $legalEntityUuid) !== $legalEntityUuid
+        ) {
+            return $otherPositions;
+        }
+
+        $employees[$key]['is_active'] = true;
+
+        return $employees;
     }
 
     /**
@@ -446,9 +646,9 @@ class EmployeeCreate
         $candidates = $employeeRequests
             ->when(
                 is_string($remoteTaxId) && $remoteTaxId !== '',
-                fn (Collection $requests) => $requests->filter(
-                    fn (EmployeeRequest $request) => data_get($request->revision?->data, 'party.tax_id') === $remoteTaxId
-                )
+                fn(Collection $requests) => $requests->filter(
+                    fn(EmployeeRequest $request) => data_get($request->revision?->data, 'party.tax_id') === $remoteTaxId,
+                ),
             )
             ->where('position', $employee['position'])
             ->where('employee_type', $employee['employee_type'])
@@ -527,14 +727,14 @@ class EmployeeCreate
 
                 $datesMatch = EmployeeRequestMatcher::datesMatchSameDay(
                     $employeeRequest->startDate,
-                    $eHealthDateString
+                    $eHealthDateString,
                 );
 
                 return $namesMatch && $datesMatch;
             })
-            ->sortByDesc(fn (EmployeeRequest $request) => [$request->created_at?->timestamp ?? 0, $request->id]);
+            ->sortByDesc(fn(EmployeeRequest $request) => [$request->created_at?->timestamp ?? 0, $request->id]);
 
-        $linked = $matches->first(fn (EmployeeRequest $request): bool => filled($request->employeeId)
+        $linked = $matches->first(fn(EmployeeRequest $request): bool => filled($request->employeeId)
             || filled(data_get($request->revision?->data, 'employee_uuid')));
 
         return $linked ?? ($matches->count() === 1 ? $matches->first() : null);
