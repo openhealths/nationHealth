@@ -58,9 +58,21 @@ use App\Classes\eHealth\Api\Preperson;
 use App\Classes\eHealth\Api\RuleEngineRules;
 use App\Classes\eHealth\Api\Service;
 use App\Classes\eHealth\Api\Verification;
+use App\Classes\eHealth\Errors\ErrorHandler;
+use App\Contracts\ApiErrorTranslator;
 
 final class EHealth
 {
+    /**
+     * Resolve the shared error handler with the resource's translator when supplied,
+     * so each API resource can use its own translations for eHealth errors.
+     * The handler uses the base translator by default.
+     */
+    public static function errorHandler(?ApiErrorTranslator $errorTranslator = null): ErrorHandler
+    {
+        return app(ErrorHandler::class, $errorTranslator !== null ? ['errorTranslator' => $errorTranslator] : []);
+    }
+
     public static function approval(): Approval
     {
         return app(Approval::class);
