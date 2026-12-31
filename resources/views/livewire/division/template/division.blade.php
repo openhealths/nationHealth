@@ -359,7 +359,9 @@
 
                                 <!-- LOCATION -->
 
-                                <div class="form-row-3">
+                                <div class="form-row-3"
+                                     @beforeinput="if (/e/i.test($event.data ?? '')) $event.preventDefault()"
+                                >
                                     <div class="form-group">
                                         <input
                                             type="text"
@@ -443,7 +445,7 @@
                                                 class="peer input"
                                                 x-bind:disabled="true"
                                                 name="insertedAt"
-                                                value="{{ $division->ehealthInsertedAt ?? '-' }}"
+                                                value="{{ formatDisplayDate($division->ehealthInsertedAt, 'd.m.Y') ?: '-' }}"
                                             />
                                             <label for="insertedAt" class="label">
                                                 {{ __('forms.inserted_at') }}
@@ -457,7 +459,7 @@
                                                 class="peer input"
                                                 x-bind:disabled="true"
                                                 name="updatedAt"
-                                                value="{{ $division->ehealthUpdatedAt ?? '-' }}"
+                                                value="{{ formatDisplayDate($division->ehealthUpdatedAt, 'd.m.Y') ?: '-' }}"
                                             />
                                             <label for="updatedAt" class="label"> {{ __('forms.updated_at') }} </label>
                                         </div>
