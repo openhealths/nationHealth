@@ -9,6 +9,7 @@ use App\Contracts\ApiErrorTranslator;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class EHealthResponseException extends EHealthException
 {
@@ -27,6 +28,16 @@ class EHealthResponseException extends EHealthException
             : $this->extractErrorMessage($this->response);
         $code = $this->response->status();
         parent::__construct($message, $code);
+    }
+
+    /**
+     * A gateway that got no answer in time does not tell whether the request was accepted.
+     *
+     * @return bool
+     */
+    public function isOutcomeUnknown(): bool
+    {
+        return $this->response->status() === HttpResponse::HTTP_GATEWAY_TIMEOUT;
     }
 
     /**
@@ -171,6 +182,7 @@ class EHealthResponseException extends EHealthException
             'Legal entity type and license type mismatch' => __('errors.ehealth.messages.license_type_mismatch'),
             'License is expired' => __('errors.ehealth.messages.license_expired'),
             'No active primary license found for legal entity' => __('errors.ehealth.messages.no_active_primary_license'),
+            'Patient is not active' => __('medical-events.api_errors.patient_not_active'),
             default => $message,
         };
     }

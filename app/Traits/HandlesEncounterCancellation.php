@@ -8,13 +8,16 @@ use App\Classes\eHealth\EHealth;
 use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\Signature\SignatureException;
+use App\Jobs\RemoteEHealthLinksProcessing;
 use App\Livewire\EncounterPackage\Forms\EncounterCancellationForm;
 use App\Models\MedicalEvents\Sql\Device;
 use App\Models\MedicalEvents\Sql\Encounter;
 use App\Repositories\MedicalEvents\Repository;
 use App\Services\MedicalEvents\Fhir;
 use App\Services\MedicalEvents\FhirResource;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -54,7 +57,7 @@ trait HandlesEncounterCancellation
     abstract protected function encounterCancellationForm(): EncounterCancellationForm;
 
     /**
-     * Where the page goes once eHealth has accepted the cancellation.
+     * Where the page goes once the cancellation has been sent.
      *
      * @return void
      */
@@ -133,6 +136,10 @@ trait HandlesEncounterCancellation
             return;
         }
 
+        if (!$this->isReadyForCancellation($encounter)) {
+            return;
+        }
+
         $this->resetCancellationState();
 
         // Opening the cancellation of an encounter drops the scope of whatever single record was opened before
@@ -190,7 +197,8 @@ trait HandlesEncounterCancellation
     }
 
     /**
-     * Sign the whole encounter package and send it to eHealth as entered in error.
+     * Sign the encounter package, send it to eHealth as entered in error and follow the job it is processed with.
+     * The records keep their statuses until the job is processed, so a rejected cancellation leaves them as they were.
      *
      * @param  string  $keyContainer  Key container in base64
      * @param  string  $password
@@ -227,6 +235,10 @@ trait HandlesEncounterCancellation
         if (Auth::user()->cannot('cancel', $encounter)) {
             Session::flash('error', __('encounters.policy.cancel'));
 
+            return;
+        }
+
+        if (!$this->isReadyForCancellation($encounter)) {
             return;
         }
 
@@ -284,25 +296,10 @@ trait HandlesEncounterCancellation
         }
 
         try {
-            EHealth::encounter()->cancel($this->patient()->uuid, [
-                'signed_data' => $signedContent,
-                'signed_data_encoding' => 'base64',
-            ])->validate();
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle(
-                'Error while sending encounter cancellation package',
-                __('encounters.messages.cancel_package_request_error'),
-            );
-
-            return;
-        }
-
-        // eHealth accepted the cancellation; only now persist it locally
-        try {
-            if ($selectedRecords === []) {
-                Repository::encounter()->markAsEnteredInError(
-                    $encounter,
-                    FhirResource::make()
+            // Stored with everything the records get once the job is processed, since the form is gone by then
+            $submission = RemoteEHealthLinksProcessing::startSubmission($encounter, [
+                'cancellation' => [
+                    'reason' => FhirResource::make()
                         ->coding('eHealth/cancellation_reasons', $validated['cancellationReason'])
                         ->toCodeableConcept(
                             data_get(
@@ -311,31 +308,54 @@ trait HandlesEncounterCancellation
                                 '',
                             ),
                         ),
-                    $validated['explanatoryLetter'],
-                );
-            } else {
-                Repository::encounter()->markRecordsAsEnteredInError(
-                    $encounter->uuid,
-                    $selectedRecords,
-                    $validated['explanatoryLetter'],
-                    $this->selectedCancellationStatusReasons(),
-                );
-            }
+                    'explanatoryLetter' => $validated['explanatoryLetter'],
+                    'records' => $selectedRecords,
+                    'statusReasons' => $this->selectedCancellationStatusReasons(),
+                ],
+            ]);
         } catch (Throwable $exception) {
-            $this->handleDatabaseErrors(
-                $exception,
-                'Error while saving encounter cancellation status',
-                __('encounters.messages.cancel_package_save_error'),
-            );
+            $this->handleDatabaseErrors($exception, 'Error while starting encounter cancellation');
 
             return;
         }
 
-        $this->resetCancellationState();
+        try {
+            $response = EHealth::encounter()->cancel($this->patient()->uuid, [
+                'signed_data' => $signedContent,
+                'signed_data_encoding' => 'base64',
+            ]);
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            if ($exception->isOutcomeUnknown()) {
+                // The request may have been accepted, so the encounter stays locked until a sync shows the result
+                $exception->handle('Error while sending encounter cancellation package', __('encounters.messages.cancel_unconfirmed'));
+                $this->resetCancellationState();
 
-        Session::flash('success', __($selectedRecords === []
-            ? 'encounters.messages.cancel_request_sent'
-            : 'encounters.messages.records_cancel_request_sent'));
+                return;
+            }
+
+            $exception->handle('Error while sending encounter cancellation package');
+            $submission->markAsFailed();
+
+            return;
+        }
+
+        // The request is received already, so the encounter stays locked against another cancellation until its result is known
+        try {
+            RemoteEHealthLinksProcessing::track($submission, $response->validate());
+
+            Session::flash('success', __($selectedRecords === []
+                ? 'encounters.messages.cancel_request_sent'
+                : 'encounters.messages.records_cancel_request_sent'));
+        } catch (Throwable $exception) {
+            Log::channel('e_health_errors')->error('Encounter cancellation is not tracked', [
+                'encounterId' => $encounter->id,
+                'statusCode' => $response->getStatusCode(),
+                'exception' => $exception->getMessage(),
+            ]);
+            Session::flash('warning', __('encounters.messages.cancel_unconfirmed'));
+        }
+
+        $this->resetCancellationState();
 
         $this->afterEncounterCancelled();
     }
@@ -355,6 +375,38 @@ trait HandlesEncounterCancellation
         }
 
         return $encounter;
+    }
+
+    /**
+     * Tell why the cancellation would be refused before the user fills it in and signs it: the previous one is still
+     * being processed, or the patient has died and the encounter started too long ago.
+     *
+     * @param  Encounter  $encounter
+     * @return bool
+     */
+    private function isReadyForCancellation(Encounter $encounter): bool
+    {
+        if (Repository::encounter()->hasPendingCancellation($encounter)) {
+            Session::flash('warning', __('encounters.messages.cancel_pending'));
+
+            return false;
+        }
+
+        $startDate = $encounter->period?->start;
+
+        if ($this->patient()->deathDate === null || $startDate === null) {
+            return true;
+        }
+
+        $minStartDate = CarbonImmutable::today()->subDays(config('ehealth.encounter.max_days_passed'));
+
+        if (CarbonImmutable::parse($startDate)->isBefore($minStartDate)) {
+            Session::flash('error', __('medical-events.api_errors.encounter_cancel_period_expired'));
+
+            return false;
+        }
+
+        return true;
     }
 
     /**

@@ -104,7 +104,11 @@
                         <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
                     </div>
 
-                    <div class="relative" x-data="{ openGroupActions: false }" @click.outside="openGroupActions = false">
+                    <div
+                        class="relative"
+                        x-data="{ openGroupActions: false }"
+                        @click.outside="openGroupActions = false"
+                    >
                         <button
                             type="button"
                             @click="openGroupActions = ! openGroupActions"
@@ -159,6 +163,13 @@
             </form>
 
             <div class="space-y-4">
+                @if (!$isEHealthSearch)
+                    <x-submission-updates
+                        :ids="array_filter(array_column($this->paginatedEncounters->items(), 'pendingSubmissionId'))"
+                        action="$refresh"
+                    />
+                @endif
+
                 @forelse ($this->paginatedEncounters->items() as $encounter)
                     <div class="record-inner-card" wire:key="encounter-{{ data_get($encounter, 'uuid') }}">
                         <div class="record-inner-header">

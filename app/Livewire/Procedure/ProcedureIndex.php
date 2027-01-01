@@ -421,10 +421,7 @@ class ProcedureIndex extends BasePatientComponent
                 $explanatoryLetter,
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle(
-                'Error while sending procedure cancellation package',
-                __('procedures.messages.cancel_package_request_error'),
-            );
+            $exception->handle('Error while sending procedure cancellation package');
 
             return;
         } catch (Throwable $exception) {

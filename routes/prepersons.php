@@ -101,7 +101,7 @@ Route::prefix('prepersons')
                 ->can('viewAny', Episode::class)
                 ->name('episodes');
             Route::get('/episodes/create', EpisodeCreate::class)
-                ->can('createMedicalEvents', 'preperson')
+                ->can('createEpisode', 'preperson')
                 ->can('create', Episode::class)
                 ->name('episodes.create');
             Route::get('/episodes/{episode}', EpisodeView::class)
@@ -109,7 +109,7 @@ Route::prefix('prepersons')
                 ->whereNumber('episode')
                 ->name('episodes.view');
             Route::get('/episodes/{episode}/edit', EpisodeEdit::class)
-                ->can('createMedicalEvents', 'preperson')
+                ->can('createEpisode', 'preperson')
                 ->can('view', ['episode', 'preperson'])
                 ->can('update', 'episode')
                 ->whereNumber('episode')

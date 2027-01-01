@@ -206,6 +206,23 @@ class PrepersonPolicy
     }
 
     /**
+     * Determine whether the user can create an episode for the preperson. Registering a death deactivates the preperson,
+     * but the episode can still be added afterwards, while a preperson deactivated for another reason gets no episodes.
+     */
+    public function createEpisode(User $user, Preperson $preperson): Response
+    {
+        if (!$this->hasWriteRole($user)) {
+            return Response::denyWithStatus(404);
+        }
+
+        if (!$preperson->isActive && $preperson->deathDate === null) {
+            return Response::denyWithStatus(404);
+        }
+
+        return Response::allow();
+    }
+
+    /**
      * Whether the preperson was created by an employee of the current legal entity.
      *
      * @param  Preperson  $preperson

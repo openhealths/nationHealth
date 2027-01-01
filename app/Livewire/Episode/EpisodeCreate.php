@@ -49,7 +49,7 @@ class EpisodeCreate extends BaseEpisodeComponent
             return;
         }
 
-        if ($this->validateForm($this->form->rulesForCreate()) === null) {
+        if ($this->validateForm($this->form->rulesForCreate($this->patient()->deathDate !== null)) === null) {
             return;
         }
 
@@ -81,7 +81,7 @@ class EpisodeCreate extends BaseEpisodeComponent
             return;
         }
 
-        if ($this->validateForm($this->form->rulesForCreate()) === null) {
+        if ($this->validateForm($this->form->rulesForCreate($this->patient()->deathDate !== null)) === null) {
             return;
         }
 

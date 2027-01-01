@@ -96,7 +96,7 @@ class EncounterPackageEdit extends EncounterPackageComponent
      * @var bool
      */
     #[Locked]
-    public bool $isFinished;
+    public bool $isFinished = false;
 
     /**
      * Episode opened along with the package and stored only locally, so it is created in eHealth on signing.

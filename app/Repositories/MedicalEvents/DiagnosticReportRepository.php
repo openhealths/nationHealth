@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repositories\MedicalEvents;
 
+use App\Enums\JobStatus;
 use App\Enums\Person\DiagnosticReportStatus;
 use App\Enums\Person\ObservationStatus;
+use App\Models\EhealthLink;
 use App\Models\Employee\Employee;
 use App\Models\MedicalEvents\Sql\DiagnosticReport;
 use App\Models\MedicalEvents\Sql\Observation;
@@ -253,6 +255,42 @@ class DiagnosticReportRepository extends BaseRepository
         });
     }
 
+    /**
+     * Store the result of a cancellation, marking the report and its observations as entered in error once it is processed.
+     * Only the first of polling and a manual check can finish it.
+     *
+     * @param  EhealthLink  $link
+     * @param  array  $jobData
+     * @return bool Whether this call finished the cancellation.
+     * @throws Throwable
+     */
+    public function finishCancellation(EhealthLink $link, array $jobData): bool
+    {
+        return DB::transaction(function () use ($link, $jobData): bool {
+            // Sync changes the report before its submissions as well, so both lock them in the same order
+            $diagnosticReport = $this->model->whereKey($link->linkableId)->lockForUpdate()->firstOrFail();
+            $pending = $diagnosticReport->ehealthLinks()
+                ->whereKey($link->id)
+                ->whereStatus(JobStatus::PENDING->value)
+                ->lockForUpdate()
+                ->first();
+
+            if ($pending === null) {
+                return false;
+            }
+
+            $result = $pending->recordSignedResult($jobData);
+
+            if ($result === JobStatus::PROCESSED) {
+                $cancellation = $pending->job->request_data['cancellation'];
+
+                $this->markAsEnteredInError($diagnosticReport, $cancellation['reason'], $cancellation['explanatoryLetter']);
+            }
+
+            return $result !== null;
+        });
+    }
+
     public function markAsEnteredInError(
         DiagnosticReport $diagnosticReport,
         array $cancellationReason,
@@ -490,6 +528,11 @@ class DiagnosticReportRepository extends BaseRepository
                     $this->syncIdentifiers($existing, $data['used_references'] ?? [], 'usedReferences'),
                 );
             }
+
+            $this->finishUntrackedCancellations(
+                $apiUuids,
+                static fn(EhealthLink $submission): bool => $submission->linkable->status === DiagnosticReportStatus::ENTERED_IN_ERROR,
+            );
         });
     }
 

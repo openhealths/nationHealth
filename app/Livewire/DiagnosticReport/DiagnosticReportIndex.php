@@ -13,6 +13,7 @@ use App\Exceptions\EHealth\EHealthConnectionException;
 use App\Exceptions\EHealth\EHealthException;
 use App\Exceptions\Signature\SignatureException;
 use App\Jobs\DiagnosticReportSync;
+use App\Jobs\RemoteEHealthLinksProcessing;
 use App\Livewire\DiagnosticReport\Forms\DiagnosticReportCancellationForm as Form;
 use App\Livewire\Person\Records\BasePatientComponent;
 use App\Models\Declaration;
@@ -25,10 +26,13 @@ use App\Services\MedicalEvents\Fhir;
 use App\Services\MedicalEvents\FhirResource;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\HandlesSyncBatch;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -337,10 +341,6 @@ class DiagnosticReportIndex extends BasePatientComponent
             return;
         }
 
-        $this->form->explanatoryLetter = filled($this->form->explanatoryLetter)
-            ? $this->form->explanatoryLetter
-            : null;
-
         try {
             $this->form->validate($this->form->cancellationRules());
         } catch (ValidationException $exception) {
@@ -357,6 +357,14 @@ class DiagnosticReportIndex extends BasePatientComponent
         $this->showSignatureModal = true;
     }
 
+    /**
+     * Sign the report package, send it to eHealth as entered in error and follow the job it is processed with.
+     * The report stays final until the job is processed, so a rejected cancellation leaves it as it was.
+     *
+     * @param  string  $keyContainer  Key container in base64
+     * @param  string  $password
+     * @return void
+     */
     public function cancelSelectedDiagnosticReport(string $keyContainer = '', string $password = ''): void
     {
         $this->form->useSigningSecrets($keyContainer, $password);
@@ -388,13 +396,11 @@ class DiagnosticReportIndex extends BasePatientComponent
             return;
         }
 
-        $explanatoryLetter = $validated['explanatoryLetter'] ?? null;
-
         try {
             $signedPayload = $this->buildCancellationPackage(
                 $diagnosticReport,
                 $validated['cancellationReason'],
-                $explanatoryLetter,
+                $validated['explanatoryLetter'],
             );
         } catch (EHealthException|EHealthConnectionException $exception) {
             $exception->handle(
@@ -427,36 +433,54 @@ class DiagnosticReportIndex extends BasePatientComponent
             );
 
         try {
-            EHealth::diagnosticReport()->cancel($this->uuid, [
-                'signed_data' => $signedContent,
-                'signed_data_encoding' => 'base64',
+            // Stored with everything the report gets once the job is processed, since the form is gone by then
+            $submission = RemoteEHealthLinksProcessing::startSubmission($diagnosticReport, [
+                'cancellation' => [
+                    'reason' => $cancellationReason,
+                    'explanatoryLetter' => $validated['explanatoryLetter'],
+                ],
             ]);
-
-            Repository::diagnosticReport()->markAsEnteredInError(
-                $diagnosticReport,
-                $cancellationReason,
-                $explanatoryLetter,
-            );
-        } catch (EHealthException|EHealthConnectionException $exception) {
-            $exception->handle(
-                'Error while sending diagnostic report cancellation package',
-                __('diagnostic-reports.messages.cancel_package_request_error'),
-            );
-
-            return;
         } catch (Throwable $exception) {
-            $this->handleDatabaseErrors(
-                $exception,
-                'Error while saving diagnostic report cancellation status',
-                __('diagnostic-reports.messages.cancel_package_save_error'),
-            );
+            $this->handleDatabaseErrors($exception, 'Error while starting diagnostic report cancellation');
 
             return;
         }
 
-        $this->resetCancellationState();
+        try {
+            $response = EHealth::diagnosticReport()->cancel($this->uuid, [
+                'signed_data' => $signedContent,
+                'signed_data_encoding' => 'base64',
+            ]);
+        } catch (EHealthException|EHealthConnectionException $exception) {
+            if ($exception->isOutcomeUnknown()) {
+                // The request may have been accepted, so the report stays locked until a sync shows the result
+                $exception->handle('Error while sending diagnostic report cancellation package', __('diagnostic-reports.messages.cancel_unconfirmed'));
+                $this->resetCancellationState();
 
-        Session::flash('success', __('diagnostic-reports.messages.cancel_request_sent'));
+                return;
+            }
+
+            $exception->handle('Error while sending diagnostic report cancellation package');
+            $submission->markAsFailed();
+
+            return;
+        }
+
+        // The request is received already, so the report stays locked against another cancellation until its result is known
+        try {
+            RemoteEHealthLinksProcessing::track($submission, $response->validate());
+
+            Session::flash('success', __('diagnostic-reports.messages.cancel_request_sent'));
+        } catch (Throwable $exception) {
+            Log::channel('e_health_errors')->error('Diagnostic report cancellation is not tracked', [
+                'diagnosticReportId' => $diagnosticReport->id,
+                'statusCode' => $response->getStatusCode(),
+                'exception' => $exception->getMessage(),
+            ]);
+            Session::flash('warning', __('diagnostic-reports.messages.cancel_unconfirmed'));
+        }
+
+        $this->resetCancellationState();
     }
 
     private function findDiagnosticReportForAction(string $diagnosticReportUuid): ?DiagnosticReport
@@ -486,18 +510,27 @@ class DiagnosticReportIndex extends BasePatientComponent
             return __('diagnostic-reports.messages.only_final_can_be_cancelled');
         }
 
-        $currentEmployeeUuid = Auth::user()?->getDiagnosticReportWriterEmployee()?->uuid;
-
-        if (!$currentEmployeeUuid || $diagnosticReport->recordedBy?->value !== $currentEmployeeUuid) {
-            return __('diagnostic-reports.messages.created_by_another_employee_cannot_be_cancelled');
-        }
-
         if ($diagnosticReport->encounter_id !== null) {
             return __('diagnostic-reports.messages.with_encounter_cannot_be_cancelled');
         }
 
-        if (Auth::user()?->cannot('cancel', $diagnosticReport)) {
-            return __('diagnostic-reports.policy.cancel');
+        if (Auth::user()->cannot('cancel', $diagnosticReport)) {
+            $currentEmployeeUuid = Auth::user()->getDiagnosticReportWriterEmployee()?->uuid;
+
+            return $currentEmployeeUuid !== null && $diagnosticReport->recordedBy?->value === $currentEmployeeUuid
+                ? __('diagnostic-reports.policy.cancel')
+                : __('diagnostic-reports.messages.created_by_another_employee_cannot_be_cancelled');
+        }
+
+        if (Repository::diagnosticReport()->hasPendingCancellation($diagnosticReport)) {
+            return __('diagnostic-reports.messages.cancel_pending');
+        }
+
+        $minIssuedDate = CarbonImmutable::today()->subDays(config('ehealth.diagnostic_report.max_days_passed'));
+
+        // Reports of a patient who has died can be cancelled only for a limited time
+        if ($this->patient()->deathDate !== null && CarbonImmutable::parse($diagnosticReport->issued)->isBefore($minIssuedDate)) {
+            return __('medical-events.api_errors.diagnostic_report_cancel_period_expired');
         }
 
         return null;
@@ -506,7 +539,7 @@ class DiagnosticReportIndex extends BasePatientComponent
     private function buildCancellationPackage(
         DiagnosticReport $diagnosticReport,
         string $cancellationReason,
-        ?string $explanatoryLetter,
+        string $explanatoryLetter,
     ): array {
         $reportRaw = EHealth::diagnosticReport()
             ->getById($this->uuid, $diagnosticReport->uuid)
@@ -587,6 +620,10 @@ class DiagnosticReportIndex extends BasePatientComponent
         $paginator = DiagnosticReport::readableFor($this->patient(), $this->hasPatientAccess)
             ->notInDraftEncounter($this->patient())
             ->withAllRelations()
+            // The list refreshes once the submission a report is waiting for is processed
+            ->withMax([
+                'ehealthLinks as pending_submission_id' => static fn(Builder $query): Builder => $query->whereStatus(JobStatus::PENDING->value),
+            ], 'id')
             ->recentlyUpdatedFirst()
             ->paginate(config('pagination.per_page'));
 

@@ -105,6 +105,18 @@ class EpisodeIndex extends BasePatientComponent
             || Approval::accessGrantedTo(Auth::user(), $this->patient(), legalEntity())->exists();
     }
 
+    /**
+     * Whether the user can create an episode for this patient.
+     *
+     * @return bool
+     */
+    #[Computed]
+    public function canCreateEpisode(): bool
+    {
+        return Auth::user()->can('create', Episode::class)
+            && ($this->prepersonId === null || Auth::user()->can('createEpisode', $this->patient()));
+    }
+
     #[Computed]
     public function paginatedEpisodes(): LengthAwarePaginator
     {
@@ -475,6 +487,14 @@ class EpisodeIndex extends BasePatientComponent
         try {
             $response = EHealth::episode()->cancel($this->uuid, $episode->uuid, $requestData);
         } catch (EHealthException|EHealthConnectionException $exception) {
+            if ($exception->isOutcomeUnknown()) {
+                // The request may have been accepted, so the episode stays locked until a sync shows the result
+                $exception->handle('Error while cancelling episode', __('episodes.messages.submission_unconfirmed'));
+                $this->showCancellationModal = false;
+
+                return;
+            }
+
             $exception->handle('Error while cancelling episode');
             $submission->markAsFailed();
 
@@ -563,6 +583,14 @@ class EpisodeIndex extends BasePatientComponent
         try {
             $response = EHealth::episode()->close($this->uuid, $episode->uuid, $requestData);
         } catch (EHealthException|EHealthConnectionException $exception) {
+            if ($exception->isOutcomeUnknown()) {
+                // The request may have been accepted, so the episode stays locked until a sync shows the result
+                $exception->handle('Error while closing episode', __('episodes.messages.submission_unconfirmed'));
+                $this->showClosingModal = false;
+
+                return;
+            }
+
             $exception->handle('Error while closing episode');
             $submission->markAsFailed();
 

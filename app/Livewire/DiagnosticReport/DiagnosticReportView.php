@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\DiagnosticReport;
 
+use App\Enums\Person\DiagnosticReportStatus;
 use App\Models\LegalEntity;
 use App\Models\MedicalEvents\Sql\DiagnosticReport;
 use App\Models\Person\Person;
@@ -57,13 +58,16 @@ class DiagnosticReportView extends DiagnosticReportEdit
 
     /**
      * Offer the edit page once eHealth rejected the submitted report, which stays a draft to fix.
+     * A report whose cancellation was rejected stays final and cannot be edited.
      *
      * @return void
      */
     #[On('submission-rejected')]
     public function offerEditing(): void
     {
-        $this->editUrl = $this->editPageUrl();
+        if (DiagnosticReport::whereKey($this->diagnosticReportId)->value('status') === DiagnosticReportStatus::DRAFT) {
+            $this->editUrl = $this->editPageUrl();
+        }
     }
 
     /**
