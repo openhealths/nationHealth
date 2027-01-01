@@ -48,6 +48,8 @@ class DiagnosticReport extends PatientApiBase
      */
     public function cancel(string $uuid, array $data = []): PromiseInterface|EHealthResponse
     {
+        $this->setValidator($this->validateSubmittedJob(...));
+
         return $this->patch(self::URL . "/$uuid/diagnostic_report_package", $data);
     }
 

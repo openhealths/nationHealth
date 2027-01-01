@@ -69,7 +69,7 @@ class EpisodeEdit extends BaseEpisodeComponent
         LegalEntity $legalEntity,
         ?Person $person = null,
         ?Preperson $preperson = null,
-        ?Episode $episode = null
+        ?Episode $episode = null,
     ): void {
         $this->episodeModel = $episode;
         $this->episodeId = $episode->id;
@@ -138,7 +138,7 @@ class EpisodeEdit extends BaseEpisodeComponent
             return;
         }
 
-        if ($this->validateForm($this->form->rulesForCreate()) === null) {
+        if ($this->validateForm($this->form->rulesForCreate($this->patient()->deathDate !== null)) === null) {
             return;
         }
 
@@ -191,7 +191,7 @@ class EpisodeEdit extends BaseEpisodeComponent
      */
     protected function saveDraft(Episode $episode): void
     {
-        if ($this->validateForm($this->form->rulesForCreate()) === null) {
+        if ($this->validateForm($this->form->rulesForCreate($this->patient()->deathDate !== null)) === null) {
             return;
         }
 

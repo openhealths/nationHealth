@@ -10,6 +10,7 @@ use App\Enums\Device\Status as DeviceStatus;
 use App\Enums\DeviceAssociation\Status as DeviceAssociationStatus;
 use App\Enums\DeviceDispense\Status as DeviceDispenseStatus;
 use App\Enums\Episode\Status as EpisodeStatus;
+use App\Enums\JobStatus;
 use App\Enums\Person\ConditionVerificationStatus;
 use App\Enums\Person\DiagnosticReportStatus;
 use App\Enums\Person\EncounterStatus;
@@ -17,6 +18,7 @@ use App\Enums\Person\ImmunizationStatus;
 use App\Enums\Person\ObservationStatus;
 use App\Enums\Person\ProcedureStatus;
 use App\Enums\Specimen\Status as SpecimenStatus;
+use App\Models\EhealthLink;
 use App\Models\MedicalEvents\Sql\ClinicalImpression;
 use App\Models\MedicalEvents\Sql\Condition;
 use App\Models\MedicalEvents\Sql\DetectedIssue;
@@ -371,6 +373,51 @@ class EncounterRepository extends BaseRepository
         }
 
         return array_filter($recordIds);
+    }
+
+    /**
+     * Store the result of a cancellation, marking the records it was sent for as entered in error once it is processed.
+     * Only the first of polling and a manual check can finish it.
+     *
+     * @param  EhealthLink  $link
+     * @param  array  $jobData
+     * @return bool Whether this call finished the cancellation.
+     * @throws Throwable
+     */
+    public function finishCancellation(EhealthLink $link, array $jobData): bool
+    {
+        return DB::transaction(function () use ($link, $jobData): bool {
+            // Sync changes the encounter before its submissions as well, so both lock them in the same order
+            $encounter = $this->model->whereKey($link->linkableId)->lockForUpdate()->firstOrFail();
+            $pending = $encounter->ehealthLinks()
+                ->whereKey($link->id)
+                ->whereStatus(JobStatus::PENDING->value)
+                ->lockForUpdate()
+                ->first();
+
+            if ($pending === null) {
+                return false;
+            }
+
+            $result = $pending->recordSignedResult($jobData);
+
+            if ($result === JobStatus::PROCESSED) {
+                $cancellation = $pending->job->request_data['cancellation'];
+
+                if ($cancellation['records'] === []) {
+                    $this->markAsEnteredInError($encounter, $cancellation['reason'], $cancellation['explanatoryLetter']);
+                } else {
+                    $this->markRecordsAsEnteredInError(
+                        $encounter->uuid,
+                        $cancellation['records'],
+                        $cancellation['explanatoryLetter'],
+                        $cancellation['statusReasons'],
+                    );
+                }
+            }
+
+            return $result !== null;
+        });
     }
 
     /**
@@ -756,7 +803,33 @@ class EncounterRepository extends BaseRepository
                     $encounter->paperReferral?->delete();
                 }
             }
+
+            $this->finishUntrackedCancellations($apiUuids, $this->isCancellationSynced(...));
         });
+    }
+
+    /**
+     * Whether the synced statuses show the cancellation as processed: the status of the encounter when it was cancelled
+     * as a whole, or the statuses of the selected records, since the encounter itself then stays finished.
+     *
+     * @param  EhealthLink  $submission
+     * @return bool
+     */
+    protected function isCancellationSynced(EhealthLink $submission): bool
+    {
+        $encounter = $submission->linkable;
+        $records = $submission->job->request_data['cancellation']['records'];
+
+        if ($records === []) {
+            return $encounter->status === EncounterStatus::ENTERED_IN_ERROR;
+        }
+
+        $cancelledRecords = $this->cancelledRecordIds($encounter->uuid);
+
+        return array_all(
+            $records,
+            static fn(array $recordIds, string $section): bool => array_diff($recordIds, $cancelledRecords[$section]) === [],
+        );
     }
 
     /**

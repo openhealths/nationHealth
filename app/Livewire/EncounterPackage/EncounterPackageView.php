@@ -53,13 +53,26 @@ class EncounterPackageView extends EncounterPackageEdit
     }
 
     /**
-     * Offer the additional actions once the submitted encounter was processed and finished.
+     * Offer the additional actions once the submitted encounter was processed and finished. What is processed for
+     * an encounter finished before is a cancellation, so the page reloads to show the records as they now are.
      *
      * @return void
      */
     #[On('submission-processed')]
     public function showAdditionalActions(): void
     {
+        if ($this->isFinished) {
+            $this->redirectRoute(
+                $this->prepersonId !== null ? 'prepersons.encounters.package.show' : 'persons.encounters.package.show',
+                $this->prepersonId !== null
+                    ? [legalEntity(), 'preperson' => $this->prepersonId, 'encounter' => $this->encounterId]
+                    : [legalEntity(), 'person' => $this->personId, 'encounter' => $this->encounterId],
+                navigate: true,
+            );
+
+            return;
+        }
+
         $this->isFinished = Encounter::whereKey($this->encounterId)->value('status') === EncounterStatus::FINISHED;
         if ($this->isFinished) {
             $this->promptReferralCompletion();
@@ -68,13 +81,16 @@ class EncounterPackageView extends EncounterPackageEdit
 
     /**
      * Offer the edit page once eHealth rejected the submitted package, which stays a draft to fix.
+     * An encounter whose cancellation was rejected stays finished and cannot be edited.
      *
      * @return void
      */
     #[On('submission-rejected')]
     public function offerEditing(): void
     {
-        $this->editUrl = $this->editPageUrl();
+        if (!$this->isFinished) {
+            $this->editUrl = $this->editPageUrl();
+        }
     }
 
     /**

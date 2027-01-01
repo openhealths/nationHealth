@@ -143,7 +143,7 @@
                     </div>
 
                     <div class="flex items-center gap-3">
-                        @if ($this->canCreateMedicalEvent(Episode::class))
+                        @if ($this->canCreateEpisode)
                             <a
                                 href="{{
                                     $prepersonId
@@ -222,7 +222,10 @@
 
             <div class="space-y-4">
                 @if (!$isEHealthSearch)
-                    <x-submission-updates :ids="array_filter(array_column($this->paginatedEpisodes->items(), 'pendingSubmissionId'))" action="$refresh" />
+                    <x-submission-updates
+                        :ids="array_filter(array_column($this->paginatedEpisodes->items(), 'pendingSubmissionId'))"
+                        action="$refresh"
+                    />
                 @endif
                 @if (count($this->paginatedEpisodes->items()) > 0)
                     @include('livewire.person.records.parts.episodes', [

@@ -18,6 +18,16 @@ abstract class EHealthException extends Exception
     abstract public function handle(string $logMessage, ?string $flashMessage = null): void;
 
     /**
+     * Whether the request may have been accepted even though it ended with this error.
+     *
+     * @return bool
+     */
+    public function isOutcomeUnknown(): bool
+    {
+        return false;
+    }
+
+    /**
      * Map known eHealth English rule messages (and numeric codes) to Ukrainian copy.
      */
     public static function translate(string $message, ?string $ruleGroup = null): string
@@ -40,7 +50,7 @@ abstract class EHealthException extends Exception
                 }
             }
 
-            $ruleKey = 'errors.ehealth.rules.'.$matches[1];
+            $ruleKey = 'errors.ehealth.rules.' . $matches[1];
             $byCode = __($ruleKey);
 
             if ($byCode !== $ruleKey) {

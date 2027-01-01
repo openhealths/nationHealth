@@ -17,7 +17,7 @@ abstract class PollingEHealthJob extends EHealthJob
 {
     protected const int TIME_TO_RETRY = 5;
     protected const int MAX_TIME_TO_RETRY = 300;
-    protected const int POLLING_HOURS = 24;
+    public const int POLLING_HOURS = 24;
 
     // A pending response is a normal poll. Only exceptions count toward this limit.
     public int $maxExceptions = 3;

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\PollingEHealthJob;
 use App\Enums\JobStatus;
+use Carbon\CarbonImmutable;
 use Eloquence\Behaviours\HasCamelCasing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -67,6 +69,18 @@ class EhealthLink extends Model
         $this->update($attributes);
 
         return $status;
+    }
+
+    /**
+     * Whether no job follows the submission and its result can no longer be expected. A recent one may still be
+     * processed, so an unchanged record does not prove that it was rejected.
+     *
+     * @return bool
+     */
+    public function isLost(): bool
+    {
+        return $this->href === null
+            && $this->createdAt->isBefore(CarbonImmutable::now()->subHours(PollingEHealthJob::POLLING_HOURS));
     }
 
     /**

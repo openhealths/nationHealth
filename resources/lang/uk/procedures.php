@@ -57,13 +57,13 @@ return [
         'completed' => 'Виконана',
         'not_done' => 'Не виконана',
         'entered_in_error' => 'Внесений помилково',
-        'draft' => 'Чернетка'
+        'draft' => 'Чернетка',
     ],
 
     'policy' => [
         'create' => 'У вас немає дозволу на створення процедури.',
         'update' => 'Процедуру вже відправлено до ЕСОЗ, змінити її не можна. Оновіть сторінку.',
-        'cancel' => 'У вас немає дозволу на позначення процедури внесеною помилково.'
+        'cancel' => 'У вас немає дозволу на позначення процедури внесеною помилково.',
     ],
 
     'messages' => [
@@ -83,8 +83,7 @@ return [
         'with_encounter_cannot_be_cancelled_separately' => 'Процедуру, створену у складі взаємодії, не можна позначити внесеною помилково окремо.',
         'cancel_request_sent' => 'Запит на позначення процедури внесеною помилково успішно відправлено.',
         'cancel_package_prepare_error' => 'Помилка підготовки процедури для позначення внесеною помилково.',
-        'cancel_package_request_error' => 'Помилка відправлення запиту на позначення процедури внесеною помилково.',
-        'cancel_package_save_error' => 'Помилка збереження оновленого статусу процедури після позначення внесеною помилково.'
+        'cancel_package_save_error' => 'Помилка збереження оновленого статусу процедури після позначення внесеною помилково.',
     ],
 
     // Custom messages for validation rules
@@ -99,7 +98,7 @@ return [
         'performer_invalid_status' => 'Невалідний статус працівника.',
         'performer_employee_invalid_type' => 'Тип працівника не дозволений як виконавець процедури.',
         'performer_not_participant' => 'Виконавець процедури має бути учасником взаємодії.',
-        'focal_device_invalid' => 'Медичний виріб не знайдено серед активних виробів пацієнта.'
+        'focal_device_invalid' => 'Медичний виріб не знайдено серед активних виробів пацієнта.',
     ],
 
     // Number of the record every :attribute of a validation message carries
@@ -142,6 +141,6 @@ return [
         'reasonReferences.*.codeCode' => 'код причини проведення',
         'complicationDetails.*.id' => 'ускладнення',
         'complicationDetails.*.type' => 'тип ускладнення',
-        'complicationDetails.*.codeCode' => 'код ускладнення'
-    ]
+        'complicationDetails.*.codeCode' => 'код ускладнення',
+    ],
 ];

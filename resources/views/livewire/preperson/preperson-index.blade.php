@@ -178,7 +178,7 @@
                                     <span class="text-sm">{{ __('encounters.start') }}</span>
                                 </a>
                             @endif
-                            @if (Auth::user()->can('createMedicalEvents', $preperson) && Auth::user()->can('create', Episode::class))
+                            @if (Auth::user()->can('createEpisode', $preperson) && Auth::user()->can('create', Episode::class))
                                 <a
                                     href="{{ route('prepersons.episodes.create', [legalEntity(), $preperson->id]) }}"
                                     class="flex cursor-pointer items-center gap-1.5 font-medium text-blue-600 hover:text-blue-800"

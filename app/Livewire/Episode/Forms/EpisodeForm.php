@@ -8,6 +8,7 @@ use App\Enums\Status as EmployeeStatus;
 use App\Models\Employee\Employee;
 use App\Rules\InDictionary;
 use App\Rules\PastDateTime;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
@@ -51,11 +52,17 @@ class EpisodeForm extends Form
 
     /**
      * Rules for an episode that is not known to eHealth yet, so every field is still editable.
+     * Records of a deceased patient are accepted only for a limited number of past days, so the start date is limited too.
      *
+     * @param  bool  $isPatientDeceased
      * @return array
      */
-    public function rulesForCreate(): array
+    public function rulesForCreate(bool $isPatientDeceased): array
     {
+        $minStartDate = CarbonImmutable::today()
+            ->subDays(config('ehealth.encounter.max_days_passed'))
+            ->format(config('app.date_format'));
+
         return [
             'uuid' => ['required', 'uuid', Rule::unique('episodes', 'uuid')->ignore($this->episodeId)],
             'typeCode' => [
@@ -63,12 +70,17 @@ class EpisodeForm extends Form
                 'string',
                 new InDictionary('eHealth/episode_types'),
                 $this->validateTypeForLegalEntityType(...),
-                $this->validateTypeForEmployeeType(...)
+                $this->validateTypeForEmployeeType(...),
             ],
             'name' => ['required', 'string', 'max:255'],
             'careManagerId' => ['required', 'uuid', $this->validateCareManager(...)],
-            'startDate' => ['required', 'date', 'before_or_equal:today'],
-            'startTime' => ['required', 'date_format:H:i', new PastDateTime($this->startDate)]
+            'startDate' => [
+                'required',
+                'date',
+                'before_or_equal:today',
+                Rule::when($isPatientDeceased, "after_or_equal:$minStartDate"),
+            ],
+            'startTime' => ['required', 'date_format:H:i', new PastDateTime($this->startDate)],
         ];
     }
 
@@ -85,8 +97,8 @@ class EpisodeForm extends Form
                 'required',
                 'uuid',
                 $this->validateCareManager(...),
-                $this->validateTypeForEmployeeType(...)
-            ]
+                $this->validateTypeForEmployeeType(...),
+            ],
         ];
     }
 
@@ -104,7 +116,7 @@ class EpisodeForm extends Form
 
         if (!in_array($value, $allowedTypes, true)) {
             $fail(
-                __('episodes.validation.type_forbidden_for_legal_entity', ['type' => $this->episodeTypeLabel($value)])
+                __('episodes.validation.type_forbidden_for_legal_entity', ['type' => $this->episodeTypeLabel($value)]),
             );
         }
     }
@@ -122,12 +134,12 @@ class EpisodeForm extends Form
     {
         $allowedTypes = config(
             'ehealth.episode.employee_episode_types.' . $this->careManagerEmployee()?->employeeType,
-            []
+            [],
         );
 
         if (!in_array($this->typeCode, $allowedTypes, true)) {
             $fail(__('episodes.validation.type_forbidden_for_employee', [
-                'type' => $this->episodeTypeLabel($this->typeCode)
+                'type' => $this->episodeTypeLabel($this->typeCode),
             ]));
         }
     }
@@ -201,7 +213,7 @@ class EpisodeForm extends Form
             'typeCode' => __('episodes.type'),
             'careManagerId' => __('episodes.attending_doctor'),
             'startDate' => __('forms.start_date'),
-            'startTime' => __('forms.start_time')
+            'startTime' => __('forms.start_time'),
         ];
     }
 

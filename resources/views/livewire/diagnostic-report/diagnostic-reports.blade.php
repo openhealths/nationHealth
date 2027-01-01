@@ -86,7 +86,11 @@
                         <x-buttons.additional-filters @click.prevent="showAdditionalParams = ! showAdditionalParams" />
                     </div>
 
-                    <div class="relative" x-data="{ openGroupActions: false }" @click.outside="openGroupActions = false">
+                    <div
+                        class="relative"
+                        x-data="{ openGroupActions: false }"
+                        @click.outside="openGroupActions = false"
+                    >
                         <button
                             type="button"
                             @click="openGroupActions = ! openGroupActions"
@@ -244,6 +248,13 @@
             </form>
 
             <div class="space-y-4">
+                @if (!$isEHealthSearch)
+                    <x-submission-updates
+                        :ids="array_filter(array_column($this->paginatedDiagnosticReports->items(), 'pendingSubmissionId'))"
+                        action="$refresh"
+                    />
+                @endif
+
                 @forelse ($this->paginatedDiagnosticReports as $diagnosticReport)
                     <div class="record-inner-card">
                         <div class="record-inner-header">
@@ -326,7 +337,7 @@
                                             {{ __('forms.view_details') }}
                                         </button>
 
-                                        @unless (data_get($diagnosticReport, 'status') === DiagnosticReportStatus::DRAFT->value)
+                                        @if (data_get($diagnosticReport, 'status') === DiagnosticReportStatus::FINAL->value)
                                             <button
                                                 type="button"
                                                 @click="close($refs.button)"
@@ -338,7 +349,7 @@
                                                 @icon('alert-circle', 'w-5 h-5 text-gray-500')
                                                 {{ __('medical-events.mark_as_error') }}
                                             </button>
-                                        @endunless
+                                        @endif
                                     </div>
                                 </div>
                             </div>

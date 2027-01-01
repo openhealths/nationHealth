@@ -22,6 +22,7 @@ use App\Repositories\MedicalEvents\Repository;
 use App\Traits\BatchLegalEntityQueries;
 use App\Traits\HandlesEncounterCancellation;
 use App\Traits\HandlesSyncBatch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -349,6 +350,10 @@ class EncounterIndex extends BasePatientComponent
     {
         $paginator = Encounter::readableFor($this->patient(), $this->hasPatientAccess)
             ->withRelationships()
+            // The list refreshes once the submission an encounter is waiting for is processed
+            ->withMax([
+                'ehealthLinks as pending_submission_id' => static fn(Builder $query): Builder => $query->whereStatus(JobStatus::PENDING->value),
+            ], 'id')
             ->recentlyUpdatedFirst()
             ->paginate(config('pagination.per_page'));
 

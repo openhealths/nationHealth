@@ -74,7 +74,7 @@
                                 for="explanatoryLetter"
                                 class="mb-4 block text-base font-semibold text-gray-700 dark:text-gray-200"
                             >
-                                {{ __('medical-events.cancel_modal.explanation_label') }}
+                                {{ __('medical-events.cancel_modal.explanation_label') }} *
                             </label>
 
                             <textarea

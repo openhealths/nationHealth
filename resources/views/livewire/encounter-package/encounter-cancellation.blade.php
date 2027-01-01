@@ -1,4 +1,9 @@
-@php($formPath = $formPath ?? 'form')
+@php
+    $formPath = $formPath ?? 'form';
+    $description ??= $cancellingRecordId === ''
+        ? __('encounters.cancel_modal_description')
+        : __('encounters.records_cancel_modal_description');
+@endphp
 
 {{-- Scrolling is locked with a class, not x-trap.noscroll: the signature modal opens in the same response as this one
      closes, and noscroll of one would restore the locked overflow saved by the other, leaving the page unscrollable --}}
@@ -31,9 +36,7 @@
                         {{ __('medical-events.cancel_modal.title') }}
                     </h3>
 
-                    <p class="mb-6 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-                        {{ $description ?? __('encounters.cancel_modal_description') }}
-                    </p>
+                    <p class="mb-6 text-sm leading-relaxed text-gray-600 dark:text-gray-300">{{ $description }}</p>
 
                     @isset($note)
                         <p class="-mt-2 mb-6 text-sm leading-relaxed text-amber-700 dark:text-amber-400">{{ $note }}</p>

@@ -439,7 +439,7 @@ class EpisodeRepository extends BaseRepository
      * Result of a pending submission as the synced episode shows it, null while only its job can tell.
      * An existing episode confirms its creation, while a closing or a cancellation is processed once the episode has
      * the status it was sent for. Without that status it has failed when it no longer applies, since the episode is
-     * cancelled, or when no job follows it, since the request was then rejected or never received.
+     * cancelled, or when no job follows it and it is lost. A recent one may still be processed.
      *
      * @param  EhealthLink  $link
      * @return JobStatus|null
@@ -453,7 +453,7 @@ class EpisodeRepository extends BaseRepository
             return JobStatus::PROCESSED;
         }
 
-        if ($episodeStatus === Status::ENTERED_IN_ERROR->value || $link->href === null) {
+        if ($episodeStatus === Status::ENTERED_IN_ERROR->value || $link->isLost()) {
             return JobStatus::FAILED;
         }
 

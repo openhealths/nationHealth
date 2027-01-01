@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repositories\MedicalEvents;
 
+use App\Contracts\SubmittedToEHealth;
 use App\Dto\CodeableConcept\Model as CodeableConceptData;
+use App\Enums\JobStatus;
+use App\Events\EHealthSubmissionUpdated;
+use App\Models\EhealthLink;
 use App\Models\MedicalEvents\Sql\CodeableConcept;
 use App\Models\MedicalEvents\Sql\Identifier;
 use App\Models\Person\Person;
 use App\Models\Preperson;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 abstract class BaseRepository
@@ -40,17 +46,17 @@ abstract class BaseRepository
         }
         $remoteStatus = data_get($resource, $statusPath);
         $links = $record->ehealthLinks()->whereStatus(
-            \App\Enums\JobStatus::PENDING->value
+            JobStatus::PENDING->value,
         )->whereNull('href')->with('job')->lockForUpdate()->get();
         foreach ($links as $link) {
             $request = $link->job->request_data;
             $expectedStatus = data_get($request, 'changes.status');
-            $originalStatus = data_get($request, 'resource.'.$statusPath);
+            $originalStatus = data_get($request, 'resource.' . $statusPath);
             // Qualify/use can leave status unchanged; a matching old status proves nothing about acceptance.
             if ($expectedStatus === null || $expectedStatus === $originalStatus || $remoteStatus !== $expectedStatus) {
                 continue;
             }
-            $status = \App\Enums\JobStatus::PROCESSED->value;
+            $status = JobStatus::PROCESSED->value;
             $link->job()->update(['status' => $status, 'response_data' => ['status' => 'processed', 'result' => $resource, 'reconciledBy' => 'fullResourceImport']]);
             $link->update(['status' => $status, 'error' => null, 'error_code' => null]);
             \Illuminate\Support\Facades\Log::info('Clinical submission reconciled from full resource', [
@@ -75,6 +81,52 @@ abstract class BaseRepository
         ];
     }
 
+    /**
+     * Whether a cancellation of the record is still waiting for its result.
+     *
+     * @param  SubmittedToEHealth  $record
+     * @return bool
+     */
+    public function hasPendingCancellation(SubmittedToEHealth $record): bool
+    {
+        return $record->ehealthLinks()
+            ->whereStatus(JobStatus::PENDING->value)
+            ->whereHas('job', static fn(Builder $query): Builder => $query->whereNotNull('request_data->cancellation'))
+            ->exists();
+    }
+
+    /**
+     * Finish the cancellations of the synced records that no job follows, so the records are no longer locked.
+     * A cancellation the synced statuses do not show yet may still be processed, so it stays pending until it is lost.
+     *
+     * @param  array  $uuids
+     * @param  Closure  $isCancelled  Whether the synced statuses show everything the submission was sent for as cancelled
+     * @return void
+     */
+    protected function finishUntrackedCancellations(array $uuids, Closure $isCancelled): void
+    {
+        $submissions = EhealthLink::with(['job', 'linkable'])
+            ->whereLinkableType($this->model::class)
+            ->whereIn('linkable_id', $this->model->select('id')->whereIn('uuid', $uuids))
+            ->whereStatus(JobStatus::PENDING->value)
+            ->whereNull('href')
+            ->whereHas('job', static fn(Builder $query): Builder => $query->whereNotNull('request_data->cancellation'))
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($submissions as $submission) {
+            if ($isCancelled($submission)) {
+                $submission->recordSignedResult(['status' => 'processed']);
+            } elseif ($submission->isLost()) {
+                $submission->markAsFailed();
+            } else {
+                continue;
+            }
+
+            EHealthSubmissionUpdated::dispatchFor($submission, $submission->job);
+        }
+    }
+
     protected function storageTransaction(callable $callback): mixed
     {
         try {
@@ -86,9 +138,7 @@ abstract class BaseRepository
 
     // Add logical operators after implementing MongoDB, like Model|MongoModel
     // For now, it's only SQL models for the IDE to prompt
-    public function __construct(protected Model $model)
-    {
-    }
+    public function __construct(protected Model $model) {}
 
     /**
      * Resolve the owner FK column and id for a patient (person or preperson).
@@ -124,7 +174,7 @@ abstract class BaseRepository
             $coding = $existing->{$relationshipName};
             $coding->update([
                 'code' => $fromApi['code'],
-                'system' => $fromApi['system']
+                'system' => $fromApi['system'],
             ]);
 
             return $coding;
@@ -146,7 +196,7 @@ abstract class BaseRepository
     protected function syncCodeableConcept(
         ?Model $existing,
         CodeableConceptData|array|null $newData,
-        string $relationshipName
+        string $relationshipName,
     ): ?Model {
         if (empty($newData)) {
             return null;
@@ -198,7 +248,7 @@ abstract class BaseRepository
 
         $identifier = Repository::identifier()->store(
             $newData['identifier']['value'],
-            $newData['displayValue'] ?? $newData['display_value'] ?? null
+            $newData['displayValue'] ?? $newData['display_value'] ?? null,
         );
         if (isset($newData['identifier']['type'])) {
             Repository::codeableConcept()->attach($identifier, $newData);
@@ -235,7 +285,7 @@ abstract class BaseRepository
                 } else {
                     $identifier = Repository::identifier()->store(
                         $item['identifier']['value'],
-                        $item['displayValue'] ?? $item['display_value'] ?? null
+                        $item['displayValue'] ?? $item['display_value'] ?? null,
                     );
                     if (isset($item['identifier']['type'])) {
                         Repository::codeableConcept()->attach($identifier, $item);
@@ -247,7 +297,7 @@ abstract class BaseRepository
             foreach ($items as $item) {
                 $identifier = Repository::identifier()->store(
                     $item['identifier']['value'],
-                    $item['displayValue'] ?? $item['display_value'] ?? null
+                    $item['displayValue'] ?? $item['display_value'] ?? null,
                 );
                 if (isset($item['identifier']['type'])) {
                     Repository::codeableConcept()->attach($identifier, $item);
