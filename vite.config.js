@@ -34,7 +34,7 @@ export default defineConfig({
                 'resources/js/responsive.js',
                 'resources/js/base.js',
                 'resources/js/home.js',
-                ...(hasUiLibrary ? ['resources/js/react.jsx'] : []),
+                ...(hasUiLibrary ? ['resources/js/main.tsx'] : []),
             ],
             refresh: [
                 ...refreshPaths,
